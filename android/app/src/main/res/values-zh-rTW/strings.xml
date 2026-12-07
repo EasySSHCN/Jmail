@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 繁体中文（05 §2 i18n） -->
+<resources>
+    <string name="app_name">Jmail 捷妹兒</string>
+    <string name="tagline">本地優先的多帳戶郵件用戶端</string>
+    <string name="pane_folders">資料夾</string>
+    <string name="pane_folders_note">帳戶/資料夾樹佔位（lg 三欄左欄）</string>
+    <string name="pane_list">收件匣</string>
+    <string name="pane_read">閱讀</string>
+    <string name="pane_read_note">會話閱讀窗格佔位（正文渲染禁 JS，見 05 §4.1）</string>
+    <string name="skeleton_note">M4 工程骨架佔位頁：資料接入將經 core/bindings（UniFFI），UI 層零協議零 SQL</string>
+</resources>

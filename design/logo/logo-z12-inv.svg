@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Jmail logo Z12 Inverted">
+  <!--
+    Z12-INV —— Z12 色反姊妹版（YG 指令：J 白色 · 底红色，2026-12-04）
+    几何 = Z12 逐字不变（无角谷三腿 M：凹口 104 / 谷底 y418 深 30 /
+    对称双 C 谷心 x180/x332 曲率连续零凹角 / 中央平底 x232..280 与上谷台
+    同轴对位 / 基线 y448 零凸出）。
+    颜色对调：板 = 品牌红渐变 135°（#EF5350→#C62828，与 J 定稿渐变同源）；
+    J = 纯白 #FFFFFF（= tokens color.light.surface，红域表在案）。
+    hairline 撤除：灰线 #E8E8EC 服务白板浅底轮廓；红板自带轮廓，
+    浅底深底均自明——如实标注的取舍。
+    不碰自检：几何与 Z12 逐字节一致，J 零接触 / 零凸出 / 零凹角结论全承袭 ✓。
+    16px：白 J 于红板上对比 6.4:1（对 #C62828 深端），小尺寸可读 ✓。
+    深浅双背景：红板双背景自明，无需依赖轮廓线。
+  -->
+  <title>Jmail Z12 Inverted</title>
+  <defs>
+    <linearGradient id="z12inv-plate" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#EF5350"/>
+      <stop offset="1" stop-color="#C62828"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#z12inv-plate)"
+        d="M 128 32 L 158 32 C 186 32 196 40 208 58 C 220 76 232 76 256 76 C 280 76 292 76 304 58 C 316 40 326 32 354 32 L 384 32 A 96 96 0 0 1 480 128 L 480 352 A 96 96 0 0 1 384 448 C 369 448 360 441 355 433 C 350 425 340 418 332 418 C 324 418 314 425 309 433 C 304 441 295 448 280 448 L 232 448 C 217 448 208 441 203 433 C 198 425 188 418 180 418 C 172 418 162 425 157 433 C 152 441 143 448 128 448 A 96 96 0 0 1 32 352 L 32 128 A 96 96 0 0 1 128 32 Z"/>
+  <path d="M 340 122 L 340 292 A 84 84 0 0 1 172 292 L 172 254"
+        fill="none" stroke="#FFFFFF" stroke-width="64" stroke-linecap="round"/>
+</svg>

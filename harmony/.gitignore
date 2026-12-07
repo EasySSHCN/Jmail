@@ -1,0 +1,17 @@
+# DevEco/Hvigor 构建产物
+build/
+.hvigor/
+entry/build/
+entry/.cxx/
+oh_modules/
+hvigor/hvigor-cache/
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+
+# 本地签名材料（D-20：AGC 发布证书/Profile 离线保管，禁入库）
+*.p12
+*.cer
+*.p7b

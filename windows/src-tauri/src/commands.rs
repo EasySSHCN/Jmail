@@ -1,0 +1,2730 @@
+// Jmail M1-W2：Tauri invoke handlers → jmail-api 门面（同进程直调，04 §2.1）。
+// UI 层（前端 TS）零协议零 SQL（架构红线 2）：本文件是唯一桥接层。
+// M1-W3：test_connection 升为门面正规用例（IMAP/SMTP 分探 + 20s 超时），壳侧
+// jmail-protocol 直连依赖撤除；list_accounts 改门面投影（accounts.json 索引撤除）；
+// 新增 set_message_flags / list_thread_messages / delete_account / list_outbox /
+// get_outbox_item handlers（前端跟随接入由报告标注）。
+use crate::AppState;
+use jmail_api::{
+    AccountConfig, ComposeInput, FolderRecord, ImportEmlFile, MessageRecord, SendReceipt,
+    SyncEventRecord, ThreadSummaryRecord,
+};
+use jmail_model::{AuthType, Provider, Security, SpecialUse};
+use serde::{Deserialize, Serialize};
+use std::sync::Arc;
+use tauri::{AppHandle, Emitter, Manager, State};
+
+// ── 壳侧 DTO（serde；门面 Record 未派生 serde，镜像转换属桥接层职责）────────────
+
+fn sec_from_db(v: &str) -> Option<Security> {
+    Security::from_db(v)
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountConfigDto {
+    pub provider: String,
+    pub auth_type: String,
+    pub email: String,
+    pub display_name: Option<String>,
+    pub color: Option<String>,
+    pub imap_host: Option<String>,
+    pub imap_port: Option<i64>,
+    pub imap_security: Option<String>,
+    pub smtp_host: Option<String>,
+    pub smtp_port: Option<i64>,
+    pub smtp_security: Option<String>,
+    pub sync_window_days: i64,
+}
+
+impl AccountConfigDto {
+    fn into_core(self) -> Result<AccountConfig, String> {
+        let provider = Provider::from_db(&self.provider)
+            .ok_or_else(|| format!("provider 非法: {}", self.provider))?;
+        let auth_type = AuthType::from_db(&self.auth_type)
+            .ok_or_else(|| format!("auth_type 非法: {}", self.auth_type))?;
+        let imap_security = self
+            .imap_security
+            .as_deref()
+            .map(sec_from_db)
+            .flatten()
+            .ok_or_else(|| "imap_security 非法".to_string())?;
+        let smtp_security = self
+            .smtp_security
+            .as_deref()
+            .map(sec_from_db)
+            .flatten()
+            .ok_or_else(|| "smtp_security 非法".to_string())?;
+        Ok(AccountConfig {
+            provider,
+            auth_type,
+            email: self.email,
+            display_name: self.display_name,
+            color: self.color,
+            imap_host: self.imap_host,
+            imap_port: self.imap_port,
+            imap_security: Some(imap_security),
+            smtp_host: self.smtp_host,
+            smtp_port: self.smtp_port,
+            smtp_security: Some(smtp_security),
+            sync_window_days: self.sync_window_days,
+        })
+    }
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct ThreadSummaryDto {
+    pub thread_id: i64,
+    pub account_id: i64,
+    pub last_message_id: i64,
+    pub subject: Option<String>,
+    pub from_text: String,
+    pub snippet: String,
+    pub last_at: i64,
+    pub unread_count: i64,
+    pub message_count: i64,
+    pub is_pinned: bool,
+    pub is_muted: bool,
+    pub flags: i64,
+    /// 最新邮件附件标记（R-20261203-016 曲别针）。
+    pub has_attachments: bool,
+    /// R-20261203-026：最新邮件总大小（解码后总字节 = 正文 + 附件）。
+    pub total_size: i64,
+}
+
+fn thread_dto(t: ThreadSummaryRecord) -> ThreadSummaryDto {
+    ThreadSummaryDto {
+        thread_id: t.thread_id,
+        account_id: t.account_id,
+        last_message_id: t.last_message_id,
+        subject: t.subject,
+        from_text: t.from_text,
+        snippet: t.snippet,
+        last_at: t.last_at,
+        unread_count: t.unread_count,
+        message_count: t.message_count,
+        is_pinned: t.is_pinned,
+        is_muted: t.is_muted,
+        flags: t.flags,
+        has_attachments: t.has_attachments,
+        total_size: t.total_size,
+    }
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderDto {
+    pub id: i64,
+    pub account_id: i64,
+    pub remote_name: String,
+    pub display_name: String,
+    pub special_use: Option<String>,
+    pub uidvalidity: i64,
+    pub last_uid: i64,
+    pub is_synced: bool,
+    /// W12 R-20261204-011：父文件夹（嵌套树；null = 顶层）。
+    pub parent_id: Option<i64>,
+    /// W12 R-20261204-011：默认五文件夹保护（不可删/不可改远端名）。
+    pub is_protected: bool,
+}
+
+fn folder_dto(f: FolderRecord) -> FolderDto {
+    FolderDto {
+        id: f.id,
+        account_id: f.account_id,
+        remote_name: f.remote_name,
+        display_name: f.display_name,
+        special_use: f.special_use.map(|s| s.as_str().to_string()),
+        uidvalidity: f.uidvalidity,
+        last_uid: f.last_uid,
+        is_synced: f.is_synced,
+        parent_id: f.parent_id,
+        is_protected: f.is_protected,
+    }
+}
+
+/// W12 R-20261204-010：邮件统计 DTO（账号聚合 + 文件夹表格行）。
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderStatRowDto {
+    pub folder_id: i64,
+    pub name: String,
+    pub messages: i64,
+    pub bytes: i64,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderStatsDto {
+    pub account_id: i64,
+    pub total_messages: i64,
+    pub total_bytes: i64,
+    pub folders: Vec<FolderStatRowDto>,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct AttachmentDto {
+    pub id: i64,
+    pub filename: String,
+    pub mime_type: String,
+    pub size: i64,
+    pub content_id: Option<String>,
+    pub is_inline: bool,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MessageDto {
+    pub id: i64,
+    pub account_id: i64,
+    pub folder_id: i64,
+    pub uid: i64,
+    pub message_id_header: String,
+    pub subject: Option<String>,
+    pub from_text: String,
+    pub recipients: String,
+    pub snippet: String,
+    pub body_text: String,
+    pub flags: i64,
+    pub has_attachments: bool,
+    pub fetch_state: String,
+    pub sent_at: Option<i64>,
+    pub received_at: i64,
+    pub orphaned: bool,
+    pub safe_html: Option<String>,
+    pub risk_flags: i64,
+    /// W14 R-094③：PGP 阅读三态（core get_message 自动解密/签名核验投影）
+    pub is_encrypted: bool,
+    pub pgp_signature_state: Option<String>,
+    pub pgp_locked: bool,
+    /// R-20261203-026：邮件总大小（解码后总字节 = 正文 + 附件）。
+    pub total_size: i64,
+    pub attachments: Vec<AttachmentDto>,
+}
+
+fn message_dto(m: MessageRecord) -> MessageDto {
+    MessageDto {
+        id: m.id,
+        account_id: m.account_id,
+        folder_id: m.folder_id,
+        uid: m.uid,
+        message_id_header: m.message_id_header,
+        subject: m.subject,
+        from_text: m.from_text,
+        recipients: m.recipients,
+        snippet: m.snippet,
+        body_text: m.body_text,
+        flags: m.flags,
+        has_attachments: m.has_attachments,
+        fetch_state: format!("{:?}", m.fetch_state).to_lowercase(),
+        sent_at: m.sent_at,
+        received_at: m.received_at,
+        orphaned: m.orphaned,
+        safe_html: m.safe_html,
+        risk_flags: m.risk_flags,
+        total_size: m.total_size,
+        // W14 R-094③：PGP 阅读三字段透传（core get_message 自动解密/签名核验数据面；
+        // 前端徽章 + pgp_locked 口令保护编排消费）
+        is_encrypted: m.is_encrypted,
+        pgp_signature_state: m.pgp_signature_state,
+        pgp_locked: m.pgp_locked,
+        attachments: m
+            .attachments
+            .into_iter()
+            .map(|a| AttachmentDto {
+                id: a.id,
+                filename: a.filename,
+                mime_type: a.mime_type,
+                size: a.size,
+                content_id: a.content_id,
+                is_inline: a.is_inline,
+            })
+            .collect(),
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct ComposeDto {
+    pub account_id: i64,
+    pub identity_id: Option<i64>,
+    pub to: Vec<String>,
+    pub cc: Vec<String>,
+    pub bcc: Vec<String>,
+    pub subject: Option<String>,
+    pub body_text: String,
+    /// W26 接线（R-052 P1①）：UTC epoch ms；None = 立即发送。
+    /// Some(t) 时 send_mail 只入队（process_outbox 到点投递）。
+    pub scheduled_at: Option<i64>,
+    /// W27：PGP 加密发送（RFC 3156 分流）；旧前端不传时缺省 false（serde default 容忍）。
+    #[serde(default)]
+    pub encrypt: bool,
+}
+
+impl ComposeDto {
+    fn into_core(self) -> ComposeInput {
+        ComposeInput {
+            account_id: self.account_id,
+            identity_id: self.identity_id,
+            to: self.to,
+            cc: self.cc,
+            bcc: self.bcc,
+            subject: self.subject,
+            body_text: self.body_text,
+            scheduled_at: self.scheduled_at,
+            encrypt: self.encrypt,
+        }
+    }
+}
+
+/// 外发附件入参（R-20261204-085）：前端 rfd 选文件后读字节 b64 传入；
+/// core 门面 send_mail_with_attachments 解码并 multipart/mixed 编码。
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct AttachmentIn {
+    pub filename: String,
+    pub mime_type: String,
+    pub data_b64: String,
+}
+
+impl AttachmentIn {
+    fn into_core(self) -> jmail_api::MailAttachment {
+        jmail_api::MailAttachment {
+            filename: self.filename,
+            mime_type: self.mime_type,
+            data_b64: self.data_b64,
+        }
+    }
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct SendReceiptDto {
+    pub outbox_id: i64,
+    pub state: String,
+    pub message_row_id: i64,
+    pub detail: String,
+}
+
+impl From<SendReceipt> for SendReceiptDto {
+    fn from(r: SendReceipt) -> Self {
+        SendReceiptDto {
+            outbox_id: r.outbox_id,
+            state: r.state,
+            message_row_id: r.message_row_id,
+            detail: r.detail,
+        }
+    }
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncEventDto {
+    pub account_id: i64,
+    pub kind: String,
+    pub folder: Option<String>,
+    pub detail: String,
+}
+
+impl From<SyncEventRecord> for SyncEventDto {
+    fn from(e: SyncEventRecord) -> Self {
+        SyncEventDto {
+            account_id: e.account_id,
+            kind: e.kind,
+            folder: e.folder,
+            detail: e.detail,
+        }
+    }
+}
+
+/// 同步进度事件桥：门面回调 → Tauri event `sync-event`（W1 门面为完成后回放，实时转发见报告 §W3 建议）。
+struct EventBridge {
+    app: AppHandle,
+}
+
+impl jmail_api::SyncProgressCallback for EventBridge {
+    fn on_event(&self, event: SyncEventRecord) {
+        let dto: SyncEventDto = event.into();
+        let _ = self.app.emit("sync-event", &dto);
+    }
+}
+
+// ── 壳侧账户索引（M1-W3 撤除：门面已有 list_accounts 投影，数据真源唯一化 core DB）──
+// （AccountIndexEntry 结构随 accounts.json 一并退役；向后兼容读取已无必要——
+//  老索引文件不再被读取，也不删除用户磁盘文件，留待清理任务处理。）
+
+// ── 应用信息 ─────────────────────────────────────────────────────────────────
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppInfo {
+    pub data_dir: String,
+    pub portable: bool,
+    /// 数据根模式（R-008）：portable | explicit | fallback。
+    pub data_mode: String,
+    /// %APPDATA% → 便携目录迁移来源（null = 未迁移）。
+    pub migrated_from: Option<String>,
+    /// 判定/迁移附注（状态栏提示）。
+    pub data_note: Option<String>,
+    pub keystore_kind: String,
+    pub api_version: String,
+    pub schema_version: i64,
+}
+
+#[tauri::command]
+pub async fn app_info(state: State<'_, AppState>) -> Result<AppInfo, String> {
+    let keystore_kind = state.core()?.keystore_kind().await;
+    Ok(AppInfo {
+        data_dir: state.data_dir.to_string_lossy().to_string(),
+        portable: state.portable,
+        data_mode: state.data_mode.clone(),
+        migrated_from: state
+            .migrated_from
+            .as_ref()
+            .map(|p| p.to_string_lossy().to_string()),
+        data_note: state.data_note.clone(),
+        keystore_kind,
+        api_version: jmail_api::api_version(),
+        schema_version: jmail_api::schema_version(),
+    })
+}
+
+// list_accounts（M1-W3 门面投影版）见上方「账户」区。
+
+// ── UI 配置（R-20261203-010：工具栏自定义；持久化 data\ui-config.json，随数据根便携）──
+
+#[tauri::command]
+pub async fn ui_config_get(state: State<'_, AppState>) -> Result<String, String> {
+    let path = state.data_dir.join("ui-config.json");
+    match std::fs::read_to_string(&path) {
+        Ok(s) => Ok(s),
+        Err(_) => Ok("null".to_string()), // 无配置 → 前端用默认集
+    }
+}
+
+#[tauri::command]
+pub async fn ui_config_set(state: State<'_, AppState>, json: String) -> Result<(), String> {
+    let dir = &state.data_dir;
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let path = dir.join("ui-config.json");
+    let tmp = dir.join("ui-config.json.tmp");
+    std::fs::write(&tmp, json.as_bytes()).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, &path).map_err(|e| e.to_string())
+}
+
+// ── 代理（M1-W34 R-20261204-102：网络 Tab 三按钮数据面；持久化 data\proxy.json
+//    归门面——本区只做壳侧桥接，与 conn_test 同构）──────────────────────────────
+
+#[tauri::command]
+pub async fn proxy_config_get(state: State<'_, AppState>) -> Result<String, String> {
+    Ok(state.core()?.proxy_config_get().await)
+}
+
+#[tauri::command]
+pub async fn proxy_config_set(
+    state: State<'_, AppState>,
+    mode: String,
+    kind: String,
+    host: String,
+    port: i64,
+    username: Option<String>,
+    password: Option<String>,
+) -> Result<String, String> {
+    let port = u16::try_from(port).map_err(|_| "端口越界（0~65535）".to_string())?;
+    state
+        .core()?
+        .proxy_config_set(mode, kind, host, port, username, password)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn proxy_status(state: State<'_, AppState>) -> Result<String, String> {
+    Ok(state.core()?.proxy_status().await)
+}
+
+#[tauri::command]
+pub async fn proxy_config_test(state: State<'_, AppState>) -> Result<String, String> {
+    state.core()?.proxy_config_test().await.map_err(|e| e.to_string())
+}
+
+// ── 账户（M1-W3：门面 list_accounts 投影，accounts.json 展示索引撤除）────────────
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountDto {
+    pub id: i64,
+    pub email: String,
+    pub display_name: Option<String>,
+    pub color: Option<String>,
+    pub provider: String,
+    pub auth_type: String,
+    pub is_enabled: bool,
+}
+
+#[tauri::command]
+pub async fn list_accounts(state: State<'_, AppState>) -> Result<Vec<AccountDto>, String> {
+    let accs = state.core()?.list_accounts().await.map_err(|e| e.to_string())?;
+    Ok(accs
+        .into_iter()
+        .map(|a| AccountDto {
+            id: a.id,
+            email: a.email,
+            display_name: a.display_name,
+            color: a.color,
+            provider: a.provider.as_str().to_string(),
+            auth_type: a.auth_type.as_str().to_string(),
+            is_enabled: a.is_enabled,
+        })
+        .collect())
+}
+
+// ── 测试连接（M1-W3：直调门面正规用例；handler 名与 DTO 形状与 W2 保持一致）─────
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConnTestInput {
+    pub imap_host: String,
+    pub imap_port: i64,
+    pub smtp_host: String,
+    pub smtp_port: i64,
+    pub security: String,
+    pub email: String,
+    pub secret: String,
+    pub auth_type: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConnTestResult {
+    pub imap_ok: bool,
+    pub smtp_ok: bool,
+    pub imap_detail: String,
+    pub smtp_detail: String,
+}
+
+#[tauri::command]
+pub async fn test_connection(
+    state: State<'_, AppState>,
+    input: ConnTestInput,
+) -> Result<ConnTestResult, String> {
+    let sec = sec_from_db(&input.security).ok_or_else(|| "security 非法".to_string())?;
+    let auth_type =
+        AuthType::from_db(&input.auth_type).ok_or_else(|| format!("auth_type 非法: {}", input.auth_type))?;
+    let cfg = AccountConfig {
+        provider: Provider::Imap,
+        auth_type,
+        email: input.email,
+        display_name: None,
+        color: None,
+        imap_host: Some(input.imap_host),
+        imap_port: Some(input.imap_port),
+        imap_security: Some(sec),
+        smtp_host: Some(input.smtp_host),
+        smtp_port: Some(input.smtp_port),
+        smtp_security: Some(sec),
+        sync_window_days: 90,
+    };
+    let r = state
+        .core()?
+        .test_connection(cfg, input.secret)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(ConnTestResult {
+        imap_ok: r.imap_ok,
+        smtp_ok: r.smtp_ok,
+        imap_detail: r.imap_detail,
+        smtp_detail: r.smtp_detail,
+    })
+}
+
+// ── 账户 / 同步 ──────────────────────────────────────────────────────────────
+
+#[tauri::command]
+pub async fn add_account(
+    state: State<'_, AppState>,
+    cfg: AccountConfigDto,
+    secret: String,
+) -> Result<i64, String> {
+    // M1-W3：免费 5 账户上限已在门面权威校验（超限返回 Config 错误文案）；
+    // accounts.json 展示索引撤除——前端列表直取 list_accounts（门面投影）。
+    state
+        .core()?
+        .add_account(cfg.into_core()?, secret)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn sync_account(
+    state: State<'_, AppState>,
+    app: AppHandle,
+    account_id: i64,
+) -> Result<SyncReportDto, String> {
+    let bridge = Box::new(EventBridge { app });
+    let core = state.core()?;
+    let report = core
+        .sync_account(account_id, bridge)
+        .await
+        .map_err(|e| e.to_string())?;
+    // W27-1：sync 收尾自动投递到点 outbox 项（定时发送到点触发链——收取完成即投递，
+    // 不依赖前端在线）。失败静默：投递错误在 outbox 页可见，retry 链兜底，不上抛阻断 sync 返回值。
+    let _ = core.process_outbox(account_id, 20).await;
+    Ok(SyncReportDto {
+        pulled_new: report.pulled_new,
+        flags_updated: report.flags_updated,
+        orphaned: report.orphaned,
+    })
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncReportDto {
+    pub pulled_new: i64,
+    pub flags_updated: i64,
+    pub orphaned: i64,
+}
+
+#[tauri::command]
+pub async fn list_folders(
+    state: State<'_, AppState>,
+    account_id: i64,
+) -> Result<Vec<FolderDto>, String> {
+    let folders = state
+        .core()?
+        .list_folders(account_id)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(folders.into_iter().map(folder_dto).collect())
+}
+
+/// W35①：各文件夹未读数投影（JSON 直通；Sidebar 文件夹徽章数据面）。
+#[tauri::command]
+pub async fn folder_unread_counts(
+    state: State<'_, AppState>,
+    account_id: i64,
+) -> Result<String, String> {
+    state
+        .core()?
+        .folder_unread_counts_json(account_id)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+// ── W12 R-20261204-010/011：文件夹右键菜单后端（CRUD/已读/统计/导入/映射）─────
+
+/// 新建文件夹（远端 CREATE 先行 → 本地落库；返回新文件夹 DTO）。
+#[tauri::command]
+pub async fn create_folder(
+    state: State<'_, AppState>,
+    account_id: i64,
+    parent_folder_id: Option<i64>,
+    display_name: String,
+) -> Result<FolderDto, String> {
+    let f = state
+        .core()?
+        .create_folder(account_id, parent_folder_id, &display_name)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(folder_dto(f))
+}
+
+/// 重命名（保护夹只改显示名；远端 RENAME 先行）。
+#[tauri::command]
+pub async fn rename_folder(
+    state: State<'_, AppState>,
+    folder_id: i64,
+    display_name: String,
+) -> Result<(), String> {
+    state
+        .core()?
+        .rename_folder(folder_id, &display_name)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// 删除文件夹（远端 DELETE 先行 → 本地级联；保护夹拒绝；返回删除的子树 id）。
+#[tauri::command]
+pub async fn delete_folder(
+    state: State<'_, AppState>,
+    folder_id: i64,
+) -> Result<Vec<i64>, String> {
+    state
+        .core()?
+        .delete_folder(folder_id)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// 文件夹全部已读（本地批量 SEEN + 逐封 sync_op；返回受影响行数）。
+#[tauri::command]
+pub async fn mark_folder_read(
+    state: State<'_, AppState>,
+    folder_id: i64,
+) -> Result<i64, String> {
+    let r = state
+        .core()?
+        .mark_folder_read(folder_id)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(r.affected)
+}
+
+/// 邮件统计（账号总数/库内字节 + 各文件夹表格）。
+#[tauri::command]
+pub async fn folder_stats(
+    state: State<'_, AppState>,
+    account_id: i64,
+) -> Result<FolderStatsDto, String> {
+    let s = state
+        .core()?
+        .folder_stats(account_id)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(FolderStatsDto {
+        account_id: s.account_id,
+        total_messages: s.total_messages,
+        total_bytes: s.total_bytes,
+        folders: s
+            .folders
+            .into_iter()
+            .map(|r| FolderStatRowDto {
+                folder_id: r.folder_id,
+                name: r.name,
+                messages: r.messages,
+                bytes: r.bytes,
+            })
+            .collect(),
+    })
+}
+
+/// 导入 .eml 文件（本地 INBOX 入库 + APPEND sync_op；返回 (成功数, 失败名)）。
+#[tauri::command]
+pub async fn import_emls(
+    state: State<'_, AppState>,
+    account_id: i64,
+    files: Vec<ImportEmlFileDto>,
+) -> Result<ImportResultDto, String> {
+    use base64::Engine as _;
+    let mut decoded = Vec::new();
+    for f in files {
+        let raw = base64::engine::general_purpose::STANDARD
+            .decode(f.raw_b64.as_bytes())
+            .map_err(|e| format!("base64 解码失败（{name}）: {e}", name = f.name))?;
+        decoded.push(ImportEmlFile { name: f.name, raw });
+    }
+    let r = state
+        .core()?
+        .import_emls(account_id, decoded)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(ImportResultDto { imported: r.imported, failed: r.failed })
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportEmlFileDto {
+    pub name: String,
+    /// 原始字节经 base64 传输（前端 FileReader 读后编码）。
+    pub raw_b64: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportResultDto {
+    pub imported: u32,
+    pub failed: Vec<String>,
+}
+
+/// special_use 映射编辑（folder.special_use 列；None = 清除绑定）。
+#[tauri::command]
+pub async fn set_folder_mapping(
+    state: State<'_, AppState>,
+    folder_id: i64,
+    special_use: Option<String>,
+    display_name: Option<String>,
+) -> Result<(), String> {
+    let su = special_use.as_deref().and_then(SpecialUse::from_db);
+    state
+        .core()?
+        .set_folder_mapping(folder_id, su, display_name)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// W12 R-010：.eml 文件多选对话框（读文件 + base64——前端零 fs 权限，红线 2）。
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EmlFileDto {
+    pub name: String,
+    pub raw_b64: String,
+}
+
+/// W12 R-024：主窗就绪（前端 init 完成）——关 splash + show 主窗。
+/// W15 R-024②：boot-log 打点（main_window_ready = show 前最后一步；
+/// 与前端 main_ready 打点构成开窗时延闭环）。
+#[tauri::command]
+pub async fn main_window_ready(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    boot_log(&state.data_dir, "main_window_ready");
+    let _ = app.emit("boot-stage", "main_window_ready");
+    if let Some(w) = app.get_webview_window("splash") {
+        let _ = w.close();
+    }
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+    Ok(())
+}
+
+/// R-20261204-100⑬：阅读窗联动事件广播（Rust Emitter::emit 全局广播——与
+/// boot-stage/sync-event 同通道，跨窗投递实证可靠；JS 侧跨窗 emit 在 v2
+/// target 语义下不稳，统一收口本命令）。
+#[tauri::command]
+pub async fn reader_emit(
+    app: AppHandle,
+    event: String,
+    payload: serde_json::Value,
+) -> Result<(), String> {
+    app.emit(&event, payload).map_err(|e| format!("事件广播失败: {e}"))
+}
+
+/// R-103②：子窗居中于 main 主窗外框矩形几何中心（物理像素口径：outer_position/
+/// outer_size 与 PhysicalPosition 同为 Physical，不混 Logical）。
+/// main 窗不存在（极早生命周期：如便携模式解锁窗先于主窗创建）或几何读取失败
+/// 时回退屏幕居中（原 .center() 行为），绝不 panic；monitor 边界不处理
+/// （Windows 允许出屏，主窗实测在屏内）；set_position 失败静默（窗口已可用）。
+pub(crate) fn center_to_parent(app: &tauri::AppHandle, child: &tauri::WebviewWindow) {
+    let Some(parent) = app.get_webview_window("main") else {
+        let _ = child.center();
+        return;
+    };
+    let (Ok(parent_pos), Ok(parent_size), Ok(child_size)) = (
+        parent.outer_position(),
+        parent.outer_size(),
+        child.outer_size(),
+    ) else {
+        let _ = child.center();
+        return;
+    };
+    let x = parent_pos.x + (parent_size.width as i32 - child_size.width as i32) / 2;
+    let y = parent_pos.y + (parent_size.height as i32 - child_size.height as i32) / 2;
+    let _ = child.set_position(tauri::PhysicalPosition::new(x, y));
+}
+
+/// R-20261204-100⑬：独立阅读窗（Foxmail 式双击列表行弹窗）——单窗复用语义：
+/// label 固定 "reader-win"，已开则 show+聚焦+事件换载邮件，未开则创建（尺寸由
+/// 前端 localStorage 记忆经参数传入）。同 WebView2 环境（D-07：data_directory
+/// 与 main/splash/syncwin 一致）+ CDP 测试钩子一致性（同 ensure_sync_window）。
+#[tauri::command]
+pub async fn open_reader_window(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    message_id: i64,
+    width: f64,
+    height: f64,
+) -> Result<(), String> {
+    let data_dir = state.data_dir.clone();
+    if let Some(w) = app.get_webview_window("reader-win") {
+        eprintln!("Jmail: reader-win 已存在 → 广播换载 mid={message_id}");
+        let _ = w.show();
+        let _ = w.set_focus();
+        let _ = app.emit("reader-win-load", message_id);
+        return Ok(());
+    }
+    eprintln!("Jmail: 创建 reader-win mid={message_id}");
+    let url = format!("index.html#win=reader&mid={message_id}");
+    let mut b = tauri::WebviewWindowBuilder::new(&app, "reader-win", tauri::WebviewUrl::App(url.into()))
+        .title("邮件阅读")
+        .inner_size(width.max(480.0), height.max(360.0))
+        .min_inner_size(480.0, 360.0)
+        .resizable(true)
+        .visible(true)
+        .data_directory(data_dir.join("webview2"));
+    if let Some(args) = crate::cdp_browser_args() {
+        b = b.additional_browser_args(&args);
+    }
+    // R-103②：居中于主窗外框（替代原 builder .center() 屏幕居中；
+    // main 缺失时 center_to_parent 内回退屏幕居中）
+    let win = b.build().map_err(|e| format!("阅读窗创建失败: {e}"))?;
+    center_to_parent(&app, &win);
+    Ok(())
+}
+
+/// W12 R-020：进度子窗（复用前端栈；存在则 show 复用，否则创建）。
+/// W23：统一 `data_directory`（D-07 修复：与 splash/main 同一 WebView2 环境，
+/// 原缺失导致独立浏览器进程 + %LOCALAPPDATA% 用户目录泄漏）。
+fn ensure_sync_window(app: &AppHandle) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window("syncwin") {
+        let _ = w.show();
+        let _ = w.set_focus();
+        return Ok(());
+    }
+    let data_dir = app
+        .try_state::<AppState>()
+        .map(|s| s.data_dir.clone())
+        .ok_or_else(|| "内部状态未初始化".to_string())?;
+    let mut b = tauri::WebviewWindowBuilder::new(
+        app,
+        "syncwin",
+        tauri::WebviewUrl::App("sync-progress.html".into()),
+    )
+    .title("收取邮件")
+    .inner_size(420.0, 240.0)
+    .decorations(false)
+    .resizable(false)
+    .visible(true)
+    .data_directory(data_dir.join("webview2"));
+    // W23：JMAIL_CDP_PORT 测试钩子（同进程 WebView2 环境参数必须一致）
+    if let Some(args) = crate::cdp_browser_args() {
+        b = b.additional_browser_args(&args);
+    }
+    // R-103②：居中于主窗外框（替代原 builder .center() 屏幕居中；
+    // main 缺失时 center_to_parent 内回退屏幕居中）
+    let win = b.build().map_err(|e| format!("进度子窗创建失败: {e}"))?;
+    center_to_parent(app, &win);
+    Ok(())
+}
+
+/// W12 R-020：收取全部/单账号顺序编排——list_accounts 顺序逐账号
+/// sync_account（前一完成再下一个）；每账号状态经 `sync-all-state` 事件推送
+/// （主窗 + 进度子窗同频道收听）。取消 = cancel_sync 命令（真取消 core 链）。
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncAllState {
+    pub account_id: i64,
+    pub email: String,
+    pub index: i64,
+    pub total: i64,
+    pub state: String, // running | done | cancelled | failed | all_done
+    pub pulled_new: i64,
+    pub detail: String,
+}
+
+#[tauri::command]
+pub async fn sync_all_sequential(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    account_ids: Vec<i64>,
+) -> Result<(), String> {
+    ensure_sync_window(&app)?;
+    let emails: std::collections::HashMap<i64, String> = state
+        .core()?
+        .list_accounts()
+        .await
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .map(|a| (a.id, a.email))
+        .collect();
+    let total = account_ids.len() as i64;
+    // F8（R-103⑫）：失败聚合——收取路径的代理/网络错误必须以用户可见形式浮出。
+    // 实证（C2 线死代理 127.0.0.1:1）：core 正确 Err 并发 failed 事件，但本命令
+    // 恒返 Ok(()) 且收尾 all_done 照发——进度窗 failed 展示毫秒级被「任务成功
+    // 完成」覆盖、主窗状态条假「收取完成」，错误全程不可见。改为聚合失败：
+    // all_done.detail 携带摘要 + 存在失败时命令上抛 Err（前端 catch → showError）。
+    let mut failed: Vec<String> = Vec::new();
+    for (i, acc_id) in account_ids.iter().enumerate() {
+        let email = emails.get(acc_id).cloned().unwrap_or_default();
+        let _ = app.emit(
+            "sync-all-state",
+            SyncAllState {
+                account_id: *acc_id,
+                email: email.clone(),
+                index: i as i64,
+                total,
+                state: "running".into(),
+                pulled_new: 0,
+                detail: String::new(),
+            },
+        );
+        let bridge = Box::new(EventBridge { app: app.clone() });
+        let core = state.core()?;
+        match core.sync_account(*acc_id, bridge).await {
+            Ok(rep) => {
+                // W27-1：每账户 sync 收尾自动投递到点 outbox 项（定时发送触发链；失败静默）。
+                let _ = core.process_outbox(*acc_id, 20).await;
+                // 区分取消（Cancelled 事件已由回调链推送；此处查旗标已注销——
+                // 取消即无旗标 → is_syncing false 且 engine 发过 Cancelled。
+                // 编排以 pulled + 事件流协作为准：done 态拉取数照报。
+                let _ = app.emit(
+                    "sync-all-state",
+                    SyncAllState {
+                        account_id: *acc_id,
+                        email,
+                        index: i as i64,
+                        total,
+                        state: "done".into(),
+                        pulled_new: rep.pulled_new,
+                        detail: String::new(),
+                    },
+                );
+            }
+            Err(e) => {
+                let msg = e.to_string();
+                let label = if email.is_empty() {
+                    format!("账号 {}", acc_id)
+                } else {
+                    email.clone()
+                };
+                failed.push(format!("{label}：{msg}"));
+                let _ = app.emit(
+                    "sync-all-state",
+                    SyncAllState {
+                        account_id: *acc_id,
+                        email,
+                        index: i as i64,
+                        total,
+                        state: "failed".into(),
+                        pulled_new: 0,
+                        detail: msg,
+                    },
+                );
+            }
+        }
+    }
+    // F8：收尾终态——失败摘要随 all_done 推送（进度窗数据面可消费）；存在失败
+    // 时命令上抛 Err，前端 catch 走 showError（状态条错误文案同款机制），
+    // 杜绝「0 新邮件」式假成功收尾。
+    let fail_summary = if failed.is_empty() {
+        String::new()
+    } else {
+        format!("{} 个账号收取失败：{}", failed.len(), failed.join("；"))
+    };
+    let _ = app.emit(
+        "sync-all-state",
+        SyncAllState {
+            account_id: 0,
+            email: String::new(),
+            index: total,
+            total,
+            state: "all_done".into(),
+            pulled_new: 0,
+            detail: fail_summary.clone(),
+        },
+    );
+    if failed.is_empty() {
+        Ok(())
+    } else {
+        Err(fail_summary)
+    }
+}
+
+/// W12 R-020：取消当前账号同步（core cancel_sync → 安全终止保留已拉取数据）。
+/// W15 起走延迟 core 访问（解锁前明确报错），返回值改 Result 包裹。
+#[tauri::command]
+pub fn cancel_sync_cmd(state: State<'_, AppState>, account_id: i64) -> Result<bool, String> {
+    Ok(state.core()?.cancel_sync(account_id))
+}
+
+/// W14 R-048：转移邮件（远端 UID COPY + 源 \Deleted+CLOSE 先行 → 本地迁移）。
+#[tauri::command]
+pub async fn move_message(
+    state: State<'_, AppState>,
+    message_id: i64,
+    target_folder_id: i64,
+) -> Result<(), String> {
+    state
+        .core()?
+        .move_message(message_id, target_folder_id)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// W14 R-081：复制邮件到目标文件夹（远端 COPY 不删源 + 本地目标夹副本行）。
+#[tauri::command]
+pub async fn copy_message(
+    state: State<'_, AppState>,
+    message_id: i64,
+    target_folder_id: i64,
+) -> Result<(), String> {
+    state
+        .core()?
+        .copy_message(message_id, target_folder_id)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// W12 R-020：隐藏进度子窗（仅隐藏，后台编排继续；不取消）。
+#[tauri::command]
+pub fn hide_sync_window(app: AppHandle) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window("syncwin") {
+        let _ = w.hide();
+    }
+    Ok(())
+}
+
+// ── W12 R-20261204-025：在线升级三件套后端（latest.json 拉取 + 版本比较）─────
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateInfoDto {
+    pub version: String,
+    pub notes: String,
+    pub url: String,
+}
+
+/// 检查更新：拉 latest.json（JMAIL_UPDATE_URL 可覆盖模拟清单）→ 与当前版本比较。
+/// 无新版/解析失败 → Ok(None 形态 version=""）。下载安装（rename-swap）由
+/// updater 六模块后续波接入——「立即升级」本轮跳转下载页（报告注明）。
+#[tauri::command]
+pub async fn check_update(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Option<UpdateInfoDto>, String> {
+    let url = std::env::var("JMAIL_UPDATE_URL")
+        .unwrap_or_else(|_| "https://jmail.cn/update/latest.json".to_string());
+    let body = state
+        .core()?
+        .fetch_latest_update_json(&url)
+        .await
+        .map_err(|e| e.to_string())?;
+    let v: serde_json::Value = serde_json::from_str(&body).map_err(|e| format!("latest.json 解析失败: {e}"))?;
+    let version = v
+        .get("version")
+        .and_then(|x| x.as_str())
+        .unwrap_or_default()
+        .trim_start_matches('v')
+        .to_string();
+    let notes = v.get("notes").and_then(|x| x.as_str()).unwrap_or_default().to_string();
+    let dl = v.get("url").and_then(|x| x.as_str()).unwrap_or_default().to_string();
+    let current = app.package_info().version.to_string();
+    if version.is_empty() || version <= current {
+        return Ok(None);
+    }
+    Ok(Some(UpdateInfoDto { version, notes, url: dl }))
+}
+
+#[tauri::command]
+pub async fn pick_eml_files(window: tauri::WebviewWindow) -> Result<Vec<EmlFileDto>, String> {
+    use base64::Engine as _;
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        // R-20261204-103②：原生文件对话框挂主窗 parent——Windows IFileDialog
+        // 默认定位在屏幕中央（LB 窗口非最大化时「弹窗在屏幕中央」真身）；
+        // set_parent 后对话框锚定主窗（随主窗 BoundingRectangle 居中）。
+        rfd::FileDialog::new()
+            .add_filter("EML 邮件文件", &["eml"])
+            .set_parent(&window)
+            .pick_files()
+    })
+    .await
+    .map_err(|e| format!("文件对话框任务失败: {e}"))?;
+    let mut out = Vec::new();
+    for p in picked.unwrap_or_default() {
+        let name = p
+            .file_name()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "import.eml".into());
+        let raw = std::fs::read(&p).map_err(|e| format!("读取 {name} 失败: {e}"))?;
+        out.push(EmlFileDto {
+            name,
+            raw_b64: base64::engine::general_purpose::STANDARD.encode(raw),
+        });
+    }
+    Ok(out)
+}
+
+/// 撰写附件多选对话框（R-20261204-085①）：任意文件类型多选，壳侧读取 +
+/// base64（取消 = []）。单文件 ≤25MB 防御（SMTP 附件实用上限口径）。
+#[tauri::command]
+pub async fn pick_attachment_files(window: tauri::WebviewWindow) -> Result<Vec<EmlFileDto>, String> {
+    use base64::Engine as _;
+    const MAX_ATT_BYTES: u64 = 25 * 1024 * 1024;
+    // R-20261204-103②：原生对话框挂主窗 parent（屏中定位真身修复，同 pick_eml_files）
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        rfd::FileDialog::new().set_parent(&window).pick_files()
+    })
+    .await
+    .map_err(|e| format!("文件对话框任务失败: {e}"))?;
+    let mut out = Vec::new();
+    for p in picked.unwrap_or_default() {
+        let name = p
+            .file_name()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "attachment.bin".into());
+        let meta = std::fs::metadata(&p).map_err(|e| format!("读取 {name} 信息失败: {e}"))?;
+        if meta.len() > MAX_ATT_BYTES {
+            return Err(format!("附件 {name} 超过 25MB 上限，请分段压缩后添加"));
+        }
+        let raw = std::fs::read(&p).map_err(|e| format!("读取 {name} 失败: {e}"))?;
+        out.push(EmlFileDto {
+            name,
+            raw_b64: base64::engine::general_purpose::STANDARD.encode(raw),
+        });
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+pub async fn list_threads(
+    state: State<'_, AppState>,
+    account_id: i64,
+    folder_id: Option<i64>,
+    offset: i64,
+    limit: i64,
+) -> Result<Vec<ThreadSummaryDto>, String> {
+    let rows = state
+        .core()?
+        .list_threads(account_id, folder_id, offset, limit)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(rows.into_iter().map(thread_dto).collect())
+}
+
+#[tauri::command]
+pub async fn list_messages(
+    state: State<'_, AppState>,
+    folder_id: i64,
+    offset: i64,
+    limit: i64,
+) -> Result<Vec<MessageDto>, String> {
+    let msgs = state
+        .core()?
+        .list_messages(folder_id, offset, limit)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(msgs.into_iter().map(message_dto).collect())
+}
+
+#[tauri::command]
+pub async fn search_threads(
+    state: State<'_, AppState>,
+    query: String,
+    account_id: Option<i64>,
+    offset: i64,
+    limit: i64,
+) -> Result<Vec<ThreadSummaryDto>, String> {
+    let rows = state
+        .core()?
+        .search_threads(query, account_id, offset, limit)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(rows.into_iter().map(thread_dto).collect())
+}
+
+/// W11 R-20261204-013：会话总数（列表分页条「共 Z 条」）。
+#[tauri::command]
+pub async fn list_threads_count(
+    state: State<'_, AppState>,
+    account_id: i64,
+    folder_id: Option<i64>,
+) -> Result<i64, String> {
+    state
+        .core()?
+        .list_threads_count(account_id, folder_id)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// W11 R-20261204-013：搜索命中会话数（搜索分页条）。
+#[tauri::command]
+pub async fn search_threads_count(
+    state: State<'_, AppState>,
+    query: String,
+    account_id: Option<i64>,
+) -> Result<i64, String> {
+    state
+        .core()?
+        .search_threads_count(query, account_id)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+// ── 阅读视图（07 §13 净化链壳侧落地：纯文本 → 转义 HTML + 链接清单，iframe sandbox 渲染）──
+
+fn escape_html(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for ch in s.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#39;"),
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
+/// 提取正文中的 http(s) 链接（去重保序；07 §13：点击一律确认后经系统浏览器打开）。
+fn extract_links(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let terms = ["http://", "https://"];
+    let bytes = text.as_bytes();
+    let mut i = 0usize;
+    while i < bytes.len() {
+        let rest = &text[i..];
+        // 两个 scheme 都可能出现：取最先出现者，避免 https 先于 http 时被跳过
+        let Some(pos) = terms.iter().filter_map(|t| rest.find(t)).min() else {
+            break;
+        };
+        let start = i + pos;
+        let tail = &text[start..];
+        let end = tail
+            .find(|c: char| c.is_whitespace() || c == ')' || c == '>' || c == '"')
+            .unwrap_or(tail.len());
+        let url = tail[..end].trim_end_matches(['.', ',', ';', ':', '!', '?']).to_string();
+        if !url.is_empty() && !out.contains(&url) {
+            out.push(url);
+        }
+        i = start + end.max(1);
+    }
+    out
+}
+
+/// 链接投影行（R-20261203-019）：url = 真实地址；text = 锚文本（裸 URL 链接
+/// text 与 url 同值）；risky = 显示文本与实际地址不一致（反钓鱼警示条）。
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct LinkItem {
+    pub url: String,
+    pub text: String,
+    pub risky: bool,
+}
+
+/// 从净化 HTML 提取 `<a href>` + 锚文本（保序去重；href 限 http/https/mailto
+/// 由净化管线保证）。风险判定：锚文本含「域名样 token」（x.y 形态）且与 href
+/// host 不一致 → risky（显示文本 www.bank.com 实际指向 evil 的经典仿冒形态）。
+fn extract_link_items(safe_html: &str) -> Vec<LinkItem> {
+    let mut out: Vec<LinkItem> = Vec::new();
+    // R-20261204-099②（P0 闪退根修）：原 `to_lowercase()` 对非 ASCII 做 Unicode
+    // 小写化**可改变字节长度**（İ→i̇ 等膨胀字符），lower 与 safe_html 字节索引
+    // 错位 → `lower[i+1..]` 切进多字节字符中间 → panic abort（c0000409）——
+    // 「点击阅读正文含膨胀字符的邮件必崩」即 LB 真实环境闪退根因。
+    // 改 ASCII-only 小写化：字节长度恒等、边界与原串一致，全部切片安全。
+    let lower = safe_html.to_ascii_lowercase();
+    let bytes = safe_html.as_bytes();
+    let lower_bytes = lower.as_bytes();
+    let mut i = 0usize;
+    while i + 2 < bytes.len() {
+        // 找下一个 <a（大小写不敏感，字节级匹配 "<a " / "<a>"）
+        let tag_start = if lower_bytes[i..].starts_with(b"<a ") || lower_bytes[i..].starts_with(b"<a>") {
+            Some(i)
+        } else {
+            // R-20261204-099②真根修（二次）：i 停在多字节字符首字节（`</a>` 后
+            // 紧跟汉字等形态）时，原 `lower[i + 1..]` 盲切进字符中间 → panic
+            // abort（c0000409）——LB「点击阅读闪退」实锤崩点。改从 i 起整体
+            // find（i 恒为边界 → 切片恒合法；命中点 `<` 为 ASCII 自是边界）。
+            lower[i..].find("<a ").map(|p| i + p)
+        };
+        let Some(tag) = tag_start else { break };
+        let after_tag = tag + 2;
+        let Some(close_gt) = lower[after_tag..].find('>') else { break };
+        let open_end = after_tag + close_gt + 1;
+        // href="..." / href='...'
+        let open_tag = &safe_html[tag..open_end];
+        let href = find_href_attr(open_tag);
+        // 锚文本 = </a> 前内容（大小写不敏感找结束标签）
+        let text_end = lower[open_end..].find("</a>").map(|p| open_end + p).unwrap_or(bytes.len());
+        let text = html_unescape(safe_html[open_end..text_end].trim());
+        i = text_end + 4;
+        let Some(url) = href else { continue };
+        let url = url.trim().to_string();
+        if url.is_empty() || out.iter().any(|l| l.url == url) {
+            continue;
+        }
+        let risky = is_link_text_mismatched(&text, &url);
+        out.push(LinkItem { url, text, risky });
+    }
+    out
+}
+
+/// 开标签内抠 href 属性值（引号/无引号两形态；大小写不敏感）。
+fn find_href_attr(open_tag: &str) -> Option<String> {
+    // R-20261204-099②同雷：lower 与 open_tag 字节索引混切，ASCII 化保长度恒等
+    let lower = open_tag.to_ascii_lowercase();
+    // 属性边界：href 出现且前面是空白（防 name 匹配误中 data-href 等）
+    let mut search_from = 0usize;
+    let pos = loop {
+        let p = lower[search_from..].find("href")? + search_from;
+        if p == 0 || open_tag.as_bytes()[p - 1] == b' ' || open_tag.as_bytes()[p - 1] == b'\t' {
+            break p;
+        }
+        search_from = p + 4;
+    };
+    let rest = &lower[pos + 4..];
+    let eq = rest.find('=')?;
+    // 值区间按 lower 定位、按原始切片取（保 URL 大小写）
+    let val_start_in_rest = eq + 1;
+    let val_skip = rest[val_start_in_rest..].len() - rest[val_start_in_rest..].trim_start().len();
+    let after_raw = &open_tag[pos + 4 + val_start_in_rest + val_skip..];
+    let first = after_raw.chars().next()?;
+    if first == '"' || first == '\'' {
+        let end = after_raw[1..].find(first).map(|p| p + 1)?;
+        return Some(after_raw[1..end].to_string());
+    }
+    let end = after_raw.find(|c: char| c.is_whitespace() || c == '>').unwrap_or(after_raw.len());
+    Some(after_raw[..end].to_string())
+}
+
+/// HTML 实体反转义（锚文本显示用；净化输出常见的五个实体）。
+fn html_unescape(s: &str) -> String {
+    s.replace("&nbsp;", " ")
+        .replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+}
+
+/// 锚文本是否含与 href host 不一致的「域名样 token」（反钓鱼：显示文本仿冒）。
+fn is_link_text_mismatched(text: &str, url: &str) -> bool {
+    let host = url_host(url);
+    // 文本中的域名样 token（含点、字母数字连字符、非纯数字/版本号）
+    let tokens: Vec<&str> = text
+        .split(|c: char| c.is_whitespace() || "()[]{}<>\"'，。；：！？".contains(c))
+        .filter(|t| {
+            let t = t.trim_matches(|c: char| c == '.' || c == '-');
+            t.contains('.')
+                && t.len() >= 4
+                && t.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_')
+                && !t.chars().all(|c| c.is_ascii_digit() || c == '.')
+                && !t.chars().next().map(|c| c.is_ascii_digit()).unwrap_or(true)
+        })
+        .collect();
+    let Some(host) = host else { return false };
+    let host_l = host.to_lowercase();
+    tokens.iter().any(|t| {
+        let t = t.trim_matches(|c: char| c == '.' || c == '-').to_lowercase();
+        !t.is_empty() && t != host_l && !host_l.ends_with(&t) && !t.ends_with(&host_l)
+    })
+}
+
+/// URL host 抠取（http/https；宽松：到第三个 / 或端口前）。
+fn url_host(url: &str) -> Option<String> {
+    let rest = url
+        .strip_prefix("https://")
+        .or_else(|| url.strip_prefix("http://"))?;
+    let end = rest.find('/').unwrap_or(rest.len());
+    let hostport = &rest[..end];
+    let host = hostport.rsplit_once(':').map(|(h, _)| h).unwrap_or(hostport);
+    let host = host.split('@').next().unwrap_or(host);
+    Some(host.to_lowercase())
+}
+
+/// 纯文本正文 → 净化 HTML（M1-W1 数据面正文只有 text/plain；HTML 邮件氨化管线留 W3 `jmail-mail://`）。
+/// 契约（07 §13）：无脚本、无远程引用、无 <a>（链接以清单确认制）；配合前端 sandbox iframe。
+/// R-20261203-022：CSP 增 `script-src 'unsafe-inline'`——唯一放行的脚本是前端注入的
+/// **链接点击拦截器**（preventDefault + postMessage 出确认框）；邮件自身脚本不可执行
+/// （氨化剥除 + 事件属性剥除 + iframe 无 allow-same-origin 的不透明源），报告在案。
+fn text_to_safe_html(text: &str) -> String {
+    let mut body = String::with_capacity(text.len() + 128);
+    for line in text.lines() {
+        body.push_str("<p style=\"margin:0 0 8px 0;white-space:pre-wrap;\">");
+        body.push_str(&escape_html(line));
+        body.push_str("</p>");
+    }
+    format!(
+        "<!DOCTYPE html><html><head><meta charset=\"utf-8\">\
+<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'\">\
+<style>body{{font-family:'Segoe UI','Microsoft YaHei',sans-serif;font-size:14px;\
+margin:12px;line-height:1.6}}</style></head><body>{body}</body></html>"
+    )
+}
+
+/// 给纯文本形态 HTML 的裸 URL 加链接包装（R-019：可点样式色值由前端按 tokens
+/// 注入 iframe 文档 <style>——壳侧零硬编码色值，红线 4）。
+/// W10 R-20261204-007 失效层修复（双层之一）：**无 href 化**——锚点用
+/// `data-jurl` 携带真实地址、不再携带 `href`，点击**不可能产生任何默认导航**
+/// （拦截器即使被 CSP 禁掉，WebView 内也永不出现「已阻止此内容」页）；
+/// 拦截器活着时读 data-jurl 报确认框。壳侧 on_navigation 兜底保持不变。
+fn linkify_plain_html(plain_html: &str, links: &[LinkItem]) -> String {
+    let mut out = plain_html.to_string();
+    for l in links {
+        let esc = escape_html(&l.url);
+        let styled = format!("<a data-jurl=\"{esc}\">{esc}</a>");
+        if out.contains(&esc) {
+            out = out.replace(&esc, &styled);
+        }
+    }
+    out
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MessageView {
+    pub record: MessageDto,
+    /// 纯文本形态安全 HTML（R-20261203-017 lead 细化：默认视图——HTML 邮件也先显示它）。
+    pub plain_html: String,
+    /// 净化 HTML（HTML 邮件才有；用户确认「仍要显示 HTML」后才使用）。
+    pub safe_html: Option<String>,
+    pub links: Vec<LinkItem>,
+}
+
+#[tauri::command]
+pub async fn get_message(
+    state: State<'_, AppState>,
+    message_id: i64,
+) -> Result<MessageView, String> {
+    let m = state.core()?.get_message(message_id).await.map_err(|e| e.to_string())?;
+    // R-20261203-021 返工：净化 HTML（core 已氨化 + style/script 预剥离）必须随
+    // MessageView 出——W8 曾硬编码 None，「显示 HTML 邮件」按钮在 HTML 邮件默认
+    // 视图永不出现（YG 截图未见按钮的根因）。此处透传，默认视图仍为 plain_html。
+    let safe_html = m.safe_html.clone();
+    // 链接投影（R-019）：净化 HTML 的 <a href>（含锚文本/风险判定）优先；
+    // 纯文本裸 URL（extract_links）并入去重。
+    let html_links = m
+        .safe_html
+        .as_deref()
+        .map(extract_link_items)
+        .unwrap_or_default();
+    let mut links = html_links;
+    for url in extract_links(&m.body_text) {
+        if !links.iter().any(|l| l.url == url) {
+            links.push(LinkItem { url, text: String::new(), risky: false });
+        }
+    }
+    // R-017（lead 细化）：默认纯文本视图——plain_html 永远给出（裸 URL 包可点样式）；
+    // safe_html 仅 HTML 邮件存在（前端「显示 HTML 邮件」确认后切换）。
+    let plain_html = linkify_plain_html(&text_to_safe_html(&m.body_text), &links);
+    Ok(MessageView {
+        record: message_dto(m),
+        plain_html,
+        safe_html,
+        links,
+    })
+}
+
+// ── R-20261203-018：附件下载（rfd 保存对话框 + 门面按需拉取）───────────────────
+
+/// 保存对话框（rfd = Tauri dialog 插件底层直用；Windows IFileDialog 原生）：
+/// 默认 下载 目录 + 附件文件名预填；返回用户选定的完整路径（取消 = None）。
+#[tauri::command]
+pub async fn attachment_save_path(
+    window: tauri::WebviewWindow,
+    filename: String,
+) -> Result<Option<String>, String> {
+    // FileDialog 需专属线程（COM STA 语义由 rfd 内部处理）；blocking 池执行
+    let dir = std::env::var("USERPROFILE")
+        .map(|p| std::path::PathBuf::from(p).join("Downloads"))
+        .ok();
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        // R-20261204-103②：原生保存框挂主窗 parent（屏中定位真身修复）
+        let mut dialog = rfd::FileDialog::new().set_file_name(&filename).set_parent(&window);
+        if let Some(d) = dir {
+            if d.exists() {
+                dialog = dialog.set_directory(d);
+            }
+        }
+        dialog.save_file()
+    })
+    .await
+    .map_err(|e| format!("对话框任务失败: {e}"))?;
+    Ok(picked.map(|p| p.to_string_lossy().into_owned()))
+}
+
+/// W11 R-20261204-009：目录选择对话框（批量下载一次选目录；取消 = None）。
+#[tauri::command]
+pub async fn directory_pick_path(window: tauri::WebviewWindow) -> Result<Option<String>, String> {
+    let dir = std::env::var("USERPROFILE")
+        .map(|p| std::path::PathBuf::from(p).join("Downloads"))
+        .ok();
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        // R-20261204-103②：原生目录框挂主窗 parent（屏中定位真身修复）
+        let mut dialog = rfd::FileDialog::new().set_parent(&window);
+        if let Some(d) = dir {
+            if d.exists() {
+                dialog = dialog.set_directory(d);
+            }
+        }
+        dialog.pick_folder()
+    })
+    .await
+    .map_err(|e| format!("目录对话框任务失败: {e}"))?;
+    Ok(picked.map(|p| p.to_string_lossy().into_owned()))
+}
+
+/// W11 R-20261204-009：重名自动加序号——`name.ext` 冲突则 `name-1.ext`、`name-2.ext`…
+/// 基于当前文件系统实况探测（逐个下载后下一封探测自然递增，无需批量事务）。
+#[tauri::command]
+pub fn resolve_unique_path(dir: String, filename: String) -> Result<String, String> {
+    let dirp = std::path::PathBuf::from(&dir);
+    if !dirp.is_dir() {
+        return Err(format!("目录不存在: {dir}"));
+    }
+    let sanitize = |c: char| !matches!(c, '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|');
+    let clean: String = filename.chars().filter(|c| sanitize(*c)).collect();
+    let clean = clean.trim();
+    let clean = if clean.is_empty() { "attachment" } else { clean };
+    let (stem, ext) = match clean.rsplit_once('.') {
+        Some((s, e)) if !s.is_empty() => (s.to_string(), format!(".{e}")),
+        _ => (clean.to_string(), String::new()),
+    };
+    let candidate = |n: usize| -> std::path::PathBuf {
+        if n == 0 {
+            dirp.join(format!("{stem}{ext}"))
+        } else {
+            dirp.join(format!("{stem}-{n}{ext}"))
+        }
+    };
+    for n in 0..9999usize {
+        let p = candidate(n);
+        if !p.exists() {
+            return Ok(p.to_string_lossy().into_owned());
+        }
+    }
+    Err("重名序号耗尽".to_string())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AttachmentSavedDto {
+    pub saved_path: String,
+    pub size: i64,
+    pub sha256: String,
+}
+
+#[tauri::command]
+pub async fn download_attachment(
+    state: State<'_, AppState>,
+    message_id: i64,
+    attachment_id: i64,
+    save_path: String,
+) -> Result<AttachmentSavedDto, String> {
+    let r = state
+        .core()?
+        .download_attachment(message_id, attachment_id, save_path)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(AttachmentSavedDto { saved_path: r.saved_path, size: r.size, sha256: r.sha256 })
+}
+
+/// 存量邮件附件清单补提取（懒式联网；离线明确报错）。
+#[tauri::command]
+pub async fn refresh_attachments(
+    state: State<'_, AppState>,
+    message_id: i64,
+) -> Result<Vec<AttachmentDto>, String> {
+    let atts = state
+        .core()?
+        .refresh_attachments(message_id)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(atts
+        .into_iter()
+        .map(|a| AttachmentDto {
+            id: a.id,
+            filename: a.filename,
+            mime_type: a.mime_type,
+            size: a.size,
+            content_id: a.content_id,
+            is_inline: a.is_inline,
+        })
+        .collect())
+}
+
+/// 读原邮件附件字节（R-20261204-085③）：回复/转发勾选「带原邮件附件」时
+/// 前端逐附件取字节（b64）随发送入参带回（blob 直读或联网 FETCH；离线报错）。
+#[tauri::command]
+pub async fn get_attachment_bytes(
+    state: State<'_, AppState>,
+    message_id: i64,
+    attachment_id: i64,
+) -> Result<String, String> {
+    use base64::Engine as _;
+    let bytes = state
+        .core()?
+        .get_attachment_bytes(message_id, attachment_id)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(base64::engine::general_purpose::STANDARD.encode(bytes))
+}
+
+/// 文件夹全部未读（R-20261204-090⑤：下级自定义夹右键项；返回受影响行数）。
+#[tauri::command]
+pub async fn mark_folder_unread(
+    state: State<'_, AppState>,
+    folder_id: i64,
+) -> Result<i64, String> {
+    state
+        .core()?
+        .mark_folder_unread(folder_id)
+        .await
+        .map(|r| r.affected)
+        .map_err(|e| e.to_string())
+}
+
+// ── M1-W3 新增 handlers（门面缺口 #3/#4/#5/#6 落地；前端跟随接入清单见报告）────────
+
+#[tauri::command]
+pub async fn list_thread_messages(
+    state: State<'_, AppState>,
+    thread_id: i64,
+    offset: i64,
+    limit: i64,
+) -> Result<Vec<MessageDto>, String> {
+    let msgs = state
+        .core()?
+        .list_thread_messages(thread_id, offset, limit)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(msgs.into_iter().map(message_dto).collect())
+}
+
+#[tauri::command]
+pub async fn set_message_flags(
+    state: State<'_, AppState>,
+    message_id: i64,
+    flags: i64,
+) -> Result<(), String> {
+    state
+        .core()?
+        .set_message_flags(message_id, flags)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeleteAccountResult {
+    pub mode: String,
+    pub blob_files_removed: i64,
+}
+
+/// W14 R-093①：重新授权（密码重验证——test_connection 复用 + KeyStore 覆盖）。
+#[tauri::command]
+pub async fn update_account_secret(
+    state: State<'_, AppState>,
+    account_id: i64,
+    new_secret: String,
+) -> Result<(), String> {
+    state
+        .core()?
+        .update_account_secret(account_id, new_secret)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn delete_account(
+    state: State<'_, AppState>,
+    account_id: i64,
+    purge: bool,
+) -> Result<DeleteAccountResult, String> {
+    let r = state
+        .core()?
+        .delete_account(account_id, purge)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(DeleteAccountResult { mode: r.mode, blob_files_removed: r.blob_files_removed })
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OutboxDto {
+    pub id: i64,
+    pub account_id: i64,
+    pub state: String,
+    pub attempts: i64,
+    pub last_error: Option<String>,
+    pub next_retry_at: Option<i64>,
+    pub scheduled_at: Option<i64>,
+    pub sent_message_id: Option<i64>,
+    pub recipients: Vec<String>,
+}
+
+fn outbox_dto(o: jmail_api::OutboxRecord) -> OutboxDto {
+    OutboxDto {
+        id: o.id,
+        account_id: o.account_id,
+        state: o.state,
+        attempts: o.attempts,
+        last_error: o.last_error,
+        next_retry_at: o.next_retry_at,
+        scheduled_at: o.scheduled_at,
+        sent_message_id: o.sent_message_id,
+        recipients: o.recipients,
+    }
+}
+
+#[tauri::command]
+pub async fn list_outbox(
+    state: State<'_, AppState>,
+    account_id: i64,
+    offset: i64,
+    limit: i64,
+) -> Result<Vec<OutboxDto>, String> {
+    let items = state
+        .core()?
+        .list_outbox(account_id, offset, limit)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(items.into_iter().map(outbox_dto).collect())
+}
+
+#[tauri::command]
+pub async fn get_outbox_item(
+    state: State<'_, AppState>,
+    outbox_id: i64,
+) -> Result<OutboxDto, String> {
+    let o = state
+        .core()?
+        .get_outbox_item(outbox_id)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(outbox_dto(o))
+}
+
+// ── 撰写 / 发送（outbox 状态机可见性由 SendReceipt + 前端状态条承载）───────────────
+
+#[tauri::command]
+pub async fn save_draft(state: State<'_, AppState>, compose: ComposeDto) -> Result<i64, String> {
+    state
+        .core()?
+        .save_draft(compose.into_core())
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+/// R-20261204-085：附件（None/空 = 原纯文本口径；非空走 multipart/mixed）。
+pub async fn send_mail(
+    state: State<'_, AppState>,
+    compose: ComposeDto,
+    attachments: Option<Vec<AttachmentIn>>,
+) -> Result<SendReceiptDto, String> {
+    let atts: Vec<jmail_api::MailAttachment> = attachments
+        .unwrap_or_default()
+        .into_iter()
+        .map(|a| a.into_core())
+        .collect();
+    let r = state
+        .core()?
+        .send_mail_with_attachments(compose.into_core(), atts)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(r.into())
+}
+
+/// W26 接线（R-052 P1①）：定时发送显式用例（语义等价 send_mail + scheduledAt；
+/// 前端定时 UI 亦可走 send_mail 分流，本命令保持门面五用例面完整）。
+/// R-20261204-085：附件参数同步支持（定时到点投递含附件）。
+#[tauri::command]
+pub async fn schedule_send(
+    state: State<'_, AppState>,
+    compose: ComposeDto,
+    scheduled_at: i64,
+    attachments: Option<Vec<AttachmentIn>>,
+) -> Result<SendReceiptDto, String> {
+    let atts: Vec<jmail_api::MailAttachment> = attachments
+        .unwrap_or_default()
+        .into_iter()
+        .map(|a| a.into_core())
+        .collect();
+    let r = state
+        .core()?
+        .send_mail_with_attachments(
+            {
+                let mut c = compose.into_core();
+                c.scheduled_at = Some(scheduled_at);
+                c
+            },
+            atts,
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(r.into())
+}
+
+#[tauri::command]
+pub async fn process_outbox(
+    state: State<'_, AppState>,
+    account_id: i64,
+    max_items: i64,
+) -> Result<i64, String> {
+    state
+        .core()?
+        .process_outbox(account_id, max_items)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+// ── 外链（07 §13：确认后经系统浏览器；仅 https，禁 file:/shell:）─────────────────
+
+#[tauri::command]
+pub fn open_external(url: String) -> Result<(), String> {
+    if !url.starts_with("https://") {
+        return Err(format!("仅允许 https 外链（已拦截）: {url}"));
+    }
+    // explorer.exe <url> → 系统默认浏览器打开（零插件依赖；capability shell-open 等价口径）
+    std::process::Command::new("explorer")
+        .arg(url)
+        .spawn()
+        .map_err(|e| format!("打开浏览器失败: {e}"))?;
+    Ok(())
+}
+
+// ── W15 R-024②：boot 时延计量（boot-log.csv；零点 = main 首行 PROCESS_START）────
+
+/// 追加一行 `(elapsed_ms,stage)`（进程入口相对毫秒）；失败静默（测量不打扰功能）。
+pub fn boot_log(data_dir: &std::path::Path, stage: &str) {
+    let elapsed = crate::PROCESS_START
+        .get()
+        .map(|t| t.elapsed().as_millis() as u64)
+        .unwrap_or(0);
+    let line = format!("{elapsed},{stage}\n");
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(data_dir.join("boot-log.csv"))
+    {
+        use std::io::Write as _;
+        let _ = f.write_all(line.as_bytes());
+    }
+}
+
+/// 前端打点（splash 可见/主窗首帧等 UI 侧阶段；壳侧阶段直接调 boot_log）。
+#[tauri::command]
+pub fn boot_marker(state: State<'_, AppState>, stage: String) -> Result<(), String> {
+    boot_log(&state.data_dir, &stage);
+    Ok(())
+}
+
+/// R-023 v2（W23 二轮）：splash 首绘就绪显窗——splash 页面加载完成后（mount+
+/// 120ms，DOM 已提交 LOGO/进度/文案）调用；壳侧打点 splash_visible（语义 =
+/// **真实可见**）并 show 窗口。配合 build_splash 的 visible(false)，白窗
+/// （pre-paint 期窗口先显后绘）在结构上不可能出现。
+#[tauri::command]
+pub fn splash_ready(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    boot_log(&state.data_dir, "splash_visible");
+    if let Some(w) = app.get_webview_window("splash") {
+        let _ = w.show();
+    }
+    Ok(())
+}
+
+/// W13 诊断基建：前端 JS 错误落盘（window.onerror/unhandledrejection/ErrorBoundary
+/// 三路回调传入；追加 data\error-log.txt，epoch-ms 时间戳；诊断白屏/崩溃专用）。
+#[tauri::command]
+pub fn write_error_log(state: State<'_, AppState>, message: String) -> Result<(), String> {
+    let ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let line = format!("[{ms}] {message}\n");
+    let mut f = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(state.data_dir.join("error-log.txt"))
+        .map_err(|e| e.to_string())?;
+    use std::io::Write as _;
+    f.write_all(line.as_bytes()).map_err(|e| e.to_string())
+}
+
+// ── W15 R-W4#2：便携主密码三选一命令组 + 解锁窗 ──────────────────────────────
+
+/// ui-config.json credMode 就地更新（读-改-写，保留既有字段）。
+fn set_cred_mode(data_dir: &std::path::Path, mode: &str) -> Result<(), String> {
+    let path = data_dir.join("ui-config.json");
+    let mut cfg: serde_json::Value = std::fs::read_to_string(&path)
+        .ok()
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .unwrap_or(serde_json::json!({}));
+    cfg["credMode"] = serde_json::Value::String(mode.to_string());
+    let tmp = data_dir.join("ui-config.json.tmp");
+    let s = serde_json::to_string(&cfg).map_err(|e| e.to_string())?;
+    std::fs::write(&tmp, s).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, &path).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn master_password_mode(state: State<'_, AppState>) -> Result<String, String> {
+    Ok(state.core()?.master_password_mode().await)
+}
+
+/// 设置便携主密码（DPAPI → portable 重包装；credMode=portable 落盘，
+/// 下次启动出解锁窗）。旧 DPAPI per-cred 文件残留（不可解；报告注明）。
+#[tauri::command]
+pub async fn master_password_set(
+    state: State<'_, AppState>,
+    new_password: String,
+) -> Result<(), String> {
+    state
+        .core()?
+        .set_master_password(new_password)
+        .await
+        .map_err(|e| e.to_string())?;
+    set_cred_mode(&state.data_dir, "portable")
+}
+
+/// 修改便携主密码（旧密码验证 → 同 db_key 重包装；失败零写盘）。
+#[tauri::command]
+pub async fn master_password_change(
+    state: State<'_, AppState>,
+    old_password: String,
+    new_password: String,
+) -> Result<(), String> {
+    state
+        .core()?
+        .change_master_password(old_password, new_password)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// 切回安装模式（portable → DPAPI；credMode=dpapi 落盘，重启生效）。
+#[tauri::command]
+pub async fn master_password_remove(state: State<'_, AppState>, password: String) -> Result<(), String> {
+    state
+        .core()?
+        .remove_master_password(password)
+        .await
+        .map_err(|e| e.to_string())?;
+    set_cred_mode(&state.data_dir, "dpapi")
+}
+
+/// 便携主密码解锁（解锁窗专用）：PortableStore 解锁 → core 延迟置位 →
+/// 关解锁窗 → 建主窗（隐藏，main_window_ready 时显示）。自愈路径：credMode
+/// 标 portable 但 secrets.enc 实为 DPAPI（配置漂移）→ None 初始化成功即纠正
+/// credMode=dpapi 并继续。「记得我」= 会话级（进程内存；未勾选解锁后即弃）。
+#[tauri::command]
+pub async fn unlock_app(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    password: String,
+    remember: bool,
+) -> Result<(), String> {
+    if state.core.get().is_some() {
+        return Ok(());
+    }
+    let db_path = state.data_dir.join("jmail.db");
+    let build = |pw: Option<String>| {
+        jmail_api::JmailCore::new(
+            db_path.to_string_lossy().to_string(),
+            state.data_dir.to_string_lossy().to_string(),
+            pw,
+        )
+    };
+    let core = match build(Some(password.trim().to_string())) {
+        Ok(c) => Arc::new(c),
+        Err(portable_err) => match build(None) {
+            Ok(c) => {
+                let _ = set_cred_mode(&state.data_dir, "dpapi");
+                Arc::new(c)
+            }
+            Err(_) => return Err(format!("主密码错误或数据损坏: {portable_err}")),
+        },
+    };
+    let _ = state.core.set(core);
+    if remember {
+        if let Ok(mut g) = state.session_master_password.lock() {
+            *g = Some(password);
+        }
+    }
+    let _ = app.emit("boot-stage", "db_opened");
+    let _ = app.emit("boot-stage", "migration_done");
+    boot_log(&state.data_dir, "unlock_ok");
+    if let Some(w) = app.get_webview_window("unlock") {
+        let _ = w.close();
+    }
+    crate::spawn_main_window(&app, &state.data_dir)
+        .map_err(|e| format!("主窗创建失败: {e}"))?;
+    boot_log(&state.data_dir, "main_built");
+    Ok(())
+}
+
+// ── W15 R-W4#4：jmail-img:// 图片代理（拉取 → img-cache/<sha256> → 协议直出）──
+
+/// 缓存键 = sha256(url) hex（07 §13 blobs/img-cache/<sha256> 口径）。
+fn img_hash_hex(url: &str) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(url.trim().as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// 魔数嗅探 Content-Type（png/jpeg/gif/webp/bmp；未知 → octet-stream）。
+fn image_mime(bytes: &[u8]) -> &'static str {
+    if bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
+        "image/png"
+    } else if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        "image/jpeg"
+    } else if bytes.starts_with(b"GIF8") {
+        "image/gif"
+    } else if bytes.len() > 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        "image/webp"
+    } else if bytes.starts_with(b"BM") {
+        "image/bmp"
+    } else {
+        "application/octet-stream"
+    }
+}
+
+/// uri → 缓存 hash（两形态：Windows WebView2 `http://jmail-img.localhost/<hash>`；
+/// 直写 `jmail-img://<hash>`；host 非 localhost 且 64 hex 亦收）。
+fn extract_img_hash(uri: &tauri::http::Uri) -> Option<String> {
+    let is_hex64 = |s: &str| s.len() == 64 && s.chars().all(|c| c.is_ascii_hexdigit());
+    if let Some(h) = uri.host() {
+        let hl = h.to_ascii_lowercase();
+        if is_hex64(&hl) {
+            return Some(hl);
+        }
+    }
+    uri.path()
+        .split('/')
+        .find(|seg| is_hex64(seg))
+        .map(|seg| seg.to_ascii_lowercase())
+}
+
+/// 自定义协议 handler（Tauri2 直返 Response 形态）：缓存命中 200 + 魔数 MIME；
+/// 未命中 404（前端先 invoke fetch_remote_image 预热再设置 src——协议侧零网络，
+/// 07 §13 口径）。
+pub fn serve_jmail_img(
+    data_dir: &std::path::Path,
+    uri: &tauri::http::Uri,
+) -> tauri::http::Response<Vec<u8>> {
+    let not_found = || {
+        let mut r = tauri::http::Response::new(b"jmail-img: not cached".to_vec());
+        *r.status_mut() = tauri::http::StatusCode::NOT_FOUND;
+        r.headers_mut().insert(
+            "Content-Type",
+            tauri::http::HeaderValue::from_static("text/plain"),
+        );
+        r
+    };
+    let Some(hash) = extract_img_hash(uri) else {
+        return not_found();
+    };
+    let Ok(bytes) = std::fs::read(data_dir.join("img-cache").join(&hash)) else {
+        return not_found();
+    };
+    let mime = image_mime(&bytes);
+    let mut resp = tauri::http::Response::new(bytes);
+    resp.headers_mut().insert(
+        "Content-Type",
+        tauri::http::HeaderValue::from_str(mime).expect("静态 MIME 头合法"),
+    );
+    resp.headers_mut().insert(
+        "Cache-Control",
+        tauri::http::HeaderValue::from_static("max-age=604800"),
+    );
+    resp.headers_mut().insert(
+        "Access-Control-Allow-Origin",
+        tauri::http::HeaderValue::from_static("*"),
+    );
+    resp
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImageFetchedDto {
+    pub hash: String,
+    pub size: i64,
+}
+
+/// 远程图片拉取（经门面代理：无 cookie/10MB/15s/UA 纪律）→ 落 img-cache →
+/// 返回 hash（前端拼 jmail-img://<hash> 设置 src）。
+#[tauri::command]
+pub async fn fetch_remote_image(
+    state: State<'_, AppState>,
+    url: String,
+) -> Result<ImageFetchedDto, String> {
+    let bytes = state
+        .core()?
+        .fetch_remote_image(url.clone())
+        .await
+        .map_err(|e| e.to_string())?;
+    if bytes.is_empty() {
+        return Err("远程图片为空".into());
+    }
+    let hash = img_hash_hex(&url);
+    let dir = state.data_dir.join("img-cache");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join(&hash), &bytes).map_err(|e| e.to_string())?;
+    Ok(ImageFetchedDto { hash, size: bytes.len() as i64 })
+}
+
+// ── W15 R-W4#3：发件队列独立页命令（count / 单条重试 / 单条取消）───────────────
+
+#[tauri::command]
+pub async fn list_outbox_count(state: State<'_, AppState>, account_id: i64) -> Result<i64, String> {
+    state
+        .core()?
+        .list_outbox_count(account_id)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn retry_outbox_item(
+    state: State<'_, AppState>,
+    outbox_id: i64,
+) -> Result<SendReceiptDto, String> {
+    let r = state
+        .core()?
+        .retry_outbox_item(outbox_id)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(r.into())
+}
+
+#[tauri::command]
+pub async fn cancel_outbox_item(state: State<'_, AppState>, outbox_id: i64) -> Result<(), String> {
+    state
+        .core()?
+        .cancel_outbox_item(outbox_id)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+// ── W26 接线（R-052 / M1-W26）：规则 CRUD 门面五用例 ─────────────────────────
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct RuleConditionDto {
+    pub field: String,
+    pub op: String,
+    pub value: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct RuleActionDto {
+    pub kind: String,
+    pub param: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct RuleInputDto {
+    pub account_id: Option<i64>,
+    pub name: String,
+    pub priority: i64,
+    pub trigger: String,
+    pub conditions: Vec<RuleConditionDto>,
+    pub actions: Vec<RuleActionDto>,
+    pub stop_processing: bool,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct RuleRecordDto {
+    pub id: i64,
+    pub account_id: Option<i64>,
+    pub name: String,
+    pub priority: i64,
+    pub enabled: bool,
+    pub trigger: String,
+    pub conditions: Vec<RuleConditionDto>,
+    pub actions: Vec<RuleActionDto>,
+    pub stop_processing: bool,
+}
+
+fn rule_conds_in(v: Vec<RuleConditionDto>) -> Vec<jmail_api::RuleConditionSpec> {
+    v.into_iter()
+        .map(|c| jmail_api::RuleConditionSpec { field: c.field, op: c.op, value: c.value })
+        .collect()
+}
+
+fn rule_actions_in(v: Vec<RuleActionDto>) -> Vec<jmail_api::RuleActionSpec> {
+    v.into_iter()
+        .map(|a| jmail_api::RuleActionSpec { kind: a.kind, param: a.param })
+        .collect()
+}
+
+fn rule_input_dto(i: RuleInputDto) -> jmail_api::RuleInput {
+    jmail_api::RuleInput {
+        account_id: i.account_id,
+        name: i.name,
+        priority: i.priority,
+        trigger: i.trigger,
+        conditions: rule_conds_in(i.conditions),
+        actions: rule_actions_in(i.actions),
+        stop_processing: i.stop_processing,
+    }
+}
+
+fn rule_record_dto(r: jmail_api::RuleRecord) -> RuleRecordDto {
+    RuleRecordDto {
+        id: r.id,
+        account_id: r.account_id,
+        name: r.name,
+        priority: r.priority,
+        enabled: r.enabled,
+        trigger: r.trigger,
+        conditions: r
+            .conditions
+            .into_iter()
+            .map(|c| RuleConditionDto { field: c.field, op: c.op, value: c.value })
+            .collect(),
+        actions: r
+            .actions
+            .into_iter()
+            .map(|a| RuleActionDto { kind: a.kind, param: a.param })
+            .collect(),
+        stop_processing: r.stop_processing,
+    }
+}
+
+#[tauri::command]
+pub async fn rules_list(
+    state: State<'_, AppState>,
+    account_id: Option<i64>,
+) -> Result<Vec<RuleRecordDto>, String> {
+    let rules = state
+        .core()?
+        .list_rules(account_id)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(rules.into_iter().map(rule_record_dto).collect())
+}
+
+#[tauri::command]
+pub async fn rules_create(
+    state: State<'_, AppState>,
+    input: RuleInputDto,
+) -> Result<RuleRecordDto, String> {
+    let r = state
+        .core()?
+        .create_rule(rule_input_dto(input))
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(rule_record_dto(r))
+}
+
+#[tauri::command]
+pub async fn rules_update(
+    state: State<'_, AppState>,
+    rule_id: i64,
+    input: RuleInputDto,
+) -> Result<RuleRecordDto, String> {
+    let r = state
+        .core()?
+        .update_rule(rule_id, rule_input_dto(input))
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(rule_record_dto(r))
+}
+
+#[tauri::command]
+pub async fn rules_delete(state: State<'_, AppState>, rule_id: i64) -> Result<(), String> {
+    state
+        .core()?
+        .delete_rule(rule_id)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn rules_toggle(
+    state: State<'_, AppState>,
+    rule_id: i64,
+    enabled: bool,
+) -> Result<(), String> {
+    state
+        .core()?
+        .set_rule_enabled(rule_id, enabled)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+// ── W26 接线（R-052 P3⑦）：OpenPGP 管理页命令 ───────────────────────────────
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct PgpKeypairDto {
+    pub email: String,
+    pub public_armored: String,
+    pub secret_armored: String,
+    pub fingerprint: String,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct PgpKeyImportedDto {
+    pub email: String,
+    pub fingerprint: String,
+    pub source: String,
+    pub replaced: bool,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct PgpKeyRecordDto {
+    pub id: i64,
+    pub email: String,
+    pub key_armored: String,
+    pub fingerprint: String,
+    pub source: String,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+fn pgp_key_record_dto(k: jmail_api::PgpKeyRecord) -> PgpKeyRecordDto {
+    PgpKeyRecordDto {
+        id: k.id,
+        email: k.email,
+        key_armored: k.key_armored,
+        fingerprint: k.fingerprint,
+        source: k.source,
+        created_at: k.created_at,
+        updated_at: k.updated_at,
+    }
+}
+
+#[tauri::command]
+pub async fn pgp_generate_keypair(
+    state: State<'_, AppState>,
+    email: String,
+    display_name: String,
+    passphrase: String,
+) -> Result<PgpKeypairDto, String> {
+    // 同步 CPU 密集（RSA/Ed25519 生成）→ spawn_blocking 防止阻塞异步 worker
+    let core = state.core()?;
+    let (email_c, dn_c, pp_c) = (email.clone(), display_name.clone(), passphrase.clone());
+    let r = tauri::async_runtime::spawn_blocking(move || {
+        core.pgp_generate_keypair(email_c, dn_c, pp_c).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| format!("PGP 任务失败: {e}"))??;
+    Ok(PgpKeypairDto {
+        email: r.email,
+        public_armored: r.public_armored,
+        secret_armored: r.secret_armored,
+        fingerprint: r.fingerprint,
+    })
+}
+
+#[tauri::command]
+pub async fn pgp_import_public_key(
+    state: State<'_, AppState>,
+    email: String,
+    armored: String,
+    source: String,
+) -> Result<PgpKeyImportedDto, String> {
+    let r = state
+        .core()?
+        .pgp_import_public_key(email, armored, source)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(PgpKeyImportedDto {
+        email: r.email,
+        fingerprint: r.fingerprint,
+        source: r.source,
+        replaced: r.replaced,
+    })
+}
+
+#[tauri::command]
+pub async fn pgp_export_public_key(
+    state: State<'_, AppState>,
+    email: String,
+) -> Result<PgpKeyRecordDto, String> {
+    let r = state
+        .core()?
+        .pgp_export_public_key(email)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(pgp_key_record_dto(r))
+}
+
+#[tauri::command]
+pub async fn pgp_list_keys(state: State<'_, AppState>) -> Result<Vec<PgpKeyRecordDto>, String> {
+    let keys = state.core()?.pgp_list_keys().await.map_err(|e| e.to_string())?;
+    Ok(keys.into_iter().map(pgp_key_record_dto).collect())
+}
+
+#[tauri::command]
+pub async fn pgp_delete_key(state: State<'_, AppState>, email: String) -> Result<(), String> {
+    state
+        .core()?
+        .pgp_delete_key(email)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+// ── W26 接线（R-052 P3⑨）：Pro 设备绑定命令 ────────────────────────────────
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceDto {
+    pub id: i64,
+    pub account_id: i64,
+    pub device_id: String,
+    pub device_name: String,
+    pub is_active: bool,
+    pub first_seen: i64,
+    pub last_seen: i64,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct DeviceRegisterDto {
+    pub device: DeviceDto,
+    pub active_count: i64,
+    pub revoked_device_id: Option<String>,
+    pub revoked_any: bool,
+}
+
+fn device_dto(d: jmail_api::DeviceRecord) -> DeviceDto {
+    DeviceDto {
+        id: d.id,
+        account_id: d.account_id,
+        device_id: d.device_id,
+        device_name: d.device_name,
+        is_active: d.is_active,
+        first_seen: d.first_seen,
+        last_seen: d.last_seen,
+    }
+}
+
+#[tauri::command]
+pub async fn register_device(
+    state: State<'_, AppState>,
+    account_id: i64,
+    device_id: String,
+    device_name: String,
+) -> Result<DeviceRegisterDto, String> {
+    let r = state
+        .core()?
+        .register_device(account_id, device_id, device_name)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(DeviceRegisterDto {
+        device: device_dto(r.device),
+        active_count: r.active_count,
+        revoked_device_id: r.revoked_device_id,
+        revoked_any: r.revoked_any,
+    })
+}
+
+#[tauri::command]
+pub async fn list_devices(
+    state: State<'_, AppState>,
+    account_id: i64,
+) -> Result<Vec<DeviceDto>, String> {
+    let devs = state.core()?.list_devices(account_id).await.map_err(|e| e.to_string())?;
+    Ok(devs.into_iter().map(device_dto).collect())
+}
+
+#[tauri::command]
+pub async fn deactivate_device(state: State<'_, AppState>, device_id: String) -> Result<(), String> {
+    state
+        .core()?
+        .deactivate_device(device_id)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+// ── W26 接线（R-052 P3⑧）：Windows Hello（探测 + 认证调用）───────────────────
+// 实现通道：WinRT UserConsentVerifier（Windows Security 认证中心 API——
+// Microsoft account/Hello 框架统一弹窗），零第三方 plugin 依赖。
+// 语义边界：Hello 只证明「本人在场」；便携主密码模式的数据密钥仍需主密码解密
+// （密码不由生物特征替代）——验证通过后仅当会话内已记住主密码或核心已就绪时
+// 才完成解锁链，否则返回明确提示（报告 §Hello 语义边界注明）。
+
+#[cfg(windows)]
+fn hello_verify_blocking() -> Result<bool, String> {
+    use windows::core::HSTRING;
+    use windows::Security::Credentials::UI::{
+        UserConsentVerifier, UserConsentVerificationResult, UserConsentVerifierAvailability,
+    };
+    // ① 探测（认证中心可用性）
+    let avail = UserConsentVerifier::CheckAvailabilityAsync()
+        .and_then(|op| op.get())
+        .map(|a| a == UserConsentVerifierAvailability::Available)
+        .unwrap_or(false);
+    if !avail {
+        return Err("Windows Hello 当前不可用（未配置或设备不支持）".into());
+    }
+    // ② 认证调用（windows 0.61 投影仅 message 形参——弹窗自动归属前台窗）
+    let message = HSTRING::from("解锁 Jmail 捷妹儿");
+    match UserConsentVerifier::RequestVerificationAsync(&message) {
+        Ok(op) => match op.get() {
+            Ok(r) => Ok(r == UserConsentVerificationResult::Verified),
+            Err(e) => Err(format!("Hello 认证调用失败: {e}")),
+        },
+        Err(e) => Err(format!("Hello 认证启动失败: {e}")),
+    }
+}
+
+/// Hello 可用性探测（布尔；任何错误形态一律 false——探测语义不打扰用户）。
+#[tauri::command]
+pub async fn hello_probe() -> Result<bool, String> {
+    #[cfg(windows)]
+    {
+        tauri::async_runtime::spawn_blocking(|| {
+            use windows::Security::Credentials::UI::{UserConsentVerifier, UserConsentVerifierAvailability};
+            Ok::<bool, String>(
+                UserConsentVerifier::CheckAvailabilityAsync()
+                    .and_then(|op| op.get())
+                    .map(|a| a == UserConsentVerifierAvailability::Available)
+                    .unwrap_or(false),
+            )
+        })
+        .await
+        .map_err(|e| format!("Hello 探测任务失败: {e}"))?
+    }
+    #[cfg(not(windows))]
+    {
+        Ok(false)
+    }
+}
+
+/// Hello 解锁：WinRT 认证 → 通过后按会话态完成解锁链（会话记住的主密码 /
+/// 核心已就绪 / 便携模式无密码 → 明确提示）。
+#[tauri::command]
+pub async fn hello_unlock(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let verified = tauri::async_runtime::spawn_blocking(hello_verify_blocking)
+            .await
+            .map_err(|e| format!("Hello 任务失败: {e}"))??;
+        if !verified {
+            return Err("Windows Hello 验证未通过".into());
+        }
+    }
+    // ── 验证通过：完成解锁链（同 unlock_app 收尾路径）──
+    if state.core.get().is_some() {
+        if let Some(w) = app.get_webview_window("unlock") {
+            let _ = w.close();
+        }
+        crate::spawn_main_window(&app, &state.data_dir).map_err(|e| format!("主窗创建失败: {e}"))?;
+        return Ok(());
+    }
+    let remembered = state.session_master_password.lock().ok().and_then(|g| g.clone());
+    if let Some(pw) = remembered {
+        let db_path = state.data_dir.join("jmail.db");
+        let build = |p: Option<String>| {
+            jmail_api::JmailCore::new(
+                db_path.to_string_lossy().to_string(),
+                state.data_dir.to_string_lossy().to_string(),
+                p,
+            )
+        };
+        let core = match build(Some(pw)) {
+            Ok(c) => Arc::new(c),
+            Err(_) => match build(None) {
+                Ok(c) => {
+                    let _ = set_cred_mode(&state.data_dir, "dpapi");
+                    Arc::new(c)
+                }
+                Err(e) => return Err(format!("Hello 通过但核心解锁失败: {e}")),
+            },
+        };
+        let _ = state.core.set(core);
+        let _ = app.emit("boot-stage", "db_opened");
+        let _ = app.emit("boot-stage", "migration_done");
+        boot_log(&state.data_dir, "unlock_ok_hello");
+        if let Some(w) = app.get_webview_window("unlock") {
+            let _ = w.close();
+        }
+        crate::spawn_main_window(&app, &state.data_dir).map_err(|e| format!("主窗创建失败: {e}"))?;
+        boot_log(&state.data_dir, "main_built");
+        return Ok(());
+    }
+    Err("Hello 验证已通过；当前为便携主密码模式，首次解锁仍需输入主密码（数据密钥不由生物特征替代）".into())
+}
+
+// ── W26：文本文件读写（PGP 公钥/私钥 armor 导入导出用；UTF-8 文本限定）────────
+
+#[tauri::command]
+pub fn write_text_file(path: String, content: String) -> Result<(), String> {
+    if path.trim().is_empty() {
+        return Err("保存路径为空".into());
+    }
+    if let Some(p) = std::path::Path::new(&path).parent() {
+        let _ = std::fs::create_dir_all(p);
+    }
+    std::fs::write(&path, content.as_bytes()).map_err(|e| format!("写入失败: {e}"))
+}
+
+#[tauri::command]
+pub fn read_text_file(path: String) -> Result<String, String> {
+    let bytes = std::fs::read(&path).map_err(|e| format!("读取失败: {e}"))?;
+    String::from_utf8(bytes).map_err(|_| "文件不是 UTF-8 文本".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn escape_html_neutralizes_tags() {
+        assert_eq!(escape_html("<script>x&y</script>"), "&lt;script&gt;x&amp;y&lt;/script&gt;");
+    }
+
+    #[test]
+    fn extract_links_dedup_and_trim() {
+        let links = extract_links("see https://a.test/x?a=1. and http://b.test)\nagain https://a.test/x?a=1.");
+        assert_eq!(links, vec!["https://a.test/x?a=1", "http://b.test"]);
+    }
+
+    #[test]
+    fn safe_html_has_no_script_and_escapes() {
+        let html = text_to_safe_html("<img src=x onerror=alert(1)> hi");
+        // W12 修正断言语义：text_to_safe_html = 纯转义（无活性标签/事件属性执行面）
+        // ——转义后文档**不含未转义 img 标签**即可（"onerror" 字样以文本存在无害，
+        // sandbox iframe 不执行，此前断言误把字面量当执行面——首纳 cargo test 暴露）
+        assert!(!html.contains("<img"));
+        assert!(!html.contains("<script"));
+        assert!(html.contains("&lt;img"));
+        assert!(html.contains("&gt; hi"));
+    }
+
+    /// R-20261203-022：纯文本视图 CSP 必须放行内联脚本（前端注入的链接点击
+    /// 拦截器依赖）——CSP 缺 script-src 时拦截器不执行，点击静默失效。
+    #[test]
+    fn r022w9_plain_view_csp_allows_interceptor_script() {
+        let html = text_to_safe_html("正文");
+        assert!(html.contains("script-src 'unsafe-inline'"), "CSP 缺 script-src: {html}");
+        assert!(html.contains("default-src 'none'"), "远程加载仍全禁: {html}");
+    }
+
+    // ── R-20261203-019：链接投影 ────────────────────────────────────────────
+
+    #[test]
+    fn r019w8_link_items_extract_href_and_text() {
+        let html = "<p>点 <a href=\"https://ok.test/a\" rel=\"noopener noreferrer nofollow\">点击这里</a> \
+                    或 <a href=\"https://b.test/x\">b.test</a></p>";
+        let items = extract_link_items(html);
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0].url, "https://ok.test/a");
+        assert_eq!(items[0].text, "点击这里");
+        assert!(!items[0].risky, "锚文本无域名 token → 非风险");
+        assert_eq!(items[1].url, "https://b.test/x");
+        assert_eq!(items[1].text, "b.test");
+        assert!(!items[1].risky, "锚文本域名与 host 一致");
+    }
+
+    #[test]
+    fn r019w8_link_text_mismatch_flagged() {
+        // 经典仿冒形态：显示 www.bank.com 实际指向 evil
+        let html = "<a href=\"https://evil.example/login\">www.bank.com 安全登录</a>";
+        let items = extract_link_items(html);
+        assert_eq!(items.len(), 1);
+        assert!(items[0].risky, "显示文本域名 ≠ host → risky: {:?}", items[0]);
+        // 子域/同站形态不误伤：secure.bank.com 显示 → host = bank.com
+        let ok = "<a href=\"https://bank.com/x\">secure.bank.com 登录</a>";
+        assert!(!extract_link_items(ok)[0].risky, "同站子域不误伤");
+    }
+
+    #[test]
+    fn r019w8_find_href_attr_case_and_quotes() {
+        // W12：find_href_attr 返回 Option<String>——断言显式unwrap比较
+        //（壳 tests 首次纳入 cargo test 编译运行——历史仅 check/build 覆盖）
+        assert_eq!(
+            find_href_attr("<A HREF=\"https://X.test/A\" rel=\"x\">").as_deref(),
+            Some("https://X.test/A")
+        );
+        assert_eq!(find_href_attr("<a href='https://y.test'>").as_deref(), Some("https://y.test"));
+        assert_eq!(find_href_attr("<a href=https://z.test>").as_deref(), Some("https://z.test"));
+        assert_eq!(find_href_attr("<a data-href=\"nope\" href=\"real\">").as_deref(), Some("real"));
+    }
+
+    // ── R-20261203-017（lead 细化）：默认纯文本视图 ─────────────────────────
+
+    #[test]
+    fn r017w8_get_message_defaults_to_plain_view_and_keeps_safe_html_separate() {
+        // get_message 投影层为纯函数组合——此处锁 linkify 行为（plain 视图裸 URL 包
+        // **data-jurl 锚点（无 href）**，可点样式色值由前端按 tokens 注入）
+        let links = vec![LinkItem { url: "https://a.test/x".into(), text: String::new(), risky: false }];
+        let plain = text_to_safe_html("正文 https://a.test/x 结束");
+        let linked = linkify_plain_html(&plain, &links);
+        assert!(linked.contains("<a data-jurl=\"https://a.test/x\">"), "裸 URL 包 data-jurl 锚点: {linked}");
+        // W10 R-007：纯文本视图正文**零 href**——拦截器失效也不产生导航
+        assert!(!linked.contains("<a href=\"http"), "视图正文不得携带 href（零默认导航）: {linked}");
+    }
+}

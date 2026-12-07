@@ -1,0 +1,7 @@
+# Jmail 官网 robots.txt · 主域 https://www.jmail.cn（jmail.cn 301 → www）
+User-agent: *
+Allow: /
+# 更新清单为机器文件（客户端消费，CI 签名覆盖），不进搜索索引
+Disallow: /update/
+
+Sitemap: https://www.jmail.cn/sitemap.xml

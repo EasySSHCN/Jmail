@@ -1,0 +1,29 @@
+[package]
+name = "jmail-crypto"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Jmail 密钥体系：KEK/db_key 派生、blobs 逐文件 AEAD、主密码、三端凭据库 trait + TLS 连接器（D-04a/D-15/D-16）"
+
+[dependencies]
+jmail-model.workspace = true
+# 平台注入 trait（D-02：DPAPI FFI 归位 jmail-platform，本 crate 只经 DpapiProvider 注入）
+jmail-platform.workspace = true
+argon2.workspace = true
+chacha20poly1305.workspace = true
+zeroize.workspace = true
+sha2.workspace = true
+hex.workspace = true
+rand.workspace = true
+thiserror.workspace = true
+async-trait.workspace = true
+base64.workspace = true
+tokio.workspace = true
+rustls.workspace = true
+rustls-pki-types.workspace = true
+webpki-roots.workspace = true
+tokio-rustls.workspace = true
+# OpenPGP（R-052 P3⑦：密钥生成/加解密/签名 + Autocrypt，07 §协议安全扩展）
+pgp.workspace = true
+# Autocrypt 边界 ID（pgp.rs W27 补声明——workspace.dependencies ulid = "1.2.1" 已有）
+ulid.workspace = true

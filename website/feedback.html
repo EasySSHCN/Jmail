@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-i18n-doc="fb.title">反馈与公测报名 · Jmail</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<meta name="description" content="向 Jmail 提交功能建议、缺陷报告或兼容问题；报名公测。反馈进入需求池复核流程（S1→S2→入池），全链可追溯。">
+<meta name="keywords" content="Jmail反馈,公测报名,功能建议,缺陷报告,兼容问题,假冒举报">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Jmail">
+<meta property="og:title" content="反馈与公测报名 · Jmail">
+<meta property="og:description" content="功能建议 / 缺陷 / 兼容问题反馈入口，公测报名；反馈将进入需求池复核流程。">
+<meta property="og:url" content="https://www.jmail.cn/feedback.html">
+<link rel="canonical" href="https://www.jmail.cn/feedback.html">
+<link rel="stylesheet" href="assets/style.css?v=196">
+<script>(function(){try{var q=location.search,t=localStorage.getItem("jmail-theme");if(q.indexOf("theme=dark")>=0)t="dark";else if(q.indexOf("theme=light")>=0)t="light";if(t==="dark"||(!t&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}})();</script>
+</head>
+<body data-page="feedback">
+
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="index.html"><img class="logo-img logo-img-light" src="assets/logo-light.png?v=196" alt="" width="26" height="26"><img class="logo-img logo-img-dark" src="assets/logo-dark.png?v=196" alt="" width="26" height="26">Jmail</a>
+    <nav class="site-nav" aria-label="主导航">
+      <a href="index.html" data-nav="index" data-i18n="nav.home">首页</a>
+      <a href="download.html" data-nav="download" data-i18n="nav.download">下载</a>
+      <a href="docs.html" data-nav="docs" data-i18n="nav.docs">文档</a>
+      <a href="feedback.html" data-nav="feedback" data-i18n="nav.feedback">反馈</a>
+    </nav>
+    <button id="lang-toggle" class="theme-btn" type="button" aria-label="切换语言">EN</button>
+    <button id="theme-toggle" class="theme-btn" type="button" aria-label="切换深浅主题">🌙 深色</button>
+  </div>
+</header>
+
+<main>
+  <section class="section container">
+    <h1 style="font-size:32px;" data-i18n="fb.h1">反馈与公测报名</h1>
+    <p class="lead" data-i18n="fb.lead">你的每一条反馈都会被认真对待：反馈收集后 ≤72 小时进入复核，通过后登记入需求池并全程可追溯。</p>
+  </section>
+
+  <section class="section container" style="padding-top:0;">
+    <div class="form-card">
+      <form id="feedback-form">
+        <div class="form-row">
+          <label for="fb-nick" data-i18n="fb.nick">昵称</label>
+          <input type="text" id="fb-nick" name="nick" data-i18n-ph="fb.nick.ph" placeholder="怎么称呼你（可留空）">
+        </div>
+        <div class="form-row">
+          <label for="fb-mail" data-i18n-html="fb.mail.html">邮箱 <span class="opt">（选填，用于回访）</span></label>
+          <input type="email" id="fb-mail" name="mail" placeholder="you@example.com">
+          <p class="form-note" data-i18n="fb.mail.note">仅用于回访你的反馈，不用于营销；无邮箱则无法逐条回复。</p>
+        </div>
+        <div class="form-row">
+          <label for="fb-type" data-i18n="fb.type">反馈类型</label>
+          <select id="fb-type" name="type">
+            <option value="功能建议" data-i18n="fb.opt1">功能建议</option>
+            <option value="缺陷" data-i18n="fb.opt2">缺陷</option>
+            <option value="兼容问题" data-i18n="fb.opt3">兼容问题</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label for="fb-body" data-i18n="fb.body">反馈内容</label>
+          <textarea id="fb-body" name="body" data-i18n-ph="fb.body.ph" placeholder="请描述：期望的功能 / 复现步骤 / 所用邮箱服务商与系统环境。"></textarea>
+          <p class="form-note" data-i18n="fb.body.note">表单不自动采集设备指纹或诊断数据；如需附诊断包，请先在客户端「导出诊断包」，再粘贴其摘要。</p>
+        </div>
+        <button class="btn btn-primary" type="submit" data-i18n="fb.submit">提交反馈</button>
+        <p class="form-note" style="margin-top:14px;" data-i18n-html="fb.submit.note.html">
+          📮 当前提交动作为 <code class="inline">mailto:support@jmail.cn</code> 占位通道。
+          <strong>正式提交接口部署后启用</strong>，届时反馈将生成编号（FB-日期-序号）并进入需求池复核流程（S1 官网反馈 → S2 复审 → 入池），全链可追溯。
+        </p>
+        <p class="form-note" data-i18n="fb.beta.note">🧪 想尝鲜？在内容里写「报名公测」即可加入内测名单（beta 与正式版数据目录隔离）。</p>
+      </form>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <p>© 2026 Jmail · <!-- ICP备案号占位：待备案后替换 --><span class="muted" data-i18n="footer.icp">ICP 备案号占位</span></p>
+    <p>
+      <a href="privacy.html" data-i18n="footer.privacy">隐私政策</a> ·
+      <a href="feedback.html" data-i18n="footer.feedback">反馈与公测报名</a>
+    </p>
+  </div>
+</footer>
+
+<script src="assets/i18n.js?v=196"></script>
+<script src="assets/site.js?v=196"></script>
+</body>
+</html>

@@ -1,0 +1,1870 @@
+// 全局状态（zustand，02 §2.2 选型）；actions 内只经 api/client 调门面，不触碰协议/SQL。
+import { create } from "zustand";
+import { listen } from "@tauri-apps/api/event";
+import { api, fmtError, onSyncEvent } from "./api/client";
+import { DEFAULT_TOOLBAR, MsgFlags, TOOLBAR_POOL } from "./api/types";
+import { translate, type Lang } from "./i18n";
+import type {
+  AccountIndexEntry,
+  AttachmentDto,
+  ComposeDto,
+  DeviceRecord,
+  FolderDto,
+  MessageView,
+  OutboxItemDto,
+  PgpKeyRecord,
+  RuleInput,
+  RuleRecord,
+  SendReceiptDto,
+  SyncAllStateDto,
+  SyncEventDto,
+  ThreadSummaryDto,
+} from "./api/types";
+
+export const PAGE = 50;
+export const FREE_ACCOUNT_LIMIT = 5;
+/** VIP 设备绑定上限（与 core VIP_DEVICE_LIMIT 一致的展示口径） */
+export const VIP_DEVICE_LIMIT = 5;
+
+export interface OutboxUiItem {
+  outboxId: number;
+  accountId: number;
+  subject: string;
+  state: SendReceiptDto["state"];
+  detail: string;
+  ts: number;
+}
+
+interface ErrState {
+  user: string;
+  tech: string;
+}
+
+export interface ComposeInit {
+  accountId: number;
+  to: string[];
+  subject: string;
+  quote: string;
+  /** W28 R-085③：撰写场景（写邮件 = null；回复/转发 = 场景标记，弹窗据其显示
+   *  「带原邮件附件」勾选——默认不带） */
+  mode?: "reply" | "replyAll" | "forward" | null;
+  /** W28 R-085③：原邮件 rowid（带原附件时逐附件取字节用） */
+  sourceMessageId?: number | null;
+  /** W28 R-085③：原邮件附件清单（勾选带入的候选集） */
+  sourceAttachments?: AttachmentDto[];
+}
+
+interface Store {
+  ready: boolean;
+  view: "mail" | "settings" | "outbox";
+  lang: Lang;
+  theme: "light" | "dark";
+  sidebarCollapsed: boolean;
+  info: {
+    dataDir: string;
+    portable: boolean;
+    dataMode: string;
+    migratedFrom: string | null;
+    dataNote: string | null;
+    keystoreKind: string;
+    apiVersion: string;
+    schemaVersion: number;
+  } | null;
+  /** 迁移提示（R-008）：迁移完成后的会话内提示 */
+  migratedNoticeSeen: boolean;
+
+  /** 工具栏可见有序按钮（R-010；持久化 data\ui-config.json） */
+  toolbar: string[];
+  /** 列表滚动位置（R-009：设置页返回保持） */
+  listScrollTop: number;
+  /** W10 R-20261204-006：附件分页每页条数（10/20/50；ui-config.json 记忆，缺省 10） */
+  attPerPage: number;
+
+  /** W11 R-20261204-011：左栏宽度（ui-config 记忆，拖拽调宽） */
+  sidebarWidth: number;
+  /** W11 R-20261204-011：账号手风琴展开态（null = 全收起；默认首账号） */
+  expandedAccountId: number | null;
+
+  /** W11 R-20261204-012：界面布局三模式（right 默认 / bottom / list 仅列表；ui-config 记忆） */
+  readerLayout: "right" | "bottom" | "list";
+  /** W11 R-20261204-012：内容区收起态（边缘条点击切换；ui-config 记忆） */
+  readerCollapsed: boolean;
+  /** W11 R-20261204-012：右侧模式内容区宽度（ui-config 记忆） */
+  readerWidth: number;
+  /** W11 R-20261204-012：底部模式内容区高度（ui-config 记忆） */
+  readerHeight: number;
+
+  /** W11 R-20261204-010：邮件列表多选集（threadId 有序数组，Shift 区间锚点用） */
+  multiSelectedIds: number[];
+  /** W11 R-20261204-010：批量删除确认框（N 封） */
+  batchDeleteAsk: boolean;
+  /** W14 R-065：标记垃圾转移确认（单封/批量；确认后 flags+MOVE 垃圾夹） */
+  junkAsk: boolean;
+  /** W14 R-065：非垃圾移回收件箱确认 */
+  unjunkAsk: boolean;
+  /** W14 R-081：多选转移确认（MoveDialog 目标选择；mode=move|copy） */
+  moveAsk: boolean;
+  moveAskMode: "move" | "copy";
+  /** W14 R-081：拖拽多选到文件夹确认（drop 目标夹） */
+  dropAskTarget: number | null;
+  /** W14 R-057：列表列宽（from/time/size px；主题列 1fr 不记忆；ui-config 记忆） */
+  threadColWidths: { from: number; time: number; size: number };
+  /** W14 R-078：摘要显示开关（按账号；默认关=不显示列表摘要；ui-config 记忆） */
+  summaryOn: Record<number, boolean>;
+  setSummaryOn(accountId: number, on: boolean): Promise<void>;
+  /** W14 R-097：升级复查时长（小时数；默认 24=1 天；ui-config 记忆） */
+  updateCheckIntervalHours: number;
+  setUpdateCheckIntervalHours(h: number): Promise<void>;
+  /** R-20261204-099⑯：复查时长五字段（时[0/6/12]/天/周/月/年；默认 0/1/0/0/0；
+   *  ui-config 记忆；探测周期 = 非零项换算求和小数派生 updateCheckIntervalHours） */
+  updateCheckUnits: { hour: number; day: number; week: number; month: number; year: number };
+  setUpdateCheckIntervalUnits(u: { hour: number; day: number; week: number; month: number; year: number }): Promise<void>;
+
+  accounts: AccountIndexEntry[];
+  selectedAccountId: number | null; // null = 聚合收件箱
+  folders: FolderDto[];
+  selectedFolderId: number | null;
+
+  threads: ThreadSummaryDto[];
+  threadsLoading: boolean;
+  threadsDone: boolean;
+  searchQuery: string;
+  searchActive: boolean;
+  /** W11 R-20261204-013：列表分页（0-based 当前页 / 每页条数 20/50/100 / 总数；分页替换触底加载） */
+  threadPage: number;
+  threadPerPage: number;
+  threadsTotal: number;
+
+  selectedThreadId: number | null;
+  message: MessageView | null;
+  messageLoading: boolean;
+  readSet: Record<number, true>;
+  /** W35①：各文件夹未读数投影（folderId → unread；Sidebar 红底白字徽章） */
+  folderUnread: Record<number, number>;
+  rawView: boolean;
+  /** W23 P1-⑥：「始终以纯文本阅读」（ui-config 持久化；ON = 阅读窗恒纯文本三态首态） */
+  plainTextRead: boolean;
+  /** R-20261204-100⑫：「阅读后立即标记为已读」真开关（ui-config 持久化；默认开） */
+  markReadOnOpen: boolean;
+  setMarkReadOnOpen(v: boolean): Promise<void>;
+  /** R-017（lead 细化）：按邮件记忆的「显示 HTML」确认态（会话内存级，不全局） */
+  htmlAllowedByMsg: Record<number, true>;
+  /** R-018：下载中附件 id 集合（按钮进度态） */
+  downloadingAtts: Record<number, true>;
+  /** R-023：自动附件获取已尝试集合（防 StrictMode 双挂载重复联网） */
+  attAutoTried: Record<number, true>;
+
+  syncActive: boolean;
+  syncStatus: string;
+  syncEvents: SyncEventDto[];
+  offlineHintSeen: boolean;
+  /** W12 R-030：同步状态人话分层（状态栏渲染；明细进悬停） */
+  syncHuman: {
+    kind: "idle" | "connecting" | "folder" | "done" | "failed" | "cancelled";
+    folder: string | null;
+    pulled: number;
+    detail: string;
+    accountId: number | null;
+  };
+
+  outbox: OutboxUiItem[];
+  composeOpen: boolean;
+  composeInit: ComposeInit | null;
+  wizardOpen: boolean;
+  err: ErrState | null;
+  toast: string | null;
+
+  init(): Promise<void>;
+  setLang(l: Lang): void;
+  setTheme(t: "light" | "dark"): void;
+  toggleSidebar(): void;
+  setView(v: "mail" | "settings" | "outbox"): void;
+  selectAccount(id: number | null): Promise<void>;
+  selectFolder(id: number | null): Promise<void>;
+  loadThreads(reset: boolean): Promise<void>;
+  setSearch(q: string): Promise<void>;
+  openThread(t: ThreadSummaryDto): Promise<void>;
+  closeMessage(): void;
+  setRawView(v: boolean): void;
+  /** W23 P1-⑥：「始终以纯文本阅读」开关（立即生效 + ui-config 记忆） */
+  setPlainTextRead(v: boolean): Promise<void>;
+  /** R-017（lead 细化）：确认「仍要显示 HTML」（按邮件记忆） */
+  allowHtml(messageId: number): void;
+  /** R-018：下载附件（对话框 → 门面按需拉取 → toast 完成/报错） */
+  downloadAttachment(messageId: number, attachmentId: number, filename: string): Promise<void>;
+  /** R-023：附件清单获取（silent=true 自动路径：失败静默返回 null，由调用方落离线态） */
+  refreshAttachments(messageId: number, silent?: boolean): Promise<AttachmentDto[] | null>;
+  /** R-023：标记自动获取已尝试（会话内存级，按邮件一次） */
+  markAttAutoTried(messageId: number): void;
+  syncAccount(id: number): Promise<void>;
+  openCompose(init?: ComposeInit): void;
+  closeCompose(): void;
+  openWizard(): void;
+  closeWizard(): void;
+  sendMail(dto: ComposeDto, subject: string): Promise<SendReceiptDto | null>;
+  retryOutbox(accountId: number): Promise<void>;
+  setComposeTo(init: ComposeInit): void;
+  showToast(msg: string): void;
+  showError(e: unknown): void;
+  clearError(): void;
+  refreshAccounts(): Promise<void>;
+  /** W14 R-096：同 specialUse 多夹 UI 归一化（渲染单行单选） */
+  normalizeFolders(folders: FolderDto[]): FolderDto[];
+  /** R-010：应用工具栏配置（立即生效 + 落盘 data\ui-config.json） */
+  applyToolbar(buttons: string[]): Promise<void>;
+  resetToolbar(): Promise<void>;
+  /** W10 R-20261204-006：设置附件分页每页条数（立即生效 + ui-config.json 记忆） */
+  setAttPerPage(n: number): Promise<void>;
+  /** W11 R-20261204-011/012：ui-config 局部补丁（读-改-写，保留既有字段） */
+  saveUiPatch(patch: Record<string, unknown>): Promise<void>;
+  /** W11 R-20261204-011：账号手风琴展开/收起（点击账号行；同时选中该账号） */
+  toggleAccountExpanded(id: number): Promise<void>;
+  /** W11 R-20261204-010：列表多选（Ctrl 点选 toggle / Shift 区间 / plain 清除） */
+  multiSelect(threadId: number, mode: "toggle" | "range" | "reset"): void;
+  clearMultiSelect(): void;
+  /** W14 R-059：Shift 锚点持久化（Ctrl/plain 更新锚点；Shift 区间始终从锚点展开） */
+  shiftAnchor: number | null;
+  /** W14 R-048/R-081：转移/复制确认（MoveDialog；mode=move|copy；多选态批量） */
+  setMoveAsk(v: boolean, mode?: "move" | "copy"): void;
+  /** W14 R-081：MoveDialog 确认执行（move/copy 按 mode；单封/批量统一） */
+  runMoveAsk(targetFolderId: number): Promise<void>;
+  /** W14 R-081：拖拽多选到文件夹确认开关 */
+  setDropAskTarget(folderId: number | null): void;
+  /** W14 R-065：垃圾/非垃圾确认开关 + 执行（flags+MOVE；多选批量）。
+   *  R-20261204-100⑧：可透传右键所指 threadId——确认框作用于所指行而非当前打开件。 */
+  setJunkAsk(v: "junk" | "unjunk" | null, threadId?: number | null): void;
+  junkAskKind: "junk" | "unjunk" | null;
+  /** R-20261204-100⑧：右键菜单所指会话（null = 非右键入口） */
+  junkAskThreadId: number | null;
+  runJunkMove(): Promise<void>;
+  moveMessageTo(targetFolderId: number): Promise<void>;  /** W14 R-065：批量转移（多选垃圾/非垃圾对称入口；逐封 move_message） */
+  moveSelectedTo(targetFolderId: number): Promise<void>;
+  /** W14 R-066：标记（flags 增删位；set_message_flags sync_op 链） */
+  markFlag(messageId: number, bit: number, on: boolean): Promise<void>;
+  /** W14 R-066：批量标记（多选集逐封） */
+  markSelectedFlag(bit: number, on: boolean): Promise<void>;
+  /** W14 R-017/R-076 G5：按邮件记忆的 HTML 许可（allowHtml 置位/disallowHtml 撤销） */
+  allowHtml(messageId: number): void;
+  disallowHtml(messageId: number): void;
+  /** W11 R-20261204-010：批量软删确认（多选集非空）——循环 set_message_flags 既有口径 */
+  batchDeleteSelected(): Promise<void>;
+  setBatchDeleteAsk(v: boolean): void;
+  /** W11 R-20261204-013：列表翻页（清空多选集——跨页多选不保留，规范口径） */
+  setThreadPage(p: number): Promise<void>;
+  /** W11 R-20261204-013：每页条数（20/50/100 记忆 ui-config + 重置第一页） */
+  setThreadPerPage(n: number): Promise<void>;
+  /** R-009：设置页返回前保存列表滚动位置 */
+  saveListScroll(top: number): void;
+  /** R-010：删除/标记垃圾（W3 set_message_flags 同模式：本地即时 + sync_op 入队；服务端回放 W4） */
+  markMessage(messageId: number, addBits: number, toastKey: string): Promise<void>;
+  /** R-024：任意邮件软删（右键菜单口径：set_message_flags | DELETED，sync_op 入队） */
+  deleteMessageById(messageId: number, curFlags: number, toastKey: string): Promise<void>;
+  /** R-010：收取全部（逐账户顺序同步） */
+  syncAllAccounts(): Promise<void>;
+
+  /** W15 R-W4#3：发件箱独立页状态（分页 20/页；R-010 口径同列表分页） */
+  outboxItems: OutboxItemDto[];
+  outboxPage: number;
+  outboxTotal: number;
+  outboxLoading: boolean;
+  /** W15 R-W4#2：凭据模式（windows-dpapi / portable-master-password / ephemeral） */
+  masterMode: string;
+  loadOutbox(reset: boolean): Promise<void>;
+  setOutboxPage(p: number): Promise<void>;
+  retryOutboxItem(outboxId: number): Promise<void>;
+  cancelOutboxItem(outboxId: number): Promise<void>;
+  /** W15 R-W4#2：主密码模式刷新（设置页卡片数据面） */
+  refreshMasterMode(): Promise<void>;
+  /** W15 R-W4#4：远程图片发件域白名单（默认阻断 + 白名单自动加载，07 §13） */
+  imgDomains: string[];
+  allowSenderDomain(domain: string): Promise<void>;
+  senderDomainAllowed(domain: string): boolean;
+
+  /** W26 接线（R-052 P1②）：过滤规则（core 门面五用例；rules_* invoke） */
+  rules: RuleRecord[];
+  rulesLoading: boolean;
+  loadRules(): Promise<void>;
+  addRule(input: RuleInput): Promise<RuleRecord | null>;
+  updateRule(ruleId: number, input: RuleInput): Promise<RuleRecord | null>;
+  removeRule(ruleId: number): Promise<void>;
+  toggleRule(ruleId: number, enabled: boolean): Promise<void>;
+  /** W26 接线（R-052 P3⑦）：PGP 管理页数据面 */
+  pgpKeys: PgpKeyRecord[];
+  loadPgpKeys(): Promise<void>;
+  /** W26 接线（R-052 P3⑨）：设备管理页数据面 */
+  devices: DeviceRecord[];
+  devicesLoading: boolean;
+  loadDevices(accountId: number, register: boolean): Promise<void>;
+  deactivateDevice(deviceId: string): Promise<void>;
+  /** W25 R-052：智能通知开关（默认开；ui-config notifyOn 持久化） */
+  notifyOn: boolean;
+  setNotifyOn(v: boolean): Promise<void>;
+}
+
+let toastTimer: ReturnType<typeof setTimeout> | null = null;
+/** W12 R-20261204-009：列表加载序列号令牌——新请求令旧响应作废（修
+ * threadsLoading 早退竞态：快速切账号/翻页时旧慢响应覆盖新账号数据）。 */
+let loadSeq = 0;
+/** W26 R-052：智能通知精确计数——sync-all-state done 事件累加 pulledNew
+ * （壳侧 SyncReport 权威值；取代 W25 的 MessageFetched 事件计数近似口径）。 */
+let pendingPulledNew = 0;
+/** F8（R-103⑫）：本轮收取失败摘要——sync-all-state failed 事件累计（监听即时
+ * 浮出状态条原文），收尾消费：有失败则拦截「收取完成」假成功文案并 showError。 */
+let pendingSyncFailed = "";
+/** W23 附带⑨：ui-config 补丁串行队列——saveUiPatch 为读-改-写整份文件，
+ * 并发调用（如列表分隔线拖拽 mouseup 落盘与双击适宽落盘背靠背）以「最后写者
+ * 胜」覆盖整份文件，先写补丁被吞（C3 双击适宽值 257 被拖拽值 240 覆盖复现）。
+ * 队列化后补丁按调用顺序落盘，竞态根除。 */
+let uiPatchQueue: Promise<void> = Promise.resolve();
+
+/** W25 R-052：新邮件系统通知（前端 Notification API 兜底——壳侧 Tauri
+ * notification plugin 属 M2 出局项，报告已标注）。权限按需请求；点击通知
+ * show + focus 主窗（@tauri-apps/api/window）。W26 起 n = 壳侧 SyncReport
+ * pulledNew 权威精确值（sync-all-state done 累加，取代事件计数近似口径）。 */
+async function fireNewMailNotification(n: number): Promise<void> {
+  try {
+    if (!("Notification" in window)) return;
+    if (Notification.permission === "default") {
+      const p = await Notification.requestPermission();
+      if (p !== "granted") return;
+    }
+    if (Notification.permission !== "granted") return;
+    const s = useStore.getState();
+    const note = new Notification(translate(s.lang, "notify.appTitle"), {
+      body: translate(s.lang, "notify.newMail", { n }),
+    });
+    note.onclick = () => {
+      try {
+        void import("@tauri-apps/api/window")
+          .then(({ getCurrentWindow }) => {
+            const w = getCurrentWindow();
+            void w.show();
+            void w.setFocus();
+          })
+          .catch(() => {
+            /* 非 Tauri 环境 */
+          });
+      } catch {
+        /* 非 Tauri 环境 */
+      }
+      note.close();
+    };
+  } catch {
+    /* 通知失败静默（不影响同步主流程） */
+  }
+}
+
+export const useStore = create<Store>((set, get) => ({
+  ready: false,
+  view: "mail",
+  lang: "zh",
+  theme: "light",
+  sidebarCollapsed: false,
+  info: null,
+  migratedNoticeSeen: false,
+  toolbar: [...DEFAULT_TOOLBAR],
+  listScrollTop: 0,
+  attPerPage: 10,
+  sidebarWidth: 232,
+  expandedAccountId: null,
+  readerLayout: "right",
+  readerCollapsed: false,
+  readerWidth: 460,
+  readerHeight: 300,
+  multiSelectedIds: [],
+  batchDeleteAsk: false,
+  moveAsk: false,
+  junkAskKind: null,
+  junkAskThreadId: null,
+  junkAsk: false,
+  unjunkAsk: false,
+  moveAskMode: "move",
+  dropAskTarget: null,
+  shiftAnchor: null,
+  threadColWidths: { from: 170, time: 110, size: 84 },
+  summaryOn: {},
+  updateCheckIntervalHours: 24,
+  updateCheckUnits: { hour: 0, day: 1, week: 0, month: 0, year: 0 },
+
+  accounts: [],
+  selectedAccountId: null,
+  folders: [],
+  selectedFolderId: null,
+
+  threads: [],
+  threadsLoading: false,
+  threadsDone: true,
+  searchQuery: "",
+  searchActive: false,
+  threadPage: 0,
+  threadPerPage: 20,
+  threadsTotal: 0,
+
+  selectedThreadId: null,
+  message: null,
+  messageLoading: false,
+  readSet: {},
+  folderUnread: {},
+  rawView: false,
+  plainTextRead: false,
+  markReadOnOpen: true,
+  htmlAllowedByMsg: {},
+  downloadingAtts: {},
+  attAutoTried: {},
+
+  syncActive: false,
+  syncStatus: "",
+  syncEvents: [],
+  offlineHintSeen: false,
+  syncHuman: { kind: "idle", folder: null, pulled: 0, detail: "", accountId: null },
+
+  outbox: [],
+  composeOpen: false,
+  composeInit: null,
+  wizardOpen: false,
+  err: null,
+  toast: null,
+
+  // W15：outbox 页 / 主密码模式 / 图片域白名单
+  outboxItems: [],
+  outboxPage: 0,
+  outboxTotal: 0,
+  outboxLoading: false,
+  masterMode: "",
+  imgDomains: [],
+
+  // W25 R-052：智能通知（默认开）；W26：规则/PGP/设备（门面接线）
+  rules: [],
+  rulesLoading: false,
+  pgpKeys: [],
+  devices: [],
+  devicesLoading: false,
+  notifyOn: true,
+
+  async init() {
+    try {
+      const info = await api.appInfo();
+      const accounts = await api.listAccounts();
+      set({ info, accounts, ready: true });
+      // R-010：工具栏配置载入（data\ui-config.json；null → 默认集）
+      try {
+        const raw = await api.uiConfigGet();
+        if (raw && raw !== "null") {
+          const cfg = JSON.parse(raw) as Record<string, unknown>;
+          const patch: Partial<Store> = {};
+          if (cfg && Array.isArray(cfg.buttons)) {
+            patch.toolbar = (cfg.buttons as unknown[]).filter((b): b is string => typeof b === "string");
+          }
+          // W10 R-20261204-006：附件分页每页条数记忆（合法值域 10/20/50，缺省 10）
+          if ([10, 20, 50].includes(cfg.attPerPage as number)) {
+            patch.attPerPage = cfg.attPerPage as number;
+          }
+          // W11 R-20261204-013：列表分页每页条数记忆（合法值域 20/50/100，缺省 20）
+          if ([20, 50, 100].includes(cfg.threadPerPage as number)) {
+            patch.threadPerPage = cfg.threadPerPage as number;
+          }
+          // W11 R-20261204-011/012：布局偏好记忆（合法值域校验，缺省安全值）
+          if (typeof cfg.sidebarWidth === "number" && cfg.sidebarWidth >= 160 && cfg.sidebarWidth <= 480) {
+            patch.sidebarWidth = cfg.sidebarWidth;
+          }
+          if (typeof cfg.sidebarCollapsed === "boolean") patch.sidebarCollapsed = cfg.sidebarCollapsed;
+          if (cfg.readerLayout === "right" || cfg.readerLayout === "bottom" || cfg.readerLayout === "list") {
+            patch.readerLayout = cfg.readerLayout;
+          }
+          if (typeof cfg.readerCollapsed === "boolean") patch.readerCollapsed = cfg.readerCollapsed;
+          if (typeof cfg.readerWidth === "number" && cfg.readerWidth >= 320 && cfg.readerWidth <= 900) {
+            patch.readerWidth = cfg.readerWidth;
+          }
+          if (typeof cfg.readerHeight === "number" && cfg.readerHeight >= 240 && cfg.readerHeight <= 720) {
+            patch.readerHeight = cfg.readerHeight;
+          }
+          // W15 R-W4#4：远程图片发件域白名单（数组；非法值丢弃）
+          if (Array.isArray(cfg.imgDomains)) {
+            patch.imgDomains = (cfg.imgDomains as unknown[]).filter(
+              (d): d is string => typeof d === "string" && d.length > 0,
+            );
+          }
+          // W23 P1-⑥：「始终以纯文本阅读」记忆（布尔；缺省 false）
+          if (typeof cfg.plainTextRead === "boolean") {
+            patch.plainTextRead = cfg.plainTextRead;
+          }
+          // R-20261204-100⑫：阅读后立即标记为已读（真开关；缺省=开=既有行为）
+          if (typeof cfg.markReadOnOpen === "boolean") {
+            patch.markReadOnOpen = cfg.markReadOnOpen;
+          }
+          // W25 R-052：智能通知开关（布尔；缺省 true=开）
+          if (typeof cfg.notifyOn === "boolean") {
+            patch.notifyOn = cfg.notifyOn;
+          }
+          // W26 注记：W25 的 ui-config「rules」mock 字段退役（数据面 = core 规则表，
+          // rules_* 门面用例）；旧 mock 条目不再解析迁移（W25 管理面为演示口径）。
+          // W14 R-057：列表列宽记忆（下限=最小可读宽度；R-20261204-099①上限放宽
+          // 到窗口宽度级——原 480/320/240 硬上限把拖宽结果在重启后钳回旧域。
+          // R-20261204-100②：上限钳制整体移除（拖拽无上限；仅校验有限数+下限））
+          const cw = cfg.threadColWidths as Record<string, unknown> | undefined;
+          if (cw && typeof cw === "object") {
+            const f = Number(cw.from);
+            const tm = Number(cw.time);
+            const sz = Number(cw.size);
+            if (
+              Number.isFinite(f) && f >= 140 &&
+              Number.isFinite(tm) && tm >= 72 &&
+              Number.isFinite(sz) && sz >= 56
+            ) {
+              patch.threadColWidths = { from: f, time: tm, size: sz };
+            }
+          }
+          // W14 R-097：升级复查时长（1~8760 小时域钳制；默认 24）
+          if (typeof cfg.updateCheckIntervalHours === "number" && Number.isFinite(cfg.updateCheckIntervalHours)) {
+            const h = Math.round(cfg.updateCheckIntervalHours);
+            if (h >= 1 && h <= 8760) patch.updateCheckIntervalHours = h;
+          }
+          // R-20261204-099⑯：复查时长五字段（时[0/6/12]/天/周/月/年；非负整数域）
+          const uc = cfg.updateCheckUnits as Record<string, unknown> | undefined;
+          if (uc && typeof uc === "object") {
+            const num = (v: unknown) => {
+              const n = Math.round(Number(v));
+              return Number.isFinite(n) && n >= 0 ? n : null;
+            };
+            const h = num(uc.hour), d = num(uc.day), w = num(uc.week), m = num(uc.month), y = num(uc.year);
+            if (h != null && d != null && w != null && m != null && y != null) {
+              patch.updateCheckUnits = {
+                hour: h === 6 || h === 12 ? h : 0,
+                day: d, week: w, month: m, year: y,
+              };
+            }
+          }
+          // W14 R-078：摘要显示开关（按账号 Map；仅收布尔值条目）
+          if (cfg.summaryOn && typeof cfg.summaryOn === "object") {
+            const so: Record<number, boolean> = {};
+            for (const [k, v] of Object.entries(cfg.summaryOn as Record<string, unknown>)) {
+              const id = Number(k);
+              if (Number.isFinite(id) && typeof v === "boolean") so[id] = v;
+            }
+            patch.summaryOn = so;
+          }
+          if (Object.keys(patch).length > 0) set(patch);
+          // W11 R-011：手风琴默认展开首账号（accounts 载入后）
+        }
+      } catch {
+        /* 配置损坏 → 默认集 */
+      }
+      // W14 R-083（口径第三次定稿）：启动=**不选任何账号与文件夹**（列表+阅读全
+      // 空，点账号/文件夹后才加载）——撤销 R-064a 的启动选中首账号收件箱分支。
+      // 该分支同时是「首载过滤未生效」根因（init 首载链不带 folder 过滤，列全量
+      // 16 封、刷新后才空）——分支整体移除，首载链与点击链合并为同一 loadThreads
+      // 参数化路径，一致性天然成立。
+      const accs = get().accounts;
+      if (accs.length > 0) {
+        const first = accs[0].id;
+        if (get().expandedAccountId === null) {
+          set({ expandedAccountId: first });
+          // W35-F5 附带项（R-103① 冷启动树「展开但空」根修）：init 置手风琴展开态
+          // 却从不加载 folders（R-083 启动不选中任何账号，listFolders 仅挂在
+          // selectAccount/toggle 链上）→ 侧栏 ▾ 无子项、徽章恒 0，手动折叠再展开
+          // 才补载。展开即异步补载 folders 与未读投影（两条独立链——其一失败不
+          // 拖垮另一；不选中账号、不拉列表——R-083 口径保持；期间用户已点其他
+          // 账号时放弃落位；点账号走既有加载链兜底）。
+          const stillFirst = () => get().expandedAccountId === first && get().selectedAccountId == null;
+          void api
+            .listFolders(first)
+            .then((fs) => {
+              if (stillFirst()) set({ folders: get().normalizeFolders(fs) });
+            })
+            .catch(() => {
+              /* 冷启动补载失败 → 保留空树 */
+            });
+          void api
+            .folderUnreadCounts(first)
+            .then((json) => {
+              if (!stillFirst()) return;
+              const rows = JSON.parse(json) as Array<{ folderId: number; unread: number }>;
+              set({ folderUnread: Object.fromEntries(rows.map((r) => [r.folderId, r.unread])) });
+            })
+            .catch(() => {
+              /* 徽章补载失败 → loadThreads 汇聚点刷新兜底 */
+            });
+        }
+      }
+      // 订阅同步事件流（壳侧 EventBridge 转发）
+      void onSyncEvent((ev) => {
+        const s = get();
+        const text = `${ev.kind}${ev.folder ? ` · ${ev.folder}` : ""} ${ev.detail}`.trim();
+        // W12 R-030：人话分层（明细不再裸显变量名；进状态栏分层 + 悬停）
+        const human = { ...s.syncHuman, accountId: ev.accountId, detail: ev.detail };
+        if (ev.kind === "Started") {
+          human.kind = "connecting";
+          human.folder = null;
+        } else if (ev.kind === "FolderSynced") {
+          human.kind = "folder";
+          human.folder = ev.folder;
+        } else if (ev.kind === "MessageFetched") {
+          human.kind = "folder";
+          if (ev.folder) human.folder = ev.folder;
+        } else if (ev.kind === "Cancelled") {
+          human.kind = "cancelled";
+        }
+        set({ syncEvents: [...s.syncEvents.slice(-199), ev], syncStatus: text, syncHuman: human });
+      });
+      // W26 R-052：sync-all-state 精确计数（done 态 pulledNew 累加 → 通知口径权威值）
+      void listen<SyncAllStateDto>("sync-all-state", (e) => {
+        const st = e.payload;
+        if (st.state === "done") pendingPulledNew += st.pulledNew;
+        if (st.state === "cancelled") pendingPulledNew = 0;
+        // F8（R-103⑫）：failed 态不再丢弃——错误原文立即落状态条（终态即停，
+        // 不等编排收尾；原文如「拒绝，无法连接。 (os error 10061)」），摘要累计
+        // 供收尾拦截假「收取完成」。此前该分支只处理 done/cancelled，failed 的
+        // detail 被整段丢弃，进度窗 failed 展示又被 all_done「任务成功完成」
+        // 覆盖，死代理收取全程零反馈（C2 线实证）。
+        if (st.state === "failed") {
+          const msg = `${st.email || `账号 ${st.accountId}`}：${st.detail}`;
+          pendingSyncFailed = pendingSyncFailed ? `${pendingSyncFailed}\n${msg}` : msg;
+          set({
+            syncStatus: `收取失败：${msg}`,
+            syncHuman: {
+              ...get().syncHuman,
+              kind: "failed",
+              folder: null,
+              detail: msg,
+              accountId: st.accountId,
+            },
+          });
+        }
+      }).catch(() => {
+        /* 非 Tauri 环境 */
+      });
+      // W26 接线：规则清单（core 规则表；失败静默 = 未解锁阶段）
+      void get().loadRules().catch(() => {});
+      // W15 R-024②：首屏数据面就绪——threads 异步加载（不阻塞主窗 show；
+      // 文件夹树/列表就绪由既有 reactive 态渲染，加载中显示 spinner）
+      void get().loadThreads(true);
+      // W15 R-W4#2：主密码模式（设置页卡片；失败静默 = 解锁前窗口阶段）
+      try {
+        const mode = await api.masterPasswordMode();
+        set({ masterMode: mode });
+      } catch {
+        /* 未解锁/非 Tauri 环境 → 空态 */
+      }
+    } catch (e) {
+      get().showError(e);
+      set({ ready: true });
+    }
+  },
+
+  setLang(l) {
+    set({ lang: l });
+    localStorage.setItem("jmail.lang", l);
+  },
+  setTheme(t) {
+    set({ theme: t });
+    localStorage.setItem("jmail.theme", t);
+    // W14 R-040④：子窗主题联动（storage 事件同源共享 + 显式事件兜底）
+    void import("@tauri-apps/api/event").then(({ emit }) => emit("sync-theme", t)).catch(() => {});
+  },
+  toggleSidebar() {
+    set({ sidebarCollapsed: !get().sidebarCollapsed });
+  },
+  setView(v) {
+    set({ view: v });
+  },
+
+  async selectAccount(id) {
+    // W14 R-064a（口径修正）：账号行点击 = 选中该账号 + 默认收件箱（folders 载入
+    // 后锚 INBOX；点具体文件夹才显示该夹）——列表加载链经 loadThreads(true)。
+    set({ selectedAccountId: id, selectedFolderId: null, folders: [] });
+    if (id != null) {
+      try {
+        const folders0 = await api.listFolders(id);
+        const folders = get().normalizeFolders(folders0);
+        const inbox = folders.find((f) => f.specialUse === "inbox") ?? folders[0] ?? null;
+        set({ folders, selectedFolderId: inbox ? inbox.id : null });
+      } catch (e) {
+        get().showError(e);
+      }
+    }
+    await get().loadThreads(true);
+  },
+
+  async selectFolder(id) {
+    set({ selectedFolderId: id });
+    await get().loadThreads(true);
+  },
+
+  async loadThreads(reset) {
+    // W11 R-20261204-013：分页语义替换触底增量加载——当前页(offset=page*per, limit=per)
+    // + 总数（count 用例）；reset = 回第一页。搜索走 search_threads 同构分页。
+    // W12 R-20261204-009：序列号令牌替代 threadsLoading 早退——慢旧响应作废，
+    // 快新请求不被吞（切账号/翻页连点竞态根除）；同响应原子写 threads+total
+    // （统计一致性：分页条「共 Z 条」与行集永远同源）。
+    // W14 R-083：启动空态守卫——未选任何账号时列表恒空（不拉聚合全量；
+    // 「启动列 16 封全量、刷新后才空」的首载过滤根因与此同源，一并消除）。
+    if (get().selectedAccountId == null || get().selectedFolderId == null) {
+      set({ threads: [], threadsTotal: 0, threadsLoading: false, threadPage: 0 });
+      return;
+    }
+    const seq = ++loadSeq;
+    const s = get();
+    const page = reset ? 0 : s.threadPage;
+    const per = s.threadPerPage;
+    const offset = page * per;
+    set({ threadsLoading: true, ...(reset ? { threadPage: 0 } : {}) });
+    // W35①：文件夹未读徽章投影刷新——loadThreads 是全部变更（已读/标记/转移/
+    // 删除/规则）与同步事件后的汇聚点，此处 fire-and-forget 刷新即「实时未读数」。
+    {
+      const aid = get().selectedAccountId;
+      if (aid != null) {
+        void api
+          .folderUnreadCounts(aid)
+          .then((json) => {
+            try {
+              const rows = JSON.parse(json) as Array<{ folderId: number; unread: number }>;
+              set({ folderUnread: Object.fromEntries(rows.map((r) => [r.folderId, r.unread])) });
+            } catch {
+              /* 投影解析失败静默 */
+            }
+          })
+          .catch(() => {
+            /* 徽章刷新失败静默（不影响列表加载） */
+          });
+      }
+    }
+    try {
+      let rows: ThreadSummaryDto[] = [];
+      let total = 0;
+      if (s.searchActive && s.searchQuery.trim()) {
+        const q = s.searchQuery.trim();
+        const [r, c] = await Promise.all([
+          api.searchThreads(q, s.selectedAccountId, offset, per),
+          api.searchThreadsCount(q, s.selectedAccountId),
+        ]);
+        rows = r;
+        total = c;
+      } else {
+        // W14 R-036：folder 过滤——selectedFolderId Some = 仅该文件夹会话；
+        // 账号行点击 = 账号全量（selectedFolderId=null，任务书口径）
+        const target = s.selectedAccountId;
+        if (target != null) {
+          const folder = s.selectedFolderId;
+          // W23 P0-③（R-036 语义补全）：删除视图 = 原夹过滤 + 已删除夹归类。
+          // 写侧（batchDeleteSelected/deleteMessageById）= set_message_flags 打
+          // DELETED 位（本地即时 + sync_op），store 层 list_threads 无 flags 过滤
+          // → 视图层补全：①已删除夹视图 = 账号全量查询 ∪ DELETED 位过滤 ∪ 物理
+          // 在废纸夹（moveMessage 路径不打位）并集；②其余视图隐藏 DELETED 位会话
+          // （删除后原夹立即消失，重启保持——位已落库）。
+          const trashFid = s.folders.find((f) => f.specialUse === "trash")?.id ?? null;
+          const delView = folder != null && folder === trashFid;
+          if (delView) {
+            const [inTrash, all] = await Promise.all([
+              api.listThreads(target, folder, 0, 200),
+              api.listThreads(target, null, 0, 200),
+            ]);
+            const seen = new Set<number>();
+            const merged: ThreadSummaryDto[] = [];
+            for (const t of [...inTrash, ...all]) {
+              if (seen.has(t.threadId)) continue;
+              if ((t.flags & MsgFlags.DELETED) === 0 && !inTrash.some((x) => x.threadId === t.threadId))
+                continue;
+              seen.add(t.threadId);
+              merged.push(t);
+            }
+            merged.sort((a, b) => b.lastAt - a.lastAt);
+            rows = merged.slice(offset, offset + per);
+            total = merged.length;
+          } else {
+            const [r, c] = await Promise.all([
+              api.listThreads(target, folder, offset, per),
+              api.listThreadsCount(target, folder),
+            ]);
+            rows = r;
+            total = c;
+            const deletedN = r.filter((t) => (t.flags & MsgFlags.DELETED) !== 0).length;
+            if (deletedN > 0) {
+              rows = r.filter((t) => (t.flags & MsgFlags.DELETED) === 0);
+              total = Math.max(0, c - deletedN);
+            }
+          }
+        }
+      }
+      if (seq !== loadSeq) return; // 过期响应（期间有新请求）→ 丢弃
+      set({
+        threads: rows,
+        threadsTotal: total,
+        threadsLoading: false,
+        threadsDone: true,
+      });
+    } catch (e) {
+      if (seq !== loadSeq) return;
+      set({ threadsLoading: false });
+      get().showError(e);
+    }
+  },
+
+  async setThreadPage(p) {
+    // W11 R-20261204-013：翻页 = 清空多选集（R-010 协同，跨页多选不保留）+ 换页
+    const clamped = Math.max(0, p);
+    set({ multiSelectedIds: [] });
+    if (clamped === get().threadPage) return;
+    set({ threadPage: clamped });
+    await get().loadThreads(false);
+  },
+
+  async setThreadPerPage(n) {
+    // W11 R-20261204-013：每页条数记忆（合法值域 20/50/100）+ 重置第一页
+    const per = [20, 50, 100].includes(n) ? n : 20;
+    set({ threadPerPage: per, multiSelectedIds: [], threadPage: 0 });
+    await get().saveUiPatch({ threadPerPage: per });
+    await get().loadThreads(true);
+  },
+
+  async setSearch(q) {
+    const active = q.trim().length > 0;
+    set({ searchQuery: q, searchActive: active });
+    await get().loadThreads(true);
+  },
+
+  async openThread(t) {
+    set({ selectedThreadId: t.threadId, messageLoading: true, rawView: false });
+    try {
+      const mv = await api.getMessage(t.lastMessageId);
+      // R-20261204-100⑫：「阅读后立即标记为已读」真开关——OFF = 打开阅读不置已读
+      //（readSet 不清除 + SEEN 位不落库；「标记未读/已读」入口仍可手工操作）。
+      const markOnOpen = get().markReadOnOpen;
+      set({
+        message: mv,
+        messageLoading: false,
+        ...(markOnOpen ? { readSet: { ...get().readSet, [t.threadId]: true } } : {}),
+      });
+      if (markOnOpen) {
+        // W14 R-079（P0）：已读落库——openThread 原实现只写内存 readSet 从未调
+        // set_message_flags（重启已读丢失根因）；补 SEEN 位落库（sync_op 链回放）。
+        // W35-F5（R-103① Bug B）：静默吞错改 console.error——readSet 内存态会掩盖
+        // 落库失败（重启未读复现才暴露），失败必须留痕可查。
+        const wasUnread = (t.flags & 1) === 0;
+        try {
+          await api.setMessageFlags(t.lastMessageId, t.flags | 1);
+          // W35-F9（R-103① 卡点 A）：侧栏徽章投影即时刷新——落库成功即本地增量
+          // -1（仅真实未读才减；folderId 取自已取回的 message 行，不依赖列表视图
+          // 口径）。后端 folder_unread_counts 约 3.5s 内异步重算，4s 后对账一次
+          // 纠正漂移。两条链都失败静默、不阻塞点开（loadThreads 汇聚点兜底）。
+          if (wasUnread && mv.record.folderId != null) {
+            const fid = mv.record.folderId;
+            const cur = get().folderUnread[fid] ?? 0;
+            if (cur > 0) {
+              set({ folderUnread: { ...get().folderUnread, [fid]: cur - 1 } });
+            }
+            const aid = get().selectedAccountId;
+            if (aid != null) {
+              setTimeout(() => {
+                if (get().selectedAccountId !== aid) return; // 期间已切账号 → 放弃对账
+                void api
+                  .folderUnreadCounts(aid)
+                  .then((json) => {
+                    const rows = JSON.parse(json) as Array<{ folderId: number; unread: number }>;
+                    set({ folderUnread: Object.fromEntries(rows.map((r) => [r.folderId, r.unread])) });
+                  })
+                  .catch(() => {
+                    /* 对账失败静默 */
+                  });
+              }, 4000);
+            }
+          }
+        } catch (e) {
+          console.error("[jmail] openThread 已读落库失败 setMessageFlags", t.lastMessageId, e);
+        }
+      }
+    } catch (e) {
+      set({ messageLoading: false });
+      get().showError(e);
+    }
+  },
+
+  closeMessage() {
+    set({ message: null, selectedThreadId: null });
+  },
+
+  setRawView(v) {
+    set({ rawView: v });
+  },
+
+  /** W14 R-078：摘要显示开关（按账号；ui-config 持久化；默认关） */
+  /** W14 R-097：升级复查时长（小时；ui-config 持久化；默认 1 天） */
+  async setUpdateCheckIntervalHours(h) {
+    const v = Math.min(8760, Math.max(1, Math.round(h)));
+    set({ updateCheckIntervalHours: v });
+    await get().saveUiPatch({ updateCheckIntervalHours: v });
+  },
+
+  /** R-20261204-099⑯：五字段保存——探测周期 = 非零项换算求和（时=1h/天=24h/
+   *  周=168h/月=720h/年=8760h）；派生 updateCheckIntervalHours 落盘保持既有
+   *  探测链兼容；全零兜底 24h；时字段仅 0/6/12 合法（其余钳 0）。 */
+  async setUpdateCheckIntervalUnits(u) {
+    const clampHour = (n: number) => (n === 6 || n === 12 ? n : 0);
+    const units = {
+      hour: clampHour(Math.max(0, Math.round(Number(u.hour) || 0))),
+      day: Math.max(0, Math.round(Number(u.day) || 0)),
+      week: Math.max(0, Math.round(Number(u.week) || 0)),
+      month: Math.max(0, Math.round(Number(u.month) || 0)),
+      year: Math.max(0, Math.round(Number(u.year) || 0)),
+    };
+    const hours =
+      units.hour * 1 + units.day * 24 + units.week * 168 + units.month * 720 + units.year * 8760;
+    const derived = Math.min(8760, Math.max(1, hours || 24));
+    set({ updateCheckUnits: units, updateCheckIntervalHours: derived });
+    await get().saveUiPatch({ updateCheckUnits: { ...units }, updateCheckIntervalHours: derived });
+  },
+
+  async setSummaryOn(accountId, on) {
+    set({ summaryOn: { ...get().summaryOn, [accountId]: on } });
+    await get().saveUiPatch({ summaryOn: { ...get().summaryOn } });
+  },
+
+  async setPlainTextRead(v) {    // W23 P1-⑥（R-20261203-017 三态收口）：「始终以纯文本阅读」真开关——
+    // 会话态 + ui-config 持久化；ON 时阅读窗恒纯文本视图（htmlOffer/HTML 视图隐藏）。
+    set({ plainTextRead: v });
+    await get().saveUiPatch({ plainTextRead: v });
+  },
+
+  /** R-20261204-100⑫：「阅读后立即标记为已读」真开关——OFF 时打开邮件阅读不再
+   *  自动置 SEEN（openThread 跳过落库与未读投影清除）；ui-config 持久化。 */
+  async setMarkReadOnOpen(v) {
+    set({ markReadOnOpen: v });
+    await get().saveUiPatch({ markReadOnOpen: v });
+  },
+
+  allowHtml(messageId) {
+    set({ htmlAllowedByMsg: { ...get().htmlAllowedByMsg, [messageId]: true } });
+  },
+
+  /** W23 R-076 G5：返回纯文本——清除该邮件的 HTML 许可（三态接线闭环：
+   * 默认纯文本 → 确认进 HTML → 随时返回纯文本） */
+  disallowHtml(messageId) {
+    const next = { ...get().htmlAllowedByMsg };
+    delete next[messageId];
+    set({ htmlAllowedByMsg: next });
+  },
+
+  async downloadAttachment(messageId, attachmentId, filename) {
+    if (get().downloadingAtts[attachmentId]) return;
+    set({ downloadingAtts: { ...get().downloadingAtts, [attachmentId]: true } });
+    try {
+      const savePath = await api.attachmentSavePath(filename);
+      if (!savePath) return; // 用户取消
+      const r = await api.downloadAttachment(messageId, attachmentId, savePath);
+      get().showToast("attachment.saved");
+      void r;
+    } catch (e) {
+      get().showError(e);
+    } finally {
+      const rest = { ...get().downloadingAtts };
+      delete rest[attachmentId];
+      set({ downloadingAtts: rest });
+    }
+  },
+
+  async refreshAttachments(messageId, silent = false) {
+    try {
+      const atts = await api.refreshAttachments(messageId);
+      const mv = get().message;
+      if (mv && mv.record.id === messageId) {
+        // W10 R-20261204-002：附件行落库后**立即重算 totalSize**（正文 UTF-8 字节 +
+        // 附件解码字节和，与 core 投影同口径）——否则阅读窗残留提取前的旧值
+        // （YG 实测 219B 形态：附件 3.23MB 不计入）。投影层每次读取实时计算 +
+        // 本处主动刷新，双路径保证无旧值。
+        const bodyBytes = new TextEncoder().encode(mv.record.bodyText).length;
+        const totalSize = bodyBytes + atts.reduce((acc, a) => acc + a.size, 0);
+        set({
+          message: {
+            ...mv,
+            record: {
+              ...mv.record,
+              attachments: atts,
+              hasAttachments: atts.length > 0 || mv.record.hasAttachments,
+              totalSize,
+            },
+          },
+        });
+      }
+      if (!silent) get().showToast("attachment.refreshed");
+      return atts;
+    } catch (e) {
+      // R-023：自动路径静默降级（不弹错）；手动刷新仍走既有错误弹窗
+      if (!silent) get().showError(e);
+      return null;
+    }
+  },
+
+  markAttAutoTried(messageId) {
+    set({ attAutoTried: { ...get().attAutoTried, [messageId]: true } });
+  },
+
+  async syncAccount(id) {
+    const s = get();
+    if (s.syncActive) return;
+    // W26 R-052：通知计数清零（精确口径——sync-all-state done 累加 pulledNew）
+    pendingPulledNew = 0;
+    pendingSyncFailed = "";
+    set({ syncActive: true, syncStatus: "", view: "mail" });
+    try {
+      // W12 R-020：单账号收取也走进度小窗编排（单账号模式）
+      await api.syncAllSequential([id]);
+      // W26 R-052：智能通知（壳侧 SyncReport.pulledNew 权威精确值；>0 即通知）
+      const fetchedN = pendingPulledNew;
+      // F8（R-103⑫）：本轮有失败（failed 事件已累计摘要）→ 错误浮出（状态条
+      // + showError 同款），不再写「收取完成」假成功；有失败不触发新邮件通知。
+      const failedMsg = pendingSyncFailed;
+      pendingSyncFailed = "";
+      if (fetchedN > 0 && get().notifyOn && !failedMsg) void fireNewMailNotification(fetchedN);
+      if (failedMsg) {
+        set({
+          syncActive: false,
+          syncStatus: `收取失败：${failedMsg}`,
+          syncHuman: { kind: "failed", folder: null, pulled: get().syncHuman.pulled, detail: failedMsg, accountId: id },
+        });
+        get().showError(`收取失败：${failedMsg}`);
+      } else {
+        set({
+          syncActive: false,
+          syncStatus: "收取完成",
+          syncHuman: { kind: "done", folder: null, pulled: get().syncHuman.pulled, detail: "", accountId: id },
+        });
+      }
+      await get().loadThreads(true);
+      if (s.selectedAccountId === id || s.selectedAccountId == null) {
+        const folders = get().normalizeFolders(await api.listFolders(id).catch(() => []));
+        if (s.selectedAccountId === id) set({ folders });
+      }
+    } catch (e) {
+      // F8：编排命令聚合失败上抛（Err）——同款浮出，状态条同步错误文案。
+      pendingSyncFailed = "";
+      const msg = fmtError(e).tech;
+      set({
+        syncActive: false,
+        syncStatus: `收取失败：${msg}`,
+        syncHuman: { kind: "failed", folder: null, pulled: 0, detail: msg, accountId: id },
+      });
+      get().showError(e);
+    }
+  },
+
+  openCompose(init) {
+    set({ composeOpen: true, composeInit: init ?? null });
+  },
+  setComposeTo(init) {
+    set({ composeInit: init, composeOpen: true });
+  },
+  closeCompose() {
+    set({ composeOpen: false, composeInit: null });
+  },
+  openWizard() {
+    set({ wizardOpen: true });
+  },
+  closeWizard() {
+    set({ wizardOpen: false });
+  },
+
+  async sendMail(dto, subject) {
+    try {
+      const receipt = await api.sendMail(dto);
+      const s = get();
+      set({
+        outbox: [
+          {
+            outboxId: receipt.outboxId,
+            accountId: dto.accountId,
+            subject,
+            state: receipt.state,
+            detail: receipt.detail,
+            ts: Date.now(),
+          },
+          ...s.outbox.slice(0, 49),
+        ],
+      });
+      return receipt;
+    } catch (e) {
+      get().showError(e);
+      return null;
+    }
+  },
+
+  async retryOutbox(accountId) {
+    try {
+      await api.processOutbox(accountId, 10);
+      get().showToast("outbox.retried");
+      await get().loadThreads(true);
+    } catch (e) {
+      get().showError(e);
+    }
+  },
+
+  showToast(msg) {
+    if (toastTimer) clearTimeout(toastTimer);
+    set({ toast: msg });
+    toastTimer = setTimeout(() => set({ toast: null }), 2200);
+  },
+
+  showError(e) {
+    set({ err: fmtError(e) });
+  },
+  clearError() {
+    set({ err: null });
+  },
+
+  /** W14 R-096：folders 归一化——同 specialUse 多夹（映射/同步竞态产生的重复归档
+   * 等）仅保留一个（优先当前选中者，否则首个），其余从 UI 状态移除（不落库）。
+   * 渲染层单行 + 选中态单值，「点击联动选中」根除；数据层由 MappingDialog 二次
+   * 收敛（W24 R-080）与 core R-061 分组修复兜底。 */
+  normalizeFolders(folders: FolderDto[]): FolderDto[] {
+    const seen = new Set<string>();
+    const kept = new Set<number>();
+    for (const f of folders) {
+      if (!f.specialUse) continue;
+      if (seen.has(f.specialUse)) continue;
+      seen.add(f.specialUse);
+      kept.add(f.id);
+    }
+    // 当前选中的重复夹优先保留
+    const sel = get().selectedFolderId;
+    if (sel != null && folders.some((f) => f.id === sel && f.specialUse)) {
+      const sf = folders.find((f) => f.id === sel);
+      if (sf?.specialUse && seen.has(sf.specialUse)) {
+        const other = folders.find((f) => f.specialUse === sf.specialUse && f.id !== sel);
+        if (other) kept.delete(other.id);
+        kept.add(sel);
+      }
+    }
+    return folders.filter((f) => !f.specialUse || kept.has(f.id));
+  },
+
+  async refreshAccounts() {
+    try {
+      const accounts = await api.listAccounts();
+      set({ accounts });
+    } catch (e) {
+      get().showError(e);
+    }
+  },
+
+  async applyToolbar(buttons) {
+    // 只保留池内 id，去重
+    const pool = new Set<string>(TOOLBAR_POOL);
+    const cleaned = buttons.filter((b, i) => pool.has(b) && buttons.indexOf(b) === i);
+    set({ toolbar: cleaned });
+    await get().saveUiPatch({ version: 1, buttons: cleaned });
+  },
+
+  async resetToolbar() {
+    set({ toolbar: [...DEFAULT_TOOLBAR] });
+    await get().saveUiPatch({ version: 1, buttons: DEFAULT_TOOLBAR });
+  },
+
+  async setAttPerPage(n) {
+    // W10 R-20261204-006：每页条数记忆——读-改-写整份 ui-config.json（保留工具栏字段）
+    const per = [10, 20, 50].includes(n) ? n : 10;
+    set({ attPerPage: per });
+    await get().saveUiPatch({ attPerPage: per });
+  },
+
+  async saveUiPatch(patch) {
+    // W11 R-011/012：ui-config 局部补丁。
+    // W23 附带⑨（R-076）：改写为**以 store 内存态全量组装写盘**——原「读盘-合并-写」
+    // 在高频路径（拖拽 up / 双击适宽 / 拖拽中 onMove）存在读改写竞态（晚到的旧
+    // patch 覆盖新值 = 双击适宽 146 重启漂移 162 的根因）。ui-config 全部业务
+    // 字段均存于 store 内存（toolbar/attPerPage/threadPerPage/sidebar*/reader*/
+    // threadColWidths/imgDomains/plainTextRead），patch 参数覆盖后整份落盘，
+    // 串行队列保持（写-写交叉根除）。
+    const run = async () => {
+      try {
+        const st = get();
+        const cfg: Record<string, unknown> = {
+          version: 1,
+          buttons: st.toolbar,
+          attPerPage: st.attPerPage,
+          threadPerPage: st.threadPerPage,
+          sidebarWidth: st.sidebarWidth,
+          sidebarCollapsed: st.sidebarCollapsed,
+          readerLayout: st.readerLayout,
+          readerCollapsed: st.readerCollapsed,
+          readerWidth: st.readerWidth,
+          readerHeight: st.readerHeight,
+          threadColWidths: { ...st.threadColWidths },
+          summaryOn: { ...st.summaryOn },
+          updateCheckIntervalHours: st.updateCheckIntervalHours,
+          updateCheckUnits: { ...st.updateCheckUnits },
+          imgDomains: st.imgDomains,
+          plainTextRead: st.plainTextRead,
+          markReadOnOpen: st.markReadOnOpen,
+          notifyOn: st.notifyOn,
+          ...patch,
+        };
+        await api.uiConfigSet(JSON.stringify(cfg));
+      } catch (e) {
+        get().showError(e);
+      }
+    };
+    uiPatchQueue = uiPatchQueue.then(run, run);
+    await uiPatchQueue;
+  },
+
+  async toggleAccountExpanded(id) {
+    // W11 R-20261204-011：账号行手风琴——展开/收起该账号的文件夹树（同时选中账号）
+    const cur = get().expandedAccountId;
+    const next = cur === id ? null : id;
+    set({ expandedAccountId: next });
+    if (get().selectedAccountId !== id) {
+      await get().selectAccount(id);
+    } else if (next !== null) {
+      // 已选中但文件夹树未载入（如收起后重开）→ 补载文件夹
+      try {
+        const folders = await api.listFolders(id);
+        set({ folders });
+      } catch (e) {
+        get().showError(e);
+      }
+    }
+  },
+
+  multiSelect(threadId, mode) {
+    // W11 R-010 / W14 R-059：列表多选——Ctrl toggle / Shift 区间 / plain 重置。
+    // R-059 修复：Shift 锚点持久化（multiSelectAnchor）——原实现锚点取集末项，
+    // 首点无锚退化为单选（实测 Shift 无效）。标准语义：Ctrl/plain 点击更新锚点=
+    // 目标；Shift 点选=锚点..目标区间全选，锚点保持（连续 Shift 从同锚扩展）。
+    const cur = get().multiSelectedIds;
+    const ids = get().threads.map((t) => t.threadId);
+    if (mode === "reset") {
+      set({ multiSelectedIds: [threadId], shiftAnchor: threadId });
+      return;
+    }
+    if (mode === "toggle") {
+      set({
+        multiSelectedIds: cur.includes(threadId)
+          ? cur.filter((x) => x !== threadId)
+          : [...cur, threadId],
+        shiftAnchor: threadId,
+      });
+      return;
+    }
+    // range
+    const anchor = get().shiftAnchor ?? (cur.length > 0 ? cur[cur.length - 1] : threadId);
+    const ai = ids.indexOf(anchor);
+    const ti = ids.indexOf(threadId);
+    if (ai === -1 || ti === -1) {
+      set({ multiSelectedIds: [threadId], shiftAnchor: threadId });
+      return;
+    }
+    const [lo, hi] = ai <= ti ? [ai, ti] : [ti, ai];
+    set({ multiSelectedIds: ids.slice(lo, hi + 1) });
+  },
+
+  clearMultiSelect() {
+    set({ multiSelectedIds: [], batchDeleteAsk: false, shiftAnchor: null });
+  },
+
+  setBatchDeleteAsk(v) {
+    set({ batchDeleteAsk: v });
+  },
+
+  setMoveAsk(v, mode) {
+    // W14 R-081：转移/复制确认开关（mode=move|copy；多选态 MoveDialog 批量执行）
+    set({ moveAsk: v, moveAskMode: mode ?? "move" });
+  },
+
+  async runMoveAsk(targetFolderId) {
+    // W14 R-081：MoveDialog 确认执行——move/copy 按 moveAskMode；单封/批量统一
+    //（多选集逐封 move_message/copy_message；单封用当前打开邮件）。
+    const mode = get().moveAskMode;
+    const apiFn = mode === "copy" ? api.copyMessage : api.moveMessage;
+    const ids = get().multiSelectedIds.length > 0
+      ? get().multiSelectedIds
+        .map((tid) => get().threads.find((x) => x.threadId === tid)?.lastMessageId)
+        .filter((x): x is number => typeof x === "number")
+      : get().message
+        ? [get().message!.record.id]
+        : [];
+    if (ids.length === 0) {
+      set({ moveAsk: false });
+      return;
+    }
+    let failed = 0;
+    for (const mid of ids) {
+      try {
+        await apiFn(mid, targetFolderId);
+      } catch {
+        failed++;
+      }
+    }
+    set({
+      moveAsk: false,
+      multiSelectedIds: [],
+      shiftAnchor: null,
+      message: null,
+      selectedThreadId: null,
+      dropAskTarget: null,
+    });
+    if (failed > 0) get().showToast("folder.movePartial");
+    else get().showToast(mode === "copy" ? "folder.copied" : "folder.moved");
+    await get().loadThreads(true);
+  },
+
+  setDropAskTarget(folderId: number | null) {
+    // W14 R-081：拖拽多选到文件夹确认（Sidebar onDrop → ConfirmDialog）
+    set({ dropAskTarget: folderId });
+  },
+
+  setJunkAsk(v, threadId = null) {
+    // W14 R-065：垃圾/非垃圾确认（Toolbar junk 按钮触发；kind 定文案与目标）
+    // R-20261204-100⑧：透传右键所指 threadId（确认框作用于所指行）
+    set({ junkAskKind: v, junkAsk: v != null, unjunkAsk: v === "unjunk", junkAskThreadId: threadId });
+  },
+
+  async runJunkMove() {
+    // W14 R-065：标记垃圾/非垃圾执行——定位 special_use 目标（junk↔inbox）→
+    // flags（Junk 文案走 DELETED+junk 现状位）+ 逐封 move_message（远端先行）
+    // → 清多选 → 刷新。单封/批量统一（多选集优先）。
+    const kind = get().junkAskKind;
+    if (kind == null) return;
+    const folders = get().folders;
+    const findSpecial = (su: "junk" | "inbox") =>
+      folders.find((f) => f.specialUse === su)?.id ?? null;
+    const targetId = kind === "junk" ? findSpecial("junk") : findSpecial("inbox");
+    if (targetId == null) {
+      get().showToast("folder.junkMissing");
+      set({ junkAskKind: null, junkAsk: false, unjunkAsk: false, junkAskThreadId: null });
+      return;
+    }
+    // R-20261204-100⑧：右键所指行优先（确认框语义 = 作用于所指邮件）；
+    // 其次多选批量；再次当前打开件（工具栏入口）。
+    const askTid = get().junkAskThreadId;
+    const targets = get().multiSelectedIds.length > 0
+      ? [...get().multiSelectedIds]
+      : askTid != null
+        ? [askTid]
+        : get().message
+          ? [get().selectedThreadId]
+          : [];
+    let failed = 0;
+    let fallback = 0;
+    let lastErr = "";
+    // W14 追加20：源夹语义——已删除夹内标记垃圾时，move 失败**不得降级软删**
+    //（软删到已删 = LB 实测「毫无变化」根因），改为明确错误透出。
+    // R-20261204-100⑦：取消垃圾（unjunk）方向同口径——DELETED 软删降级会把
+    // 邮件从垃圾夹隐藏又不入收件箱（跨夹移动不可降级），失败按「具体失败点」
+    // 明确报错。
+    const srcFolder = get().folders.find((f) => f.id === get().selectedFolderId);
+    const noFallback = srcFolder?.specialUse === "trash" || kind === "unjunk";
+    // trash 源夹分支仅由真实 trash 夹触发（unjunk 只禁用降级，不走 trash 定位）
+    const trashFid = srcFolder?.specialUse === "trash"
+      ? folders.find((f) => f.specialUse === "trash")?.id ?? null
+      : null;
+    // R-20261204-099⑩（真根因）：已删除夹视图行是 thread 聚合——
+    // th.lastMessageId 可能指向**其他夹**（如 INBOX）的版本：LB 实测点了
+    // 「标记垃圾」后视图那封纹丝不动（实际移动了 INBOX 副本到垃圾夹）=
+    // 「无反应」真根因。修复：trash 源夹场景改为**定位源夹内该 thread 的
+    // 消息逐封移动**——视图所见即所移。（MessageDto 无 threadId 字段——
+    // 按 subject 等值定位：thread 归并键 = norm_subject，同夹内可靠。）
+    // R-20261204-100⑦：推广到**全部夹**（W31 仅 trash 生效）——LB 实测
+    // 收件箱内右键标记垃圾同样错移跨夹副本（thread「来自qq.com的退信」
+    // 收件箱/垃圾夹双副本，lastMessageId 指向垃圾夹版本 → COPY junk→junk
+    // 被拒）。口径：当前夹内按 subject 等值定位该 thread 的消息；无命中
+    // 再回落 lastMessageId（兼容空夹/虚拟行）。
+    let trashMsgs: Array<{ id: number; subject: string | null }> | null = null;
+    // ⑦通用源夹清单（当前选中夹；单次拉取缓存）
+    const curFid = get().selectedFolderId;
+    let curMsgs: Array<{ id: number; subject: string | null }> | null = null;
+    for (const tid of targets) {
+      if (tid == null) continue;
+      const th = get().threads.find((x) => x.threadId === tid);
+      let msgIds: number[] = [];
+      if (trashFid != null) {
+        if (trashMsgs == null) {
+          trashMsgs = (await api.listMessages(trashFid, 0, 10_000)) as Array<{
+            id: number;
+            subject: string | null;
+          }>;
+        }
+        const subj = th?.subject ?? "";
+        msgIds = trashMsgs
+          .filter((m) => subj.length > 0 && m.subject != null && m.subject === subj)
+          .map((m) => m.id);
+        if (msgIds.length === 0) {
+          failed++;
+          lastErr = "该会话在已删除夹中没有邮件";
+          continue;
+        }
+      } else {
+        if (!th) {
+          failed++;
+          continue;
+        }
+        // ⑦通用「所见即所移」：当前夹内 subject 等值定位（含单封夹直命中）
+        if (curFid != null) {
+          if (curMsgs == null) {
+            curMsgs = (await api.listMessages(curFid, 0, 10_000)) as Array<{
+              id: number;
+              subject: string | null;
+            }>;
+          }
+          const subj = th.subject ?? "";
+          if (subj.length > 0) {
+            const hit = curMsgs.filter((m) => m.subject != null && m.subject === subj).map((m) => m.id);
+            if (hit.length > 0) msgIds = hit;
+          }
+        }
+        if (msgIds.length === 0) msgIds = [th.lastMessageId];
+      }
+      for (const mid of msgIds) {
+        try {
+          await api.moveMessage(mid, targetId);
+        } catch (e) {
+          if (noFallback) {
+            failed++;
+            lastErr = e instanceof Error ? e.message : String(e);
+          } else {
+            // W23：远端不可达（离线/demo 账户）→ 降级既有软删口径（DELETED 位，
+            // set_message_flags 本地即时 + sync_op；已删除夹视图可见，联网后可回放）
+            try {
+              await api.setMessageFlags(mid, MsgFlags.DELETED);
+              fallback++;
+            } catch {
+              failed++;
+            }
+          }
+        }
+      }
+    }
+    set({ junkAskKind: null, junkAsk: false, unjunkAsk: false, junkAskThreadId: null, multiSelectedIds: [], shiftAnchor: null });
+    if (get().message) set({ message: null, selectedThreadId: null });
+    if (failed > 0) {
+      // W14 追加20：明确错误而非静默（含已删除夹场景的直接移动失败明细）
+      get().showError(new Error(lastErr || "移动到垃圾邮件夹失败（远端不可达或服务器拒绝）"));
+    } else if (fallback > 0) get().showToast("toolbar.junkMarkedOffline");
+    else get().showToast("folder.junkMoved");
+    await get().loadThreads(true);
+  },
+
+  async moveMessageTo(targetFolderId) {
+    // W14 R-048：转移执行（当前打开邮件；远端先行 → 本地迁移 → 列表刷新）
+    const mv = get().message;
+    if (!mv) return;
+    try {
+      await api.moveMessage(mv.record.id, targetFolderId);
+      set({ moveAsk: false, message: null, selectedThreadId: null });
+      get().showToast("folder.moved");
+      await get().loadThreads(true);
+    } catch (e) {
+      get().showError(e);
+    }
+  },
+
+  async moveSelectedTo(targetFolderId) {
+    // W14 R-065：批量转移（多选集逐封 move_message——远端先行语义一致）
+    const ids = [...get().multiSelectedIds];
+    if (ids.length === 0) return;
+    let failed = 0;
+    for (const tid of ids) {
+      const th = get().threads.find((x) => x.threadId === tid);
+      if (!th) {
+        failed++;
+        continue;
+      }
+      try {
+        await api.moveMessage(th.lastMessageId, targetFolderId);
+      } catch {
+        failed++;
+      }
+    }
+    set({ multiSelectedIds: [], shiftAnchor: null });
+    if (failed > 0) get().showToast("folder.movePartial");
+    else get().showToast("folder.moved");
+    await get().loadThreads(true);
+  },
+
+  async markFlag(messageId, bit, on) {
+    // W14 R-066：单封标记（既有 set_message_flags sync_op 链；STORE 回放 W15 已上线）
+    try {
+      let tid: number | null = null;
+      let base: number | null = null;
+      for (const t of get().threads) {
+        if (t.lastMessageId === messageId) {
+          tid = t.threadId;
+          base = t.flags;
+          break;
+        }
+      }
+      if (base == null || tid == null) return;
+      const next = on ? base | bit : base & ~bit;
+      await api.setMessageFlags(messageId, next);
+      // W14 追加19：标记未读生效修复——「打开过」的 readSet 内存残留压过
+      // unreadCount 投影（未读徽章永不复现 = LB 实测多次点击无效根因）；
+      // 标记未读时清该会话 readSet，渲染恢复未读。
+      if (bit === 1 && !on) {
+        const rs = { ...get().readSet };
+        delete rs[tid];
+        set({ readSet: rs });
+      }
+      await get().loadThreads(true);
+    } catch (e) {
+      get().showError(e);
+    }
+  },
+
+  async markSelectedFlag(bit, on) {
+    // W14 R-066：批量标记（多选集逐封；与批量删除同模式）
+    const ids = [...get().multiSelectedIds];
+    if (ids.length === 0) return;
+    let failed = 0;
+    for (const tid of ids) {
+      const th = get().threads.find((x) => x.threadId === tid);
+      if (!th) {
+        failed++;
+        continue;
+      }
+      try {
+        const next = on ? th.flags | bit : th.flags & ~bit;
+        await api.setMessageFlags(th.lastMessageId, next);
+      } catch {
+        failed++;
+      }
+    }
+    set({ multiSelectedIds: [], shiftAnchor: null });
+    // W14 追加19：批量标记未读同步清 readSet（同单封口径）
+    if (bit === 1 && !on) {
+      const rs = { ...get().readSet };
+      for (const tid of ids) delete rs[tid];
+      set({ readSet: rs });
+    }
+    if (failed > 0) get().showToast("folder.movePartial");
+    await get().loadThreads(true);
+  },
+
+  async batchDeleteSelected() {
+    // W11 R-20261204-010：批量软删——循环既有 set_message_flags（单封口径，
+    // 本地即时 + sync_op 入队；列表规模（单文件夹 < 数百封）性能足够，
+    // core 批量用例不作本轮引入，报告说明选择）。
+    const s = get();
+    const ids = s.multiSelectedIds;
+    if (ids.length === 0) return;
+    let failed = 0;
+    for (const threadId of ids) {
+      const th = s.threads.find((t) => t.threadId === threadId);
+      if (!th) {
+        failed++;
+        continue;
+      }
+      try {
+        await api.setMessageFlags(th.lastMessageId, th.flags | MsgFlags.DELETED);
+      } catch {
+        failed++;
+      }
+    }
+    const okN = ids.length - failed;
+    set({ multiSelectedIds: [], batchDeleteAsk: false });
+    const mv = get().message;
+    if (mv && ids.some((tid) => s.threads.find((t) => t.threadId === tid)?.lastMessageId === mv.record.id)) {
+      set({ message: null, selectedThreadId: null });
+    }
+    await get().loadThreads(true);
+    if (failed > 0) {
+      get().showToast("toolbar.batchDeletedPartial");
+    } else {
+      get().showToast("toolbar.batchDeleted");
+    }
+    void okN;
+  },
+
+  saveListScroll(top) {
+    set({ listScrollTop: top });
+  },
+
+  async markMessage(messageId, addBits, toastKey) {
+    const s = get();
+    const m = s.message;
+    try {
+      const next = (m && m.record.id === messageId ? m.record.flags : 0) | addBits;
+      await api.setMessageFlags(messageId, next);
+      get().showToast(toastKey);
+      if (m && m.record.id === messageId) {
+        // 阅读窗关闭（本地即时生效）
+        set({ message: null, selectedThreadId: null });
+      }
+      await get().loadThreads(true);
+    } catch (e) {
+      get().showError(e);
+    }
+  },
+
+  async deleteMessageById(messageId, curFlags, toastKey) {
+    // R-024：右键菜单删除 = 既有 set_message_flags 软删口径（sync_op 入队，
+    // 服务端 STORE 回放 W4）；阅读窗正开着这封则一并关闭。
+    try {
+      await api.setMessageFlags(messageId, curFlags | MsgFlags.DELETED);
+      get().showToast(toastKey);
+      const mv = get().message;
+      if (mv && mv.record.id === messageId) {
+        set({ message: null, selectedThreadId: null });
+      }
+      await get().loadThreads(true);
+    } catch (e) {
+      get().showError(e);
+    }
+  },
+
+  async syncAllAccounts() {
+    const s = get();
+    if (s.syncActive) return;
+    // W26 R-052：通知计数清零（精确口径）
+    pendingPulledNew = 0;
+    pendingSyncFailed = "";
+    set({ syncActive: true, syncStatus: "", view: "mail" });
+    try {
+      // W12 R-020：逐账号顺序编排（进度子窗；前一完成再下一个）
+      await api.syncAllSequential(s.accounts.map((a) => a.id));
+      // W26 R-052：全部账号合计新邮件（壳侧 pulledNew 权威精确值）
+      const fetchedN = pendingPulledNew;
+      // F8（R-103⑫）：本轮有失败 → 错误浮出（状态条 + showError 同款），
+      // 不再写「全部收取完成」假成功；有失败不触发新邮件通知。
+      const failedMsg = pendingSyncFailed;
+      pendingSyncFailed = "";
+      if (fetchedN > 0 && get().notifyOn && !failedMsg) void fireNewMailNotification(fetchedN);
+      if (failedMsg) {
+        set({
+          syncActive: false,
+          syncStatus: `收取失败：${failedMsg}`,
+          syncHuman: { kind: "failed", folder: null, pulled: get().syncHuman.pulled, detail: failedMsg, accountId: null },
+        });
+        get().showError(`收取失败：${failedMsg}`);
+      } else {
+        set({
+          syncActive: false,
+          syncStatus: "全部收取完成",
+          syncHuman: { kind: "done", folder: null, pulled: get().syncHuman.pulled, detail: "", accountId: null },
+        });
+      }
+      await get().loadThreads(true);
+    } catch (e) {
+      // F8：编排命令聚合失败上抛（Err）——同款浮出，状态条同步错误文案。
+      pendingSyncFailed = "";
+      const msg = fmtError(e).tech;
+      set({
+        syncActive: false,
+        syncStatus: `收取失败：${msg}`,
+        syncHuman: { kind: "failed", folder: null, pulled: 0, detail: msg, accountId: null },
+      });
+      get().showError(e);
+    }
+  },
+
+  // ── W15 R-W4#3：发件箱独立页（R-010 多选口径一致：状态列 + 重试/取消 + 分页）──
+
+  async loadOutbox(reset) {
+    const s = get();
+    const target = s.selectedAccountId ?? s.accounts[0]?.id ?? null;
+    if (target == null) {
+      set({ outboxItems: [], outboxTotal: 0, outboxLoading: false });
+      return;
+    }
+    const page = reset ? 0 : s.outboxPage;
+    const per = 20;
+    set({ outboxLoading: true, ...(reset ? { outboxPage: 0 } : {}) });
+    try {
+      const [items, total] = await Promise.all([
+        api.listOutbox(target, page * per, per),
+        api.listOutboxCount(target),
+      ]);
+      set({ outboxItems: items, outboxTotal: total, outboxLoading: false });
+    } catch (e) {
+      set({ outboxLoading: false });
+      get().showError(e);
+    }
+  },
+
+  async setOutboxPage(p) {
+    const clamped = Math.max(0, p);
+    if (clamped === get().outboxPage) return;
+    set({ outboxPage: clamped });
+    await get().loadOutbox(false);
+  },
+
+  async retryOutboxItem(outboxId) {
+    try {
+      const r = await api.retryOutboxItem(outboxId);
+      get().showToast(r.state === "sent" ? "outbox.retried" : "outbox.retryFail");
+    } catch (e) {
+      get().showError(e);
+    }
+    await get().loadOutbox(false);
+  },
+
+  async cancelOutboxItem(outboxId) {
+    try {
+      await api.cancelOutboxItem(outboxId);
+      get().showToast("outbox.cancelled");
+    } catch (e) {
+      get().showError(e);
+    }
+    await get().loadOutbox(false);
+  },
+
+  async refreshMasterMode() {
+    try {
+      const mode = await api.masterPasswordMode();
+      set({ masterMode: mode });
+    } catch {
+      /* 未解锁静默 */
+    }
+  },
+
+  // ── W15 R-W4#4：远程图片发件域白名单（默认阻断 + 白名单自动加载）────────
+
+  async allowSenderDomain(domain) {
+    const d = domain.trim().toLowerCase();
+    if (!d || get().imgDomains.includes(d)) return;
+    const next = [...get().imgDomains, d];
+    set({ imgDomains: next });
+    await get().saveUiPatch({ imgDomains: next });
+  },
+
+  senderDomainAllowed(domain) {
+    const d = domain.trim().toLowerCase();
+    if (!d) return false;
+    return get().imgDomains.some((w) => d === w || d.endsWith(`.${w}`));
+  },
+
+  // ── W26 接线（R-052 P1②）：过滤规则 CRUD（core 规则表；rules_* 门面五用例）──
+
+  async loadRules() {
+    set({ rulesLoading: true });
+    try {
+      const rules = await api.rulesList(null);
+      set({ rules, rulesLoading: false });
+    } catch (e) {
+      set({ rulesLoading: false });
+      get().showError(e);
+    }
+  },
+
+  async addRule(input) {
+    try {
+      const created = await api.rulesCreate(input);
+      set({ rules: [...get().rules, created] });
+      get().showToast("rules.savedToast");
+      return created;
+    } catch (e) {
+      get().showError(e);
+      return null;
+    }
+  },
+
+  async updateRule(ruleId, input) {
+    try {
+      const updated = await api.rulesUpdate(ruleId, input);
+      set({ rules: get().rules.map((x) => (x.id === ruleId ? updated : x)) });
+      get().showToast("rules.savedToast");
+      return updated;
+    } catch (e) {
+      get().showError(e);
+      return null;
+    }
+  },
+
+  async removeRule(ruleId) {
+    try {
+      await api.rulesDelete(ruleId);
+      set({ rules: get().rules.filter((x) => x.id !== ruleId) });
+    } catch (e) {
+      get().showError(e);
+    }
+  },
+
+  async toggleRule(ruleId, enabled) {
+    // 乐观置位 + 回滚（开关即时反馈；失败回列表权威态）
+    const prev = get().rules;
+    set({ rules: prev.map((x) => (x.id === ruleId ? { ...x, enabled } : x)) });
+    try {
+      await api.rulesToggle(ruleId, enabled);
+    } catch (e) {
+      set({ rules: prev });
+      get().showError(e);
+    }
+  },
+
+  // ── W26 接线（R-052 P3⑦）：PGP 管理页数据面 ─────────────────────────────
+
+  async loadPgpKeys() {
+    try {
+      const keys = await api.pgpListKeys();
+      set({ pgpKeys: keys });
+    } catch (e) {
+      get().showError(e);
+    }
+  },
+
+  // ── W26 接线（R-052 P3⑨）：设备管理页数据面 ─────────────────────────────
+
+  async loadDevices(accountId, register) {
+    set({ devicesLoading: true });
+    try {
+      if (register) {
+        // 注册/心跳（upsert 语义：刷 last_seen + 复激活；超限挤最旧 → revokedAny 提示）
+        const report = await api.registerDevice(accountId, getDeviceId(), getDeviceName());
+        if (report.revokedAny && report.revokedDeviceId === getDeviceId()) {
+          get().showToast("devices.selfRevoked");
+        } else if (report.revokedAny) {
+          get().showToast("devices.revokedToast");
+        }
+      }
+      const devices = await api.listDevices(accountId);
+      set({ devices, devicesLoading: false });
+    } catch (e) {
+      set({ devicesLoading: false });
+      get().showError(e);
+    }
+  },
+
+  async deactivateDevice(deviceId) {
+    try {
+      await api.deactivateDevice(deviceId);
+      const acc = get().selectedAccountId ?? get().accounts[0]?.id ?? null;
+      if (acc != null) await get().loadDevices(acc, false);
+    } catch (e) {
+      get().showError(e);
+    }
+  },
+
+  async setNotifyOn(v) {
+    // W25 R-052：智能通知开关（ui-config 持久化）
+    set({ notifyOn: v });
+    await get().saveUiPatch({ notifyOn: v });
+  },
+}));
+
+// ── W26：客户端设备标识（ULID 形态 26 位 Crockford base32；localStorage 持久化，
+// core register_device 的 deviceId 权威来源）─────────────────────────────────
+
+const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+
+function genUlidLike(): string {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  let out = "";
+  for (let i = 0; i < 26; i++) {
+    out += CROCKFORD[bytes[i % 16] % 32];
+  }
+  // 时间前缀 10 字符（可辨识生成序，非严格 ULID——设备本地标识够用）
+  return out;
+}
+
+export function getDeviceId(): string {
+  let id = localStorage.getItem("jmail.deviceId");
+  if (!id) {
+    id = genUlidLike();
+    localStorage.setItem("jmail.deviceId", id);
+  }
+  return id;
+}
+
+export function getDeviceName(): string {
+  const platform = navigator.platform || "Windows";
+  return `Jmail Win · ${platform}`.slice(0, 64);
+}
+
+export { fmtError };

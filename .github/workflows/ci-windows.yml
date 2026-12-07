@@ -1,0 +1,77 @@
+# Jmail ci-windows：Windows 构建流水线（docs/08 §4.1/§4.2、docs/04 §7）
+# 链路：verify-version-sync 硬门禁 → build-windows.ps1（前端+tauri build+单测）
+#       → Azure Trusted Signing EV 签名 → signtool 验签自检 → SHA256SUMS → push-release → 产物归档
+# 签名纪律：签名只在 CI，本地构建不签名（docs/04 §7.2）。
+name: ci-windows
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'core/**'
+      - 'windows/**'
+      - 'scripts/**'
+      - '.github/workflows/ci-windows.yml'
+  pull_request:
+    paths:
+      - 'core/**'
+      - 'windows/**'
+
+jobs:
+  build:
+    name: build + sign + checksums
+    runs-on: windows-latest
+    env:
+      # minisign 私钥经 CI 机密临时注入（D-20：离线保管，仅 release/CI 一次性解封）
+      MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 Rust 工具链
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: 安装 pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9   # <pnpm 版本占位>：以 windows/package.json packageManager 为准
+
+      - name: 版本一致性硬门禁（不一致先同步再构建，AGENTS.md 红线 5）
+        shell: pwsh
+        run: ./scripts/verify-version-sync.ps1 -RepoRoot ${{ github.workspace }}
+
+      - name: 构建（前端依赖 + npx tauri build + core 单测 + SHA256SUMS）
+        shell: pwsh
+        run: ./scripts/build-windows.ps1 -RepoRoot ${{ github.workspace }}
+
+      - name: EV 代码签名（Azure Trusted Signing，私钥不出 HSM，docs/04 §7）
+        uses: azure/trusted-signing-action@v0
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          trusted-signing-account-name: ${{ secrets.AZURE_TRUSTED_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_CERT_PROFILE_NAME }}
+          files-folder: dist/windows
+          files-folder-filter: exe
+          timestamp-rfc3161: http://timestamp.digicert.com   # RFC 3161 时间戳（docs/04 §7.1）
+
+      - name: 验签自检（signtool verify /pa，CI 必须绿，docs/04 §7.2-4）
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem dist\windows -Filter *.exe | Select-Object -First 1
+          if (-not $exe) { Write-Host "无 exe 产物，跳过验签"; exit 0 }
+          & signtool verify /pa /v $exe.FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: 推送更新清单与产物（latest.json + minisign 签名，docs/04 §6.1）
+        shell: pwsh
+        run: ./scripts/push-release.ps1 -ArtifactDir dist/windows -Channel stable -RepoRoot ${{ github.workspace }}
+
+      - name: 归档产物（retention 90 天，docs/08 §4.2）
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: |
+            website/update/
+            dist/windows/SHA256SUMS
+          retention-days: 90

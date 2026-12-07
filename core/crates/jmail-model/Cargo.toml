@@ -1,0 +1,13 @@
+[package]
+name = "jmail-model"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Jmail DTO/枚举/schema_version —— 三端唯一字段定义源（D-24）"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+ulid.workspace = true
+# UniFFI derive（blanket-tag：类型可被 jmail-api 导出面直接引用并合并生成绑定）
+uniffi.workspace = true

@@ -1,0 +1,5 @@
+    # W13: HTML 入口禁缓存（防旧 HTML 引用新资产导致 LOGO/样式错乱复发）
+    location ~* \.html$ {
+        add_header Cache-Control "no-cache" always;
+        try_files $uri $uri/ =404;
+    }

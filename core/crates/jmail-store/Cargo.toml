@@ -1,0 +1,23 @@
+[package]
+name = "jmail-store"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Jmail 本地库层：SQLCipher 加密 + 迁移框架 + 12 表 DDL + FTS5 外部内容表 + 分词器 + DAO（D-04/D-04a）"
+
+[dependencies]
+jmail-model.workspace = true
+jmail-crypto.workspace = true
+jmail-mail.workspace = true
+rusqlite.workspace = true
+rand.workspace = true
+serde_json.workspace = true
+jieba-rs.workspace = true
+zstd.workspace = true
+sha2.workspace = true
+hex.workspace = true
+thiserror.workspace = true
+once_cell.workspace = true
+
+[dev-dependencies]
+base64.workspace = true

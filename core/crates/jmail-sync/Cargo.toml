@@ -1,0 +1,24 @@
+[package]
+name = "jmail-sync"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Jmail 同步引擎：首同步/增量、UIDVALIDITY generation、IDLE 实时通道、sync_op 回放（D-13/D-14）"
+
+[dependencies]
+jmail-model.workspace = true
+jmail-store.workspace = true
+jmail-protocol.workspace = true
+jmail-mail.workspace = true
+tokio.workspace = true
+thiserror.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+# mock server（生产构建不启用）
+jmail-protocol = { workspace = true, features = ["test-mocks"] }
+# BlobStore KEK 派生（HTML part 存储集成测试）
+jmail-crypto.workspace = true
+# R-20261203-006 fixture 构造（gb18030 编码）
+encoding_rs.workspace = true
+base64.workspace = true

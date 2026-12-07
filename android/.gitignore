@@ -1,0 +1,18 @@
+# Gradle
+.gradle/
+build/
+app/build/
+
+# IDE
+.idea/
+*.iml
+local.properties
+.DS_Store
+
+# Kotlin/Compose 编译
+.kotlin/
+
+# 签名（D-20：密钥离线保管，禁入库）
+*.jks
+*.keystore
+keystore.jmail

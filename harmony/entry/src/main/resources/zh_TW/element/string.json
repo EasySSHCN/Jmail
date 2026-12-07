@@ -1,0 +1,16 @@
+{
+  "string": [
+    { "name": "module_desc", "value": "Jmail（捷妹兒）主模組" },
+    { "name": "ability_desc", "value": "Jmail 主介面" },
+    { "name": "EntryAbility_label", "value": "Jmail 捷妹兒" },
+    { "name": "tagline", "value": "本地優先的多帳戶郵件用戶端" },
+    { "name": "perm_internet", "value": "用於連線你自己的郵件伺服器收發郵件" },
+    { "name": "perm_bgrun", "value": "用於在背景保持收取新郵件" },
+    { "name": "pane_folders", "value": "資料夾" },
+    { "name": "pane_folders_note", "value": "帳戶/資料夾樹佔位（lg 三欄左欄）" },
+    { "name": "pane_list", "value": "收件匣" },
+    { "name": "pane_read", "value": "閱讀" },
+    { "name": "pane_read_note", "value": "會話閱讀窗格佔位（正文白名單渲染禁 JS，見 06 §8）" },
+    { "name": "skeleton_note", "value": "M4 工程骨架佔位頁：資料接入將經 commons/core（NAPI），UI 層零協議零 SQL" }
+  ]
+}

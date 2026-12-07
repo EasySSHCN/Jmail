@@ -1,0 +1,28 @@
+[package]
+name = "jmail-protocol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Jmail 协议适配器：MailProvider trait + 自建 IMAP/SMTP 客户端状态机（tokio+rustls，D-03/D-13/D-16）"
+
+[dependencies]
+jmail-model.workspace = true
+jmail-platform.workspace = true
+jmail-crypto.workspace = true
+tokio.workspace = true
+tokio-rustls.workspace = true
+rustls.workspace = true
+rustls-pki-types.workspace = true
+webpki-roots.workspace = true
+async-trait.workspace = true
+base64.workspace = true
+thiserror.workspace = true
+once_cell.workspace = true
+
+[features]
+default = []
+# 迷你 IMAP/SMTP mock server（api/sync 集成测试经 dev-dependencies 启用；生产构建编译剔除）
+test-mocks = []
+
+[dev-dependencies]
+tokio = { workspace = true }

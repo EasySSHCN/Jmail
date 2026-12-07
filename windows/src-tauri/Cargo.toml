@@ -1,0 +1,49 @@
+[package]
+name = "jmail-win-bin"
+version = "0.1.0"
+edition = "2021"
+license = "LicenseRef-Proprietary"
+description = "Jmail Windows 单文件绿色版壳（Tauri2 + WebView2，D-05/D-06/D-07）"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["time"] }
+# R-20261203-018：附件下载保存对话框（rfd = Tauri dialog 插件底层；直用免插件
+# JS API 与 capability 配置，Windows 走 IFileDialog 原生对话框）
+rfd = "0.15"
+
+# M1-W2：jmail-api staticlib 同进程直链（04 §2.1 / m1-core-report §7.2 建议）。
+# M1-W3：test_connection 升为门面正规用例，壳侧 jmail-protocol 直连依赖撤除——
+# 壳只经 jmail-api / jmail-model（红线 2：UI → 壳 → core 单向）。
+jmail-api = { path = "../../core/crates/jmail-api" }
+jmail-model = { path = "../../core/crates/jmail-model" }
+# R-20261203-008：数据根判定链 + AppData→便携迁移（jmail-platform::data_dir）
+jmail-platform = { path = "../../core/crates/jmail-platform" }
+# W12 R-20261204-010锛氬鍏?eml 澶勭悊 base64 浼犺緭锛堝墠绔?FileReader 鈫?b64 鈫?姊爣绛鹃潰锛?
+base64 = "0.22"
+
+# W15 R-W4#4：jmail-img:// 图片代理缓存键（sha256(url) hex，07 §13 blobs/img-cache/<sha256> 口径）
+sha2 = "0.10"
+
+# W26 R-052 P3⑧：Windows Hello（WinRT UserConsentVerifier 认证中心 API——探测+认证；
+# default-features 关闭避免全量 Win32 特性面膨胀；与 tauri 内部 windows 版本解耦，
+# 壳侧只传裸句柄 isize）
+windows = { version = "0.61", default-features = false, features = [
+    "Foundation",
+    "Security_Credentials_UI",
+    "Win32_Foundation",
+] }
+
+# 发布档与 docs/04 §4.1 / core workspace profile 对齐（W8 体积收口：基线从未配置——
+# release 默认带符号表未 strip；lto=fat + strip + panic=abort 零功能风险。
+# TOML 段序注意：本段必须在文件末尾，否则截断后续依赖）。
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

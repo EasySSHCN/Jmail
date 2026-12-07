@@ -1,0 +1,16 @@
+{
+  "string": [
+    { "name": "module_desc", "value": "Jmail main module" },
+    { "name": "ability_desc", "value": "Jmail main screen" },
+    { "name": "EntryAbility_label", "value": "Jmail" },
+    { "name": "tagline", "value": "Local-first multi-account mail client" },
+    { "name": "perm_internet", "value": "Used to connect to your own mail servers to send and receive email" },
+    { "name": "perm_bgrun", "value": "Used to keep fetching new mail in the background" },
+    { "name": "pane_folders", "value": "Folders" },
+    { "name": "pane_folders_note", "value": "Account/folder tree placeholder (lg three-pane left column)" },
+    { "name": "pane_list", "value": "Inbox" },
+    { "name": "pane_read", "value": "Read" },
+    { "name": "pane_read_note", "value": "Thread reading pane placeholder (allowlist rendering with JS disabled, see 06 §8)" },
+    { "name": "skeleton_note", "value": "M4 skeleton placeholder: data access goes through commons/core (NAPI); UI layer has zero protocol and zero SQL" }
+  ]
+}

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- English (05 §2 i18n) -->
+<resources>
+    <string name="app_name">Jmail</string>
+    <string name="tagline">Local-first multi-account mail client</string>
+    <string name="pane_folders">Folders</string>
+    <string name="pane_folders_note">Account/folder tree placeholder (lg three-pane left column)</string>
+    <string name="pane_list">Inbox</string>
+    <string name="pane_read">Read</string>
+    <string name="pane_read_note">Thread reading pane placeholder (body rendering with JS disabled, see 05 §4.1)</string>
+    <string name="skeleton_note">M4 skeleton placeholder: data access goes through core/bindings (UniFFI); UI layer has zero protocol and zero SQL</string>
+</resources>

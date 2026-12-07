@@ -1,0 +1,10 @@
+{
+    "$comment":  "文件头注释：v0.1.1 实值版（2026-12-05 R-20261204-049 m1w18-updater-deploy 填充）。version/pub_date/notes/url/sha256 已填 v0.1.1 真实值——sha256 源 releases/v0.1.1/SHA256SUMS（与 docs/m1-w16-recovery-report.md §6 终版出包哈希双源一致），按契约规范为小写 hex；signature 置空待 CI push-release.ps1 minisign 签名（签名动作只在 CI，禁手改签名位）。契约：docs/09-website-ops.md §4.1 与 docs/04-windows.md §6.1 逐字段一致；客户端 updater 执行 Ed25519(minisign)→SHA256→Authenticode 三重校验（规范串 [url+sha256+version+pub_date] 固定字段顺序见 updater-research.md §4.1/§2.1）。字段自检表：version=本次发布版本（语义化，无 v 前缀）；pub_date=UTC ISO8601（仅展示用，禁止硬时效字段）；notes=更新说明（客户端宽容解析字符串/对象双形态）；min_version=低于此版本强制更新；url=更新包直链 HTTPS；sha256=更新包 SHA-256 小写 hex 64 位；signature=minisign Ed25519 对 [url+sha256+version+pub_date] 规范化串的签名。本文件 UTF-8 无 BOM（DEPLOY-UPDATE.md §5-6）。",
+    "version":  "0.1.5",
+    "pub_date":  "2026-12-07",
+    "notes":  "v0.1.5 全量（W31~W35 五波 + LB 实测 12 项闭环 R-20261204-103）：未读徽章（点开即时减+收取保真+冷启动补载）/弹窗主窗居中（HTML 层+原生框挂主窗+三子窗）/远程阻断条同宽一行/HTML 红色三形态（font 标签+font style+RGB 大小写）/标记垃圾双向真实 QQ 闭环（COPYUID+stale 复核+单事务回写）/版式条入阻断行/升级卡三色/设置开关全统一/转移弹窗三修（限宽+纯中文名+中文化按钮）/子夹离线先行+回放器收口（深度序+毒 op 不再饿死整轮+失败原文上浮）/代理全量（SOCKS5+HTTP CONNECT+系统代理+死代理错误浮出）+ R-031 版本校验脚本适配",
+    "min_version":  "0.1.0",
+    "url":  "https://jmail.cn/update/0.1.5/Jmail-0.1.5.exe",
+    "sha256":  "3b961885d23099ebff12a88f9c495876d6d4416e4136b6bc16e0fddc92d07075",
+    "signature":  ""
+}

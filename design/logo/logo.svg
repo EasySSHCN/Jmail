@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Jmail logo A">
+  <!--
+    Jmail LOGO 方案 A —— 几何徽章型（负空间 J）
+    画布 512x512，徽章 448x448 圆角 96（UI r-md 6px @ 28px 主按钮比例的 18.3x 放大，符合 4px 基数网格）
+    渐变：135° 对角 #EF5350 -> #C62828（单色相克制层次，遵循 DESIGN.md 平面化纪律）
+    白色 J = tokens.surface #ffffff；深浅两背景均以红底白 J 呈现，天然双主题可辨识。
+  -->
+  <title>Jmail</title>
+  <defs>
+    <linearGradient id="jA-red" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#EF5350"/>
+      <stop offset="1" stop-color="#C62828"/>
+    </linearGradient>
+  </defs>
+  <!-- 徽章底板：留白 32 = spacing.xl 24px 体系的外延（32 = 8 x 4px 基数） -->
+  <rect x="32" y="32" width="448" height="448" rx="96" ry="96" fill="url(#jA-red)"/>
+  <!-- 负空间 J：竖笔 + 下半圆钩，圆角笔画端部（呼应 r-pill/r-lg 圆角语言） -->
+  <path d="M 298 130 L 298 300 A 84 84 0 0 1 130 300 L 130 262"
+        fill="none" stroke="#FFFFFF" stroke-width="64" stroke-linecap="round"/>
+</svg>

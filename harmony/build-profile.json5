@@ -1,0 +1,41 @@
+{
+  "app": {
+    "signingConfigs": [],
+    "products": [
+      {
+        "name": "default",
+        // hvigor 6.26.22 格式：API ≥26 用三段式 "26.0.0"（API 10-25 用 "x.y.z(n)" 括号式）。
+        // 本机 SDK oh-uni-package.json apiVersion=26 / platformVersion=26.0.1。
+        // 06 文档基线 API 12 为兼容性决策；本机 DevEco 6 仅装 API 26 SDK，骨架以 26 构建验证，
+        // 代码只用公共 API（06 §8），CI 出包时按 06 文档口径评估降目标 API。
+        "compatibleSdkVersion": "26.0.0",
+        // W14 显式补齐（hvigor WARN 提示）：target 与 compatible 同基线 26.0.0，
+        // 本机 SDK platformVersion=26.0.1 向下兼容；CI 按 06 口径评估降目标 API 时两处同改。
+        "targetSdkVersion": "26.0.0",
+        "runtimeOS": "HarmonyOS",
+        "buildOption": {
+          "strictMode": {
+            "caseSensitiveCheck": true,
+            "useNormalizedOHMUrl": true
+          }
+        }
+      }
+    ],
+    "buildModeSet": [
+      { "name": "debug" },
+      { "name": "release" }
+    ]
+  },
+  "modules": [
+    {
+      "name": "entry",
+      "srcPath": "./entry",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": ["default"]
+        }
+      ]
+    }
+  ]
+}
