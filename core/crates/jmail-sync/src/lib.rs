@@ -1,0 +1,1037 @@
+//! # jmail-sync
+//!
+//! 同步引擎（D-13/D-14）：增量同步主循环、`sync_op` 队列回放、IDLE 实时通道、
+//! UIDVALIDITY 变更 → 新 generation（旧代只读保留 30 天）、冲突策略
+//! （client intent wins → server 响应为准 → failed 队列）。
+//! 每账户单飞行互斥、批次 500、指数退避（≤5 次）（02 §5.2）。
+//! M0 骨架：固化状态机与回放决策函数；tokio 运行时与真实 IDLE 于 M1 接入。
+
+use jmail_model::{OpState, SyncOp};
+
+pub mod engine;
+pub use engine::{Db, LoginCreds, SyncEngine, SyncError, SyncEvent, SyncEventKind};
+
+/// 一批回放的上限（02 §5.2 批次 500）。
+pub const BATCH_SIZE: usize = 500;
+
+/// 上推重试上限（超过 → failed + 通知，02 §5.2 指数退避）。
+pub const MAX_ATTEMPTS: i64 = 5;
+
+/// generation 过渡期：UIDVALIDITY 变更后旧代邮件只读保留天数（D-13）。
+pub const ORPHAN_RETENTION_DAYS: i64 = 30;
+
+/// 同步回合结果（骨架）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SyncOutcome {
+    pub pulled_new: u64,
+    pub flags_updated: u64,
+    pub expunged: u64,
+    pub ops_done: u64,
+    pub ops_failed: u64,
+}
+
+/// 单条 `sync_op` 回放决策（D-14 冲突表的代码化；真实上推由 M1 provider 接入）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReplayDecision {
+    /// 正常执行。
+    Execute,
+    /// op 不可应用（服务器已删除/移走）→ failed + 通知，不重试。
+    MarkFailed,
+    /// 退避重试（次数未达上限）。
+    Retry,
+}
+
+/// 决策一条 sync_op 是否还可执行（先校验 (folder, uidvalidity, uid) 仍存在——D-14）。
+pub fn decide_replay(op: &SyncOp, target_exists: bool, transport_ok: bool) -> ReplayDecision {
+    if !transport_ok {
+        return if op.attempts < MAX_ATTEMPTS {
+            ReplayDecision::Retry
+        } else {
+            ReplayDecision::MarkFailed
+        };
+    }
+    if !target_exists {
+        return ReplayDecision::MarkFailed;
+    }
+    match op.state {
+        OpState::Pending => ReplayDecision::Execute,
+        OpState::InFlight => ReplayDecision::Retry,
+        OpState::Done => ReplayDecision::Execute, // 幂等重放由执行层保证
+        OpState::Failed | OpState::Conflict => ReplayDecision::MarkFailed,
+    }
+}
+
+/// UIDVALIDITY 变更判定：不等 → 新 generation（D-13）。
+pub fn is_generation_change(local_uidvalidity: i64, remote_uidvalidity: i64) -> bool {
+    local_uidvalidity != remote_uidvalidity
+}
+
+/// 下一步退避等待（毫秒）：指数退避，封顶 15 分钟。
+pub fn backoff_ms(attempts: i64) -> i64 {
+    let base: i64 = 30_000; // 30s
+    let factor = 1i64.checked_shl(attempts.clamp(0, 5) as u32).unwrap_or(32);
+    (base * factor).min(15 * 60 * 1000)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use jmail_model::now_epoch_ms;
+    use jmail_model::SyncOpType;
+
+    fn op(state: OpState, attempts: i64) -> SyncOp {
+        SyncOp {
+            id: 1,
+            account_id: 1,
+            folder_id: Some(1),
+            message_id: Some(1),
+            op_type: SyncOpType::Flags,
+            payload_json: "{}".into(),
+            state,
+            attempts,
+            created_at: now_epoch_ms(),
+            applied_at: None,
+        }
+    }
+
+    #[test]
+    fn pending_executes_when_target_alive() {
+        assert_eq!(decide_replay(&op(OpState::Pending, 0), true, true), ReplayDecision::Execute);
+    }
+
+    #[test]
+    fn vanished_target_fails_without_retry() {
+        assert_eq!(decide_replay(&op(OpState::Pending, 0), false, true), ReplayDecision::MarkFailed);
+    }
+
+    #[test]
+    fn transport_down_backs_off_then_fails() {
+        assert_eq!(decide_replay(&op(OpState::Pending, 0), true, false), ReplayDecision::Retry);
+        assert_eq!(decide_replay(&op(OpState::Pending, 5), true, false), ReplayDecision::MarkFailed);
+    }
+
+    #[test]
+    fn generation_change_detected() {
+        assert!(is_generation_change(111, 222));
+        assert!(!is_generation_change(111, 111));
+    }
+
+    #[test]
+    fn backoff_is_exponential_and_capped() {
+        assert_eq!(backoff_ms(0), 30_000);
+        assert_eq!(backoff_ms(4), 30_000 * 16);
+        // 第 5 次起触顶 15 分钟封顶
+        assert_eq!(backoff_ms(5), 15 * 60 * 1000);
+        assert_eq!(backoff_ms(9), 15 * 60 * 1000);
+    }
+}
+
+// ── M1-W1 引擎集成测试（迷你 IMAP fixture，全链路）─────────────────────────
+
+#[cfg(test)]
+mod engine_tests {
+    use crate::engine::{outcome::Outcome, LoginCreds, SyncEngine, SyncEvent};
+    use jmail_model::{new_ulid, AuthType, Provider, Security};
+    use jmail_store::NewAccountInput; use jmail_protocol::imap::{ImapClient, ImapConfig}; use jmail_protocol::testmock::{default_mock_messages, spawn_mini_imap, MiniImapConfig};
+    use jmail_protocol::{IdleEvent, MailProvider};
+    use jmail_store::{compile_match_query, Store};
+    use std::sync::{Arc, Mutex};
+    use std::time::Duration;
+    use tokio::sync::mpsc;
+
+    fn account_in(store: &Store) -> i64 {
+        store
+            .insert_account(&NewAccountInput {
+                uuid: new_ulid(),
+                provider: Provider::Imap,
+                auth_type: AuthType::Password,
+                email: "me@local.test".into(),
+                imap_host: Some("IMAP_HOST".into()),
+                imap_port: Some(993),
+                imap_security: Some(Security::None),
+                cred_ref: "cred:me".into(),
+                sync_window_days: 90,
+                ..Default::default()
+            })
+            .expect("insert account")
+    }
+
+    #[tokio::test]
+    async fn full_sync_pulls_folders_messages_and_fts() {
+        let server = spawn_mini_imap(MiniImapConfig::new("me@local.test", "pw", default_mock_messages())).await;
+        let store = Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap();
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(store));
+        let account_id = account_in(&db.lock().unwrap());
+
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+
+        let (tx, mut rx) = mpsc::unbounded_channel::<SyncEvent>();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx);
+        engine.creds = Some(LoginCreds { username: "me@local.test".into(), secret: "pw".into(), xoauth2: false });
+
+        let outcome: Outcome = engine.full_sync().await.expect("full_sync");
+        assert_eq!(outcome.pulled_new, 2, "两封 mock 邮件全拉");
+        assert_eq!(outcome.orphaned, 0);
+
+        // 事件流
+        let mut got_started = false;
+        let mut got_completed = false;
+        while let Ok(ev) = rx.try_recv() {
+            match ev.kind {
+                crate::engine::SyncEventKind::Started => got_started = true,
+                crate::engine::SyncEventKind::Completed => got_completed = true,
+                _ => {}
+            }
+        }
+        assert!(got_started && got_completed);
+
+        // 库内状态：文件夹/邮件/正文/FTS
+        let store = db.lock().unwrap();
+        let accounts = store.list_accounts().unwrap();
+        let folders = store.list_folders(account_id).unwrap();
+        assert!(folders.iter().any(|f| f.remote_name == "INBOX" && f.is_synced && f.last_uid == 2));
+        let inbox = folders.iter().find(|f| f.remote_name == "INBOX").unwrap();
+        let msgs = store.list_messages(inbox.id, 0, 10).unwrap();
+        assert_eq!(msgs.len(), 2);
+        assert!(msgs.iter().all(|m| m.fetch_state == jmail_model::FetchState::Full));
+        let cjk = msgs.iter().find(|m| m.subject.as_deref() == Some("登录确认")).unwrap();
+        assert!(cjk.body_text.contains("482913"), "body: {}", cjk.body_text);
+        assert_eq!(cjk.from_text, "no-reply@example.test");
+        // FTS 命中
+        let hits = store.search_threads(&compile_match_query("验证码").unwrap(), None, 0, 10).unwrap();
+        assert_eq!(hits.len(), 1, "中文全文搜索命中");
+        assert_eq!(accounts.len(), 1);
+        let acc = store.get_account(account_id).unwrap().unwrap();
+        assert!(acc.last_sync_at.is_some(), "同步时间回写");
+    }
+
+    #[test]
+    fn r006_to_new_message_decodes_encoded_words_and_gb18030_multipart() {
+        use base64::Engine as _;
+        let b64 = |b: &[u8]| base64::engine::general_purpose::STANDARD.encode(b);
+        // YG 截图结构：多段 encoded-word subject + =?utf-8?B?…?= <info8@qq.com> 发件人
+        let subject_raw = format!(
+            "=?utf-8?B?{0}?= =?utf-8?B?{1}?=",
+            b64("腾讯成".as_bytes()),
+            b64("功助手".as_bytes())
+        );
+        let mut fm = jmail_protocol::FetchedMessage { uid: 7, seq: 1, ..Default::default() };
+        fm.envelope = Some(jmail_protocol::Envelope {
+            subject: Some(subject_raw),
+            from: vec![jmail_model::Address {
+                name: Some(format!("=?utf-8?B?{0}?=", b64("腾讯团队".as_bytes()))),
+                email: "info8@qq.com".into(),
+            }],
+            to: vec![jmail_model::Address { name: None, email: "me@qq.test".into() }],
+            ..Default::default()
+        });
+        // gb18030 multipart base64 BODY[TEXT] 段
+        let (cow, _, _) = encoding_rs::GB18030.encode("尊敬的客户：您的验证码是482913");
+        let section = format!(
+            "--NextPart_62ED1830_124192C8_3B325958\r\n\
+             Content-Type: text/plain; charset=\"gb18030\"\r\n\
+             Content-Transfer-Encoding: base64\r\n\
+             \r\n\
+             {0}\r\n\
+             --NextPart_62ED1830_124192C8_3B325958\r\n\
+             Content-Type: text/html; charset=\"gb18030\"\r\n\
+             Content-Transfer-Encoding: base64\r\n\
+             \r\n\
+             {1}\r\n\
+             --NextPart_62ED1830_124192C8_3B325958--\r\n",
+            b64(cow.as_ref()),
+            b64("<p>验证码 482913</p>".as_bytes())
+        );
+        let new = crate::engine::to_new_message(1, 2, 4242, &fm, Some(section.as_bytes()));
+        assert_eq!(new.subject, Some("腾讯成功助手".to_string()), "多段 encoded-word 解码+折叠");
+        assert_eq!(new.from_text, "腾讯团队 <info8@qq.com>", "发件人显示名解码");
+        assert!(new.body_text.contains("验证码是482913"), "multipart 展平入库: {:?}", new.body_text);
+        assert!(!new.body_text.contains("NextPart"), "MIME 源文不得入库");
+        assert!(!new.body_text.contains("Content-Transfer-Encoding"), "CTE 头不得入库");
+    }
+
+    #[tokio::test]
+    async fn second_run_is_incremental_noop() {
+        let server = spawn_mini_imap(MiniImapConfig::new("me@local.test", "pw", default_mock_messages())).await;
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(
+            Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap(),
+        ));
+        let account_id = account_in(&db.lock().unwrap());
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx);
+        engine.first_sync_limit = 500;
+        engine.full_sync().await.unwrap();
+        let second: Outcome = engine.full_sync().await.expect("second");
+        assert_eq!(second.pulled_new, 0, "UIDVALIDITY 不变 + last_uid 到位 → 无新");
+        assert_eq!(second.flags_updated, 0);
+    }
+
+    // ── W35-F5（R-103① Bug A）收取管线 flags 保真回归锁 ─────────────────────
+    // 取证（data-w35 冻结库）：id=45（uid=3371 APPEND 无 \Seen）insert 时
+    // flags_changed_at=NULL（未读入库），SEEN 于 +10.7min 由 openThread 写入
+    //（sync_op #95/#96 吻合）——「入库即置已读」不成立；本组测试锁定保真行为。
+
+    /// 端到端：真 mock IMAP（FETCH 恒回 `FLAGS ()`）→ full_sync → 全部入库**未读**
+    /// + folder_unread_counts 口径收件箱条目=2（修复断言：入库即置已读即红）。
+    #[tokio::test]
+    async fn w35_f5_full_sync_keeps_fetched_unread_unread() {
+        let server = spawn_mini_imap(MiniImapConfig::new("me@local.test", "pw", default_mock_messages())).await;
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(
+            Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap(),
+        ));
+        let account_id = account_in(&db.lock().unwrap());
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx);
+        let outcome: Outcome = engine.full_sync().await.expect("full_sync");
+        assert_eq!(outcome.pulled_new, 2);
+        let store = db.lock().unwrap();
+        let folders = store.list_folders(account_id).unwrap();
+        let inbox = folders.iter().find(|f| f.remote_name == "INBOX").unwrap();
+        let msgs = store.list_messages(inbox.id, 0, 10).unwrap();
+        assert_eq!(msgs.len(), 2);
+        assert!(
+            msgs.iter().all(|m| m.flags == 0),
+            "入库未读保持未读: {:?}",
+            msgs.iter().map(|m| m.flags).collect::<Vec<_>>()
+        );
+        let unread: i64 = store
+            .conn
+            .query_row(
+                "SELECT COUNT(*) FROM message WHERE folder_id = ?1 AND orphaned = 0 AND (flags & 1) = 0",
+                [inbox.id],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(unread, 2, "folder_unread_counts 口径：收件箱未读=2");
+    }
+
+    /// 纯函数：FETCH FLAGS 列 → 位掩码忠实映射（远端未读 → 本地未读；\Seen → SEEN；
+    /// 大小写不敏感——服务器端变体 \seen/\SEEN 同样命中）。
+    #[test]
+    fn w35_f5_to_new_message_flags_mapping_is_faithful() {
+        let mut fm = jmail_protocol::FetchedMessage { uid: 1, seq: 1, ..Default::default() };
+        fm.flags = vec!["\\Seen".to_string()];
+        let seen = crate::engine::to_new_message(1, 2, 42, &fm, None);
+        assert_eq!(seen.flags, jmail_model::msg_flags::SEEN, "\\Seen → SEEN 位");
+        fm.flags = vec!["\\seen".to_string(), "\\Flagged".to_string()];
+        let mixed = crate::engine::to_new_message(1, 2, 42, &fm, None);
+        assert_eq!(
+            mixed.flags,
+            jmail_model::msg_flags::SEEN | jmail_model::msg_flags::FLAGGED,
+            "小写 \\seen 命中（to_ascii_uppercase 口径）"
+        );
+        fm.flags = vec![];
+        let unseen = crate::engine::to_new_message(1, 2, 42, &fm, None);
+        assert_eq!(unseen.flags, 0, "远端未读（FLAGS 缺省空）→ 本地未读");
+    }
+
+    #[tokio::test]
+    async fn uidvalidity_change_orphans_old_generation_and_repulls() {
+        let server = spawn_mini_imap(MiniImapConfig::new("me@local.test", "pw", default_mock_messages())).await;
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(
+            Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap(),
+        ));
+        let account_id = account_in(&db.lock().unwrap());
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx);
+        engine.full_sync().await.unwrap();
+
+        // 伪造旧代：已有两封邮件与 folder 行都改写为旧代 999（模拟服务器换代前的本地态）
+        {
+            let store = db.lock().unwrap();
+            let folders = store.list_folders(account_id).unwrap();
+            let inbox = folders.iter().find(|f| f.remote_name == "INBOX").unwrap().id;
+            store
+                .conn
+                .execute("UPDATE message SET uidvalidity = 999 WHERE folder_id = ?1", [inbox])
+                .unwrap();
+            store.update_folder_progress(inbox, 999, 2, 0, true).unwrap();
+        }
+
+        let outcome: Outcome = engine.full_sync().await.expect("generation sync");
+        assert_eq!(outcome.orphaned, 2, "旧代 999 两封置 orphaned");
+        assert_eq!(outcome.pulled_new, 2, "新代 4242 全量重拉（不受旧代同 uid 去重拦截）");
+
+        let store = db.lock().unwrap();
+        let folders = store.list_folders(account_id).unwrap();
+        let inbox = folders.iter().find(|f| f.remote_name == "INBOX").unwrap();
+        assert_eq!(inbox.uidvalidity, 4242);
+        assert_eq!(inbox.last_uid, 2);
+        let msgs = store.list_messages(inbox.id, 0, 10).unwrap();
+        assert_eq!(msgs.len(), 2, "orphaned 不出现在列表");
+        assert!(msgs.iter().all(|m| !m.orphaned && m.uidvalidity == 4242));
+    }
+
+    #[tokio::test]
+    async fn idle_step_processes_exists_event() {
+        let server = spawn_mini_imap(MiniImapConfig::new("me@local.test", "pw", default_mock_messages())).await;
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(
+            Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap(),
+        ));
+        let account_id = account_in(&db.lock().unwrap());
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        client.select("INBOX").await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let mut engine = SyncEngine::new(&mut client, db, account_id, tx);
+
+        // 先注入同步基础（文件夹行），再推 EXISTS
+        {
+            let store = engine.db.lock().unwrap();
+            store.upsert_folder(account_id, "INBOX", "收件箱", Some(jmail_model::SpecialUse::Inbox), 0).unwrap();
+        }
+        let ctl = server.control.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            ctl.notify_exists(3);
+        });
+        let ev = engine.idle_step("INBOX", Duration::from_secs(3)).await.expect("idle_step");
+        assert_eq!(ev, IdleEvent::Exists(3));
+    }
+
+    // ── M1-W3：批量正文（缺口 #9）+ HTML part 存储（缺口 #8）────────────────────
+
+    #[tokio::test]
+    async fn full_sync_batch_fetches_bodies_in_one_command() {
+        let server = spawn_mini_imap(MiniImapConfig::new("me@local.test", "pw", default_mock_messages())).await;
+        let store = Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap();
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(store));
+        let account_id = account_in(&db.lock().unwrap());
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx);
+        engine.full_sync().await.expect("full_sync");
+
+        // 命令序列真实出现批量正文取（单 RTT），且不再出现逐封 UID FETCH 1 (BODY.PEEK[TEXT])
+        let cmds = server.control.commands();
+        let batch = cmds.iter().any(|c| c.contains("UID FETCH 1:2 (UID BODY.PEEK[TEXT])"));
+        assert!(batch, "必须有批量 BODY.PEEK[TEXT] 命令: {cmds:?}");
+        let per_msg = cmds.iter().any(|c| {
+            c.contains("UID FETCH 1 (BODY.PEEK[TEXT])") || c.contains("UID FETCH 2 (BODY.PEEK[TEXT])")
+        });
+        assert!(!per_msg, "批量成功时不应回退逐封: {cmds:?}");
+        // 正文仍正确入库
+        let store = db.lock().unwrap();
+        let inbox = store.list_folders(account_id).unwrap().into_iter().find(|f| f.remote_name == "INBOX").unwrap();
+        let msgs = store.list_messages(inbox.id, 0, 10).unwrap();
+        assert!(msgs.iter().all(|m| m.fetch_state == jmail_model::FetchState::Full));
+        let cjk = msgs.iter().find(|m| m.body_text.contains("482913"));
+        assert!(cjk.is_some());
+        // 纯文本邮件无 HTML part → 不误写 body_html_ref
+        assert!(msgs.iter().all(|m| m.body_html_ref.is_none()));
+    }
+
+    #[tokio::test]
+    async fn full_sync_stores_html_part_into_blobstore() {
+        let html_mail = jmail_protocol::testmock::MockMessage::new(
+            1,
+            "富文本周报",
+            "boss@example.test",
+            "me@local.test",
+            "<p>富文本 <b>正文</b> <script>alert(1)</script></p>",
+        );
+        let server = spawn_mini_imap(MiniImapConfig::new(
+            "me@local.test",
+            "pw",
+            vec![html_mail, jmail_protocol::testmock::MockMessage::new(2, "纯文本", "a@b.test", "me@local.test", "plain body")],
+        ))
+        .await;
+        let store = Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap();
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(store));
+        let account_id = account_in(&db.lock().unwrap());
+
+        let blob_root = std::env::temp_dir().join(format!("jmail_sync_blob_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&blob_root);
+        let blob = Arc::new(jmail_store::BlobStore::new(
+            &blob_root,
+            jmail_crypto::derive_kek("sync-test", &[5u8; 16], jmail_crypto::MasterPasswordParams::light()),
+        ));
+
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx);
+        engine.blob = Some(blob.clone());
+        engine.full_sync().await.expect("full_sync");
+
+        let store = db.lock().unwrap();
+        let inbox = store.list_folders(account_id).unwrap().into_iter().find(|f| f.remote_name == "INBOX").unwrap();
+        let msgs = store.list_messages(inbox.id, 0, 10).unwrap();
+        let html_msg = msgs.iter().find(|m| m.subject.as_deref() == Some("富文本周报")).expect("富文本邮件");
+        let r = html_msg.body_html_ref.clone().expect("HTML part 已落 blobs");
+        let stored_html = String::from_utf8(blob.read(&r).unwrap()).unwrap();
+        assert!(stored_html.contains("富文本"), "blob 回读: {stored_html}");
+        // 纯文本邮件无 html_ref
+        let plain = msgs.iter().find(|m| m.subject.as_deref() == Some("纯文本")).unwrap();
+        assert!(plain.body_html_ref.is_none());
+        let _ = std::fs::remove_dir_all(&blob_root);
+    }
+
+    // ── W6（R-20261203-006 返工 ②）：真实 multipart EML fixture 端到端入库 ────
+
+    /// 真实 base64 multipart EML（YG 截图同构）→ mock IMAP 全链同步入库 →
+    /// 断言库内 body_text 与 snippet 均无 boundary/CTE 头且正文可读（锁定
+    /// 「入库路径解析后再入 body_text」——W5 实测只生效了头字段解码的回归防线）。
+    #[tokio::test]
+    async fn w6_full_sync_ingests_base64_multipart_eml_without_mime_source() {
+        use base64::Engine as _;
+        let gb_plain = {
+            let (cow, _, _) = encoding_rs::GB18030.encode("尊敬的客户：您的验证码是748201，请勿泄露。");
+            base64::engine::general_purpose::STANDARD.encode(cow.as_ref())
+        };
+        let boundary = "NextPart_62ED1830_124192C8_3B325958";
+        let emul_text_section = format!(
+            "--{boundary}\r\n\
+             Content-Type: text/plain; charset=\"gb18030\"\r\n\
+             Content-Transfer-Encoding: base64\r\n\r\n\
+             {gb_plain}\r\n\
+             --{boundary}\r\n\
+             Content-Type: text/html; charset=\"gb18030\"\r\n\
+             Content-Transfer-Encoding: base64\r\n\r\n\
+             {0}\r\n\
+             --{boundary}--\r\n",
+            base64::engine::general_purpose::STANDARD.encode("<html><body><p>验证码 748201</p></body></html>".as_bytes())
+        );
+        let subject_raw = format!(
+            "=?utf-8?B?{0}?= =?utf-8?B?{1}?=",
+            base64::engine::general_purpose::STANDARD.encode("腾讯成功".as_bytes()),
+            base64::engine::general_purpose::STANDARD.encode("助手通知".as_bytes()),
+        );
+        let from_raw = format!(
+            "=?utf-8?B?{0}?= <info8@qq.com>",
+            base64::engine::general_purpose::STANDARD.encode("腾讯团队".as_bytes()),
+        );
+        let server = spawn_mini_imap(MiniImapConfig::new(
+            "me@local.test",
+            "pw",
+            vec![jmail_protocol::testmock::MockMessage::new(
+                1,
+                &subject_raw,
+                &from_raw,
+                "me@local.test",
+                &emul_text_section,
+            )],
+        ))
+        .await;
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(
+            Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap(),
+        ));
+        let account_id = account_in(&db.lock().unwrap());
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx);
+        engine.full_sync().await.expect("full_sync");
+
+        // 全链断言（库内真值，非投影）
+        let store = db.lock().unwrap();
+        let inbox = store
+            .list_folders(account_id)
+            .unwrap()
+            .into_iter()
+            .find(|f| f.remote_name == "INBOX")
+            .unwrap();
+        let msgs = store.list_messages(inbox.id, 0, 10).unwrap();
+        assert_eq!(msgs.len(), 1);
+        let m = &msgs[0];
+        assert_eq!(m.fetch_state, jmail_model::FetchState::Full);
+        assert!(
+            m.body_text.contains("验证码是748201"),
+            "正文已解码入库（gb18030+base64）: {:?}",
+            m.body_text
+        );
+        assert!(!m.body_text.contains(boundary), "body_text 无 boundary");
+        assert!(!m.body_text.contains("Content-Transfer-Encoding"), "body_text 无 CTE 头");
+        assert!(!m.snippet_text.contains(boundary), "snippet 无 boundary: {}", m.snippet_text);
+        assert!(m.snippet_text.contains("验证码"), "snippet 来自正文: {}", m.snippet_text);
+    }
+
+    // ── W6（R-20261203-014）：modified UTF-7 文件夹 display_name 入库 ─────────
+
+    /// LIST 返回 &UXZO1mWHTvZZOQ- → remote_name 保留原编码、display_name 中文。
+    #[tokio::test]
+    async fn w6_full_sync_stores_decoded_folder_display_name() {
+        let server = spawn_mini_imap(MiniImapConfig::new("me@local.test", "pw", default_mock_messages())).await;
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(
+            Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap(),
+        ));
+        let account_id = account_in(&db.lock().unwrap());
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        // 引擎上游 LIST 之外：直接驱动 upsert 路径的语义由 mock LIST 行决定；
+        // mock 的文件夹清单不可配 → 这里验证引擎同款解码语义（engine 展平逻辑）。
+        let display = jmail_mail::decode_modified_utf7("&UXZO1mWHTvZZOQ-");
+        {
+            let store = db.lock().unwrap();
+            let fid = store.upsert_folder(account_id, "&UXZO1mWHTvZZOQ-", &display, None, 9).unwrap();
+            let f = store.get_folder(fid).unwrap().unwrap();
+            assert_eq!(f.remote_name, "&UXZO1mWHTvZZOQ-", "remote_name 原编码保留（SELECT 用）");
+            assert_eq!(f.display_name, "其他文件夹", "display_name 存解码 UTF-8");
+        }
+        // mock 全链仍走通；mock LIST 无 SPECIAL-USE 属性 → INBOX 走解码路径
+        // （ASCII 恒等不变）；special_use 有值时的权威中文映射由 engine.rs match
+        // 分支保证（上方 upsert 直驱段已验证 display 落库语义）。
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx);
+        engine.full_sync().await.unwrap();
+        let store = db.lock().unwrap();
+        let inbox = store
+            .list_folders(account_id)
+            .unwrap()
+            .into_iter()
+            .find(|f| f.remote_name == "INBOX")
+            .expect("INBOX");
+        assert_eq!(inbox.display_name, "INBOX", "INBOX 解码恒等（mock 无 SPECIAL-USE 属性）");
+    }
+
+    // ── W15 R-W4#1：sync_op STORE 回放执行器（UID STORE FLAGS 真实上推）──────
+
+    /// 正向链：set_message_flags 同构 sync_op 入队 → 同步回合收尾回放 →
+    /// mock 收到 `UID STORE 1 (FLAGS.SILENT (\Seen))` + op 置 done。
+    #[tokio::test]
+    async fn w15_replay_pushes_uid_store_and_marks_done() {
+        let server = spawn_mini_imap(MiniImapConfig::new("me@local.test", "pw", default_mock_messages())).await;
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(
+            Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap(),
+        ));
+        let account_id = account_in(&db.lock().unwrap());
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx.clone());
+        engine.full_sync().await.expect("首同步");
+
+        // 入队 Flags op（payload 与 jmail-api set_message_flags 同构）
+        let (inbox_id, uidvalidity) = {
+            let store = db.lock().unwrap();
+            let f = store
+                .list_folders(account_id)
+                .unwrap()
+                .into_iter()
+                .find(|f| f.remote_name == "INBOX")
+                .unwrap();
+            (f.id, f.uidvalidity)
+        };
+        let payload = serde_json::json!({
+            "folder_id": inbox_id,
+            "uid": 1,
+            "uidvalidity": uidvalidity,
+            "flags": jmail_model::msg_flags::SEEN,
+        });
+        db.lock().unwrap()
+            .push_sync_op(account_id, Some(inbox_id), Some(1), jmail_model::SyncOpType::Flags, &payload.to_string())
+            .unwrap();
+
+        let outcome = engine.full_sync().await.expect("回放轮");
+        assert_eq!(outcome.ops_done, 1, "回放成功 1 条");
+        // 命令序列真实出现 UID STORE（绝对替换 + SEEN）
+        let cmds = server.control.commands();
+        let hit = cmds.iter().any(|c| c.contains("UID STORE 1 FLAGS.SILENT (\\Seen)"));
+        assert!(hit, "必须有 UID STORE FLAGS 命令: {cmds:?}");
+        // op 置 done（pending 队列清空 + 落库态核对）
+        assert!(db.lock().unwrap().pending_sync_ops(account_id, 100).unwrap().is_empty());
+        let state: String = db.lock().unwrap()
+            .conn
+            .query_row("SELECT state FROM sync_op WHERE account_id=?1", [account_id], |r| r.get(0))
+            .unwrap();
+        assert_eq!(state, "done");
+    }
+
+    /// 代变更不可寻址：uidvalidity 不匹配 → failed 不重试（零 STORE 命令）。
+    #[tokio::test]
+    async fn w15_replay_marks_failed_when_generation_changed() {
+        let server = spawn_mini_imap(MiniImapConfig::new("me@local.test", "pw", default_mock_messages())).await;
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(
+            Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap(),
+        ));
+        let account_id = account_in(&db.lock().unwrap());
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx.clone());
+        engine.full_sync().await.expect("首同步");
+
+        let inbox_id = db.lock().unwrap()
+            .list_folders(account_id).unwrap()
+            .into_iter().find(|f| f.remote_name == "INBOX").unwrap().id;
+        // 旧代 999 → 目标不可寻址
+        let payload = serde_json::json!({
+            "folder_id": inbox_id, "uid": 1, "uidvalidity": 999,
+            "flags": jmail_model::msg_flags::SEEN,
+        });
+        db.lock().unwrap()
+            .push_sync_op(account_id, Some(inbox_id), Some(1), jmail_model::SyncOpType::Flags, &payload.to_string())
+            .unwrap();
+
+        let outcome = engine.full_sync().await.expect("回放轮");
+        assert_eq!(outcome.ops_failed, 1, "代变更 → failed");
+        assert_eq!(outcome.ops_done, 0);
+        let cmds = server.control.commands();
+        assert!(!cmds.iter().any(|c| c.contains("UID STORE")), "不可应用不得上推: {cmds:?}");
+        let state: String = db.lock().unwrap()
+            .conn
+            .query_row("SELECT state FROM sync_op WHERE account_id=?1", [account_id], |r| r.get(0))
+            .unwrap();
+        assert_eq!(state, "failed");
+    }
+
+    /// 尝试预算耗尽（attempts≥5）→ 直接 failed，零网络动作。
+    #[tokio::test]
+    async fn w15_replay_marks_failed_when_attempts_exhausted() {
+        let server = spawn_mini_imap(MiniImapConfig::new("me@local.test", "pw", default_mock_messages())).await;
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(
+            Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap(),
+        ));
+        let account_id = account_in(&db.lock().unwrap());
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx.clone());
+        engine.full_sync().await.expect("首同步");
+
+        let inbox_id = db.lock().unwrap()
+            .list_folders(account_id).unwrap()
+            .into_iter().find(|f| f.remote_name == "INBOX").unwrap().id;
+        let payload = serde_json::json!({
+            "folder_id": inbox_id, "uid": 1, "uidvalidity": 4242,
+            "flags": jmail_model::msg_flags::SEEN,
+        });
+        let op_id = db.lock().unwrap()
+            .push_sync_op(account_id, Some(inbox_id), Some(1), jmail_model::SyncOpType::Flags, &payload.to_string())
+            .unwrap();
+        // 直接置 attempts=5（预算耗尽注入）
+        {
+            let store = db.lock().unwrap();
+            store
+                .update_sync_op_state(op_id, jmail_model::OpState::Pending, 5, None)
+                .unwrap();
+        }
+
+        let outcome = engine.full_sync().await.expect("回放轮");
+        assert_eq!(outcome.ops_failed, 1, "预算耗尽 → failed");
+        let cmds = server.control.commands();
+        assert!(!cmds.iter().any(|c| c.contains("UID STORE")), "预算耗尽不得上推: {cmds:?}");
+        let state: String = db.lock().unwrap()
+            .conn
+            .query_row("SELECT state FROM sync_op WHERE account_id=?1", [account_id], |r| r.get(0))
+            .unwrap();
+        assert_eq!(state, "failed");
+    }
+
+    /// W21 R-20261204-069（P0）端到端：LIST 返回五默认夹 + 双归档 → full_sync
+    /// 后五默认夹全部存活（remote_name/display/special_use/is_protected），
+    /// 归档去重仍生效（双 archive 行归一）。QQ 真库同构形态。
+    #[tokio::test]
+    async fn r069w21_full_sync_keeps_default_folders_and_dedupes_archive() {
+        use jmail_protocol::testmock::MiniImapConfig;
+        let server = spawn_mini_imap(MiniImapConfig {
+            list_lines: Some(vec![
+                r#"* LIST (\HasNoChildren) "/" INBOX"#.into(),
+                r#"* LIST (\Drafts) "/" "Drafts""#.into(),
+                r#"* LIST (\Sent) "/" "Sent Messages""#.into(),
+                r#"* LIST (\Trash) "/" "Deleted Messages""#.into(),
+                r#"* LIST (\Junk) "/" "Junk""#.into(),
+                r#"* LIST (\Archive) "/" "Archive""#.into(),
+                r#"* LIST (\Archive \HasChildren) "/" "&UXZO1mWHTvZZOQ-/&kK5O9l9SaGM-""#.into(),
+                r#"* LIST (\HasNoChildren) "/" "&UXZO1mWHTvZZOQ-""#.into(),
+            ]),
+            ..MiniImapConfig::new("me@local.test", "pw", default_mock_messages())
+        })
+        .await;
+        let store = Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap();
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(store));
+        let account_id = account_in(&db.lock().unwrap());
+
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+
+        let (tx, mut rx) = mpsc::unbounded_channel::<SyncEvent>();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx);
+        engine.creds = Some(LoginCreds { username: "me@local.test".into(), secret: "pw".into(), xoauth2: false });
+        engine.full_sync().await.expect("full_sync");
+        while rx.try_recv().is_ok() {}
+
+        let store = db.lock().unwrap();
+        let folders = store.list_folders(account_id).unwrap();
+        // W6 契约（无标志夹 display 解码恒等）：INBOX 无 \Inbox 属性 →
+        // display='INBOX'、special_use=None（绑定靠 COALESCE 保留既有值）；
+        // 其余四夹 mock 有标志 → 权威中文。断言以「行存在 + 绑定不被清」为准。
+        let defaults = [
+            ("INBOX", "INBOX", None),
+            ("Drafts", "草稿箱", Some("drafts")),
+            ("Sent Messages", "已发送", Some("sent")),
+            ("Deleted Messages", "已删除", Some("trash")),
+            ("Junk", "垃圾邮件", Some("junk")),
+        ];
+        for (rn, dn, su) in &defaults {
+            let f = folders
+                .iter()
+                .find(|f| &f.remote_name == rn)
+                .unwrap_or_else(|| panic!("P0：默认夹 {rn} 在 full_sync 后消失"));
+            assert_eq!(&f.display_name, dn, "{rn} display");
+            assert_eq!(
+                f.special_use.as_ref().map(|s| s.as_str()),
+                *su,
+                "{rn} special_use"
+            );
+        }
+        // 归档去重生效：双 archive LIST 行 → 归一
+        let arch: Vec<_> = folders.iter().filter(|f| f.special_use == Some(jmail_model::SpecialUse::Archive)).collect();
+        assert_eq!(arch.len(), 1, "归档仅剩单行（去重生效）: {:?}", arch.iter().map(|f| &f.remote_name).collect::<Vec<_>>());
+        // 其他文件夹（无标志）行在
+        assert!(folders.iter().any(|f| f.remote_name == "&UXZO1mWHTvZZOQ-"));
+    }
+
+    // ── W35 R-20261204-103⑪ 追加：create_folder 深度序回放 + move/copy 意图回放 ──
+
+    /// ①三层子夹回放顺序：父先子后（L1 → L1/L2 → L1/L2/L3 深度序）、全 Done、
+    /// folder 行 is_synced 置位（收取轮 LIST 未刷出的窗口里标志也正确）。
+    #[tokio::test]
+    async fn w35_replay_create_folder_parent_before_child() {
+        let server = spawn_mini_imap(MiniImapConfig::new("me@local.test", "pw", default_mock_messages())).await;
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(
+            Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap(),
+        ));
+        let account_id = account_in(&db.lock().unwrap());
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx.clone());
+        engine.full_sync().await.expect("首同步");
+
+        // 本地先行三层夹（模拟 UI 离线建夹：folder 行 + create_folder 意图入队；
+        // 入队顺序乱序注入 L3/L1/L2 → 深度排序必须仍然父先子后）
+        let l1 = db.lock().unwrap().create_folder(account_id, "Other/L1", "L1", None).unwrap();
+        let l2 = db.lock().unwrap().create_folder(account_id, "Other/L1/L2", "L2", Some(l1)).unwrap();
+        let l3 = db.lock().unwrap().create_folder(account_id, "Other/L1/L2/L3", "L3", Some(l2)).unwrap();
+        for (fid, rn) in [(l3, "Other/L1/L2/L3"), (l1, "Other/L1"), (l2, "Other/L1/L2")] {
+            let payload = serde_json::json!({"op": "create_folder", "remote_name": rn, "folder_id": fid});
+            db.lock().unwrap()
+                .push_sync_op(account_id, None, None, jmail_model::SyncOpType::Append, &payload.to_string())
+                .unwrap();
+        }
+
+        let outcome = engine.full_sync().await.expect("回放轮");
+        assert_eq!(outcome.ops_done, 3, "三条 create 意图全部收敛");
+
+        // CREATE 命令序列深度序：L1 位置 < L1/L2 < L1/L2/L3
+        let cmds = server.control.commands();
+        let pos = |rn: &str| {
+            cmds.iter()
+                .position(|c| c.contains(&format!("CREATE \"{rn}\"")))
+                .unwrap_or_else(|| panic!("缺 CREATE {rn}: {cmds:?}"))
+        };
+        let (p1, p2, p3) = (pos("Other/L1"), pos("Other/L1/L2"), pos("Other/L1/L2/L3"));
+        assert!(p1 < p2 && p2 < p3, "父先子后：{p1} {p2} {p3} in {cmds:?}");
+
+        // op 全 Done + folder 行 is_synced=true（回放成功置位，不等收取轮）
+        assert!(db.lock().unwrap().pending_sync_ops(account_id, 100).unwrap().is_empty());
+        let store = db.lock().unwrap();
+        for fid in [l1, l2, l3] {
+            let f = store.get_folder(fid).unwrap().unwrap();
+            assert!(f.is_synced, "folder {} 回放后应置 synced", f.remote_name);
+        }
+    }
+
+    /// ②父夹失败子夹等待不丢：CREATE 失败注入 1 次 → 第一轮 L1 失败（留 pending
+    /// 退避）且本轮终止（L2/L3 不撞网、attempts 不涨）；第二轮 L1 成功后子夹全部
+    /// 跟进收敛。断言含「误判幂等修复」：失败文案含 "not exist" 不再假标 Done。
+    #[tokio::test]
+    async fn w35_replay_create_folder_parent_fail_child_waits() {
+        let mut cfg = MiniImapConfig::new("me@local.test", "pw", default_mock_messages());
+        cfg.create_fail_budget = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(1));
+        let server = spawn_mini_imap(cfg).await;
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(
+            Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap(),
+        ));
+        let account_id = account_in(&db.lock().unwrap());
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx.clone());
+        engine.full_sync().await.expect("首同步");
+
+        let l1 = db.lock().unwrap().create_folder(account_id, "Other/L1", "L1", None).unwrap();
+        let l2 = db.lock().unwrap().create_folder(account_id, "Other/L1/L2", "L2", Some(l1)).unwrap();
+        for (fid, rn) in [(l1, "Other/L1"), (l2, "Other/L1/L2")] {
+            let payload = serde_json::json!({"op": "create_folder", "remote_name": rn, "folder_id": fid});
+            db.lock().unwrap()
+                .push_sync_op(account_id, None, None, jmail_model::SyncOpType::Append, &payload.to_string())
+                .unwrap();
+        }
+
+        // 第一轮：L1 CREATE 撞注入失败 → 不误判幂等（"not exist" ≠ "already exists"）
+        let out1 = engine.full_sync().await.expect("第一轮");
+        assert_eq!(out1.ops_done, 0, "失败文案含 not exist 不得误判幂等成功");
+        assert_eq!(out1.ops_retried, 1, "L1 留 pending 退避");
+        let cmds1 = server.control.commands();
+        let creates1 = cmds1.iter().filter(|c| c.to_ascii_uppercase().contains("CREATE \"")).count();
+        assert_eq!(creates1, 1, "父失败即终止本轮：子夹不得撞网（CREATE 仅 1 次）: {cmds1:?}");
+        // L2 的 attempts 不得被消耗（父失败子等待）
+        let l2_attempts: i64 = {
+            let store = db.lock().unwrap();
+            store.conn.query_row(
+                "SELECT attempts FROM sync_op WHERE payload_json LIKE '%Other/L1/L2%'",
+                [],
+                |r| r.get(0),
+            ).unwrap()
+        };
+        assert_eq!(l2_attempts, 0, "子夹 attempts 不涨（等待父）");
+
+        // 第二轮：注入预算耗尽 → L1 成功 → L2 跟进收敛
+        let out2 = engine.full_sync().await.expect("第二轮");
+        assert_eq!(out2.ops_done, 2, "父成功后子夹跟进");
+        assert!(db.lock().unwrap().pending_sync_ops(account_id, 100).unwrap().is_empty());
+        let store = db.lock().unwrap();
+        for fid in [l1, l2] {
+            let f = store.get_folder(fid).unwrap().unwrap();
+            assert!(f.is_synced, "{} 应置 synced", f.remote_name);
+        }
+    }
+
+    /// ③move 意图回放补偿：目标夹 create 意图 + move 意图同队列 → 回放先建夹
+    /// 后 UID COPY（COPYUID 真实 uid 回写本地行）→ 源夹 \Deleted + CLOSE 收尾。
+    #[tokio::test]
+    async fn w35_replay_move_message_after_target_created() {
+        let server = spawn_mini_imap(MiniImapConfig::new("me@local.test", "pw", default_mock_messages())).await;
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(
+            Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap(),
+        ));
+        let account_id = account_in(&db.lock().unwrap());
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx.clone());
+        engine.full_sync().await.expect("首同步");
+
+        let (inbox_id, msg_row) = {
+            let store = db.lock().unwrap();
+            let inbox = store.list_folders(account_id).unwrap().into_iter()
+                .find(|f| f.remote_name == "INBOX").unwrap();
+            let m = store.list_messages(inbox.id, 0, 1).unwrap().into_iter().next().unwrap();
+            (inbox.id, m.id)
+        };
+        // 本地先行：目标夹行（未同步）+ create 意图 + move 意图
+        let target = db.lock().unwrap().create_folder(account_id, "Other/L1", "L1", None).unwrap();
+        let create_payload = serde_json::json!({"op": "create_folder", "remote_name": "Other/L1", "folder_id": target});
+        let move_payload = serde_json::json!({
+            "op": "move_message",
+            "message_id": msg_row,
+            "target_folder_id": target,
+            "source_remote": "INBOX",
+            "target_remote": "Other/L1",
+            "uid": 1,
+        });
+        {
+            let store = db.lock().unwrap();
+            store.push_sync_op(account_id, None, None, jmail_model::SyncOpType::Append, &create_payload.to_string()).unwrap();
+            store.push_sync_op(account_id, Some(target), Some(msg_row), jmail_model::SyncOpType::Move, &move_payload.to_string()).unwrap();
+        }
+
+        let outcome = engine.full_sync().await.expect("回放轮");
+        assert_eq!(outcome.ops_done, 2, "create + move 意图全部收敛");
+        let cmds = server.control.commands();
+        let p_create = cmds.iter().position(|c| c.contains("CREATE \"Other/L1\"")).expect("CREATE 目标夹");
+        let p_copy = cmds.iter().position(|c| c.contains("UID COPY 1")).expect("UID COPY 源→目标");
+        assert!(p_create < p_copy, "先建目标夹后 COPY: {cmds:?}");
+        assert!(cmds.iter().any(|c| c.contains("+FLAGS.SILENT (\\Deleted)")), "move 收尾源夹 \\Deleted: {cmds:?}");
+        assert!(cmds.iter().any(|c| c.to_ascii_uppercase().contains(" CLOSE")), "move 收尾 CLOSE: {cmds:?}");
+        // 本地行已迁移 + COPYUID 真实 uid 回写（mock dst = 4242*1000+3 = 4242003）
+        {
+            let store = db.lock().unwrap();
+            let m = store.get_message(msg_row).unwrap().unwrap();
+            assert_eq!(m.folder_id, target, "本地行已迁入目标夹");
+            assert_eq!(m.uid, 4242003, "COPYUID 真实 uid 回写: uid={}", m.uid);
+            let _ = inbox_id;
+        }
+        assert!(db.lock().unwrap().pending_sync_ops(account_id, 100).unwrap().is_empty());
+    }
+}

@@ -1,0 +1,10 @@
+[package]
+name = "jmail-rules"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Jmail 规则/过滤器引擎（incoming/manual/both，02 §5.1 rule 表）"
+
+[dependencies]
+jmail-model.workspace = true
+serde.workspace = true

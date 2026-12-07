@@ -1,0 +1,631 @@
+//! # jmail-protocol
+//!
+//! 协议适配器层（D-03）：`MailProvider` 统一"资源 + 变更流 + 批量变更"语义。
+//! M1-W1：自建 IMAP 客户端状态机（tokio + rustls 强校验，D-16 无校验开关）+ 响应解析器
+//! （字面量 `{n}`、多行）+ SMTP（EHLO/STARTTLS/AUTH 协商 LOGIN 优先于 PLAIN/SIZE/退避 ≤5 次，07 §5）+
+//! XOAUTH2 SASL 构造（07 §6）。POP3/Gmail API/JMAP 为 M1-W2+ / 后续里程碑。
+//!
+//! TLS：`jmail-crypto::tls` 连接器（webpki-roots，强校验硬下线）；明文仅显式配置
+//! （测试 fixture / 用户红色警示项），OAuth 账户在门面层硬禁明文（07 §8.3）。
+
+pub mod imap;
+pub mod imap_parser;
+pub mod proxy_tunnel;
+pub mod smtp;
+#[cfg(any(test, feature = "test-mocks"))]
+pub mod testmock;
+#[cfg(test)]
+mod mock_tests;
+
+use async_trait::async_trait;
+use jmail_model::{Address, Security, SpecialUse};
+use std::time::Duration;
+
+/// 服务器能力位（账户级缓存，07 §3.1）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Capabilities {
+    pub condstore: bool,
+    pub qresync: bool,
+    pub idle: bool,
+    pub special_use: bool,
+    pub uidplus: bool,
+    pub literal_plus: bool,
+    pub starttls_seen: bool,
+}
+
+impl Capabilities {
+    pub fn from_list(caps: &[String]) -> Self {
+        let up = |s: &str| s.to_ascii_uppercase();
+        Self {
+            condstore: caps.iter().any(|c| up(c).contains("CONDSTORE")),
+            qresync: caps.iter().any(|c| up(c).contains("QRESYNC")),
+            idle: caps.iter().any(|c| up(c).contains("IDLE")),
+            special_use: caps.iter().any(|c| up(c).contains("SPECIAL-USE")),
+            uidplus: caps.iter().any(|c| up(c).contains("UIDPLUS")),
+            literal_plus: caps.iter().any(|c| up(c).contains("LITERAL+")),
+            starttls_seen: caps.iter().any(|c| up(c) == "STARTTLS"),
+        }
+    }
+}
+
+/// 提供方类别（TEXT 落库语义与 `jmail_model::Provider` 对齐）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProviderKind {
+    Imap,
+    Pop3,
+    Smtp,
+    GmailApi,
+    Jmap,
+}
+
+/// 协议层错误（M1：带类别的枚举；`last_error` 落库走 Display 文本）。
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ProtocolError {
+    #[error("io: {0}")]
+    Io(String),
+    #[error("协议响应异常: {0}")]
+    Proto(String),
+    #[error("认证失败: {0}")]
+    Auth(String),
+    #[error("tls: {0}")]
+    Tls(String),
+    #[error("超时: {0}")]
+    Timeout(String),
+    #[error("不支持: {0}")]
+    Unsupported(String),
+    #[error("超过服务器限制: {0}")]
+    Limit(String),
+    #[error("目标不存在: {0}")]
+    NotFound(String),
+}
+
+impl ProtocolError {
+    pub fn io(e: impl std::fmt::Display) -> Self {
+        Self::Io(e.to_string())
+    }
+}
+
+/// LIST 结果（文件夹；special_use 从属性推断）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemoteFolder {
+    pub name: String,
+    pub attrs: Vec<String>,
+    pub special_use: Option<SpecialUse>,
+    /// LIST 返回的 `\Exists` 形态极少；多数服务器由 SELECT 给出，保持 Option。
+    pub exists: Option<u32>,
+}
+
+/// SELECT 结果。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SelectedFolder {
+    pub exists: u32,
+    pub uidvalidity: u32,
+    pub uidnext: u32,
+    pub highest_modseq: Option<u64>,
+    pub read_only: bool,
+}
+
+/// IMAP ENVELOPE 投影（地址复用 `jmail_model::Address`）。
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Envelope {
+    pub date: Option<String>,
+    pub subject: Option<String>,
+    pub from: Vec<Address>,
+    pub sender: Vec<Address>,
+    pub reply_to: Vec<Address>,
+    pub to: Vec<Address>,
+    pub cc: Vec<Address>,
+    pub bcc: Vec<Address>,
+    pub in_reply_to: Option<String>,
+    pub message_id: Option<String>,
+}
+
+/// UID FETCH 结果（先头后体：envelope/header 一批，body 单独拉）。
+#[derive(Debug, Clone, Default)]
+pub struct FetchedMessage {
+    pub uid: u32,
+    pub seq: u32,
+    pub flags: Vec<String>,
+    pub internal_date: Option<String>,
+    pub envelope: Option<Envelope>,
+    pub header: Option<Vec<u8>>,
+    pub body: Option<Vec<u8>>,
+    pub size: Option<u64>,
+}
+
+/// IDLE 通道事件（07 §3.3：EXISTS→增量拉取；FLAGS→modseq 校正；EXPUNGE→orphaned/删除）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IdleEvent {
+    Exists(u32),
+    Expunge(u32),
+    FlagsChanged,
+    /// 达到 max_wait 无事件（服务器安静；29 分钟预算到点即此态，调用方重连）。
+    Quiet,
+}
+
+/// IDLE 重连退避（07 §3.3：1s/5s/15s/1m，封顶 5 分钟）。
+pub fn idle_reconnect_backoff_ms(failures: u32) -> u64 {
+    match failures {
+        0 => 0,
+        1 => 1_000,
+        2 => 5_000,
+        3 => 15_000,
+        4 => 60_000,
+        _ => 5 * 60_000,
+    }
+}
+
+/// IDLE 主动重连预算（07 §3.3：29 分钟 DONE → 重认证 → 重发 IDLE）。
+pub const IDLE_MAX_DURATION: Duration = Duration::from_secs(29 * 60);
+
+/// 邮件提供方适配器 trait（D-03 抽象；async-trait 保持 dyn 兼容，同步引擎泛型/对象皆可）。
+#[async_trait]
+pub trait MailProvider: Send {
+    fn kind(&self) -> ProviderKind;
+    /// 连接（TLS/STARTTLS 序列 + 握手后 CAPABILITY 探测，07 §3.1）。
+    async fn connect(&mut self) -> Result<Capabilities, ProtocolError>;
+    /// LOGIN（口令/授权码，07 §6.3）。
+    async fn login(&mut self, username: &str, secret: &str) -> Result<Capabilities, ProtocolError>;
+    /// AUTHENTICATE XOAUTH2（07 §6.1/6.2）。
+    async fn login_xoauth2(&mut self, username: &str, access_token: &str)
+        -> Result<Capabilities, ProtocolError>;
+    async fn list_folders(&mut self) -> Result<Vec<RemoteFolder>, ProtocolError>;
+    async fn select(&mut self, folder: &str) -> Result<SelectedFolder, ProtocolError>;
+    /// UID 窗口批量取（信封+头；正文经 `fetch_body` 按需，02 §5.2 先头后体）。
+    async fn fetch_uid_range(
+        &mut self,
+        folder: &str,
+        from_uid: u32,
+        to_uid: u32,
+    ) -> Result<Vec<FetchedMessage>, ProtocolError>;
+    async fn fetch_envelope(&mut self, folder: &str, uid: u32) -> Result<FetchedMessage, ProtocolError>;
+    /// BODY.PEEK[TEXT]（正文按需补抓，fetch_state header_only → full）。
+    async fn fetch_body(&mut self, folder: &str, uid: u32) -> Result<Vec<u8>, ProtocolError>;
+    /// R-20261203-018：BODY.PEEK[{part}] 按部件拉取（附件下载；part 空 = TEXT 全段）。
+    async fn fetch_body_part(
+        &mut self,
+        folder: &str,
+        uid: u32,
+        part: &str,
+    ) -> Result<Vec<u8>, ProtocolError>;
+    /// UID 窗口批量正文（M1-W3 首同步批量化，缺口 #9：500 封 500 RTT → 1 RTT/批）。
+    /// 返回 (uid, BODY[TEXT] 字节) 列表；窗口内无正文的条目不出现在结果中。
+    async fn fetch_body_range(
+        &mut self,
+        folder: &str,
+        from_uid: u32,
+        to_uid: u32,
+    ) -> Result<Vec<(u32, Vec<u8>)>, ProtocolError>;
+    /// 单轮 IDLE：等待 untagged 事件或超时；事件/超时后自动 DONE 收尾（07 §3.3）。
+    async fn idle_once(&mut self, folder: &str, max_wait: Duration) -> Result<IdleEvent, ProtocolError>;
+    /// APPEND（Sent 副本；UIDPLUS 返回 APPENDUID，失败后台重试不阻塞发送，07 §5）。
+    async fn append(&mut self, folder: &str, mime: &[u8], flags: &str) -> Result<u32, ProtocolError>;
+    /// W12 R-010/011：CREATE 文件夹（远端；名称为完整路径 IMAP UTF-7 原样）。
+    async fn create_folder(&mut self, folder: &str) -> Result<(), ProtocolError>;
+    /// W12 R-010/011：RENAME（远端）。
+    async fn rename_folder(&mut self, from: &str, to: &str) -> Result<(), ProtocolError>;
+    /// W12 R-010/011：DELETE（远端；服务器侧拒绝为准）。
+    async fn delete_folder(&mut self, folder: &str) -> Result<(), ProtocolError>;
+    /// W14 R-048：UID COPY（转移——源服务器复制到目标文件夹；返回是否成功）。
+    async fn copy_uid(&mut self, from: &str, uid: u32, to: &str) -> Result<(), ProtocolError>;
+    /// R-20261204-103⑪（W35 追加）：UID COPY + COPYUID 解析（RFC 4315）——
+    /// sync 回放 move/copy_message 意图用。默认实现退化 copy_uid（无 UIDPLUS
+    /// 假设 → (0,0)，调用方回退 uid 不回写路径）；ImapClient 委托固有方法供
+    /// 真实 (uidvalidity, uid)。
+    async fn copy_uid_with_copyuid(
+        &mut self,
+        from: &str,
+        uid: u32,
+        to: &str,
+    ) -> Result<(u32, u32), ProtocolError> {
+        self.copy_uid(from, uid, to).await.map(|_| (0, 0))
+    }
+    /// W14 R-048：EXPUNGE（CLOSE 语义——物理删除带 \Deleted 的消息并退出选中态）。
+    async fn expunge_folder(&mut self, folder: &str) -> Result<(), ProtocolError>;
+    /// W12 R-010：UID STORE 批量置标志（如 `+FLAGS.SILENT (\Seen)`）——
+    /// 全部已读 = `1:*`。返回受影响条数（服务器 UNSEEN 差值不可靠时返回 0 占位）。
+    async fn store_flags(&mut self, folder: &str, uid_set: &str, query: &str) -> Result<(), ProtocolError>;
+    async fn logout(&mut self) -> Result<(), ProtocolError>;
+}
+
+/// SASL PLAIN（IMAP/SMTP 共用）：base64("\0user\0pass")。
+pub fn sasl_plain(username: &str, password: &str) -> String {
+    use base64::Engine as _;
+    base64::engine::general_purpose::STANDARD
+        .encode(format!("\x00{username}\x00{password}"))
+}
+
+/// SASL XOAUTH2（07 §6.1）：base64("user=<email>\x01auth=Bearer <tok>\x01\x01")。
+pub fn sasl_xoauth2(username: &str, access_token: &str) -> String {
+    use base64::Engine as _;
+    base64::engine::general_purpose::STANDARD.encode(format!(
+        "user={username}\x01auth=Bearer {access_token}\x01\x01"
+    ))
+}
+
+/// W12 R-20261204-025：极简 HTTPS GET（rustls webpki-roots 强校验，D-17 同源；
+/// 升级探测 latest.json 拉取专用——只读、单请求、HTTP/1.1、无重定向）。
+/// 非 200 或网络失败 → Err（前端静默降级口径）。
+pub async fn https_get(url: &str) -> Result<String, ProtocolError> {
+    use jmail_crypto::tls::connector as tls_connector;
+    use rustls_pki_types::ServerName;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let rest = url
+        .strip_prefix("https://")
+        .ok_or_else(|| ProtocolError::Proto("升级探测仅支持 https".into()))?;
+    let (host, path) = match rest.find('/') {
+        Some(i) => (&rest[..i], &rest[i..]),
+        None => (rest, "/"),
+    };
+    let host = host.split('@').next().unwrap_or(host);
+    let (host_only, port) = match host.rsplit_once(':') {
+        Some((h, p)) if p.chars().all(|c| c.is_ascii_digit()) => {
+            (h, p.parse::<u16>().unwrap_or(443))
+        }
+        _ => (host, 443),
+    };
+    let tcp = tokio::net::TcpStream::connect((host_only, port))
+        .await
+        .map_err(ProtocolError::io)?;
+    let sni = ServerName::try_from(host_only.to_string())
+        .map_err(|_| ProtocolError::Tls("SNI 主机名非法".into()))?;
+    let mut tls = tls_connector()
+        .connect(sni, tcp)
+        .await
+        .map_err(|e| ProtocolError::Tls(e.to_string()))?;
+    let req = format!(
+        "GET {path} HTTP/1.1\r\nHost: {host_only}\r\nUser-Agent: Jmail-Updater\r\nAccept: application/json\r\nConnection: close\r\n\r\n"
+    );
+    tls.write_all(req.as_bytes()).await.map_err(ProtocolError::io)?;
+    tls.flush().await.map_err(ProtocolError::io)?;
+    let mut buf = Vec::new();
+    tls.read_to_end(&mut buf).await.map_err(ProtocolError::io)?;
+    let text = String::from_utf8_lossy(&buf);
+    // 拆头/体（\r\n\r\n）；chunked 简化：静态 CDN 通常 identity——报告注明
+    let body = text
+        .split("\r\n\r\n")
+        .nth(1)
+        .ok_or_else(|| ProtocolError::Proto("HTTP 响应缺 body".into()))?
+        .to_string();
+    Ok(body)
+}
+
+/// W15 R-W4#4：图片代理限额（07 §13：10MB/15s；UA `Jmail/1.0 (+https://jmail.cn)`）。
+pub const IMAGE_MAX_BYTES: usize = 10 * 1024 * 1024;
+pub const IMAGE_TIMEOUT: Duration = Duration::from_secs(15);
+pub const IMAGE_MAX_REDIRECTS: usize = 3;
+pub const IMAGE_USER_AGENT: &str = "Jmail/1.0 (+https://jmail.cn)";
+
+/// W15 R-W4#4：极简 HTTP(S) GET 字节版（图片代理专用）。http 明文 / https TLS
+/// （rustls webpki-roots 强校验，D-17 同源，无关闭开关）；无 cookie jar；
+/// Content-Length 与流式双限 10MB；整体 15s 超时；Location 重定向 ≤3。
+/// 非 200 → Err（含状态码）；缺 Content-Length 时按流式上限兜底。
+pub async fn https_get_bytes(
+    url: &str,
+    max_bytes: usize,
+    timeout: Duration,
+) -> Result<Vec<u8>, ProtocolError> {
+    let mut current = url.to_string();
+    for _redirect in 0..=IMAGE_MAX_REDIRECTS {
+        let (stream, host_only, path) = open_http_target(&current).await?;
+        let req = format!(
+            "GET {path} HTTP/1.1\r\nHost: {host_only}\r\nUser-Agent: {IMAGE_USER_AGENT}\r\nAccept: image/*,*/*;q=0.8\r\nConnection: close\r\n\r\n"
+        );
+        let resp = fetch_one_round(stream, &req, max_bytes, timeout).await?;
+        // 3xx Location 跟随（≤3 跳；相对地址按当前 host 拼绝对）
+        if resp.status >= 300 && resp.status < 400 {
+            let loc = resp
+                .headers
+                .iter()
+                .find(|(k, _)| k.eq_ignore_ascii_case("location"))
+                .map(|(_, v)| v.clone())
+                .ok_or_else(|| ProtocolError::Proto(format!("HTTP {0} 缺 Location", resp.status)))?;
+            current = if loc.starts_with("http://") || loc.starts_with("https://") {
+                loc
+            } else {
+                let (scheme_host, _) = split_url(&current)?;
+                format!("{scheme_host}{}", if loc.starts_with('/') { loc } else { format!("/{loc}") })
+            };
+            continue;
+        }
+        if resp.status != 200 {
+            return Err(ProtocolError::Proto(format!("HTTP {0}: 图片拉取被拒", resp.status)));
+        }
+        return Ok(resp.body);
+    }
+    Err(ProtocolError::Proto("重定向超过 3 跳".into()))
+}
+
+/// URL 拆解 → (scheme://host[:port], path)；仅 http/https。
+fn split_url(url: &str) -> Result<(String, String), ProtocolError> {
+    let (scheme, rest) = if let Some(r) = url.strip_prefix("https://") {
+        ("https", r)
+    } else if let Some(r) = url.strip_prefix("http://") {
+        ("http", r)
+    } else {
+        return Err(ProtocolError::Proto("仅支持 http/https".into()));
+    };
+    let (hostport, path) = match rest.find('/') {
+        Some(i) => (&rest[..i], &rest[i..]),
+        None => (rest, "/"),
+    };
+    let hostport = hostport.split('@').next().unwrap_or(hostport);
+    Ok((format!("{scheme}://{hostport}"), path.to_string()))
+}
+
+async fn open_http_target(
+    url: &str,
+) -> Result<(HttpStream, String, String), ProtocolError> {
+    let (scheme_host, path) = split_url(url)?;
+    let rest = scheme_host.split_once("://").map(|(_, h)| h).unwrap_or("");
+    let (host_only, port) = match rest.rsplit_once(':') {
+        Some((h, p)) if p.chars().all(|c| c.is_ascii_digit()) => (h, p.parse::<u16>().unwrap_or(80)),
+        _ => (rest, if scheme_host.starts_with("https") { 443 } else { 80 }),
+    };
+    let tcp = tokio::net::TcpStream::connect((host_only, port))
+        .await
+        .map_err(ProtocolError::io)?;
+    let stream = if scheme_host.starts_with("https") {
+        use jmail_crypto::tls::connector as tls_connector;
+        use rustls_pki_types::ServerName;
+        let sni = ServerName::try_from(host_only.to_string())
+            .map_err(|_| ProtocolError::Tls("SNI 主机名非法".into()))?;
+        let tls = tls_connector()
+            .connect(sni, tcp)
+            .await
+            .map_err(|e| ProtocolError::Tls(e.to_string()))?;
+        HttpStream::Tls(Box::new(tls))
+    } else {
+        HttpStream::Plain(tcp)
+    };
+    Ok((stream, rest.to_string(), path.to_string()))
+}
+
+enum HttpStream {
+    Plain(tokio::net::TcpStream),
+    Tls(Box<tokio_rustls::client::TlsStream<tokio::net::TcpStream>>),
+}
+
+struct HttpBytesResponse {
+    status: u16,
+    headers: Vec<(String, String)>,
+    body: Vec<u8>,
+}
+
+/// 单轮请求/响应（读至连接关闭或流达上限；Content-Length 精确读）。
+async fn fetch_one_round(
+    mut stream: HttpStream,
+    req: &str,
+    max_bytes: usize,
+    timeout: Duration,
+) -> Result<HttpBytesResponse, ProtocolError> {
+    let io = async {
+        hs_write(&mut stream, req.as_bytes())
+            .await
+            .map_err(ProtocolError::io)?;
+        let mut head = Vec::new();
+        let mut buf = [0u8; 8192];
+        // 读到 \r\n\r\n 头结束
+        loop {
+            let n = hs_read(&mut stream, &mut buf).await.map_err(ProtocolError::io)?;
+            if n == 0 {
+                return Err(ProtocolError::Proto("连接提前关闭（无响应头）".into()));
+            }
+            head.extend_from_slice(&buf[..n]);
+            if find_head_end(&head).is_some() {
+                break;
+            }
+            if head.len() > 64 * 1024 {
+                return Err(ProtocolError::Proto("HTTP 响应头过大".into()));
+            }
+        }
+        let end = find_head_end(&head).unwrap_or(head.len());
+        let head_text = String::from_utf8_lossy(&head[..end]).into_owned();
+        let mut lines = head_text.split("\r\n");
+        let status_line = lines.next().unwrap_or_default();
+        let status = status_line
+            .split_whitespace()
+            .nth(1)
+            .and_then(|s| s.parse::<u16>().ok())
+            .ok_or_else(|| ProtocolError::Proto(format!("HTTP 状态行异常: {status_line}")))?;
+        let mut headers = Vec::new();
+        for l in lines {
+            if let Some((k, v)) = l.split_once(':') {
+                headers.push((k.trim().to_string(), v.trim().to_string()));
+            }
+        }
+        let mut body = head[end + 4..].to_vec();
+        let content_len = headers
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case("content-length"))
+            .and_then(|(_, v)| v.parse::<usize>().ok());
+        if let Some(cl) = content_len {
+            if cl > max_bytes {
+                return Err(ProtocolError::Proto(format!(
+                    "图片超过限额（{cl} > {max_bytes} 字节）"
+                )));
+            }
+            while body.len() < cl {
+                let n = hs_read(&mut stream, &mut buf).await.map_err(ProtocolError::io)?;
+                if n == 0 {
+                    break;
+                }
+                body.extend_from_slice(&buf[..n]);
+            }
+            body.truncate(cl);
+        } else {
+            // 无 Content-Length：读到关闭，流式限长兜底
+            loop {
+                if body.len() > max_bytes {
+                    return Err(ProtocolError::Proto(format!(
+                        "图片超过限额（> {max_bytes} 字节）"
+                    )));
+                }
+                let n = hs_read(&mut stream, &mut buf).await.map_err(ProtocolError::io)?;
+                if n == 0 {
+                    break;
+                }
+                body.extend_from_slice(&buf[..n]);
+            }
+        }
+        if body.len() > max_bytes {
+            return Err(ProtocolError::Proto(format!("图片超过限额（> {max_bytes} 字节）")));
+        }
+        Ok(HttpBytesResponse { status, headers, body })
+    };
+    tokio::time::timeout(timeout, io)
+        .await
+        .map_err(|_| ProtocolError::Proto("图片拉取超时（15s）".into()))?
+}
+
+/// HttpStream 统一写（plain/TLS 分派；独立 async fn 规避闭包生命周期）。
+async fn hs_write(s: &mut HttpStream, bytes: &[u8]) -> std::io::Result<()> {
+    use tokio::io::AsyncWriteExt;
+    match s {
+        HttpStream::Plain(t) => t.write_all(bytes).await,
+        HttpStream::Tls(t) => t.write_all(bytes).await,
+    }
+}
+
+/// HttpStream 统一读（plain/TLS 分派）。
+async fn hs_read(s: &mut HttpStream, buf: &mut [u8]) -> std::io::Result<usize> {
+    use tokio::io::AsyncReadExt;
+    match s {
+        HttpStream::Plain(t) => t.read(buf).await,
+        HttpStream::Tls(t) => t.read(buf).await,
+    }
+}
+
+fn find_head_end(buf: &[u8]) -> Option<usize> {
+    buf.windows(4).position(|w| w == b"\r\n\r\n")
+}
+
+/// IMAP 明文禁用策略判定（D-16：明文仅显式开启；门面层 OAuth 账户再硬禁一次）。
+pub fn plaintext_allowed(security: Security, is_oauth: bool) -> bool {
+    match security {
+        Security::Tls | Security::Starttls => true,
+        Security::None => !is_oauth,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn capabilities_from_list() {
+        let caps = Capabilities::from_list(&[
+            "IMAP4rev1".into(),
+            "IDLE".into(),
+            "CONDSTORE".into(),
+            "QRESYNC".into(),
+            "UIDPLUS".into(),
+            "SPECIAL-USE".into(),
+        ]);
+        assert!(caps.idle && caps.condstore && caps.qresync && caps.uidplus && caps.special_use);
+        assert!(!caps.literal_plus);
+        assert!(!caps.starttls_seen);
+    }
+
+    #[test]
+    fn sasl_plain_shape() {
+        use base64::Engine as _;
+        let s = sasl_plain("u@x.com", "pw");
+        let dec = base64::engine::general_purpose::STANDARD.decode(s).unwrap();
+        assert_eq!(dec, b"\x00u@x.com\x00pw");
+    }
+
+    #[test]
+    fn sasl_xoauth2_shape() {
+        use base64::Engine as _;
+        let s = sasl_xoauth2("u@x.com", "tok");
+        let dec = String::from_utf8(base64::engine::general_purpose::STANDARD.decode(s).unwrap()).unwrap();
+        assert_eq!(dec, "user=u@x.com\x01auth=Bearer tok\x01\x01");
+    }
+
+    #[test]
+    fn plaintext_policy() {
+        assert!(plaintext_allowed(Security::Tls, true));
+        assert!(plaintext_allowed(Security::None, false));
+        assert!(!plaintext_allowed(Security::None, true), "OAuth 硬禁明文");
+    }
+
+    #[test]
+    fn idle_backoff_ladder() {
+        assert_eq!(idle_reconnect_backoff_ms(0), 0);
+        assert_eq!(idle_reconnect_backoff_ms(1), 1_000);
+        assert_eq!(idle_reconnect_backoff_ms(2), 5_000);
+        assert_eq!(idle_reconnect_backoff_ms(3), 15_000);
+        assert_eq!(idle_reconnect_backoff_ms(4), 60_000);
+        assert_eq!(idle_reconnect_backoff_ms(9), 5 * 60_000, "封顶 5 分钟");
+    }
+
+    // ── W15 R-W4#4：图片代理字节版（http 明文链路 + 限额 + URL 拆解）──────────
+
+    #[test]
+    fn w15_split_url_shapes() {
+        let (h, p) = split_url("https://cdn.mail.test/img/a.png?x=1").unwrap();
+        assert_eq!(h, "https://cdn.mail.test");
+        assert_eq!(p, "/img/a.png?x=1");
+        let (h, p) = split_url("http://127.0.0.1:8099/x.png").unwrap();
+        assert_eq!(h, "http://127.0.0.1:8099");
+        assert_eq!(p, "/x.png");
+        assert!(split_url("ftp://x/y").is_err());
+    }
+
+    /// 本地 HTTP 服务器回环：拉取 PNG 字节逐位一致；404 报错；超限拒绝。
+    #[tokio::test]
+    async fn w15_https_get_bytes_http_roundtrip_and_limits() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let png: Vec<u8> = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4];
+        let big: Vec<u8> = vec![0xAB; 64];
+        let png_srv = png.clone();
+        let srv = tokio::spawn(async move {
+            loop {
+                let Ok((mut sock, _)) = listener.accept().await else { break };
+                let png = png_srv.clone();
+                let big = big.clone();
+                tokio::spawn(async move {
+                    let mut buf = [0u8; 4096];
+                    let _ = sock.read(&mut buf).await;
+                    let req = String::from_utf8_lossy(&buf);
+                    if req.contains("/ok.png") {
+                        let resp = format!(
+                            "HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                            png.len()
+                        );
+                        let _ = sock.write_all(resp.as_bytes()).await;
+                        let _ = sock.write_all(&png).await;
+                    } else if req.contains("/big.bin") {
+                        let resp = format!(
+                            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                            big.len()
+                        );
+                        let _ = sock.write_all(resp.as_bytes()).await;
+                        let _ = sock.write_all(&big).await;
+                    } else {
+                        let _ = sock
+                            .write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                            .await;
+                    }
+                });
+            }
+        });
+        let base = format!("http://{addr}");
+        // 正向：字节一致
+        let got = https_get_bytes(&format!("{base}/ok.png"), IMAGE_MAX_BYTES, Duration::from_secs(5))
+            .await
+            .expect("拉取成功");
+        assert_eq!(got, png);
+        // 404 → 错误
+        assert!(https_get_bytes(&format!("{base}/missing.png"), IMAGE_MAX_BYTES, Duration::from_secs(5))
+            .await
+            .is_err());
+        // 超限（64B 内容 vs 32B 上限）→ 拒绝
+        let err = https_get_bytes(&format!("{base}/big.bin"), 32, Duration::from_secs(5)).await;
+        assert!(err.is_err(), "超限必须拒绝");
+        srv.abort();
+    }
+}

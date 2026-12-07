@@ -1,0 +1,14 @@
+{
+  "name": "jmail-harmony",
+  "version": "1.0.0",
+  "modelVersion": "5.0.0",
+  "description": "Jmail（捷妹儿）HarmonyOS 客户端。数据真源唯一：Rust 核心 NAPI .so（D-11）；UI 层零协议零 SQL。",
+  "main": "",
+  "author": "jmail",
+  "license": "UNLICENSED",
+  "dependencies": {},
+  "devDependencies": {
+    // TODO(M3 W1-2)：Rust 核心接入后启用 commons/core（JmailRepository，NAPI 封装，06 §2.1）
+    // "@ohos/hypium": "1.0.21"  // 测试框架按需
+  }
+}

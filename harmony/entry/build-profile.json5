@@ -1,0 +1,28 @@
+{
+  "apiType": "stageMode",
+  "buildOption": {
+    // TODO(M3 §4.1)：Rust 核心产物落位 entry/libs/arm64-v8a/libjmail_core.so（NAPI cdylib）
+    "externalNativeOptions": {},
+    "sourceOption": {
+      "workers": []
+    }
+  },
+  "buildOptionSet": [
+    {
+      "name": "release",
+      "arkOptions": {
+        "obfuscation": {
+          "ruleOptions": {
+            "enable": false,
+            "files": ["./obfuscation-rules.txt"]
+          }
+        }
+      }
+    }
+  ],
+  "targets": [
+    {
+      "name": "default"
+    }
+  ]
+}

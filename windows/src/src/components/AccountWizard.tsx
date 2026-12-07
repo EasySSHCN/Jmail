@@ -1,0 +1,270 @@
+// 账户添加向导（01 §2.1：QQ/163/126 授权码向导为国内主力；手动 IMAP/SMTP 表单 + 测试连接）。
+// 流程：预设/自定义 → 表单 → 测试连接（壳侧桥接用例，20s 超时）→ add_account（凭据 DPAPI 落库）→ 首同步。
+import React from "react";
+import { useT } from "../i18n";
+import { api } from "../api/client";
+import type { AuthTypeStr, Security } from "../api/types";
+import { accountColorPalette } from "../tokens";
+import { FREE_ACCOUNT_LIMIT, useStore } from "../store";
+
+interface Preset {
+  key: "qq" | "163" | "126" | "custom";
+  label: string;
+  imapHost: string;
+  imapPort: number;
+  smtpHost: string;
+  smtpPort: number;
+  security: Security;
+}
+
+const PRESETS: Preset[] = [
+  { key: "qq", label: "QQ 邮箱", imapHost: "imap.qq.com", imapPort: 993, smtpHost: "smtp.qq.com", smtpPort: 465, security: "tls" },
+  { key: "163", label: "163 邮箱", imapHost: "imap.163.com", imapPort: 993, smtpHost: "smtp.163.com", smtpPort: 465, security: "tls" },
+  { key: "126", label: "126 邮箱", imapHost: "imap.126.com", imapPort: 993, smtpHost: "smtp.126.com", smtpPort: 465, security: "tls" },
+  { key: "custom", label: "自定义", imapHost: "", imapPort: 993, smtpHost: "", smtpPort: 465, security: "tls" },
+];
+
+export function AccountWizard() {
+  const t = useT();
+  const s = useStore();
+  const [preset, setPreset] = React.useState<Preset>(PRESETS[0]);
+  const [displayName, setDisplayName] = React.useState("");
+  const [email, setEmail] = React.useState("");
+  const [authType, setAuthType] = React.useState<AuthTypeStr>("app_password");
+  const [secret, setSecret] = React.useState("");
+  const [imapHost, setImapHost] = React.useState(PRESETS[0].imapHost);
+  const [imapPort, setImapPort] = React.useState(String(PRESETS[0].imapPort));
+  const [smtpHost, setSmtpHost] = React.useState(PRESETS[0].smtpHost);
+  const [smtpPort, setSmtpPort] = React.useState(String(PRESETS[0].smtpPort));
+  const [security, setSecurity] = React.useState<Security>(PRESETS[0].security);
+  const [windowDays, setWindowDays] = React.useState("90");
+  const [testing, setTesting] = React.useState(false);
+  const [testResult, setTestResult] = React.useState<{
+    imapOk: boolean; imapDetail: string; smtpOk: boolean; smtpDetail: string;
+  } | null>(null);
+  const [adding, setAdding] = React.useState(false);
+  const [localErr, setLocalErr] = React.useState<string | null>(null);
+
+  const overLimit = s.accounts.length >= FREE_ACCOUNT_LIMIT;
+
+  const applyPreset = (p: Preset) => {
+    setPreset(p);
+    setImapHost(p.imapHost);
+    setImapPort(String(p.imapPort));
+    setSmtpHost(p.smtpHost);
+    setSmtpPort(String(p.smtpPort));
+    setSecurity(p.security);
+    setTestResult(null);
+  };
+
+  const guideText =
+    preset.key === "qq" ? t("wizard.qqGuide")
+    : preset.key === "163" || preset.key === "126" ? t("wizard.163Guide")
+    : null;
+
+  const runTest = async () => {
+    if (!email || !secret) {
+      setLocalErr("请先填写邮箱地址与密码/授权码");
+      return;
+    }
+    setTesting(true);
+    setLocalErr(null);
+    setTestResult(null);
+    try {
+      const r = await api.testConnection({
+        imapHost,
+        imapPort: Number(imapPort),
+        smtpHost,
+        smtpPort: Number(smtpPort),
+        security,
+        email,
+        secret,
+        authType,
+      });
+      setTestResult(r);
+    } catch (e) {
+      s.showError(e);
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  const submit = async () => {
+    if (!email || !secret || !imapHost || !smtpHost) {
+      setLocalErr("请补全邮箱地址、密码/授权码与服务器地址");
+      return;
+    }
+    setAdding(true);
+    setLocalErr(null);
+    try {
+      const accountId = await api.addAccount(
+        {
+          provider: "imap",
+          authType,
+          email,
+          displayName: displayName || null,
+          color: accountColorPalette[s.accounts.length % accountColorPalette.length],
+          imapHost,
+          imapPort: Number(imapPort),
+          imapSecurity: security,
+          smtpHost,
+          smtpPort: Number(smtpPort),
+          smtpSecurity: security,
+          syncWindowDays: Number(windowDays) || 90,
+        },
+        secret,
+      );
+      s.closeWizard();
+      await s.refreshAccounts();
+      await s.selectAccount(accountId);
+      void s.syncAccount(accountId);
+    } catch (e) {
+      // add_account 失败即回滚语义：门面凭据已 put 但账户未入库时无残留账户；
+      // 失败提示直接呈现（core 无 delete_account，报告已列缺口）
+      s.showError(e);
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  return (
+    <div className="modal-mask">
+      <div className="modal wizard" role="dialog" aria-label={t("wizard.title")}>
+        <div className="m-head">
+          <span>{t("wizard.title")}</span>
+          <button className="ghost" onClick={s.closeWizard}>✕</button>
+        </div>
+        <div className="m-body">
+          {/* W25 R-052：免费版账户数 5 上限——前置拦截态（表单整体替换）：
+              提示 + jmail.vip Pro 升级引导（openExternal 走壳侧系统浏览器） */}
+          {overLimit ? (
+            <div className="wizard-limit">
+              <div className="guide" style={{ borderColor: "var(--c-warning)", color: "var(--c-warning)" }}>
+                🚫 {t("wizard.accountLimit")}
+              </div>
+              <div className="muted">{t("wizard.limitHint")}</div>
+              <button
+                className="primary"
+                onClick={() => void api.openExternal("https://jmail.vip")}
+              >
+                ⭐ {t("wizard.proUpgrade")}
+              </button>
+            </div>
+          ) : (
+          <>
+          <div className="compose-row">
+            <label>{t("wizard.preset")}</label>
+            <div style={{ display: "flex", gap: 8, flex: 1 }}>
+              {PRESETS.map((p) => (
+                <button
+                  key={p.key}
+                  className={preset.key === p.key ? "primary" : ""}
+                  onClick={() => applyPreset(p)}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="grid2">
+            <div className="field">
+              <label>{t("wizard.displayName")}</label>
+              <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+            </div>
+            <div className="field">
+              <label>{t("wizard.email")}</label>
+              <input
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="user@example.com"
+                autoComplete="off"
+              />
+            </div>
+          </div>
+          <div className="grid2">
+            <div className="field">
+              <label>{t("wizard.authType")}</label>
+              <select
+                value={authType}
+                onChange={(e) => setAuthType(e.target.value as AuthTypeStr)}
+              >
+                <option value="app_password">{t("wizard.authAppPassword")}</option>
+                <option value="password">{t("wizard.authPassword")}</option>
+                <option value="oauth2" disabled>OAuth2（M1.5）</option>
+              </select>
+            </div>
+            <div className="field">
+              <label>{t("wizard.secret")}</label>
+              <input
+                type="password"
+                value={secret}
+                onChange={(e) => setSecret(e.target.value)}
+                autoComplete="new-password"
+              />
+            </div>
+          </div>
+          {guideText && <div className="guide">💡 {guideText}</div>}
+          <div className="grid2">
+            <div className="field">
+              <label>{t("wizard.imap")}</label>
+              <input value={imapHost} onChange={(e) => setImapHost(e.target.value)} />
+            </div>
+            <div className="field">
+              <label>Port</label>
+              <input value={imapPort} onChange={(e) => setImapPort(e.target.value)} inputMode="numeric" />
+            </div>
+          </div>
+          <div className="grid2">
+            <div className="field">
+              <label>{t("wizard.smtp")}</label>
+              <input value={smtpHost} onChange={(e) => setSmtpHost(e.target.value)} />
+            </div>
+            <div className="field">
+              <label>Port</label>
+              <input value={smtpPort} onChange={(e) => setSmtpPort(e.target.value)} inputMode="numeric" />
+            </div>
+          </div>
+          <div className="grid2">
+            <div className="field">
+              <label>{t("wizard.security")}</label>
+              <select value={security} onChange={(e) => setSecurity(e.target.value as Security)}>
+                <option value="tls">{t("wizard.secTls")}</option>
+                <option value="starttls">{t("wizard.secStarttls")}</option>
+                <option value="none">{t("wizard.secNone")}</option>
+              </select>
+            </div>
+            <div className="field">
+              <label>{t("wizard.window")}</label>
+              <input value={windowDays} onChange={(e) => setWindowDays(e.target.value)} inputMode="numeric" />
+            </div>
+          </div>
+          <div className="muted">{t("wizard.firstSyncNote", { n: windowDays || "90" })}</div>
+          <div className="testline">
+            <button onClick={() => void runTest()} disabled={testing}>
+              {testing ? t("wizard.testing") : `🔌 ${t("wizard.testConn")}`}
+            </button>
+            {testResult && (
+              <>
+                <span className={testResult.imapOk ? "ok" : "fail"} title={testResult.imapDetail}>
+                  {testResult.imapOk ? t("wizard.testImapOk") : t("wizard.testImapFail")} {testResult.imapDetail}
+                </span>
+                <span className={testResult.smtpOk ? "ok" : "fail"} title={testResult.smtpDetail}>
+                  {testResult.smtpOk ? t("wizard.testSmtpOk") : t("wizard.testSmtpFail")} {testResult.smtpDetail}
+                </span>
+              </>
+            )}
+          </div>
+          {localErr && <div style={{ color: "var(--c-danger)", fontSize: 13 }}>{localErr}</div>}
+          </>
+          )}
+        </div>
+        <div className="m-foot">
+          <button className="primary" onClick={() => void submit()} disabled={adding || overLimit}>
+            {adding ? t("wizard.adding") : `✚ ${t("wizard.add")}`}
+          </button>
+          <span className="muted">凭据经 DPAPI（Windows）加密落库，库整库 SQLCipher 加密</span>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-i18n-doc="vip.member.title">会员中心 · Jmail VIP</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<meta name="description" content="Jmail VIP 会员中心：查看会员等级、有效期与专属权益。">
+<meta name="robots" content="noindex, nofollow">
+<link rel="canonical" href="https://jmail.vip/member.html">
+<link rel="stylesheet" href="vip.css?v=191">
+<script>(function(){try{var q=location.search,t=localStorage.getItem("jmail-theme");if(q.indexOf("theme=light")>=0){t="light"}else if(q.indexOf("theme=dark")>=0){t="dark"}if(t!=="light")document.documentElement.classList.add("dark")}catch(e){}})();</script>
+</head>
+<body data-page="member">
+
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="index.html"><img class="logo-img logo-img-light" src="logo-light.png?v=191" alt="" width="26" height="26"><img class="logo-img logo-img-dark" src="logo-dark.png?v=191" alt="" width="26" height="26">Jmail<span class="vip-badge">VIP</span></a>
+    <nav class="site-nav" aria-label="主导航">
+      <a href="index.html" data-nav="index" data-i18n="nav.home">首页</a>
+      <a href="member.html" data-nav="member" data-i18n="nav.member">会员中心</a>
+      <a href="#" id="nav-logout" data-i18n="nav.logout">退出</a>
+    </nav>
+    <button id="lang-toggle" class="theme-btn" type="button" aria-label="切换语言">EN</button>
+    <button id="theme-toggle" class="theme-btn" type="button" aria-label="切换深浅主题">🌙 深色</button>
+  </div>
+</header>
+
+<main>
+  <section class="section container">
+    <div id="member-loading" class="form-card narrow" style="text-align:center;">
+      <p class="muted" data-i18n="vip.member.loading">正在验证登录状态…</p>
+    </div>
+
+    <div id="member-box" style="display:none;">
+      <div class="form-card" style="max-width:720px;margin:0 auto;">
+        <h2 data-i18n="vip.member.h2">会员中心</h2>
+        <p class="form-note" style="margin-bottom:18px;"><span data-i18n="vip.member.welcome">欢迎回来，</span><strong id="m-email">—</strong></p>
+        <div class="member-grid">
+          <div class="card">
+            <h3 data-i18n="vip.member.info.h3">会员信息</h3>
+            <div class="kv" style="margin-bottom:8px;"><span class="k" data-i18n="vip.member.level">会员等级</span><span class="v"><span class="level-badge" id="m-level">—</span></span></div>
+            <div class="kv"><span class="k" data-i18n="vip.member.expire">有效期至</span><span class="v" id="m-expire">—</span></div>
+          </div>
+          <div class="card">
+            <h3 data-i18n="vip.member.account.h3">账户信息</h3>
+            <div class="kv" style="margin-bottom:8px;"><span class="k" data-i18n="vip.member.email">注册邮箱</span><span class="v" id="m-email2">—</span></div>
+            <div class="kv"><span class="k" data-i18n="vip.member.created">注册时间</span><span class="v" id="m-created">—</span></div>
+          </div>
+        </div>
+        <h3 style="margin-top:24px;" data-i18n="vip.member.perks.h3">我的权益</h3>
+        <div class="cards">
+          <div class="card">
+            <div class="icon">🚀</div>
+            <h3 data-i18n="vip.member.perk1.h3">高级功能抢先体验</h3>
+            <p data-i18n="vip.member.perkp">权益上线后在此展示与领取。定价与权益细则即将公布。</p>
+          </div>
+          <div class="card">
+            <div class="icon">🤝</div>
+            <h3 data-i18n="vip.member.perk2.h3">专属客服通道</h3>
+            <p data-i18n="vip.member.perkp">权益上线后在此展示与领取。定价与权益细则即将公布。</p>
+          </div>
+          <div class="card">
+            <div class="icon">🏅</div>
+            <h3 data-i18n="vip.member.perk3.h3">会员身份标识</h3>
+            <p data-i18n="vip.member.perkp">权益上线后在此展示与领取。定价与权益细则即将公布。</p>
+          </div>
+        </div>
+        <p style="margin-top:24px;">
+          <button class="btn btn-danger btn-sm" type="button" id="logout-btn" data-i18n="vip.member.logout">退出登录</button>
+        </p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <p data-i18n="vip.footer.copyright">© 2026 Jmail VIP · jmail.vip</p>
+    <p class="muted" data-i18n="vip.footer.antifake">🔒 防假冒提示：Jmail VIP 会员服务只通过 jmail.vip 提供。</p>
+  </div>
+</footer>
+
+<script src="i18n.js?v=191"></script>
+<script>
+(function () {
+  "use strict";
+  function T(k, fb) { try { if (typeof window.JM_T === "function") { var v = window.JM_T(k); if (v) return v; } } catch (e) { /* 忽略 */ } return fb; }
+
+  function token() {
+    try { return localStorage.getItem("jmail_vip_token") || ""; } catch (e) { return ""; }
+  }
+  function clearToken() {
+    try { localStorage.removeItem("jmail_vip_token"); } catch (e) { /* 忽略 */ }
+  }
+  function logout() {
+    var t = token();
+    clearToken();
+    if (t) {
+      fetch("api/logout.php", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + t }
+      }).catch(function () { /* 忽略网络错误，本地已退出 */ });
+    }
+    window.location.href = "login.html";
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    var p = document.body.getAttribute("data-page");
+    var links = document.querySelectorAll(".site-nav a[data-nav]");
+    for (var i = 0; i < links.length; i++) {
+      if (links[i].getAttribute("data-nav") === p) links[i].setAttribute("aria-current", "page");
+    }
+    var btn = document.getElementById("theme-toggle");
+    if (btn) {
+      function tlabel() {
+        var dark = document.documentElement.classList.contains("dark");
+        btn.textContent = dark ? T("theme.toLight", "☀️ 浅色") : T("theme.toDark", "🌙 深色");
+        btn.setAttribute("aria-label", T("aria.theme", "切换深浅主题"));
+      }
+      tlabel();
+      window.JM_ONLANGCHANGE = function () { tlabel(); };
+      btn.addEventListener("click", function () {
+        var dark = document.documentElement.classList.toggle("dark");
+        try { localStorage.setItem("jmail-theme", dark ? "dark" : "light"); } catch (e) { /* 忽略 */ }
+        tlabel();
+      });
+    }
+
+    var loading = document.getElementById("member-loading");
+    var box = document.getElementById("member-box");
+    var t = token();
+    if (!t) { window.location.href = "login.html"; }
+
+    fetch("api/me.php", { headers: { "Authorization": "Bearer " + t } })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!(d && d.ok && d.user)) {
+          clearToken();
+          window.location.href = "login.html";
+          return;
+        }
+        var u = d.user;
+        document.getElementById("m-email").textContent = u.email;
+        document.getElementById("m-email2").textContent = u.email;
+        document.getElementById("m-level").textContent = (u.vip_level || "vip").toUpperCase();
+        document.getElementById("m-expire").textContent = u.expire_at ? u.expire_at : T("vip.member.expire.open", "长期有效（定价公布前）");
+        document.getElementById("m-created").textContent = u.created_at || "—";
+        loading.style.display = "none";
+        box.style.display = "block";
+      })
+      .catch(function () {
+        loading.innerHTML = '<p class="form-error">' + T("vip.member.verifyfail", "验证失败，请稍后刷新重试。").replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        }) + '</p>';
+      });
+
+    document.getElementById("logout-btn").addEventListener("click", logout);
+    document.getElementById("nav-logout").addEventListener("click", function (ev) {
+      ev.preventDefault(); logout();
+    });
+  });
+})();
+</script>
+</body>
+</html>

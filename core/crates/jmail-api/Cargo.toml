@@ -1,0 +1,82 @@
+[package]
+name = "jmail-api"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Jmail 三端唯一门面（D-01/D-02）：UniFFI 导出通道 + async 用例 + 同步事件流"
+
+[lib]
+# rlib 供 workspace 内部与 Windows staticlib 直链；cdylib 供 UniFFI 绑定生成与 Android/ohos so
+crate-type = ["lib", "cdylib"]
+
+[dependencies]
+jmail-model.workspace = true
+jmail-platform.workspace = true
+jmail-store.workspace = true
+jmail-crypto.workspace = true
+jmail-protocol.workspace = true
+jmail-sync.workspace = true
+jmail-mail.workspace = true
+jmail-rules.workspace = true
+tokio.workspace = true
+uniffi.workspace = true
+thiserror.workspace = true
+sha2.workspace = true
+hex.workspace = true
+# W28 R-085：send_mail_with_attachments 附件 b64 解码（MailAttachment.data_b64）
+base64.workspace = true
+serde_json.workspace = true
+serde.workspace = true
+# M1-W34 代理探测 TLS 握手（SNI 类型；webpki-roots 同源链不变 v0.1k）
+rustls-pki-types.workspace = true
+# vacuum bin（R-20261204-008）：Store.conn 类型引用（SQLCipher 同源特性）
+rusqlite.workspace = true
+
+# uniffi-bindgen 工具（生成物提交 core/bindings/，CI 校验同步，08 §1）
+[[bin]]
+name = "uniffi-bindgen"
+path = "bin/uniffi-bindgen.rs"
+
+# VACUUM 瘦身维护工具（R-20261204-008；vacuum.ps1 调用；SQLCipher 库须 db_key 打开）
+[[bin]]
+name = "vacuum"
+path = "bin/vacuum.rs"
+
+# 官网大图 demo 数据直灌工具（R-20261204-055；DPAPI 解 key + 虚构数据 INSERT）
+[[bin]]
+name = "diag_seed"
+path = "bin/diag_seed.rs"
+
+# W23 demo 富样本补造（R-20261204-075 demo 数据补造）：附件/链接/纯文本/HTML 四类
+# 样本邮件直灌（diag_seed 同构：DPAPI 解 key → Store 直写 + BlobStore 落附件/HTML blob）
+[[bin]]
+name = "demo_seed_w23"
+path = "bin/demo_seed_w23.rs"
+
+[dev-dependencies]
+# mock server（api 层集成测试；生产构建不启用）
+jmail-protocol = { workspace = true, features = ["test-mocks"] }
+# M1-W34 代理链集成测试（proxy_test.rs）
+jmail-platform.workspace = true
+jmail-crypto.workspace = true
+rustls-pki-types.workspace = true
+# R-20261203-006 存量兜底单测 fixture 构造
+base64.workspace = true
+[[bin]]
+name = "w31_fk_probe"
+path = "bin/w31_fk_probe.rs"
+
+# W35④ 红色 HTML 真实样本 APPEND 工具（DPAPI 解凭据 → 真 QQ APPEND，本地库零写入）
+[[bin]]
+name = "w35_html_seed"
+path = "bin/w35_html_seed.rs"
+
+# W35-F9 临时诊断：QQ IMAP 原始行为探针（delimiter/CREATE 原话；取证后移除）
+[[bin]]
+name = "w35_raw_probe"
+path = "bin/w35_raw_probe.rs"
+
+# W35-F5 R-103① 只读取证（data-w35 冻结快照：flags 时间戳/投影错位/sync_op）
+[[bin]]
+name = "f5_flags_probe"
+path = "bin/f5_flags_probe.rs"

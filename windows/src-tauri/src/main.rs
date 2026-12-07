@@ -1,0 +1,564 @@
+// Jmail Windows 壳入口（04 §2.3：数据目录判定 → WebView2 检测 → Builder）。
+// M1-W2：jmail-api 门面进程常驻 + 动态建窗（WebView2 用户目录强制 data\webview2\，D-07）。
+// M1-W5 R-20261203-008：数据根判定链下沉 jmail-platform::data_dir（默认便携化 +
+// AppData 整体迁移 + 不可写回退），本文件只做装配与诊断输出。
+// W15 R-024②：splash 前置（core 初始化移入 setup——冷启动大库/防病毒扫描不再
+// 挡住首视觉）；boot-log.csv 真实时延计量（PROCESS_START 零点 + 阶段打点）；
+// W15 R-W4#2：便携主密码三选一（credMode 分支：dpapi 直启 / portable 解锁窗 /
+// ephemeral 内存档）；W15 R-W4#4：jmail-img:// 图片代理协议注册（07 §13）。
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod commands;
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+
+/// W15 R-024②：进程入口时刻（boot-log.csv 时延零点；main 第一行置位）。
+pub static PROCESS_START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+
+pub struct AppState {
+    /// W15：门面延迟初始化（portable 主密码模式 = 解锁后才构造；unlock_app 置位；
+    /// dpapi/ephemeral 模式 setup 内同步置位）。
+    pub core: std::sync::OnceLock<Arc<jmail_api::JmailCore>>,
+    pub data_dir: PathBuf,
+    /// 数据根模式（R-008）：portable | explicit | fallback。
+    pub data_mode: String,
+    /// 兼容字段：数据根在 exe 侧（portable/explicit）= true，回退 AppData = false。
+    pub portable: bool,
+    /// %APPDATA% → 便携目录迁移来源（R-008 数据连续性）。
+    pub migrated_from: Option<PathBuf>,
+    /// 判定/迁移附注（诊断与状态栏提示）。
+    pub data_note: Option<String>,
+    /// W15：凭据模式（ui-config.json credMode；dpapi | portable | ephemeral）。
+    pub cred_mode: String,
+    /// W15：「记得我」会话级主密码（勾选时进程内存保留；未勾选解锁后即弃）。
+    pub session_master_password: std::sync::Mutex<Option<String>>,
+}
+
+impl AppState {
+    /// 门面访问（解锁前返回明确错误——解锁窗阶段只有 unlock_app 可用）。
+    pub fn core(&self) -> Result<Arc<jmail_api::JmailCore>, String> {
+        self.core
+            .get()
+            .cloned()
+            .ok_or_else(|| "应用核心尚未就绪（主密码解锁前不可用）".to_string())
+    }
+}
+
+/// 数据根判定（D-07 v2 / R-008 / ADR v0.1o 输入，逻辑在 jmail-platform::data_dir）：
+/// `--data-dir=` > `JmailData` env > exe 旁 `data\`（无条件默认便携）>
+/// 旧 `%APPDATA%\Jmail\jmail.db` 存在 → 整体迁移 > exe 目录不可写 → 回退 `%APPDATA%\Jmail`。
+fn resolve_data_root() -> jmail_platform::DataRoot {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let env = std::env::var("JmailData").ok();
+    let exe_dir = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(std::path::Path::to_path_buf))
+        .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+    let appdata = std::env::var("APPDATA").ok().map(|p| PathBuf::from(p).join("Jmail"));
+    jmail_platform::data_dir::resolve(jmail_platform::ResolveInput {
+        args: &args,
+        env_jmail_data: env.as_deref(),
+        exe_dir: &exe_dir,
+        appdata_dir: appdata.as_deref(),
+    })
+}
+
+/// R-20261203-022：应用自身导航白名单（壳侧兜底用）——放行应用页面与无害 scheme，
+/// 其余（外链 http/https、file:、shell: 等）一律拦截转前端确认框。
+fn is_app_navigation(url: &tauri::Url) -> bool {
+    let scheme = url.scheme().to_ascii_lowercase();
+    match scheme.as_str() {
+        // 应用自身页面：生产 WebView2 自定义协议域（Windows）/ 跨平台 / dev server
+        "http" | "https" => {
+            let host = url.host_str().unwrap_or("").to_ascii_lowercase();
+            host == "tauri.localhost"
+                || host == "localhost"
+                || host == "127.0.0.1"
+                || host.ends_with(".localhost")
+        }
+        "tauri" | "asset" | "ipc" => url.host_str().map(|h| h == "localhost").unwrap_or(true),
+        // 无害/内部 scheme（iframe srcDoc、空页、错误页）
+        "about" | "data" | "blob" => true,
+        _ => false,
+    }
+}
+
+/// W15 R-W4#2：ui-config.json credMode 读取（无/损坏 → 默认 dpapi；非法值 → dpapi）。
+fn read_cred_mode(data_dir: &Path) -> String {
+    std::fs::read_to_string(data_dir.join("ui-config.json"))
+        .ok()
+        .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
+        .and_then(|v| {
+            v.get("credMode").and_then(|m| m.as_str()).map(String::from)
+        })
+        .filter(|m| matches!(m.as_str(), "dpapi" | "portable" | "ephemeral"))
+        .unwrap_or_else(|| "dpapi".into())
+}
+
+/// W23 测试钩子：`JMAIL_CDP_PORT` 环境变量（仅自测管线使用，产品运行零副作用）——
+/// 设置时向 WebView2 追加 `--remote-debugging-port`（W23 实证：WEBVIEW2_ADDITIONAL_
+/// BROWSER_ARGUMENTS 被 wry 显式参数屏蔽不再生效，改经 additional_browser_args
+/// 显式注入；四窗必须同参否则同进程内第二环境创建失败）。未设置时返回 None，
+/// 走 wry 默认参数。
+pub(crate) fn cdp_browser_args() -> Option<String> {
+    let port: u16 = std::env::var("JMAIL_CDP_PORT").ok()?.trim().parse().ok()?;
+    Some(format!(
+        "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+         --force-renderer-accessibility --remote-debugging-port={port}"
+    ))
+}
+
+/// W15：splash 构建（小窗/无边框/alwaysOnTop/不可拖拽不可调尺寸；可见即渲染）。
+/// W23 修复（P0-①）：①统一 `data_directory` = 主窗同款 WebView2 用户目录——
+/// 原缺失导致 splash 建立独立 WebView2 环境（%LOCALAPPDATA%\com.jmail.app\EBWebView
+/// 泄漏，违反 D-07 零 %LOCALAPPDATA% 写入；且独立浏览器进程无法被 CDP 观测）；
+/// ②去 `transparent(true)`——WebView2 透明合成链路在本机渲染整窗纯白（~4.4s 全程
+/// 白屏，PrintWindow/CopyFromScreen 双通道复现），背景改由 splash.html CSS 承担
+/// （浅色 #f7f8fa / 深色 #1b1f27，R-064b 的 HTML 底色口径不变）。
+fn build_splash(
+    app: &tauri::App,
+    data_dir: &Path,
+) -> Result<tauri::WebviewWindow, tauri::Error> {
+    let mut b = tauri::WebviewWindowBuilder::new(app, "splash", tauri::WebviewUrl::App("splash.html".into()))
+        .title("Jmail")
+        .inner_size(360.0, 220.0)
+        .decorations(false)
+        .resizable(false)
+        .always_on_top(true)
+        .center()
+        // R-023 v2（W23 二轮）：**先隐后显**——WebView2 环境冷启动 pre-paint 期
+        // （实测 3.7s~7s）内窗口若可见即白窗（v1/v2 复测白屏真根因）。改为页面
+        // 首绘就绪后由 splash_ready 命令显窗（白帧结构上不可能），2s 兜底强制
+        // 显示（见 setup 内线程）防页面异常路径永久无窗。
+        .visible(false)
+        .data_directory(data_dir.join("webview2"));
+    if let Some(args) = cdp_browser_args() {
+        b = b.additional_browser_args(&args);
+    }
+    b.build()
+}
+
+/// W15：主窗构建（setup 直启路径与解锁后路径共用；W12 窗口记忆/越界防护原样保留）。
+fn spawn_main_window(
+    app: &tauri::AppHandle,
+    data_dir: &Path,
+) -> Result<tauri::WebviewWindow, tauri::Error> {
+    let cfg_path = data_dir.join("ui-config.json");
+    let saved_win: Option<(f64, f64, Option<f64>, Option<f64>, bool)> =
+        std::fs::read_to_string(&cfg_path)
+            .ok()
+            .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
+            .and_then(|v| {
+                let ws = v.get("windowState")?;
+                let w = ws.get("w")?.as_f64()?;
+                let h = ws.get("h")?.as_f64()?;
+                let x = ws.get("x").and_then(|x| x.as_f64());
+                let y = ws.get("y").and_then(|y| y.as_f64());
+                Some((w, h, x, y, ws.get("maximized").and_then(|m| m.as_bool()).unwrap_or(false)))
+            });
+    let mons = app.available_monitors().ok();
+    let on_visible_monitor = |x: f64, y: f64, w: f64, h: f64, mons: &Option<Vec<tauri::Monitor>>| -> bool {
+        match mons {
+            None => true,
+            Some(list) => list.iter().any(|m| {
+                let pos = m.position();
+                let size = m.size();
+                let mx = pos.x as f64;
+                let my = pos.y as f64;
+                let mw = size.width as f64;
+                let mh = size.height as f64;
+                // 窗口至少 120×80 像素落在某显示器可见区域内
+                (x + w > mx + 120.0) && (x < mx + mw - 20.0) && (y + h > my + 80.0) && (y < my + mh - 20.0)
+            }),
+        }
+    };
+    let mut win = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
+        .title("Jmail")
+        .min_inner_size(940.0, 600.0)
+        .drag_and_drop(true)
+        .decorations(false)
+        .shadow(true)
+        .visible(false); // W12 R-024：主窗 ready 后 show
+    let mut start_maximized = false;
+    match saved_win {
+        Some((w, h, Some(x), Some(y), mx))
+            if w >= 940.0 && h >= 600.0 && on_visible_monitor(x, y, w, h, &mons) =>
+        {
+            win = win.inner_size(w, h).position(x, y);
+            start_maximized = mx;
+        }
+        _ => {
+            win = win.inner_size(1280.0, 800.0).center(); // 越界/无记忆 → 默认居中
+        }
+    }
+    let nav_handle = app.clone();
+    // W23：JMAIL_CDP_PORT 测试钩子（与 splash 同参——同进程内 WebView2 环境参数必须一致）
+    if let Some(args) = cdp_browser_args() {
+        win = win.additional_browser_args(&args);
+    }
+    let win = win
+        .on_navigation(move |url| {
+            let allowed = is_app_navigation(&url);
+            if !allowed {
+                let raw = url.as_str().to_string();
+                let value = nav_handle.clone();
+                tauri::async_runtime::spawn(async move {
+                    let _ = value.emit("external-nav-blocked", raw);
+                });
+            }
+            allowed
+        })
+        // WebView2 用户数据目录强制重定向（D-07：零 %LOCALAPPDATA% 写入）
+        .data_directory(data_dir.join("webview2"))
+        .build()?;
+    if start_maximized {
+        let _ = win.maximize();
+    }
+    let _ = win.set_focus();
+    // W12 R-023：关闭时保存窗口状态（ui-config.json windowState）
+    {
+        let win2 = win.clone();
+        let cfg_path2 = cfg_path.clone();
+        win.on_window_event(move |e| {
+            if let tauri::WindowEvent::CloseRequested { .. } = e {
+                let Ok(scale) = win2.scale_factor() else { return };
+                let Ok(pos) = win2.outer_position() else { return };
+                let Ok(size) = win2.outer_size() else { return };
+                let maximized = win2.is_maximized().unwrap_or(false);
+                let st = serde_json::json!({
+                    "w": size.width as f64 / scale,
+                    "h": size.height as f64 / scale,
+                    "x": pos.x as f64 / scale,
+                    "y": pos.y as f64 / scale,
+                    "maximized": maximized,
+                });
+                let mut cfg: serde_json::Value = std::fs::read_to_string(&cfg_path2)
+                    .ok()
+                    .and_then(|raw| serde_json::from_str(&raw).ok())
+                    .unwrap_or(serde_json::json!({}));
+                cfg["windowState"] = st;
+                if let Ok(s) = serde_json::to_string(&cfg) {
+                    let _ = std::fs::write(&cfg_path2, s);
+                }
+                // W32：主窗关闭即退出进程——60s 兜底 loop 持有 tokio runtime 会导致
+                // 窗口关闭后进程驻留（LB 实测多次）；状态已写盘，此处退出安全。
+                std::process::exit(0);
+            }
+        });
+    }
+    Ok(win)
+}
+
+fn main() {
+    let _ = PROCESS_START.set(std::time::Instant::now());
+    let root = resolve_data_root();
+    let data_dir = root.path.clone();
+    std::fs::create_dir_all(&data_dir).expect("Jmail：数据目录创建失败");
+    if let Some(from) = &root.migrated_from {
+        eprintln!("Jmail 数据目录已迁移：{} -> {}", from.display(), data_dir.display());
+    }
+    if let Some(note) = &root.note {
+        eprintln!("Jmail 数据目录附注：{note}（模式 {}）", root.mode.as_str());
+    }
+    let db_path = data_dir.join("jmail.db");
+    // W15 R-W4#2：凭据模式（ui-config.json credMode；默认 dpapi 安装模式）
+    let cred_mode = read_cred_mode(&data_dir);
+
+    tauri::Builder::default()
+        // W15 R-W4#4：jmail-img:// 图片代理（07 §13：Rust 代理拉取 → img-cache/<sha256>
+        // → 自定义协议缓存直出；未命中 404，由前端 fetch_remote_image 预热后设置 src）
+        .register_uri_scheme_protocol("jmail-img", {
+            let data_dir = data_dir.clone();
+            move |_ctx, request| commands::serve_jmail_img(&data_dir, request.uri())
+        })
+        .setup(move |app| {
+            let handle = app.handle().clone();
+            // ① splash 最先（W15：core 初始化移到其后——冷启动不再挡首视觉）
+            let _splash = build_splash(app, &data_dir)?;
+            // R-023 v2 兜底：splash_ready 因页面异常未达时 2s 强制显窗
+            // （退化为旧"先显后绘"行为，绝不出现永久无窗；正常路径不触发）
+            {
+                let h_fallback = handle.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_millis(2000));
+                    if let Some(w) = h_fallback.get_webview_window("splash") {
+                        if !w.is_visible().unwrap_or(false) {
+                            let _ = w.show();
+                        }
+                    }
+                });
+            }
+            // ② 状态先入 manage（splash/unlock 前端命令依赖；core 延迟置位）
+            let state = AppState {
+                core: std::sync::OnceLock::new(),
+                data_dir: data_dir.clone(),
+                data_mode: root.mode.as_str().to_string(),
+                portable: !matches!(root.mode, jmail_platform::DataRootMode::Fallback),
+                migrated_from: root.migrated_from,
+                data_note: root.note,
+                cred_mode: cred_mode.clone(),
+                session_master_password: std::sync::Mutex::new(None),
+            };
+            handle.manage(state);
+            commands::boot_log(&data_dir, "shell_up");
+            // W27-1：定时 outbox 扫描兜底（60s 间隔；双保险之二——覆盖「sync 不频繁」场景）。
+            // 解锁前 core 未置位则本轮跳过（core() 失败即 continue），解锁后自动生效。
+            {
+                let h_outbox = handle.clone();
+                tauri::async_runtime::spawn(async move {
+                    loop {
+                        tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+                        let Some(st) = h_outbox.try_state::<AppState>() else { continue };
+                        let Ok(core) = st.core() else { continue };
+                        let Ok(accounts) = core.list_accounts().await else { continue };
+                        for a in accounts {
+                            let _ = core.process_outbox(a.id, 20).await;
+                        }
+                    }
+                });
+            }
+            // ③ 凭据模式分支（R-W4#2 三选一）
+            if cred_mode == "portable" {
+                // 便携主密码模式：解锁窗即首视觉（splash 退役；解锁成功后建主窗）
+                if let Some(w) = handle.get_webview_window("splash") {
+                    let _ = w.close();
+                }
+                let mut unlock_b = tauri::WebviewWindowBuilder::new(
+                    app,
+                    "unlock",
+                    tauri::WebviewUrl::App("unlock.html".into()),
+                )
+                .title("Jmail 解锁")
+                // W26：Hello 偏好开时窗体加高（按钮 + 提示行两行内容；210 → 310）
+                .inner_size(
+                    340.0,
+                    if std::fs::read_to_string(data_dir.join("ui-config.json"))
+                        .ok()
+                        .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
+                        .and_then(|v| v.get("helloUnlock").and_then(|b| b.as_bool()))
+                        .unwrap_or(false)
+                    {
+                        310.0
+                    } else {
+                        210.0
+                    },
+                )
+                .decorations(false)
+                .resizable(false)
+                .always_on_top(true)
+                .visible(true)
+                // W23：统一 WebView2 用户目录（D-07；与 splash/main 同环境）
+                .data_directory(data_dir.join("webview2"));
+            if let Some(args) = cdp_browser_args() {
+                unlock_b = unlock_b.additional_browser_args(&args);
+            }
+            // R-103②：居中于主窗外框（替代原 builder .center() 屏幕居中）。
+            // 便携模式解锁窗先于主窗创建 → get_webview_window("main") 必为 None，
+            // center_to_parent 内回退屏幕居中（原行为），行为不变。
+            let unlock_win = unlock_b.build()?;
+                commands::center_to_parent(&handle, &unlock_win);
+                commands::boot_log(&data_dir, "unlock_shown");
+                return Ok(());
+            }
+            // dpapi / ephemeral：core 同步初始化（splash 覆盖此段耗时）
+            let core = if cred_mode == "ephemeral" {
+                jmail_api::JmailCore::new_ephemeral(data_dir.to_string_lossy().to_string())
+            } else {
+                jmail_api::JmailCore::new(
+                    db_path.to_string_lossy().to_string(),
+                    data_dir.to_string_lossy().to_string(),
+                    None,
+                )
+            };
+            let core = match core {
+                Ok(c) => Arc::new(c),
+                Err(e) => {
+                    eprintln!("Jmail core 初始化失败: {e}");
+                    std::process::exit(1);
+                }
+            };
+            {
+                let st = handle.state::<AppState>();
+                let _ = st.core.set(core);
+            }
+            // 启动阶段事件（真实进度：db 打开/迁移完成在 core 构造内发生）
+            let _ = handle.emit("boot-stage", "db_opened");
+            let _ = handle.emit("boot-stage", "migration_done");
+            commands::boot_log(&data_dir, "db_opened");
+            spawn_main_window(&handle, &data_dir)?;
+            commands::boot_log(&data_dir, "main_built");
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::app_info,
+            commands::list_accounts,
+            commands::test_connection,
+            commands::add_account,
+            commands::delete_account,
+            commands::update_account_secret,
+            commands::sync_account,
+            commands::list_folders,
+            commands::folder_unread_counts,
+            commands::create_folder,
+            commands::rename_folder,
+            commands::delete_folder,
+            commands::mark_folder_read,
+            commands::folder_stats,
+            commands::import_emls,
+            commands::set_folder_mapping,
+            commands::pick_eml_files,
+            // W28（R-085/R-090）：附件多选 / 原附件字节 / 文件夹全部未读
+            commands::pick_attachment_files,
+            commands::get_attachment_bytes,
+            commands::mark_folder_unread,
+            commands::main_window_ready,
+            commands::open_reader_window,
+            commands::reader_emit,
+            commands::sync_all_sequential,
+            commands::cancel_sync_cmd,
+            commands::hide_sync_window,
+            commands::check_update,
+            commands::move_message,
+            commands::copy_message,
+            commands::list_threads,
+            commands::list_thread_messages,
+            commands::list_messages,
+            commands::get_message,
+            commands::set_message_flags,
+            commands::search_threads,
+            commands::list_threads_count,
+            commands::search_threads_count,
+            commands::list_outbox,
+            commands::get_outbox_item,
+            commands::save_draft,
+            commands::send_mail,
+            commands::process_outbox,
+            commands::open_external,
+            commands::attachment_save_path,
+            commands::directory_pick_path,
+            commands::resolve_unique_path,
+            commands::download_attachment,
+            commands::refresh_attachments,
+            commands::ui_config_get,
+            commands::ui_config_set,
+            // M1-W34（R-20261204-102）：网络 Tab 代理三按钮（不使用/系统代理/自定义）
+            commands::proxy_config_get,
+            commands::proxy_config_set,
+            commands::proxy_status,
+            commands::proxy_config_test,
+            // W15 新增：主密码三选一 / 解锁 / 图片代理 / boot 计量 / outbox 页
+            commands::master_password_mode,
+            commands::master_password_set,
+            commands::master_password_change,
+            commands::master_password_remove,
+            commands::unlock_app,
+            commands::fetch_remote_image,
+            commands::boot_marker,
+            commands::splash_ready,
+            commands::list_outbox_count,
+            commands::retry_outbox_item,
+            commands::cancel_outbox_item,
+            commands::write_error_log,
+            // W26 接线（R-052）：定时发送 / 规则 CRUD / PGP 管理 / 设备绑定 / Hello / armor 文本文件
+            commands::schedule_send,
+            commands::rules_list,
+            commands::rules_create,
+            commands::rules_update,
+            commands::rules_delete,
+            commands::rules_toggle,
+            commands::pgp_generate_keypair,
+            commands::pgp_import_public_key,
+            commands::pgp_export_public_key,
+            commands::pgp_list_keys,
+            commands::pgp_delete_key,
+            commands::register_device,
+            commands::list_devices,
+            commands::deactivate_device,
+            commands::hello_probe,
+            commands::hello_unlock,
+            commands::write_text_file,
+            commands::read_text_file,
+        ])
+        .run(tauri::generate_context!())
+        .expect("Jmail 启动失败");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_app_navigation;
+
+    fn app(url: &str) -> bool {
+        is_app_navigation(&url.parse().expect("合法 URL"))
+    }
+
+    // ── W12 R-20261204-023：越界防护（窗口恢复位置不在可见显示器 → 回退默认居中）──
+    // 判定逻辑抽为独立纯函数 on_visible_monitor_at（主路径同实现），三类场景：
+    // 屏内 / 完全屏外 / 跨界可见。
+    fn on_visible_monitor_at(
+        x: f64,
+        y: f64,
+        w: f64,
+        h: f64,
+        mons: &[(f64, f64, f64, f64)],
+    ) -> bool {
+        mons.iter().any(|(mx, my, mw, mh)| {
+            (x + w > mx + 120.0) && (x < mx + mw - 20.0) && (y + h > my + 80.0) && (y < my + mh - 20.0)
+        })
+    }
+    #[test]
+    fn r023w12_window_restore_bounds_guard() {
+        let mons = vec![(0.0, 0.0, 1920.0, 1080.0)];
+        // ① 屏内记忆位置 → 保留
+        assert!(on_visible_monitor_at(100.0, 100.0, 1280.0, 800.0, &mons));
+        // ② 完全在屏外（x=5000）→ 拒绝（回退默认居中）
+        assert!(!on_visible_monitor_at(5000.0, 100.0, 1280.0, 800.0, &mons));
+        // ③ 大部分在屏外但左缘 200px 可见 → 接受（可见即可恢复）
+        assert!(on_visible_monitor_at(1720.0, 100.0, 1280.0, 800.0, &mons));
+        // ④ 双显示器：第二屏内合法
+        let two = vec![(0.0, 0.0, 1920.0, 1080.0), (1920.0, 0.0, 1920.0, 1080.0)];
+        assert!(on_visible_monitor_at(2000.0, 100.0, 1280.0, 800.0, &two));
+    }
+
+    // ── W12 R-020：取消安全终止的数据一致性（store 级）——
+    // 取消语义 = 已插入条目完整落库 + 未处理 uid 窗口下次续拉；此处锁定
+    // uid 续拉推导式（from + pulled - 1 = 已处理最后 uid）的单调性。
+    #[test]
+    fn r020w12_cancel_uid_window_monotonic() {
+        let from: u32 = 101;
+        let pulled: u64 = 7;
+        let last = from.saturating_add(pulled as u32).saturating_sub(1);
+        assert_eq!(last, 107, "取消点 last_uid = from + pulled - 1");
+        assert!(last >= from, "last_uid 单调不回退");
+        // pulled = 0 → last = from - 1 = folder.last_uid 原值语义（无新进度）
+        assert_eq!(
+            from.saturating_add(0).saturating_sub(1),
+            from - 1,
+            "零拉取时 last_uid 不推进"
+        );
+    }
+
+    /// R-20261203-022：壳侧导航兜底白名单——应用自身页面放行，外链/危险 scheme 拦截。
+    #[test]
+    fn r022w9_navigation_whitelist() {
+        // 放行：应用自身
+        assert!(app("http://tauri.localhost/index.html"), "生产应用页应放行");
+        assert!(app("tauri://localhost/index.html"), "跨平台应用页应放行");
+        assert!(app("http://localhost:5173/index.html"), "dev server 应放行");
+        assert!(app("http://127.0.0.1:5173/assets/x.js"), "dev assets 应放行");
+        assert!(app("about:blank"), "about:blank 应放行");
+        assert!(app("data:text/html,<b>x</b>"), "data: 应放行");
+        assert!(app("blob:https://tauri.localhost/uuid"), "blob: 应放行");
+        // 拦截：任何外链（WebView 内永不直接导航外链）
+        assert!(!app("https://evil.example/login"), "外链 https 应拦截");
+        assert!(!app("http://news.example.com/"), "外链 http 应拦截");
+        assert!(!app("https://tauri.localhost.evil.example/"), "仿冒应用域应拦截");
+        // 拦截：危险 scheme
+        assert!(!app("file:///C:/Windows/System32/config"), "file: 应拦截");
+        assert!(!app("shell:downloads"), "shell: 应拦截");
+        assert!(!app("ms-settings:network"), "ms-settings: 应拦截");
+        // 拦截：mailto 交由前端拦截器处理（壳侧不放行导航）
+        assert!(!app("mailto:a@b.test"), "mailto: 应拦截");
+    }
+}

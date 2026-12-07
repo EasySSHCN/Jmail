@@ -1,0 +1,322 @@
+// Jmail Windows UI（M1-W2 三栏 + W11 布局状态机）：主题/语言 + 弹层编排。
+// W11 R-20261204-012：界面布局三模式（right 默认/bottom/list）+ 边缘缩放条 +
+// 收起态边缘条；R-20261204-010：多选态内容区自动缩回（隐藏态统一触发）——
+// 生效布局 = 多选 ? hidden : (list | collapsed) ? hidden : right|bottom。
+import React from "react";
+import { LangContext, useT, type Lang } from "./i18n";
+import { applyTokensToDom } from "./tokens";
+import { api } from "./api/client";
+import { useStore } from "./store";
+import { useHotkeys } from "./hooks/useHotkeys";
+import { toForwardInit, toReplyInit } from "./components/composeInit";
+import { TopBar } from "./components/TopBar";
+import { Toolbar } from "./components/Toolbar";
+import { Sidebar } from "./components/Sidebar";
+import { ThreadList } from "./components/ThreadList";
+import { ReaderPane } from "./components/ReaderPane";
+import { ComposeWindow } from "./components/ComposeWindow";
+import { AccountWizard } from "./components/AccountWizard";
+import { SettingsView } from "./components/SettingsView";
+import { OutboxView } from "./components/OutboxView";
+import { StatusBar } from "./components/StatusBar";
+import { ErrorDialog } from "./components/ErrorDialog";
+import { ConfirmDialog } from "./components/ConfirmDialog";
+import { CommandPalette } from "./components/CommandPalette";
+import { MoveDialog } from "./components/FolderDialogs";
+
+/** W11 R-012：内容区边缘缩放条——右侧布局 = 左缘竖条（水平拖调宽）；
+ * 底部布局 = 上缘横条（垂直拖调高）；单击（非拖拽）= 收起内容区。 */
+function ReaderResizer({ bottom }: { bottom: boolean }) {
+  const t = useT();
+  const movedRef = React.useRef(false);
+  const onDown = (e: React.MouseEvent) => {
+    e.preventDefault();
+    movedRef.current = false;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const w0 = useStore.getState().readerWidth;
+    const h0 = useStore.getState().readerHeight;
+    const onMove = (ev: MouseEvent) => {
+      if (Math.abs(ev.clientX - startX) + Math.abs(ev.clientY - startY) > 3) movedRef.current = true;
+      if (!movedRef.current) return;
+      if (bottom) {
+        // W14 R-071：调高下限 = 正文三行保底（head/actions/banner 外框 ≈168px
+        // + iframe 保底 72px → 总下限 240；同步 store.readerHeight 域 180→240）
+        const h = Math.min(720, Math.max(240, h0 - (ev.clientY - startY)));
+        useStore.setState({ readerHeight: h });
+      } else {
+        const w = Math.min(900, Math.max(320, w0 - (ev.clientX - startX)));
+        useStore.setState({ readerWidth: w });
+      }
+    };
+    const onUp = () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+      const st = useStore.getState();
+      void st.saveUiPatch(bottom ? { readerHeight: st.readerHeight } : { readerWidth: st.readerWidth });
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  };
+  return (
+    <div
+      className={`reader-resizer ${bottom ? "resizer-h" : "resizer-v"}`}
+      onMouseDown={onDown}
+      onClick={() => {
+        if (movedRef.current) return;
+        const st = useStore.getState();
+        useStore.setState({ readerCollapsed: true });
+        void st.saveUiPatch({ readerCollapsed: true });
+      }}
+      title={t("layout.resizeHint")}
+    />
+  );
+}
+
+/** W11：内容区隐藏态边缘条（右缘竖条 / 底部横条）——点击展开。
+ * 多选缩回态点击 = 清除多选并展开（R-010）；用户收起态点击 = 恢复（R-012）。 */
+function ReaderEdge({ bottom, onExpand }: { bottom: boolean; onExpand: () => void }) {
+  const t = useT();
+  return (
+    <div
+      className={`reader-edge ${bottom ? "edge-h" : "edge-v"}`}
+      onClick={onExpand}
+      title={t("layout.expandHint")}
+    />
+  );
+}
+
+function Shell() {
+  useHotkeys();
+  const t = useT();
+  const s = useStore();
+  // W14 R-046：命令面板开关（顶栏 Ctrl+K 按钮触发）
+  const [paletteOpen, setPaletteOpen] = React.useState(false);
+  React.useEffect(() => {
+    const open = () => setPaletteOpen(true);
+    window.addEventListener("jmail-open-palette", open);
+    return () => window.removeEventListener("jmail-open-palette", open);
+  }, []);
+
+  React.useEffect(() => {
+    applyTokensToDom(s.theme);
+  }, [s.theme]);
+  React.useEffect(() => {
+    void (async () => {
+      await s.init();
+      // W12 R-024：folders_ready 真实阶段（W15 起 init 数据面就绪即打点——
+      // folders 树/首屏列表已异步化不阻塞，语义 = 数据面可渲染）
+      try {
+        const { invoke } = await import("@tauri-apps/api/core");
+        const { emit } = await import("@tauri-apps/api/event");
+        await invoke("boot_marker", { stage: "main_ready" });
+        await emit("boot-stage", "folders_ready");
+        await api.mainWindowReady();
+      } catch {
+        /* 非 Tauri 环境（纯浏览器 dev）静默 */
+      }
+    })();
+    // init 仅一次
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // R-024：全局拦截 WebView 默认右键菜单（邮件区默认菜单不再出现；自绘菜单在
+  // ThreadList）。输入框/文本域保留原生编辑菜单（复制粘贴可用性）。
+  React.useEffect(() => {
+    const h = (e: MouseEvent) => {
+      const el = e.target as HTMLElement | null;
+      const editable =
+        !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
+      if (!editable) e.preventDefault();
+    };
+    document.addEventListener("contextmenu", h, true);
+    return () => document.removeEventListener("contextmenu", h, true);
+  }, []);
+
+  // R-20261204-100⑬：独立阅读窗联动——子窗「回复/转发」请求主窗开撰写预填；
+  // 子窗标记/转移/删除后广播刷新主窗列表（事件广播联动，报告说明）。
+  React.useEffect(() => {
+    let unCompose: (() => void) | undefined;
+    let unChanged: (() => void) | undefined;
+    let dead = false;
+    const probe = (window as unknown as { __jmailEventProbe?: Record<string, string> });
+    void (async () => {
+      try {
+        const { listen } = await import("@tauri-apps/api/event");
+        if (dead) {
+          probe.__jmailEventProbe = { ...(probe.__jmailEventProbe ?? {}), compose: "dead-before-reg" };
+          return;
+        }
+        unCompose = await listen<{ mode: "reply" | "forward"; mid: number }>(
+          "reader-win-compose",
+          async (e) => {
+            probe.__jmailEventProbe = { ...(probe.__jmailEventProbe ?? {}), lastCompose: JSON.stringify(e.payload) };
+            try {
+              const mv = await api.getMessage(e.payload.mid);
+              const st = useStore.getState();
+              st.setComposeTo(
+                e.payload.mode === "reply" ? toReplyInit(mv.record) : toForwardInit(mv.record),
+              );
+            } catch (err) {
+              useStore.getState().showError(err);
+            }
+          },
+        );
+        unChanged = await listen("jmail-reader-changed", () => {
+          void useStore.getState().loadThreads(true);
+        });
+        probe.__jmailEventProbe = { ...(probe.__jmailEventProbe ?? {}), compose: "registered", changed: "registered" };
+      } catch (e) {
+        probe.__jmailEventProbe = { ...(probe.__jmailEventProbe ?? {}), compose: "reg-error", err: String(e).slice(0, 200) };
+      }
+    })();
+    return () => {
+      dead = true;
+      unCompose?.();
+      unChanged?.();
+    };
+  }, []);
+
+  // ── W11 布局状态机（R-010 多选缩回 + R-012 三模式统一）────────────────
+  const bottom = s.readerLayout === "bottom";
+  const multiMode = s.multiSelectedIds.length > 0;
+  // 生效渲染：多选/仅列表/用户收起 → 隐藏；否则 right/bottom
+  const readerShown = !multiMode && s.readerLayout !== "list" && !s.readerCollapsed;
+  const edgeShown = multiMode || (s.readerLayout !== "list" && s.readerCollapsed);
+  const expandReader = () => {
+    const st = useStore.getState();
+    if (multiMode) st.clearMultiSelect();
+    useStore.setState({ readerCollapsed: false });
+    void st.saveUiPatch({ readerCollapsed: false });
+  };
+
+  return (
+    <LangContext.Provider value={s.lang}>
+      <div className="app">
+        <TopBar />
+        {s.view === "mail" && <Toolbar />}
+        <div className="app-body">
+          {s.view === "settings" ? (
+            <SettingsView />
+          ) : s.view === "outbox" ? (
+            /* W15 R-W4#3：发件箱独立页（列表口径与主列表一致；Toolbar 仅邮件视图） */
+            <OutboxView />
+          ) : (
+            <>
+              <Sidebar />
+              <div className={`main-area ${bottom ? "main-bottom" : ""}`}>
+                <ThreadList />
+                {readerShown && (
+                  <div
+                    className="reader-wrap"
+                    style={bottom ? { height: s.readerHeight } : { width: s.readerWidth }}
+                  >
+                    {/* W11 R-014：把手在内容区左缘（列表与内容区之间）——
+                        resizer-h（底部模式上缘条）为 absolute 不受顺序影响 */}
+                    <ReaderResizer bottom={bottom} />
+                    <ReaderPane />
+                  </div>
+                )}
+                {edgeShown && <ReaderEdge bottom={bottom} onExpand={expandReader} />}
+              </div>
+            </>
+          )}
+        </div>
+        <StatusBar />
+        {s.composeOpen && <ComposeWindow />}
+        {s.wizardOpen && <AccountWizard />}
+        <ErrorDialog />
+        {/* W11 R-20261204-010：批量删除确认框（多选态 Toolbar 删除/操作条触发） */}
+        {s.batchDeleteAsk && s.multiSelectedIds.length > 0 && (
+          <ConfirmDialog
+            title={t("list.confirmBatchDeleteTitle")}
+            body={t("list.confirmBatchDeleteBody", { n: s.multiSelectedIds.length })}
+            confirmKey="list.batchDelete"
+            onConfirm={() => void s.batchDeleteSelected()}
+            onCancel={() => s.setBatchDeleteAsk(false)}
+          />
+        )}
+        {/* W23 P1-⑤（R-065）：标记垃圾确认框——Toolbar junk → setJunkAsk("junk")；
+            确定后 runJunkMove（远端 MOVE，离线降级软删口径）。 */}
+        {s.junkAsk && s.junkAskKind === "junk" && (s.message || s.multiSelectedIds.length > 0 || s.junkAskThreadId != null) && (
+          <ConfirmDialog
+            title={t("junk.confirmTitle")}
+            body={
+              s.multiSelectedIds.length > 0
+                ? t("junk.confirmBodyBatch", { n: s.multiSelectedIds.length })
+                : t("junk.confirmBody")
+            }
+            confirmKey="junk.confirmOk"
+            onConfirm={() => void s.runJunkMove()}
+            onCancel={() => s.setJunkAsk(null)}
+          />
+        )}
+        {/* R-20261204-100⑧：垃圾夹内「取消标记垃圾」确认框——unjunkAsk 链路
+            （runJunkMove kind=unjunk → 目标=收件箱 MOVE）。 */}
+        {s.junkAsk && s.junkAskKind === "unjunk" && (s.message || s.multiSelectedIds.length > 0 || s.junkAskThreadId != null) && (
+          <ConfirmDialog
+            title={t("junk.unjunkTitle")}
+            body={
+              s.multiSelectedIds.length > 0
+                ? t("junk.unjunkBodyBatch", { n: s.multiSelectedIds.length })
+                : t("junk.unjunkBody")
+            }
+            confirmKey="junk.unjunkOk"
+            onConfirm={() => void s.runJunkMove()}
+            onCancel={() => s.setJunkAsk(null)}
+          />
+        )}
+        {/* W14 R-048/R-081：转移/复制对话框（Toolbar moveTo / multibar / 右键 → runMoveAsk） */}
+        {s.moveAsk && (s.message || s.multiSelectedIds.length > 0) && s.folders.length > 0 && (
+          <MoveDialog
+            folders={s.folders}
+            mode={s.moveAskMode}
+            onConfirm={(target) => {
+              void s.runMoveAsk(target);
+              return Promise.resolve();
+            }}
+            onCancel={() => s.setMoveAsk(false)}
+          />
+        )}
+        {/* W14 R-081：拖拽多选到文件夹确认 */}
+        {s.dropAskTarget != null && s.multiSelectedIds.length > 0 && (
+          <ConfirmDialog
+            title={t("folder.dropTitle")}
+            body={t("folder.dropBody", { n: s.multiSelectedIds.length, name: s.folders.find((f) => f.id === s.dropAskTarget)?.displayName ?? "" })}
+            confirmKey="common.ok"
+            onConfirm={() => {
+              const target = s.dropAskTarget;
+              s.setDropAskTarget(null);
+              if (target != null) void s.runMoveAsk(target);
+            }}
+            onCancel={() => s.setDropAskTarget(null)}
+          />
+        )}
+        {/* W14 R-046：命令面板（顶栏 Ctrl+K 按钮/面板动作清单） */}
+        {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} />}
+        {s.toast && <div className="toast">{t(s.toast)}</div>}
+      </div>
+    </LangContext.Provider>
+  );
+}
+
+export function App() {
+  const [lang] = React.useState<Lang>(() => {
+    const saved = localStorage.getItem("jmail.lang");
+    return saved === "zh" || saved === "zh-TW" || saved === "en" ? saved : "zh";
+  });
+  const [theme] = React.useState<"light" | "dark">(() => {
+    const saved = localStorage.getItem("jmail.theme");
+    return saved === "dark" ? "dark" : "light";
+  });
+  // store 初始值：首帧前从 localStorage 回填（语言/主题持久化）
+  React.useEffect(() => {
+    useStore.setState({ lang, theme });
+    applyTokensToDom(theme);
+  }, [lang, theme]);
+  return (
+    <LangContext.Provider value={lang}>
+      <Shell />
+    </LangContext.Provider>
+  );
+}

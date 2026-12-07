@@ -1,0 +1,16 @@
+{
+  "string": [
+    { "name": "module_desc", "value": "Jmail（捷妹儿）主模块" },
+    { "name": "ability_desc", "value": "Jmail 主界面" },
+    { "name": "EntryAbility_label", "value": "Jmail 捷妹儿" },
+    { "name": "tagline", "value": "本地优先的多账户邮件客户端" },
+    { "name": "perm_internet", "value": "用于连接你自己的邮件服务器收发邮件" },
+    { "name": "perm_bgrun", "value": "用于在后台保持收取新邮件" },
+    { "name": "pane_folders", "value": "文件夹" },
+    { "name": "pane_folders_note", "value": "账户/文件夹树占位（lg 三栏左栏）" },
+    { "name": "pane_list", "value": "收件箱" },
+    { "name": "pane_read", "value": "阅读" },
+    { "name": "pane_read_note", "value": "会话阅读窗格占位（正文白名单渲染禁 JS，见 06 §8）" },
+    { "name": "skeleton_note", "value": "M4 工程骨架占位页：数据接入将经 commons/core（NAPI），UI 层零协议零 SQL" }
+  ]
+}

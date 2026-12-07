@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 网络安全配置（05 §2：禁明文；TLS 强校验在 Rust 核心内 rustls，D-16） -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>

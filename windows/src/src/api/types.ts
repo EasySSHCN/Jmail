@@ -1,0 +1,399 @@
+// 门面 Record 镜像类型（与 src-tauri/src/commands.rs DTO 一一对应，camelCase）。
+// 数据契约唯一上游 = jmail-api records.rs；本文件不得引入 UI 专属字段语义。
+
+export type Security = "tls" | "starttls" | "none";
+export type SpecialUse = "inbox" | "sent" | "drafts" | "trash" | "junk" | "archive";
+export type AuthTypeStr = "password" | "app_password" | "oauth2";
+export type ProviderStr = "imap" | "pop3" | "gmail" | "jmap";
+
+export interface AccountConfigDto {
+  provider: ProviderStr;
+  authType: AuthTypeStr;
+  email: string;
+  displayName: string | null;
+  color: string | null;
+  imapHost: string | null;
+  imapPort: number | null;
+  imapSecurity: Security | null;
+  smtpHost: string | null;
+  smtpPort: number | null;
+  smtpSecurity: Security | null;
+  syncWindowDays: number;
+}
+
+export interface AccountIndexEntry {
+  id: number;
+  email: string;
+  displayName: string | null;
+  color: string | null;
+  provider: string;
+}
+
+export interface ThreadSummaryDto {
+  threadId: number;
+  accountId: number;
+  lastMessageId: number;
+  subject: string | null;
+  fromText: string;
+  snippet: string;
+  lastAt: number;
+  unreadCount: number;
+  messageCount: number;
+  isPinned: boolean;
+  isMuted: boolean;
+  flags: number;
+  /** 最新邮件附件标记（R-20261203-016 曲别针） */
+  hasAttachments: boolean;
+  /** R-026：最新邮件总大小（解码后总字节 = 正文 + 附件；列表项时间下一行展示） */
+  totalSize: number;
+}
+
+export interface FolderDto {
+  id: number;
+  accountId: number;
+  remoteName: string;
+  displayName: string;
+  specialUse: SpecialUse | null;
+  uidvalidity: number;
+  lastUid: number;
+  isSynced: boolean;
+  /** W12 R-011：父文件夹（嵌套树；null = 顶层） */
+  parentId: number | null;
+  /** W12 R-011：默认五文件夹保护（不可删/不可改远端名） */
+  isProtected: boolean;
+}
+
+/** W12 R-010：邮件统计行（各文件夹） */
+export interface FolderStatRow {
+  folderId: number;
+  name: string;
+  messages: number;
+  bytes: number;
+}
+
+export interface FolderStats {
+  accountId: number;
+  totalMessages: number;
+  totalBytes: number;
+  folders: FolderStatRow[];
+}
+
+export interface ImportEmlFile {
+  name: string;
+  /** 原始字节 base64（FileReader → b64） */
+  rawB64: string;
+}
+
+export interface ImportResult {
+  imported: number;
+  failed: string[];
+}
+
+export interface AttachmentDto {
+  /** attachment 表 rowid（download_attachment 定位用） */
+  id: number;
+  filename: string;
+  mimeType: string;
+  size: number;
+  contentId: string | null;
+  isInline: boolean;
+}
+
+/** 反钓鱼风险位（core jmail_mail::risk 镜像） */
+export const RiskFlags = {
+  LINK_TEXT_MISMATCH: 1 << 3,
+} as const;
+
+/** 链接投影行（R-019：url 真实地址 / text 锚文本 / risky 显示与实际不一致） */
+export interface LinkItem {
+  url: string;
+  text: string;
+  risky: boolean;
+}
+
+export interface MessageDto {
+  id: number;
+  accountId: number;
+  folderId: number;
+  uid: number;
+  messageIdHeader: string;
+  subject: string | null;
+  fromText: string;
+  recipients: string;
+  snippet: string;
+  bodyText: string;
+  flags: number;
+  hasAttachments: boolean;
+  fetchState: string;
+  sentAt: number | null;
+  receivedAt: number;
+  orphaned: boolean;
+  riskFlags: number;
+  /** W14 R-094③：PGP 阅读三态（core 自动解密/签名核验投影） */
+  isEncrypted: boolean;
+  pgpSignatureState: string | null;
+  pgpLocked: boolean;
+  /** R-026：邮件总大小（解码后总字节 = 正文 + 附件；阅读窗原文按钮左侧/附件标题右侧口径） */
+  totalSize: number;
+  attachments: AttachmentDto[];
+}
+
+export interface MessageView {
+  record: MessageDto;
+  /** 纯文本形态安全 HTML（默认视图，R-20261203-017 lead 细化） */
+  plainHtml: string;
+  /** 净化 HTML（仅 HTML 邮件存在；确认「显示 HTML」后使用） */
+  safeHtml: string | null;
+  links: LinkItem[];
+}
+
+export interface SendReceiptDto {
+  outboxId: number;
+  /** queued = 已定时入队（W26 R-052 P1①；到点由 process_outbox 投递） */
+  state: "queued" | "sent" | "retrying" | "failed";
+  messageRowId: number;
+  detail: string;
+}
+
+/** W15 R-W4#3：发件队列项（core OutboxRecord 镜像；跨重启完整态） */
+export interface OutboxItemDto {
+  id: number;
+  accountId: number;
+  state: "queued" | "sending" | "sent" | "failed" | "retrying";
+  attempts: number;
+  lastError: string | null;
+  nextRetryAt: number | null;
+  scheduledAt: number | null;
+  sentMessageId: number | null;
+  recipients: string[];
+}
+
+/** W15 R-W4#4：远程图片拉取回执（hash = sha256(url) hex；jmail-img:// 缓存键） */
+export interface ImageFetchedDto {
+  hash: string;
+  size: number;
+}
+
+export interface SyncEventDto {
+  accountId: number;
+  kind: string;
+  folder: string | null;
+  detail: string;
+}
+
+export interface SyncReportDto {
+  pulledNew: number;
+  flagsUpdated: number;
+  orphaned: number;
+}
+
+export interface ComposeDto {
+  accountId: number;
+  identityId: number | null;
+  to: string[];
+  cc: string[];
+  bcc: string[];
+  subject: string | null;
+  bodyText: string;
+  /** W26 R-052 P1①：定时发送 UTC epoch ms；null/缺省 = 立即发送 */
+  scheduledAt?: number | null;
+  /** W28 R-085：附件（缺省/空 = 原纯文本口径；非空 = multipart/mixed 编码发送） */
+  attachments?: ComposeAttachment[];
+}
+
+/** W28 R-085：外发附件（壳侧 rfd 读文件后 b64；core 解码编码 multipart part） */
+export interface ComposeAttachment {
+  filename: string;
+  mimeType: string;
+  dataB64: string;
+}
+
+export interface ConnTestInput {
+  imapHost: string;
+  imapPort: number;
+  smtpHost: string;
+  smtpPort: number;
+  security: Security;
+  email: string;
+  secret: string;
+  authType: AuthTypeStr;
+}
+
+export interface ConnTestResult {
+  imapOk: boolean;
+  smtpOk: boolean;
+  imapDetail: string;
+  smtpDetail: string;
+}
+
+export interface AppInfo {
+  dataDir: string;
+  portable: boolean;
+  /** 数据根模式（R-20261203-008）：portable | explicit | fallback */
+  dataMode: string;
+  /** %APPDATA% → 便携目录迁移来源（null = 未迁移） */
+  migratedFrom: string | null;
+  /** 判定/迁移附注（状态栏提示） */
+  dataNote: string | null;
+  keystoreKind: string;
+  apiVersion: string;
+  schemaVersion: number;
+}
+
+/** 工具栏配置（R-20261203-010；持久化 data\ui-config.json，随数据根便携）
+ *  W10 R-20261204-006：扩展 attPerPage（附件分页每页条数记忆，缺省 10）。 */
+export interface ToolbarConfig {
+  version: 1;
+  /** 可见按钮的有序 id 列表（顺序即展示顺序） */
+  buttons: string[];
+  /** 附件分页每页条数（10/20/50；缺省 10，W10 R-006 记忆项） */
+  attPerPage?: number;
+}
+
+/** 工具栏按钮池（id 固定；默认集见 DEFAULT_TOOLBAR） */
+export const TOOLBAR_POOL = [
+  "receive",
+  "receiveAll",
+  "compose",
+  "reply",
+  "replyAll",
+  "forward",
+  "delete",
+  "junk",
+  "searchFocus",
+  "send",
+  "print",
+  "moveTo",
+  "starred",
+  "markRead",
+  "markUnread",
+] as const;
+
+export const DEFAULT_TOOLBAR: string[] = [
+  "receiveAll",
+  "compose",
+  "reply",
+  "forward",
+  "delete",
+  "junk",
+];
+
+/** msg_flags 位标志（core jmail-model::msg_flags 镜像） */
+export const MsgFlags = {
+  SEEN: 1 << 0,
+  ANSWERED: 1 << 1,
+  FLAGGED: 1 << 2,
+  DELETED: 1 << 3,
+  DRAFT: 1 << 4,
+} as const;
+
+// ── W26 接线（R-052）：过滤规则（core 门面 DTO 镜像——records.rs 一一对应）──
+// 数据面 = jmail-api 门面五用例（rules_list/create/update/delete/toggle 壳命令），
+// W25 的 ui-config mock 规则模型退役（MailRule → RuleRecord，引擎 = core jmail-rules）。
+
+export type RuleCondField =
+  | "subject"
+  | "from"
+  | "to"
+  | "has_attachment"
+  | "risk_flags";
+export type RuleOp = "contains" | "equals" | "starts_with" | "is_set";
+export type RuleActionKindStr =
+  | "move_to_folder"
+  | "mark_read"
+  | "mark_starred"
+  | "add_label"
+  | "delete_local"
+  | "notify";
+export type RuleTrigger = "incoming" | "manual" | "both";
+
+export interface RuleConditionSpec {
+  field: RuleCondField;
+  op: RuleOp;
+  value: string | null;
+}
+
+export interface RuleActionSpec {
+  kind: RuleActionKindStr;
+  /** move_to_folder = 目标 folder rowid 字符串；add_label = label id；其余 null */
+  param: string | null;
+}
+
+export interface RuleInput {
+  accountId: number | null;
+  name: string;
+  priority: number;
+  trigger: RuleTrigger;
+  conditions: RuleConditionSpec[];
+  actions: RuleActionSpec[];
+  stopProcessing: boolean;
+}
+
+export interface RuleRecord {
+  id: number;
+  accountId: number | null;
+  name: string;
+  priority: number;
+  enabled: boolean;
+  trigger: string;
+  conditions: RuleConditionSpec[];
+  actions: RuleActionSpec[];
+  stopProcessing: boolean;
+}
+
+// ── W26 接线（R-052 P3⑦）：OpenPGP 门面 DTO 镜像 ────────────────────────────
+
+export interface PgpKeypairGenerated {
+  email: string;
+  publicArmored: string;
+  secretArmored: string;
+  /** 主键指纹 40 hex */
+  fingerprint: string;
+}
+
+export interface PgpKeyImported {
+  email: string;
+  fingerprint: string;
+  source: "manual" | "autocrypt";
+  replaced: boolean;
+}
+
+export interface PgpKeyRecord {
+  id: number;
+  email: string;
+  keyArmored: string;
+  fingerprint: string;
+  source: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+// ── W26 接线（R-052 P3⑨）：Pro 设备绑定门面 DTO 镜像 ───────────────────────
+
+export interface DeviceRecord {
+  id: number;
+  accountId: number;
+  deviceId: string;
+  deviceName: string;
+  isActive: boolean;
+  firstSeen: number;
+  lastSeen: number;
+}
+
+export interface DeviceRegisterReport {
+  device: DeviceRecord;
+  activeCount: number;
+  revokedDeviceId: string | null;
+  revokedAny: boolean;
+}
+
+/** W26：壳侧 sync-all-state 事件（智能通知精确计数 pulledNew 来源） */
+export interface SyncAllStateDto {
+  accountId: number;
+  email: string;
+  index: number;
+  total: number;
+  state: "running" | "done" | "cancelled" | "failed" | "all_done";
+  pulledNew: number;
+  detail: string;
+}

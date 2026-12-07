@@ -1,0 +1,10 @@
+{
+  "name": "entry",
+  "version": "1.0.0",
+  "modelVersion": "5.0.0",
+  "description": "Jmail HAP 入口：EntryAbility + 三栏自适应壳（sm/md/lg，06 §3）。",
+  "main": "",
+  "author": "jmail",
+  "license": "UNLICENSED",
+  "dependencies": {}
+}

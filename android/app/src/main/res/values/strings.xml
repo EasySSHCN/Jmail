@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 默认资源 = 简体中文（05 §2 i18n：交付简中/繁中/英三语） -->
+<resources>
+    <string name="app_name">Jmail 捷妹儿</string>
+    <string name="tagline">本地优先的多账户邮件客户端</string>
+    <string name="pane_folders">文件夹</string>
+    <string name="pane_folders_note">账户/文件夹树占位（lg 三栏左栏）</string>
+    <string name="pane_list">收件箱</string>
+    <string name="pane_read">阅读</string>
+    <string name="pane_read_note">会话阅读窗格占位（正文渲染禁 JS，见 05 §4.1）</string>
+    <string name="skeleton_note">M4 工程骨架占位页：数据接入将经 core/bindings（UniFFI），UI 层零协议零 SQL</string>
+</resources>

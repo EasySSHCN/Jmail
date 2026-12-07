@@ -1,0 +1,1587 @@
+// 设置中心（W12 R-20261203-011 重构：单页平铺 → 分类 Tab 式；**满宽**消除右侧空白）。
+// 五类：常用（主题/语言/布局 + 在线升级）/ 账号 / 写邮件 / 网络 / 高级。
+// W25 R-052 扩展至七类：+ 过滤规则（RulesView）+ 安全（Windows Hello 预留）；
+// 常用 Tab 增自定义主题色卡与智能通知卡。
+// 开关持久化 data\ui-config.json；系统级项：代理三按钮 M1-W34 R-20261204-102
+// 已实装（ProxyCard → core 门面 proxy_*，持久化 data\proxy.json）；R-20261204-025
+// 升级三件套随 W12 交付。
+// R-20261204-030：全部提示文案 i18n 三语（零硬编码用户可见英文）。
+import React from "react";
+import { useT, type Lang } from "../i18n";
+import { TOOLBAR_POOL } from "../api/types";
+import { ConfirmDialog } from "./ConfirmDialog";
+import { api } from "../api/client";
+import { getDeviceId, useStore, VIP_DEVICE_LIMIT } from "../store";
+import { applyTokensToDom, getCustomPrimary, primaryPalette, setCustomPrimary } from "../tokens";
+import { RulesView } from "./RulesView";
+
+const TOOLBAR_LABEL: Record<string, string> = {
+  receive: "toolbar.receive",
+  receiveAll: "toolbar.receiveAll",
+  compose: "toolbar.compose",
+  reply: "toolbar.reply",
+  replyAll: "toolbar.replyAll",
+  forward: "toolbar.forward",
+  delete: "toolbar.delete",
+  junk: "toolbar.junk",
+  searchFocus: "toolbar.searchFocus",
+  // W23 P1-④/附带⑧：补齐 6 个缺失动作的 i18n key（原 t(undefined) 英文 key 直显）
+  send: "toolbar.send",
+  print: "toolbar.print",
+  moveTo: "toolbar.moveTo",
+  starred: "toolbar.starred",
+  markRead: "toolbar.markRead",
+  markUnread: "toolbar.markUnread",
+};
+
+type Tab = "general" | "accounts" | "rules" | "compose" | "network" | "security" | "advanced";
+
+interface LatestRelease {
+  version: string;
+  notes: string;
+  url: string;
+}
+
+function move<T>(arr: T[], from: number, to: number): T[] {
+  if (to < 0 || to >= arr.length) return arr;
+  const next = [...arr];
+  const [x] = next.splice(from, 1);
+  next.splice(to, 0, x);
+  return next;
+}
+
+/** W15 R-W4#2：便携主密码三选一卡（高级 Tab）——
+ * dpapi 态：设置主密码（→ portable，重启后解锁窗）/ 切「不保存凭据」（强确认）；
+ * portable 态：修改主密码（旧密码验证）/ 切回安装模式；
+ * ephemeral 态：切回安装模式提示。
+ * 模式切换 = secrets.enc 重包装 + ui-config credMode 落盘，重启生效；
+ * 改密即时生效。「记得我」= 解锁窗会话级（进程内存）。 */
+function MasterPasswordCard() {
+  const t = useT();
+  const s = useStore();
+  const mode = s.masterMode;
+  React.useEffect(() => {
+    if (!s.masterMode) void s.refreshMasterMode();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const [newPw, setNewPw] = React.useState("");
+  const [newPw2, setNewPw2] = React.useState("");
+  const [oldPw, setOldPw] = React.useState("");
+  const [chgOld, setChgOld] = React.useState("");
+  const [chgNew, setChgNew] = React.useState("");
+  const [chgNew2, setChgNew2] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [ephArmed, setEphArmed] = React.useState(false);
+  const [err, setErr] = React.useState("");
+  const done = (key: string) => {
+    s.showToast(key);
+    setErr("");
+    setNewPw("");
+    setNewPw2("");
+    setOldPw("");
+    setChgOld("");
+    setChgNew("");
+    setChgNew2("");
+    void s.refreshMasterMode();
+  };
+  const fail = (e: unknown) => {
+    setErr(String(e).slice(0, 160));
+  };
+  const doSet = async () => {
+    if (newPw !== newPw2) {
+      setErr(t("master.mismatch"));
+      return;
+    }
+    setBusy(true);
+    try {
+      await api.masterPasswordSet(newPw);
+      done("master.setOk");
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const doChange = async () => {
+    if (chgNew !== chgNew2) {
+      setErr(t("master.mismatch"));
+      return;
+    }
+    setBusy(true);
+    try {
+      await api.masterPasswordChange(chgOld, chgNew);
+      done("master.changeOk");
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const doRemove = async () => {
+    setBusy(true);
+    try {
+      await api.masterPasswordRemove(oldPw);
+      done("master.removeOk");
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const goEphemeral = async () => {
+    // 双击确认（强提示：内存库重启即弃）
+    if (!ephArmed) {
+      setEphArmed(true);
+      return;
+    }
+    setEphArmed(false);
+    await s.saveUiPatch({ credMode: "ephemeral" });
+    s.showToast("master.restartNeeded");
+  };
+  const goDpapi = async () => {
+    await s.saveUiPatch({ credMode: "dpapi" });
+    s.showToast("master.restartNeeded");
+  };
+  const modeLabel =
+    mode === "portable-master-password"
+      ? t("master.modePortable")
+      : mode === "ephemeral"
+        ? t("master.modeEphemeral")
+        : mode === "windows-dpapi"
+          ? t("master.modeDpapi")
+          : "—";
+  return (
+    <div className="card">
+      <h3>{t("master.title")}</h3>
+      <div className="rowline">
+        <span className="label">{t("master.mode")}</span>
+        <span className="mp-modechip">{modeLabel}</span>
+      </div>
+      {mode === "windows-dpapi" && (
+        <>
+          <div className="rowline">
+            <span className="label">{t("master.setLabel")}</span>
+            <input
+              className="mp-input"
+              type="password"
+              placeholder={t("master.newPw")}
+              value={newPw}
+              onChange={(e) => setNewPw(e.target.value)}
+            />
+            <input
+              className="mp-input"
+              type="password"
+              placeholder={t("master.confirmPw")}
+              value={newPw2}
+              onChange={(e) => setNewPw2(e.target.value)}
+            />
+            <button className="primary" disabled={busy || !newPw} onClick={() => void doSet()}>
+              {t("master.setBtn")}
+            </button>
+          </div>
+          <div className="rowline">
+            <span className="label">{t("master.ephLabel")}</span>
+            <button className={ephArmed ? "primary" : ""} onClick={() => void goEphemeral()}>
+              {ephArmed ? t("master.ephConfirm") : t("master.ephBtn")}
+            </button>
+          </div>
+          <div className="muted" style={{ marginTop: 4 }}>
+            {t("master.dpapiHint")}
+          </div>
+        </>
+      )}
+      {mode === "portable-master-password" && (
+        <>
+          <div className="rowline">
+            <span className="label">{t("master.changeLabel")}</span>
+            <input
+              className="mp-input"
+              type="password"
+              placeholder={t("master.oldPw")}
+              value={chgOld}
+              onChange={(e) => setChgOld(e.target.value)}
+            />
+            <input
+              className="mp-input"
+              type="password"
+              placeholder={t("master.newPw")}
+              value={chgNew}
+              onChange={(e) => setChgNew(e.target.value)}
+            />
+            <input
+              className="mp-input"
+              type="password"
+              placeholder={t("master.confirmPw")}
+              value={chgNew2}
+              onChange={(e) => setChgNew2(e.target.value)}
+            />
+            <button className="primary" disabled={busy || !chgOld} onClick={() => void doChange()}>
+              {t("master.changeBtn")}
+            </button>
+          </div>
+          <div className="rowline">
+            <span className="label">{t("master.backLabel")}</span>
+            <input
+              className="mp-input"
+              type="password"
+              placeholder={t("master.oldPw")}
+              value={oldPw}
+              onChange={(e) => setOldPw(e.target.value)}
+            />
+            <button disabled={busy || !oldPw} onClick={() => void doRemove()}>
+              {t("master.backBtn")}
+            </button>
+          </div>
+          <div className="muted" style={{ marginTop: 4 }}>
+            {t("master.portableHint")}
+          </div>
+        </>
+      )}
+      {mode === "ephemeral" && (
+        <>
+          <div className="rowline">
+            <span className="label">{t("master.backLabel")}</span>
+            <button className="primary" onClick={() => void goDpapi()}>
+              {t("master.backBtn")}
+            </button>
+          </div>
+          <div className="muted" style={{ marginTop: 4 }}>
+            {t("master.ephHint")}
+          </div>
+        </>
+      )}
+      {err && (
+        <div className="muted" style={{ marginTop: 4, color: "var(--c-danger)" }}>
+          {err}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** M1-W34（R-20261204-102）：网络 Tab 代理卡——三按钮（不使用/系统代理/自定义）
+ * 从占位变可用：自定义展开表单（SOCKS5/HTTP + 地址端口 + 可选凭据）+ 保存
+ * （proxy.json 持久化，门面即时生效）+ 测试连接（真实走当前代理探测 TLS+IMAP
+ * 问候）+ 状态三色提示（成功/失败/中性）。数据面 = core 门面 proxy_* 用例。 */
+type ProxyModeT = "none" | "system" | "custom";
+interface ProxyConfigJson {
+  mode: ProxyModeT;
+  custom: null | {
+    kind: string;
+    host: string;
+    port: number;
+    username?: string | null;
+    password?: string | null;
+  };
+}
+interface ProxyStatusJson {
+  mode: string;
+  resolved: string | null;
+  systemRaw: string | null;
+}
+interface ProxyTestJson {
+  ok: boolean;
+  proxy: string;
+  target: string;
+  tls: boolean;
+  detail: string;
+}
+
+function ProxyCard() {
+  const t = useT();
+  const [mode, setMode] = React.useState<ProxyModeT>("none");
+  const [kind, setKind] = React.useState<"socks5" | "http">("socks5");
+  const [host, setHost] = React.useState("");
+  const [port, setPort] = React.useState("1080");
+  const [username, setUsername] = React.useState("");
+  const [password, setPassword] = React.useState("");
+  const [status, setStatus] = React.useState<ProxyStatusJson | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  const [applied, setApplied] = React.useState(false);
+  const [err, setErr] = React.useState("");
+  const [testState, setTestState] = React.useState<"idle" | "testing" | "ok" | "fail">("idle");
+  const [testDetail, setTestDetail] = React.useState("");
+
+  const refreshStatus = React.useCallback(async () => {
+    try {
+      setStatus(JSON.parse(await api.proxyStatus()) as ProxyStatusJson);
+    } catch {
+      setStatus(null);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    void (async () => {
+      try {
+        const cfg = JSON.parse(await api.proxyConfigGet()) as ProxyConfigJson;
+        const m = cfg.mode === "system" || cfg.mode === "custom" ? cfg.mode : "none";
+        setMode(m);
+        if (m === "custom" && cfg.custom) {
+          setKind(cfg.custom.kind === "http" ? "http" : "socks5");
+          setHost(cfg.custom.host ?? "");
+          setPort(String(cfg.custom.port ?? 1080));
+          setUsername(cfg.custom.username ?? "");
+          setPassword(cfg.custom.password ?? "");
+        }
+      } catch {
+        /* 无配置 → 默认直连 */
+      }
+      await refreshStatus();
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const formValid =
+    mode !== "custom" || (host.trim().length > 0 && /^\d+$/.test(port) && +port >= 1 && +port <= 65535);
+
+  async function apply() {
+    setErr("");
+    if (mode === "custom") {
+      if (host.trim().length === 0) {
+        setErr(t("network.proxyErrHost"));
+        return;
+      }
+      if (!/^\d+$/.test(port) || +port < 1 || +port > 65535) {
+        setErr(t("network.proxyErrPort"));
+        return;
+      }
+    }
+    setBusy(true);
+    try {
+      await api.proxyConfigSet(
+        mode,
+        kind,
+        host.trim(),
+        mode === "custom" ? +port : 0,
+        username.trim() || null,
+        password || null,
+      );
+      setApplied(true);
+      window.setTimeout(() => setApplied(false), 2500);
+      await refreshStatus();
+    } catch (e) {
+      setErr(String(e));
+    }
+    setBusy(false);
+  }
+
+  async function doTest() {
+    setTestState("testing");
+    setTestDetail("");
+    try {
+      const r = JSON.parse(await api.proxyConfigTest()) as ProxyTestJson;
+      setTestState(r.ok ? "ok" : "fail");
+      setTestDetail(r.detail || (r.ok ? "OK" : "FAIL"));
+    } catch (e) {
+      setTestState("fail");
+      setTestDetail(String(e));
+    }
+  }
+
+  const cur =
+    mode === "none"
+      ? t("network.proxyNone")
+      : mode === "system"
+        ? status?.resolved || t("network.proxySystemNone")
+        : status?.resolved || `${kind === "http" ? t("network.kindHttp") : t("network.kindSocks5")} ${host}:${port}`;
+
+  return (
+    <div className="card">
+      <h3>{t("settings.tabNetwork")}</h3>
+      <div className="rowline">
+        <span className="label">{t("network.proxy")}</span>
+        <button
+          className={mode === "none" ? "primary" : ""}
+          disabled={busy}
+          onClick={() => setMode("none")}
+        >
+          {t("network.proxyNone")}
+        </button>
+        <button
+          className={mode === "system" ? "primary" : ""}
+          disabled={busy}
+          onClick={() => setMode("system")}
+        >
+          {t("network.proxySystem")}
+        </button>
+        <button
+          className={mode === "custom" ? "primary" : ""}
+          disabled={busy}
+          onClick={() => setMode("custom")}
+        >
+          {t("network.proxyCustom")}
+        </button>
+      </div>
+
+      {mode === "custom" && (
+        <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+          <div className="rowline">
+            <span className="label">{t("network.proxyKind")}</span>
+            <button className={kind === "socks5" ? "primary" : ""} onClick={() => setKind("socks5")}>
+              {t("network.kindSocks5")}
+            </button>
+            <button className={kind === "http" ? "primary" : ""} onClick={() => setKind("http")}>
+              {t("network.kindHttp")}
+            </button>
+          </div>
+          <div className="rowline">
+            <span className="label">{t("network.proxyAddr")}</span>
+            <input
+              value={host}
+              onChange={(e) => setHost(e.target.value)}
+              placeholder={t("network.proxyAddrHint")}
+              style={{ flex: 1, maxWidth: 260 }}
+              disabled={busy}
+            />
+            <span className="label" style={{ marginLeft: 12 }}>
+              {t("network.proxyPort")}
+            </span>
+            <input
+              value={port}
+              onChange={(e) => setPort(e.target.value)}
+              inputMode="numeric"
+              style={{ width: 90 }}
+              disabled={busy}
+            />
+          </div>
+          <div className="rowline">
+            <span className="label">{t("network.proxyUser")}</span>
+            <input
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              style={{ flex: 1, maxWidth: 200 }}
+              disabled={busy}
+              autoComplete="off"
+            />
+            <span className="label" style={{ marginLeft: 12 }}>
+              {t("network.proxyPass")}
+            </span>
+            <input
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              type="password"
+              style={{ flex: 1, maxWidth: 200 }}
+              disabled={busy}
+              autoComplete="new-password"
+            />
+          </div>
+        </div>
+      )}
+
+      <div className="rowline" style={{ marginTop: 12 }}>
+        <button className="primary" disabled={busy || !formValid} onClick={() => void apply()}>
+          {t("network.proxyApply")}
+        </button>
+        <button disabled={busy || testState === "testing"} onClick={() => void doTest()}>
+          {testState === "testing" ? t("network.proxyTesting") : t("network.proxyTest")}
+        </button>
+        {applied && <span style={{ color: "var(--c-success)" }}>{t("network.proxyApplied")}</span>}
+        {err && <span style={{ color: "var(--c-danger)" }}>{err}</span>}
+      </div>
+
+      {/* 状态行（三色：resolved 成功绿 / 测试失败红 / 中性灰） */}
+      <div className="muted" style={{ marginTop: 8 }}>
+        {t("network.proxyCurrent", { v: cur })}
+        {mode === "system" && status?.systemRaw && (
+          <> · {t("network.proxySystemRaw", { v: status.systemRaw })}</>
+        )}
+      </div>
+      {testState === "ok" && (
+        <div className="muted testline" style={{ marginTop: 4, color: "var(--c-success)" }}>
+          ✔ {testDetail}
+        </div>
+      )}
+      {testState === "fail" && (
+        <div className="muted testline" style={{ marginTop: 4, color: "var(--c-danger)" }}>
+          ✘ {testDetail}
+        </div>
+      )}
+      <div className="muted" style={{ marginTop: 4 }}>
+        {t("network.proxyNote")}
+      </div>
+    </div>
+  );
+}
+
+/** W25 R-052：自定义主题色卡（设置→外观）——预设 6 色板 + 自定义 color picker；
+ * 选中即覆盖 --c-primary 系（applyTokensToDom 重注入）+ localStorage 持久化
+ * （tokens.ts customPrimary），预览即时生效。 */
+function CustomColorCard() {  const t = useT();
+  const s = useStore();
+  const [cur, setCur] = React.useState<string | null>(() => getCustomPrimary());
+  const apply = (hex: string | null) => {
+    setCustomPrimary(hex);
+    setCur(hex);
+    applyTokensToDom(s.theme); // 立即生效（重注入后覆盖）
+  };
+  return (
+    <div className="card">
+      <h3>{t("color.title")}</h3>
+      <div className="rowline">
+        <span className="label">{t("color.primaryLabel")}</span>
+        <div className="color-swatches">
+          {primaryPalette.map((c) => (
+            <button
+              key={c}
+              className={`color-swatch ${cur === c ? "active" : ""}`}
+              style={{ background: c }}
+              title={c}
+              aria-label={`${t("color.primaryLabel")} ${c}`}
+              onClick={() => apply(c)}
+            />
+          ))}
+          {/* 自定义 picker（原生 color input；无 pick 时不重置） */}
+          <input
+            type="color"
+            className="color-swatch-custom"
+            value={cur ?? "#2563eb"}
+            aria-label={t("color.custom")}
+            title={t("color.custom")}
+            onChange={(e) => apply(e.target.value)}
+          />
+        </div>
+        {cur && (
+          <button onClick={() => apply(null)}>{t("color.reset")}</button>
+        )}
+      </div>
+      <div className="muted" style={{ marginTop: 4 }}>
+        {t("color.hint")}
+      </div>
+    </div>
+  );
+}
+
+/** W25 R-052：智能通知卡（设置→常用）——新邮件系统通知开关（默认开）。
+ * 探测：浏览器 Notification API（WebView2 支持）；Tauri notification plugin
+ * 属 M2 出局项，前端 Notification API 为正式兜底通道（报告已标注）。 */
+function NotifyCard() {
+  const t = useT();
+  const s = useStore();
+  const [support, setSupport] = React.useState<"granted" | "denied" | "default" | "none">("none");
+  React.useEffect(() => {
+    if (!("Notification" in window)) setSupport("none");
+    else setSupport(Notification.permission);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const toggle = () => {
+    void s.setNotifyOn(!s.notifyOn);
+    // 首开即请求权限（点开关触发系统授权弹窗，避免首轮同步才弹）
+    if (!s.notifyOn && "Notification" in window && Notification.permission === "default") {
+      void Notification.requestPermission().then(() => setSupport(Notification.permission));
+    }
+  };
+  return (
+    <div className="card">
+      <h3>{t("notify.title")}</h3>
+      <div className="rowline">
+        <span className="label">{t("notify.enable")}</span>
+        {/* W35 B3：统一开关形态（button.switch + knob，R-20261204-100⑫ 同款） */}
+        <button
+          className={`switch ${s.notifyOn ? "on" : ""}`}
+          role="switch"
+          aria-checked={s.notifyOn}
+          aria-label={t("notify.enable")}
+          onClick={toggle}
+          disabled={support === "none"}
+        >
+          <span className="knob" />
+        </button>
+        <span className="kv" style={{ fontSize: "var(--fs-xs)" }}>
+          {s.notifyOn ? t("advanced.on") : t("advanced.off")}
+        </span>
+      </div>
+      <div className="muted" style={{ marginTop: 4 }}>
+        {support === "none"
+          ? t("notify.unavailable")
+          : support === "denied"
+            ? t("notify.denied")
+            : t("notify.note")}
+      </div>
+    </div>
+  );
+}
+
+/** W26 接线（R-052 P3⑧）：安全卡（设置→安全）——Windows Hello 解锁（壳命令已交付）。
+ * 可用性探测 = 壳侧 hello_probe（WinRT UserConsentVerifier 认证中心）+ WebAuthn
+ * 平台认证器兜底；解锁窗 Hello 按钮已接线 hello_unlock（验证通过 → 壳侧解锁链）。 */
+function SecurityCard() {
+  const t = useT();
+  const s = useStore();
+  const [avail, setAvail] = React.useState<boolean | null>(null); // null = 探测中
+  const [on, setOn] = React.useState(() => localStorage.getItem("jmail.helloUnlock") === "1");
+  React.useEffect(() => {
+    // W26：优先壳侧 WinRT 探测（权威通道）；失败回退 WebAuthn 平台认证器探测
+    void api
+      .helloProbe()
+      .then((ok) => setAvail(ok))
+      .catch(() => {
+        const pk = (
+          window as unknown as {
+            PublicKeyCredential?: {
+              isUserVerifyingPlatformAuthenticatorAvailable?: () => Promise<boolean>;
+            };
+          }
+        ).PublicKeyCredential;
+        if (pk?.isUserVerifyingPlatformAuthenticatorAvailable) {
+          pk.isUserVerifyingPlatformAuthenticatorAvailable()
+            .then(setAvail)
+            .catch(() => setAvail(false));
+        } else {
+          setAvail(false);
+        }
+      });
+  }, []);
+  const toggle = () => {
+    const next = !on;
+    setOn(next);
+    localStorage.setItem("jmail.helloUnlock", next ? "1" : "0");
+    void s.saveUiPatch({ helloUnlock: next });
+    s.showToast(next ? "hello.enabledToast" : "hello.disabledToast");
+  };
+  return (
+    <div className="card">
+      <h3>{t("hello.title")}</h3>
+      <div className="rowline">
+        <span className="label">{t("hello.enable")}</span>
+        {avail === null ? (
+          <span className="muted">{t("hello.probing")}</span>
+        ) : (
+          <button className={on && avail ? "primary" : ""} disabled={!avail} onClick={toggle}>
+            {on ? t("advanced.on") : t("advanced.off")}
+          </button>
+        )}
+      </div>
+      <div className="muted" style={{ marginTop: 4 }}>
+        {avail === false ? t("hello.unavailable") : avail === true ? t("hello.available") : ""}
+      </div>
+      <div className="muted" style={{ marginTop: 4 }}>
+        {t("hello.boundaryNote")}
+      </div>
+    </div>
+  );
+}
+
+/** W26 接线（R-052 P3⑦）：OpenPGP 管理卡（设置→安全）——最小版：
+ * 本人密钥对生成（公钥自动入库 = 指纹跨会话可显）+ 公钥导入/导出/删除 +
+ * 我的指纹展示；联系人↔密钥自动关联（Autocrypt 链路）标注待扩展。 */
+function PgpCard() {
+  const t = useT();
+  const s = useStore();
+  const [genEmail, setGenEmail] = React.useState("");
+  const [genName, setGenName] = React.useState("");
+  const [genPass, setGenPass] = React.useState("");
+  const [genBusy, setGenBusy] = React.useState(false);
+  const [genErr, setGenErr] = React.useState("");
+  const [myFp, setMyFp] = React.useState<string | null>(null);
+  const [impEmail, setImpEmail] = React.useState("");
+  const [impArmor, setImpArmor] = React.useState("");
+  const [confirmEmail, setConfirmEmail] = React.useState<string | null>(null);
+  const loaded = React.useRef(false);
+  React.useEffect(() => {
+    if (loaded.current) return;
+    loaded.current = true;
+    // 预填本人邮箱（当前账号）；密钥列表加载
+    const acc = s.accounts.find((a) => a.id === (s.selectedAccountId ?? s.accounts[0]?.id));
+    if (acc) setGenEmail(acc.email);
+    void s.loadPgpKeys();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // 我的指纹 = 与当前账号邮箱同址的已入库公钥（生成时自动导入保证存在）
+  React.useEffect(() => {
+    const acc = s.accounts.find((a) => a.id === (s.selectedAccountId ?? s.accounts[0]?.id));
+    const mine = acc ? s.pgpKeys.find((k) => k.email === acc.email.toLowerCase()) : null;
+    setMyFp(mine?.fingerprint ?? null);
+  }, [s.pgpKeys, s.accounts, s.selectedAccountId]);
+
+  const saveArmor = async (filename: string, content: string) => {
+    try {
+      const path = await api.attachmentSavePath(filename);
+      if (!path) return;
+      await api.writeTextFile(path, content);
+      s.showToast("pgp.savedToast");
+    } catch (e) {
+      s.showError(e);
+    }
+  };
+
+  const doGenerate = async () => {
+    setGenErr("");
+    const email = genEmail.trim().toLowerCase();
+    if (!email.includes("@")) {
+      setGenErr(t("pgp.needEmail"));
+      return;
+    }
+    if (genPass.length < 8) {
+      setGenErr(t("pgp.needPass"));
+      return;
+    }
+    setGenBusy(true);
+    try {
+      const kp = await api.pgpGenerateKeypair(email, genName.trim(), genPass);
+      // 公钥入库（TOFU upsert）→「我的指纹」跨会话可显
+      await api.pgpImportPublicKey(email, kp.publicArmored, "manual");
+      setMyFp(kp.fingerprint);
+      await s.loadPgpKeys();
+      s.showToast("pgp.generatedToast");
+      // 私钥备份引导：立即弹保存对话框（仅本次可见，core 不落库）
+      await saveArmor(`jmail-secret-${email}.asc`, kp.secretArmored);
+      setGenPass("");
+    } catch (e) {
+      setGenErr(String(e).slice(0, 120));
+    } finally {
+      setGenBusy(false);
+    }
+  };
+
+  const doImport = async () => {
+    setGenErr("");
+    const email = impEmail.trim().toLowerCase();
+    if (!email.includes("@") || !impArmor.trim()) {
+      setGenErr(t("pgp.needEmail"));
+      return;
+    }
+    try {
+      await api.pgpImportPublicKey(email, impArmor, "manual");
+      setImpArmor("");
+      await s.loadPgpKeys();
+      s.showToast("pgp.importedToast");
+    } catch (e) {
+      setGenErr(String(e).slice(0, 120));
+    }
+  };
+
+  const fpFmt = (fp: string) =>
+    fp.length === 40 ? (fp.toUpperCase().match(/.{1,4}/g) ?? []).join(" ") : fp;
+
+  return (
+    <div className="card">
+      <h3>{t("pgp.title")}</h3>
+      <div className="muted" style={{ marginBottom: 8 }}>{t("pgp.hint")}</div>
+      {myFp && (
+        <div className="rowline">
+          <span className="label">{t("pgp.myFingerprint")}</span>
+          <code className="pgp-fingerprint">{fpFmt(myFp)}</code>
+        </div>
+      )}
+      <div className="rule-form" style={{ marginTop: 8 }}>
+        <h4>{t("pgp.generate")}</h4>
+        <div className="rule-cond">
+          <span className="label">{t("pgp.emailLabel")}</span>
+          <input value={genEmail} onChange={(e) => setGenEmail(e.target.value)} style={{ flex: 1 }} />
+        </div>
+        <div className="rule-cond">
+          <span className="label">{t("pgp.nameLabel")}</span>
+          <input value={genName} onChange={(e) => setGenName(e.target.value)} style={{ flex: 1 }} />
+        </div>
+        <div className="rule-cond">
+          <span className="label">{t("pgp.passLabel")}</span>
+          <input
+            type="password"
+            value={genPass}
+            onChange={(e) => setGenPass(e.target.value)}
+            placeholder={t("pgp.passPlaceholder")}
+            style={{ flex: 1 }}
+          />
+        </div>
+        <div className="muted">{t("pgp.secretNote")}</div>
+        {genErr && <div className="muted" style={{ color: "var(--c-danger)" }}>{genErr}</div>}
+        <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+          <button className="primary" disabled={genBusy} onClick={() => void doGenerate()}>
+            {genBusy ? "…" : t("pgp.generateBtn")}
+          </button>
+        </div>
+      </div>
+      <div className="rule-form" style={{ marginTop: 12 }}>
+        <h4>{t("pgp.import")}</h4>
+        <div className="rule-cond">
+          <span className="label">{t("pgp.emailLabel")}</span>
+          <input value={impEmail} onChange={(e) => setImpEmail(e.target.value)} style={{ flex: 1 }} />
+        </div>
+        <textarea
+          value={impArmor}
+          onChange={(e) => setImpArmor(e.target.value)}
+          rows={4}
+          placeholder={"-----BEGIN PGP PUBLIC KEY BLOCK-----"}
+          style={{ width: "100%", fontFamily: "monospace", fontSize: "var(--fs-xs)" }}
+        />
+        <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+          <button onClick={() => void doImport()} disabled={!impArmor.trim()}>
+            {t("pgp.importBtn")}
+          </button>
+        </div>
+      </div>
+      <h4 style={{ marginTop: 12 }}>{t("pgp.keysTitle")}</h4>
+      {s.pgpKeys.length === 0 && <div className="muted">{t("pgp.empty")}</div>}
+      {s.pgpKeys.map((k) => (
+        <div className="rule-row" key={k.id}>
+          <b>{k.email}</b>
+          <code className="pgp-fingerprint" title={k.fingerprint.toUpperCase()}>
+            {fpFmt(k.fingerprint)}
+          </code>
+          <span className="muted">{k.source === "autocrypt" ? "Autocrypt" : t("pgp.sourceManual")}</span>
+          <span style={{ flex: 1 }} />
+          <button
+            className="mini"
+            onClick={() =>
+              void saveArmor(
+                `jmail-public-${k.email}.asc`,
+                k.keyArmored,
+              )
+            }
+          >
+            {t("pgp.export")}
+          </button>
+          {confirmEmail === k.email ? (
+            <>
+              <button
+                className="mini"
+                onClick={() => {
+                  void api
+                    .pgpDeleteKey(k.email)
+                    .then(() => s.loadPgpKeys())
+                    .catch((e) => s.showError(e));
+                  setConfirmEmail(null);
+                }}
+              >
+                {t("rules.confirmDelete")}
+              </button>
+              <button className="mini" onClick={() => setConfirmEmail(null)}>
+                {t("rules.cancel")}
+              </button>
+            </>
+          ) : (
+            <button className="mini" onClick={() => setConfirmEmail(k.email)}>
+              {t("rules.delete")}
+            </button>
+          )}
+        </div>
+      ))}
+      <div className="muted" style={{ marginTop: 6 }}>⏳ {t("pgp.pendingContactLink")}</div>
+    </div>
+  );
+}
+
+/** W26 接线（R-052 P3⑨）：设备管理卡（设置→安全）——当前设备注册/心跳 +
+ * 设备清单（名称/最近活跃/状态）+ 手动下线 + 被挤下线提示；上限 5 台。 */
+function DevicesCard() {
+  const t = useT();
+  const s = useStore();
+  const accountId = s.selectedAccountId ?? s.accounts[0]?.id ?? null;
+  const [confirmId, setConfirmId] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    if (accountId == null) return;
+    // 注册/心跳 + 清单（upsert 刷 last_seen；挤下线经 store toast 提示）
+    void s.loadDevices(accountId, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accountId]);
+
+  const fmtTime = (ms: number): string => {
+    const d = new Date(ms);
+    const p = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  };
+
+  if (accountId == null) {
+    return (
+      <div className="card">
+        <h3>{t("devices.title")}</h3>
+        <div className="muted">{t("devices.needAccount")}</div>
+      </div>
+    );
+  }
+  const myId = getDeviceId();
+  return (
+    <div className="card">
+      <h3>{t("devices.title")}</h3>
+      <div className="muted" style={{ marginBottom: 8 }}>
+        {t("devices.hint", { n: VIP_DEVICE_LIMIT })}
+      </div>
+      {s.devicesLoading && s.devices.length === 0 && (
+        <div className="empty-pane"><span className="spin" /></div>
+      )}
+      {!s.devicesLoading && s.devices.length === 0 && (
+        <div className="muted">{t("devices.empty")}</div>
+      )}
+      {s.devices.map((d) => (
+        <div className="rule-row" key={d.id}>
+          <b className={d.isActive ? "" : "muted"}>{d.deviceName}</b>
+          <span className="muted">{fmtTime(d.lastSeen)}</span>
+          {d.deviceId === myId && <span className="receipt-chip sent">{t("devices.current")}</span>}
+          {!d.isActive && <span className="muted">{t("devices.offline")}</span>}
+          <span style={{ flex: 1 }} />
+          {confirmId === d.deviceId ? (
+            <>
+              <button
+                className="mini"
+                onClick={() => {
+                  void s.deactivateDevice(d.deviceId);
+                  setConfirmId(null);
+                }}
+              >
+                {t("rules.confirmDelete")}
+              </button>
+              <button className="mini" onClick={() => setConfirmId(null)}>
+                {t("rules.cancel")}
+              </button>
+            </>
+          ) : (
+            <button className="mini" disabled={!d.isActive} onClick={() => setConfirmId(d.deviceId)}>
+              {t("devices.deactivate")}
+            </button>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function SettingsView() {
+  const t = useT();
+  const s = useStore();
+  const info = s.info;
+  const [tab, setTab] = React.useState<Tab>("general");
+  // W14 R-093①：重新授权对话框（账号 id + 新密码输入）与删除确认（软删）
+  const [reauthId, setReauthId] = React.useState<number | null>(null);
+  const [reauthPw, setReauthPw] = React.useState("");
+  const [reauthErr, setReauthErr] = React.useState("");
+  const [reauthBusy, setReauthBusy] = React.useState(false);
+  const [deleteId, setDeleteId] = React.useState<number | null>(null);
+  const doReauth = async () => {
+    if (reauthId == null || reauthPw.length === 0) return;
+    setReauthBusy(true);
+    setReauthErr("");
+    try {
+      await api.updateAccountSecret(reauthId, reauthPw);
+      setReauthId(null);
+      setReauthPw("");
+      s.showToast("settings.reauthOk");
+    } catch (e) {
+      setReauthErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setReauthBusy(false);
+    }
+  };
+  const doDelete = async () => {
+    if (deleteId == null) return;
+    try {
+      const r = await api.deleteAccount(deleteId, false);
+      setDeleteId(null);
+      s.showToast("settings.deleteOk");
+      void r;
+      await s.refreshAccounts();
+      await s.loadThreads(true);
+    } catch (e) {
+      s.showError(e);
+      setDeleteId(null);
+    }
+  };
+  // W12 R-025：在线升级状态
+  const [checking, setChecking] = React.useState(false);
+  const [latest, setLatest] = React.useState<LatestRelease | null>(null);
+  // R-20261204-103⑧：三色状态（ok=已是最新·绿 / avail=新版本·橙 / fail=失败·红），
+  // 渲染于「检查更新」按钮右侧行内（原灰色 muted 底部行移除；updText = 状态文案）。
+  const [updState, setUpdState] = React.useState<"idle" | "ok" | "avail" | "fail">("idle");
+  const [updText, setUpdText] = React.useState("");
+  const [autoUpdate, setAutoUpdate] = React.useState(
+    () => localStorage.getItem("jmail.updater.auto") !== "0",
+  );
+  const [sig, setSig] = React.useState(() => localStorage.getItem("jmail.signature") ?? "");
+  const tabs: Array<{ key: Tab; label: string }> = [
+    { key: "general", label: t("settings.tabGeneral") },
+    { key: "accounts", label: t("settings.tabAccounts") },
+    { key: "rules", label: t("settings.tabRules") },
+    { key: "compose", label: t("settings.tabCompose") },
+    { key: "network", label: t("settings.tabNetwork") },
+    { key: "security", label: t("settings.tabSecurity") },
+    { key: "advanced", label: t("settings.tabAdvanced") },
+  ];
+
+  const toggle = (id: string) => {
+    if (s.toolbar.includes(id)) {
+      void s.applyToolbar(s.toolbar.filter((b) => b !== id));
+    } else {
+      void s.applyToolbar([...s.toolbar, id]);
+    }
+  };
+  const shift = (id: string, delta: number) => {
+    const i = s.toolbar.indexOf(id);
+    if (i === -1) return;
+    void s.applyToolbar(move(s.toolbar, i, i + delta));
+  };
+
+  const modeText =
+    info?.dataMode === "fallback"
+      ? t("status.fallback")
+      : info?.dataMode === "explicit"
+        ? `${t("settings.portableYes")}（--data-dir / JmailData）`
+        : t("settings.portableYes");
+
+  /** W12 R-025：检查更新（壳侧 latest.json 拉取 + 版本比较；JMAIL_UPDATE_URL
+   * 可覆盖测试清单）。忽略此版本持久记忆。
+   * R-20261204-100⑪：状态机竞态修复——(a) checkingRef 互斥：手动点击/定时触发/
+   * 重复入队不再并发（按钮不因并发触发反复翻转「正在检查更新…」）；(b) 每次完成
+   * 落 lastCheckAt 时间戳，自动检查只在距上次检查 ≥ 复查间隔或从未检查时发起。 */
+    const checkingRef = React.useRef(false);
+    const checkUpdate = async () => {
+    if (checkingRef.current) return;
+    checkingRef.current = true;
+    setChecking(true);
+    setUpdState("idle");
+    setUpdText("");
+    try {
+      const r = await api.checkUpdate();
+      const ignored = localStorage.getItem("jmail.updater.ignored") ?? "";
+      if (r && r.version && r.version !== ignored) {
+        setLatest(r);
+        setUpdState("avail");
+        setUpdText(t("updater.banner", { v: r.version }));
+      } else if (r && r.version === ignored) {
+        setLatest(null);
+        setUpdState("avail");
+        setUpdText(t("updater.banner", { v: r.version }));
+      } else {
+        setLatest(null);
+        setUpdState("ok");
+        setUpdText(t("updater.newest"));
+      }
+    } catch (e) {
+      setUpdState("fail");
+      setUpdText(t("updater.unavailable"));
+      void e;
+    } finally {
+      checkingRef.current = false;
+      setChecking(false);
+      try {
+        localStorage.setItem("jmail.updater.lastCheckAt", String(Date.now()));
+      } catch {
+        /* 存储不可用静默 */
+      }
+    }
+  };
+  // W12 R-025：启动 3s 后首查 + 周期复查（W14 R-097：时长可自定义，默认 24h=1 天）
+  // R-20261204-100⑪：复查计时锚定 lastCheckAt（而非 effect 挂载时刻）——
+  // 原实现每次 intervalH 变化（编辑复查时长字段失焦）/每次进出设置页都重置
+  // 3s 首查定时器 = LB 实测「未到复查时间按钮自动切正在检查更新…多次」根因。
+  const intervalH = s.updateCheckIntervalHours;
+  React.useEffect(() => {
+    if (!autoUpdate) return;
+    let cancelled = false;
+    let timer = 0;
+    const fire = () => {
+      if (!cancelled) void checkUpdate();
+    };
+    let last = 0;
+    try {
+      last = Number(localStorage.getItem("jmail.updater.lastCheckAt") ?? "0") || 0;
+    } catch {
+      /* 存储不可用 → 视为从未检查 */
+    }
+    const ivMs = Math.max(1, intervalH) * 3600_000;
+    if (last === 0 || Date.now() - last >= ivMs) {
+      // 从未检查或已到期 → 3s 后检查（仍有 checkingRef 互斥兜底）
+      timer = window.setTimeout(fire, 3000);
+    } else {
+      // 未到期 → 精确安排到到期时刻（intervalH 变化只重排，不立即触发）
+      timer = window.setTimeout(fire, Math.max(1000, last + ivMs - Date.now()));
+    }
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoUpdate, intervalH]);
+
+  // R-20261204-099⑯：复查时长**五个独立数字输入框并排**（时[仅 0/6/12]/天/周/
+  // 月/年；默认 0/1/0/0/0；各框带单位后缀）——替换原「数值+单位下拉」形态
+  // （LB 明确不要下拉）。探测周期 = 非零项换算求和（store.setUpdateCheckIntervalUnits）。
+  const unitsFromStore = s.updateCheckUnits;
+  const [uHour, setUHour] = React.useState<string>(String(unitsFromStore.hour));
+  const [uDay, setUDay] = React.useState<string>(String(unitsFromStore.day));
+  const [uWeek, setUWeek] = React.useState<string>(String(unitsFromStore.week));
+  const [uMonth, setUMonth] = React.useState<string>(String(unitsFromStore.month));
+  const [uYear, setUYear] = React.useState<string>(String(unitsFromStore.year));
+  const applyUnits = () => {
+    void s.setUpdateCheckIntervalUnits({
+      hour: Math.round(Number(uHour) || 0),
+      day: Math.round(Number(uDay) || 0),
+      week: Math.round(Number(uWeek) || 0),
+      month: Math.round(Number(uMonth) || 0),
+      year: Math.round(Number(uYear) || 0),
+    });
+  };
+  /** 时框提交：R-20261204-100⑪——非 0/6/12 弹提示告知只能输入 6 或 12（0 =
+   * 不启用，静默归零）；合法值照常落盘。 */
+  const clampHourInput = () => {
+    const n = Math.round(Number(uHour) || 0);
+    if (n === 6 || n === 12) {
+      applyUnits();
+      return;
+    }
+    if (n !== 0) s.showToast("updater.hourOnly");
+    setUHour("0");
+    void s.setUpdateCheckIntervalUnits({
+      hour: 0,
+      day: Math.round(Number(uDay) || 0),
+      week: Math.round(Number(uWeek) || 0),
+      month: Math.round(Number(uMonth) || 0),
+      year: Math.round(Number(uYear) || 0),
+    });
+  };
+
+  return (
+    <div className="settings-page">
+      <div className="settings-head">
+        <h2>⚙ {t("settings.title")}</h2>
+        <button className="primary" onClick={() => s.setView("mail")}>
+          ← {t("settings.back")}
+        </button>
+      </div>
+      {/* 分类 Tab（满宽行） */}
+      <div className="settings-tabs" role="tablist">
+        {tabs.map((x) => (
+          <button
+            key={x.key}
+            role="tab"
+            aria-selected={tab === x.key}
+            className={tab === x.key ? "active" : ""}
+            onClick={() => setTab(x.key)}
+          >
+            {x.label}
+          </button>
+        ))}
+      </div>
+      <div className="settings-body">
+        {tab === "general" && (
+          <>
+            <div className="card">
+              <h3>{t("settings.appearance")}</h3>
+              <div className="rowline">
+                <span className="label">{t("settings.theme")}</span>
+                <button className={s.theme === "light" ? "primary" : ""} onClick={() => s.setTheme("light")}>
+                  {t("settings.themeLight")}
+                </button>
+                <button className={s.theme === "dark" ? "primary" : ""} onClick={() => s.setTheme("dark")}>
+                  {t("settings.themeDark")}
+                </button>
+              </div>
+              <div className="rowline">
+                <span className="label">{t("settings.language")}</span>
+                {(["zh", "zh-TW", "en"] as Lang[]).map((l) => (
+                  <button key={l} className={s.lang === l ? "primary" : ""} onClick={() => s.setLang(l)}>
+                    {l === "zh" ? "简体中文" : l === "zh-TW" ? "繁體中文" : "English"}
+                  </button>
+                ))}
+              </div>
+              <div className="rowline">
+                <span className="label">{t("settings.layout")}</span>
+                {(
+                  [
+                    ["bottom", "settings.layoutBottom"],
+                    ["right", "settings.layoutRight"],
+                    ["list", "settings.layoutList"],
+                  ] as const
+                ).map(([mode, key]) => (
+                  <button
+                    key={mode}
+                    className={s.readerLayout === mode ? "primary" : ""}
+                    onClick={() => {
+                      useStore.setState({ readerLayout: mode, readerCollapsed: false });
+                      void s.saveUiPatch({ readerLayout: mode, readerCollapsed: false });
+                    }}
+                  >
+                    {t(key)}
+                  </button>
+                ))}
+              </div>
+              <div className="muted" style={{ marginTop: 4 }}>
+                {t("settings.layoutHint")}
+              </div>
+            </div>
+            {/* W25 R-052：自定义主题色（预设 6 色 + picker；即时生效 + 持久化） */}
+            <CustomColorCard />
+            {/* W25 R-052：智能通知（新邮件系统通知开关，默认开） */}
+            <NotifyCard />
+            {/* W12 R-20261204-025：在线升级三件套
+                R-20261204-100⑪：三块分隔排列（检查更新 / 启动自动检查 / 复查间隔
+                各占一行）；「（每 1 小时复查）」与「当前每 {h} 小时复查一次」提示
+                均去除；小时输入非 6/12 弹提示。 */}
+            <div className="card">
+              <h3>{t("updater.title")}</h3>
+              <div className="rowline">
+                <span className="label">{t("updater.current")}</span>
+                <span className="kv">{info?.apiVersion ?? "—"}</span>
+              </div>
+              {latest && (
+                <div className="rowline">
+                  <span className="label">{t("updater.latest")}</span>
+                  <span className="kv" style={{ color: "var(--c-primary)", fontWeight: 600 }}>
+                    v{latest.version}
+                  </span>
+                </div>
+              )}
+              {latest && latest.notes && (
+                <div className="rowline">
+                  <span className="label">{t("updater.log")}</span>
+                  <span className="kv" style={{ whiteSpace: "pre-wrap" }}>
+                    {latest.notes}
+                  </span>
+                </div>
+              )}
+              {/* ⑪块1：检查更新按钮（R-103⑧：右侧三色行内状态——
+                  绿=已是最新版本 / 橙=新版本 vX 可用 / 红=检查失败） */}
+              <div className="rowline">
+                <span className="label">{t("updater.check")}</span>
+                <button className="primary" disabled={checking} onClick={() => void checkUpdate()}>
+                  {checking ? t("updater.checking") : t("updater.check")}
+                </button>
+                {!checking && updState === "ok" && (
+                  <span className="upd-status upd-ok">✓ {updText}</span>
+                )}
+                {!checking && updState === "avail" && (
+                  <span className="upd-status upd-avail">↑ {updText}</span>
+                )}
+                {!checking && updState === "fail" && (
+                  <span className="upd-status upd-fail">✕ {updText}</span>
+                )}
+              </div>
+              {/* ⑪块2：启动自动检查更新勾选（独立行；R-103⑨：真 switch 统一开关形态） */}
+              <div className="rowline">
+                <span className="label">{t("updater.autoLabel")}</span>
+                <button
+                  className={`switch ${autoUpdate ? "on" : ""}`}
+                  role="switch"
+                  aria-checked={autoUpdate}
+                  aria-label={t("updater.autoLabel")}
+                  onClick={() => {
+                    const v = !autoUpdate;
+                    setAutoUpdate(v);
+                    localStorage.setItem("jmail.updater.auto", v ? "1" : "0");
+                  }}
+                >
+                  <span className="knob" />
+                </button>
+              </div>
+              {/* ⑪块3：复查时长五个独立数字输入框并排（时[仅 0/6/12]/天/周/月/年，
+                  各框带单位后缀；时非 6/12 弹提示；默认 0/1/0/0/0；非零项换算求和） */}
+              {autoUpdate && (
+                <div className="rowline">
+                  <span className="label">{t("updater.intervalLabel")}</span>
+                  {(
+                    [
+                      ["hour", uHour, setUHour, clampHourInput, t("updater.unitHour"), 72],
+                      ["day", uDay, setUDay, applyUnits, t("updater.unitDay"), 64],
+                      ["week", uWeek, setUWeek, applyUnits, t("updater.unitWeek"), 64],
+                      ["month", uMonth, setUMonth, applyUnits, t("updater.unitMonth"), 64],
+                      ["year", uYear, setUYear, applyUnits, t("updater.unitYear"), 64],
+                    ] as const
+                  ).map(([key, val, setVal, onCommit, unitLabel, w]) => (
+                    <span
+                      key={key}
+                      style={{ display: "inline-flex", alignItems: "center", gap: 4 }}
+                    >
+                      <input
+                        type="number"
+                        min={0}
+                        max={key === "hour" ? 12 : undefined}
+                        step={1}
+                        style={{ width: w }}
+                        value={val}
+                        onChange={(e) => setVal(e.target.value)}
+                        onBlur={onCommit}
+                      />
+                      <span className="muted" style={{ fontSize: "var(--fs-sm)" }}>
+                        {unitLabel}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              )}
+              {latest && (
+                <div className="rowline">
+                  <span className="label" />
+                  <button
+                    className="primary"
+                    onClick={() => {
+                      s.showToast("updater.started");
+                      void api.openExternal(latest.url);
+                    }}
+                  >
+                    {t("updater.banner", { v: latest.version })}
+                  </button>
+                  <button onClick={() => setLatest(null)}>{t("updater.later")}</button>
+                  <button
+                    className="ghost"
+                    onClick={() => {
+                      localStorage.setItem("jmail.updater.ignored", latest.version);
+                      setLatest(null);
+                    }}
+                  >
+                    {t("updater.ignore")}
+                  </button>
+                </div>
+              )}
+              {/* R-20261204-103⑧：检查结果状态已入按钮右侧行内三色（原 muted 底部行移除） */}
+            </div>
+            {/* 工具栏自定义（常用类迁移；既有能力） */}
+            <div className="card">
+              <h3>{t("settings.toolbar")}</h3>
+              <div className="muted" style={{ marginBottom: 8 }}>
+                {t("settings.toolbarHint")}
+              </div>
+              {TOOLBAR_POOL.map((id) => {
+                const idx = s.toolbar.indexOf(id);
+                const visible = idx !== -1;
+                return (
+                  <div className="tbrow tbrow-sep" key={id}>
+                    <span className="order">{visible ? idx + 1 : "—"}</span>
+                    {/* W23 P1-④：显隐开关（R-103⑨：checkbox → 真 switch 统一形态）
+                        + 去英文 key chip——每项 = switch + 中文标签 + ↑↓ 排序 */}
+                    <label style={{ flex: 1, display: "flex", alignItems: "center", gap: 8 }}>
+                      <button
+                        className={`switch ${visible ? "on" : ""}`}
+                        role="switch"
+                        aria-checked={visible}
+                        aria-label={t(TOOLBAR_LABEL[id])}
+                        onClick={() => toggle(id)}
+                      >
+                        <span className="knob" />
+                      </button>
+                      <span>{t(TOOLBAR_LABEL[id])}</span>
+                    </label>
+                    {visible && (
+                      <>
+                        <button className="mini" title={t("toolbar.up")} onClick={() => shift(id, -1)} disabled={idx === 0}>
+                          ↑
+                        </button>
+                        <button
+                          className="mini"
+                          title={t("toolbar.down")}
+                          onClick={() => shift(id, 1)}
+                          disabled={idx === s.toolbar.length - 1}
+                        >
+                          ↓
+                        </button>
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+              <div style={{ marginTop: 8 }}>
+                <button onClick={() => void s.resetToolbar()}>{t("settings.toolbarReset")}</button>
+              </div>
+            </div>
+            {/* W14 R-098：关于/数据卡仅在常用 Tab 渲染（其余 Tab 移除重复） */}
+            <div className="card">
+              <h3>{t("settings.about")}</h3>
+              <div className="rowline">
+                <span className="label">{t("settings.keystore")}</span>
+                <span className="kv">{info?.keystoreKind ?? "—"}</span>
+              </div>
+              <div className="rowline">
+                <span className="label">{t("settings.dataDir")}</span>
+                <span className="kv">
+                  {info?.dataDir ?? "—"}
+                  {info ? ` · ${modeText}` : ""}
+                </span>
+              </div>
+              {info?.migratedFrom && (
+                <div className="rowline">
+                  <span className="label" />
+                  <span className="kv">
+                    {t("status.migrated")} ← {info.migratedFrom}
+                  </span>
+                </div>
+              )}
+              <div className="rowline">
+                <span className="label" />
+                <span className="muted">{t("about.privacy")}</span>
+              </div>
+            </div>
+          </>
+        )}
+
+        {tab === "accounts" && (
+          <div className="card">
+            <h3>{t("settings.accounts")}</h3>
+            {s.accounts.map((a) => (
+              <div className="acct acct-sep" key={a.id}>
+                <span className="dot" style={{ background: a.color || "var(--c-primary)", width: 10, height: 10, borderRadius: 99 }} />
+                <b>{a.displayName || a.email}</b>
+                <span className="muted">{a.email}</span>
+                <span className="chip">{a.provider}</span>
+                <span style={{ flex: 1 }} />
+                {/* W14 R-078：摘要显示开关（按账号区隔；默认关=不显示列表摘要）
+                    R-103⑨：checkbox → 真 switch（开关形态统一） */}
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: "var(--fs-sm)" }}>
+                  <button
+                    className={`switch ${s.summaryOn[a.id] === true ? "on" : ""}`}
+                    role="switch"
+                    aria-checked={s.summaryOn[a.id] === true}
+                    aria-label={t("settings.summaryOn")}
+                    onClick={() => void s.setSummaryOn(a.id, s.summaryOn[a.id] !== true)}
+                  >
+                    <span className="knob" />
+                  </button>
+                  {t("settings.summaryOn")}
+                </span>
+                <button onClick={() => void s.syncAccount(a.id)} disabled={s.syncActive}>
+                  ⇄ {t("settings.accountSync")}
+                </button>
+                <button
+                  onClick={() => {
+                    setReauthId(a.id);
+                    setReauthPw("");
+                    setReauthErr("");
+                  }}
+                  title={t("settings.reauthHint")}
+                >
+                  🔑 {t("settings.accountReauth")}
+                </button>
+                <button onClick={() => setDeleteId(a.id)} title={t("settings.deleteHint")}>
+                  🗑 {t("settings.accountDelete")}
+                </button>
+              </div>
+            ))}
+            {s.accounts.length === 0 && <div className="muted">{t("list.emptyHint")}</div>}
+            {/* W14 R-093①：重新授权对话框（密码重验证；test_connection 分探 → KeyStore 覆盖） */}
+            {reauthId != null && (
+              <div className="dlg-overlay" role="dialog" aria-modal="true">
+                <div className="dlg" style={{ minWidth: 360 }}>
+                  <h3>{t("settings.reauthTitle")}</h3>
+                  <div className="rowline">
+                    <span className="label">{t("settings.reauthPassword")}</span>
+                    <input
+                      type="password"
+                      style={{ flex: 1 }}
+                      value={reauthPw}
+                      autoFocus
+                      onChange={(e) => setReauthPw(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") void doReauth();
+                      }}
+                    />
+                  </div>
+                  {reauthErr && (
+                    <div className="muted" style={{ color: "var(--c-danger, #ef5350)", marginTop: 6 }}>
+                      {reauthErr}
+                    </div>
+                  )}
+                  <div className="dlg-actions">
+                    <button className="primary" disabled={reauthBusy || reauthPw.length === 0} onClick={() => void doReauth()}>
+                      {reauthBusy ? t("settings.reauthTesting") : t("settings.reauthOkBtn")}
+                    </button>
+                    <button className="ghost cancel-btn" onClick={() => setReauthId(null)}>
+                      {t("common.cancel")}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+            {/* W14 R-093①：删除账号确认（软删 purge=false 可恢复） */}
+            {deleteId != null && (
+              <ConfirmDialog
+                title={t("settings.deleteTitle")}
+                body={t("settings.deleteBody")}
+                confirmKey="common.delete"
+                onConfirm={() => {
+                  void doDelete();
+                  return Promise.resolve();
+                }}
+                onCancel={() => setDeleteId(null)}
+              />
+            )}
+            {/* R-20261204-099⑮：「删除/重新授权将于后续版本开放（M1-W3+）」占位
+                提示行已删除（删除/重新授权功能 W14 R-093① 已实装，提示过时） */}
+          </div>
+        )}
+
+        {tab === "rules" && <RulesView />}
+
+        {/* W26：安全 Tab = Hello 解锁 + OpenPGP 管理 + 设备绑定 三卡 */}
+        {tab === "security" && (
+          <>
+            <SecurityCard />
+            <PgpCard />
+            <DevicesCard />
+          </>
+        )}
+
+        {tab === "compose" && (
+          <div className="card">
+            <h3>{t("settings.tabCompose")}</h3>
+            <div className="rowline">
+              <span className="label">{t("compose.signature")}</span>
+              <textarea
+                value={sig}
+                onChange={(e) => setSig(e.target.value)}
+                onBlur={() => localStorage.setItem("jmail.signature", sig)}
+                rows={4}
+                style={{ flex: 1, fontFamily: "inherit", fontSize: "var(--fs-sm)" }}
+                placeholder={t("compose.signatureHint")}
+              />
+            </div>
+            <div className="muted" style={{ marginTop: 4 }}>
+              {t("compose.signatureNote")}
+            </div>
+            <div className="rowline">
+              <span className="label">{t("compose.replyHeaderStyle")}</span>
+              <button className="primary">
+                {t("compose.replyHeaderAuto")}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {tab === "network" && <ProxyCard />}
+
+        {tab === "advanced" && (
+          <>
+            <div className="card">
+              <h3>{t("settings.tabAdvanced")}</h3>
+              <div className="rowline">
+                <span className="label">{t("advanced.plainTextRead")}</span>
+                {/* W35 B3：统一开关形态（button.switch + knob，R-20261204-100⑫ 同款）——
+                    ON = 阅读窗恒纯文本视图（htmlOffer/HTML 视图隐藏）；ui-config 记忆 */}
+                <button
+                  className={`switch ${s.plainTextRead ? "on" : ""}`}
+                  role="switch"
+                  aria-checked={s.plainTextRead}
+                  aria-label={t("advanced.plainTextRead")}
+                  title={t("advanced.plainTextReadTip")}
+                  onClick={() => void s.setPlainTextRead(!s.plainTextRead)}
+                >
+                  <span className="knob" />
+                </button>
+                <span className="kv" style={{ fontSize: "var(--fs-xs)" }}>
+                  {s.plainTextRead ? t("advanced.on") : t("advanced.off")}
+                </span>
+              </div>
+              <div className="rowline">
+                <span className="label">{t("advanced.markReadOnView")}</span>
+                {/* R-20261204-100⑫：假开关（纯字符「开」）改真 toggle 控件——
+                    store markReadOnOpen 真状态；OFF = 打开邮件不再自动置已读 */}
+                <button
+                  className={`switch ${s.markReadOnOpen ? "on" : ""}`}
+                  role="switch"
+                  aria-checked={s.markReadOnOpen}
+                  aria-label={t("advanced.markReadOnView")}
+                  onClick={() => void s.setMarkReadOnOpen(!s.markReadOnOpen)}
+                >
+                  <span className="knob" />
+                </button>
+                <span className="kv" style={{ fontSize: "var(--fs-xs)" }}>
+                  {s.markReadOnOpen ? t("advanced.on") : t("advanced.off")}
+                </span>
+              </div>
+              <div className="muted" style={{ marginTop: 4 }}>
+                {t("advanced.shortcutNote")}
+              </div>
+            </div>
+            <MasterPasswordCard />
+          </>
+        )}
+
+      </div>
+    </div>
+  );
+}

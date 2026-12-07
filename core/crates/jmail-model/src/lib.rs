@@ -1,0 +1,777 @@
+//! # jmail-model
+//!
+//! DTO / 枚举 / `schema_version` —— 三端唯一字段定义源（D-01、D-24）。
+//! 绑定层（UniFFI/NAPI）由本 crate 类型推导生成，字段含义与 02 §5.1 十二张表一一对应。
+//!
+//! 存储规范（D-24，全 crate 强制）：
+//! - 时间统一 **UTC epoch ms**（`i64`）；
+//! - ID = **INTEGER rowid**（FTS5 外部内容表主键）+ **ULID 唯一列**（跨端持久引用用字符串）；
+//! - 枚举落库为 **TEXT**（`as_str` / `from_db` 往返）；
+//! - 会话列表命名统一 `thread`，禁止 `sessions` 撞名。
+//!
+//! M1-W1：12 表 DTO 全量补齐（account/identity/folder/message/attachment/thread/label/
+//! message_label/rule/draft/outbox/sync_op），UniFFI derive 直出（blanket-tag，jmail-api
+//! `uniffi_reexport_scaffolding!()` 后同一绑定文件可见）。
+
+use serde::{Deserialize, Serialize};
+
+/// 数据库 schema 版本（D-23：三端同一 `schema_version`，迁移以本值为准）。
+pub const SCHEMA_VERSION: i64 = 1;
+
+/// 当前 UTC 时间，epoch 毫秒（D-24 时间规范；所有落库时间只允许本函数口径）。
+pub fn now_epoch_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+/// 新生成 ULID 字符串（`uuid` 唯一列）。
+pub fn new_ulid() -> String {
+    ulid::Ulid::new().to_string()
+}
+
+/// 邮件位标志（`message.flags` INTEGER 位掩码；IMAP 系统标志映射）。
+pub mod msg_flags {
+    pub const SEEN: i64 = 1 << 0;
+    pub const ANSWERED: i64 = 1 << 1;
+    pub const FLAGGED: i64 = 1 << 2;
+    pub const DELETED: i64 = 1 << 3;
+    pub const DRAFT: i64 = 1 << 4;
+    pub const FORWARDED: i64 = 1 << 5;
+
+    /// IMAP FLAGS 字符串 → 位掩码。
+    pub fn from_imap(flags: &[String]) -> i64 {
+        let mut bits = 0i64;
+        for f in flags {
+            match f.to_ascii_uppercase().as_str() {
+                "\\SEEN" => bits |= SEEN,
+                "\\ANSWERED" => bits |= ANSWERED,
+                "\\FLAGGED" => bits |= FLAGGED,
+                "\\DELETED" => bits |= DELETED,
+                "\\DRAFT" => bits |= DRAFT,
+                "$FORWARDED" | "FORWARDED" => bits |= FORWARDED,
+                _ => {}
+            }
+        }
+        bits
+    }
+
+    /// 位掩码 → IMAP FLAGS 串（W15 sync_op 回放上行用；`FLAGS.SILENT (...)`
+    /// 绝对替换语义的载荷生成端——本地全量位集为客户端权威态）。
+    pub fn to_imap(bits: i64) -> String {
+        let mut out: Vec<&str> = Vec::new();
+        if bits & SEEN != 0 {
+            out.push("\\Seen");
+        }
+        if bits & ANSWERED != 0 {
+            out.push("\\Answered");
+        }
+        if bits & FLAGGED != 0 {
+            out.push("\\Flagged");
+        }
+        if bits & DELETED != 0 {
+            out.push("\\Deleted");
+        }
+        if bits & DRAFT != 0 {
+            out.push("\\Draft");
+        }
+        if bits & FORWARDED != 0 {
+            out.push("$Forwarded");
+        }
+        out.join(" ")
+    }
+}
+
+/// 地址（`*_json` 列的 JSON 载荷元素：`[{"name":..,"email":..}]`）。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
+pub struct Address {
+    pub name: Option<String>,
+    pub email: String,
+}
+
+impl Address {
+    /// 列表/阅读页展示形：`Name <a@b>` / `a@b`。
+    pub fn to_display(&self) -> String {
+        match &self.name {
+            Some(n) if !n.trim().is_empty() => format!("{n} <{}>", self.email),
+            _ => self.email.clone(),
+        }
+    }
+}
+
+/// 文件夹同步进度载荷（`folder.sync_state` TEXT JSON 列）。
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FolderSyncState {
+    /// 上次全量首同步完成时间（epoch ms）。
+    #[serde(default)]
+    pub last_full_sync_at: Option<i64>,
+    /// 上次增量同步完成时间（epoch ms）。
+    #[serde(default)]
+    pub last_incremental_at: Option<i64>,
+    /// 退避冻结期限（限频降级/断线重试，epoch ms）。
+    #[serde(default)]
+    pub backoff_until: Option<i64>,
+    /// 账户级能力缓存 JSON（CONDSTORE/QRESYNC/IDLE/…，07 §3.1）。
+    #[serde(default)]
+    pub capabilities: Option<String>,
+}
+
+/// 账户协议提供方（`account.provider` TEXT，02 §5.1）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
+pub enum Provider {
+    /// 标准 IMAP（含 QQ/163/126 等授权码账户）。
+    Imap,
+    /// POP3。
+    Pop3,
+    /// Gmail API（REST，公测主通道，D-03）。
+    Gmail,
+    /// JMAP（RFC 8620/8621，feature gate 预留，D-03）。
+    Jmap,
+}
+
+impl Provider {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Provider::Imap => "imap",
+            Provider::Pop3 => "pop3",
+            Provider::Gmail => "gmail",
+            Provider::Jmap => "jmap",
+        }
+    }
+    pub fn from_db(v: &str) -> Option<Self> {
+        match v {
+            "imap" => Some(Provider::Imap),
+            "pop3" => Some(Provider::Pop3),
+            "gmail" => Some(Provider::Gmail),
+            "jmap" => Some(Provider::Jmap),
+            _ => None,
+        }
+    }
+}
+
+impl Default for Provider {
+    fn default() -> Self {
+        Provider::Imap
+    }
+}
+
+/// 认证方式（`account.auth_type` TEXT）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
+pub enum AuthType {
+    /// 服务登录口令。
+    Password,
+    /// 授权码（QQ/163/126 走此通道，07 §6.3）。
+    AppPassword,
+    /// OAuth2（Gmail/Outlook，07 §6.1/6.2）。
+    OAuth2,
+}
+
+impl AuthType {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            AuthType::Password => "password",
+            AuthType::AppPassword => "app_password",
+            AuthType::OAuth2 => "oauth2",
+        }
+    }
+    pub fn from_db(v: &str) -> Option<Self> {
+        match v {
+            "password" => Some(AuthType::Password),
+            "app_password" => Some(AuthType::AppPassword),
+            "oauth2" => Some(AuthType::OAuth2),
+            _ => None,
+        }
+    }
+}
+
+impl Default for AuthType {
+    fn default() -> Self {
+        AuthType::Password
+    }
+}
+
+/// TLS 安全策略（`imap_security` / `smtp_security` TEXT；`none` 明文仅用户显式开启，D-16）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
+pub enum Security {
+    /// 直连 TLS（993/465 隐含端口）。
+    Tls,
+    /// STARTTLS 升级（143/110 强制，07 §8.3）。
+    Starttls,
+    /// 明文（危险，UI 红色警示；仅测试/显式开启场景）。
+    None,
+}
+
+impl Security {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Security::Tls => "tls",
+            Security::Starttls => "starttls",
+            Security::None => "none",
+        }
+    }
+    pub fn from_db(v: &str) -> Option<Self> {
+        match v {
+            "tls" => Some(Security::Tls),
+            "starttls" => Some(Security::Starttls),
+            "none" => Some(Security::None),
+            _ => None,
+        }
+    }
+}
+
+/// 文件夹特殊用途（`folder.special_use` TEXT，NULL 允许）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
+pub enum SpecialUse {
+    Inbox,
+    Sent,
+    Drafts,
+    Trash,
+    Junk,
+    Archive,
+}
+
+impl SpecialUse {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            SpecialUse::Inbox => "inbox",
+            SpecialUse::Sent => "sent",
+            SpecialUse::Drafts => "drafts",
+            SpecialUse::Trash => "trash",
+            SpecialUse::Junk => "junk",
+            SpecialUse::Archive => "archive",
+        }
+    }
+    pub fn from_db(v: &str) -> Option<Self> {
+        match v {
+            "inbox" => Some(SpecialUse::Inbox),
+            "sent" => Some(SpecialUse::Sent),
+            "drafts" => Some(SpecialUse::Drafts),
+            "trash" => Some(SpecialUse::Trash),
+            "junk" => Some(SpecialUse::Junk),
+            "archive" => Some(SpecialUse::Archive),
+            _ => None,
+        }
+    }
+    /// 从 IMAP LIST 属性推断（`\Sent`/`\Drafts`/…；SPECIAL-USE 能力）。
+    pub fn from_imap_attrs(attrs: &[String]) -> Option<Self> {
+        for a in attrs {
+            match a.to_ascii_uppercase().as_str() {
+                "\\SENT" => return Some(SpecialUse::Sent),
+                "\\DRAFTS" => return Some(SpecialUse::Drafts),
+                "\\TRASH" => return Some(SpecialUse::Trash),
+                "\\JUNK" => return Some(SpecialUse::Junk),
+                "\\ARCHIVE" => return Some(SpecialUse::Archive),
+                "\\INBOX" | "INBOX" => return Some(SpecialUse::Inbox),
+                _ => {}
+            }
+        }
+        None
+    }
+}
+
+/// 抓取状态（`message.fetch_state` TEXT；先头后体按需，02 §5.2）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
+pub enum FetchState {
+    HeaderOnly,
+    Full,
+}
+
+impl FetchState {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            FetchState::HeaderOnly => "header_only",
+            FetchState::Full => "full",
+        }
+    }
+    pub fn from_db(v: &str) -> Option<Self> {
+        match v {
+            "header_only" => Some(FetchState::HeaderOnly),
+            "full" => Some(FetchState::Full),
+            _ => None,
+        }
+    }
+}
+
+impl Default for FetchState {
+    fn default() -> Self {
+        FetchState::HeaderOnly
+    }
+}
+
+/// 待上推操作类型（`sync_op.op_type` TEXT，D-13/D-14）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
+pub enum SyncOpType {
+    Flags,
+    Move,
+    Delete,
+    Append,
+}
+
+impl SyncOpType {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            SyncOpType::Flags => "flags",
+            SyncOpType::Move => "move",
+            SyncOpType::Delete => "delete",
+            SyncOpType::Append => "append",
+        }
+    }
+    pub fn from_db(v: &str) -> Option<Self> {
+        match v {
+            "flags" => Some(SyncOpType::Flags),
+            "move" => Some(SyncOpType::Move),
+            "delete" => Some(SyncOpType::Delete),
+            "append" => Some(SyncOpType::Append),
+            _ => None,
+        }
+    }
+}
+
+/// `sync_op` 状态机（`sync_op.state` TEXT）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
+pub enum OpState {
+    Pending,
+    InFlight,
+    Done,
+    Failed,
+    Conflict,
+}
+
+impl OpState {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            OpState::Pending => "pending",
+            OpState::InFlight => "in_flight",
+            OpState::Done => "done",
+            OpState::Failed => "failed",
+            OpState::Conflict => "conflict",
+        }
+    }
+    pub fn from_db(v: &str) -> Option<Self> {
+        match v {
+            "pending" => Some(OpState::Pending),
+            "in_flight" => Some(OpState::InFlight),
+            "done" => Some(OpState::Done),
+            "failed" => Some(OpState::Failed),
+            "conflict" => Some(OpState::Conflict),
+            _ => None,
+        }
+    }
+}
+
+/// 发件队列状态（`outbox.state` TEXT，07 §5）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
+pub enum OutboxState {
+    Draft,
+    Queued,
+    Sending,
+    Sent,
+    Failed,
+    Retrying,
+}
+
+impl OutboxState {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            OutboxState::Draft => "draft",
+            OutboxState::Queued => "queued",
+            OutboxState::Sending => "sending",
+            OutboxState::Sent => "sent",
+            OutboxState::Failed => "failed",
+            OutboxState::Retrying => "retrying",
+        }
+    }
+    pub fn from_db(v: &str) -> Option<Self> {
+        match v {
+            "draft" => Some(OutboxState::Draft),
+            "queued" => Some(OutboxState::Queued),
+            "sending" => Some(OutboxState::Sending),
+            "sent" => Some(OutboxState::Sent),
+            "failed" => Some(OutboxState::Failed),
+            "retrying" => Some(OutboxState::Retrying),
+            _ => None,
+        }
+    }
+}
+
+/// 账户（`account` 表，02 §5.1 全列）。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct Account {
+    pub id: i64,
+    pub uuid: String,
+    pub provider: Provider,
+    pub auth_type: AuthType,
+    pub email: String,
+    pub display_name: Option<String>,
+    pub color: Option<String>,
+    /// OAuth 提供方（`gmail`/`outlook`…；D-03，07 §6）。
+    pub oauth_provider: Option<String>,
+    /// OAuth subject（token sub 声明，防账号错配）。
+    pub oauth_subject: Option<String>,
+    pub imap_host: Option<String>,
+    pub imap_port: Option<i64>,
+    pub imap_security: Option<Security>,
+    pub smtp_host: Option<String>,
+    pub smtp_port: Option<i64>,
+    pub smtp_security: Option<Security>,
+    /// KeyStore 键名（D-15：DB 只存 cred_ref，不存凭据材料）。
+    pub cred_ref: String,
+    pub sync_window_days: i64,
+    pub is_enabled: bool,
+    pub last_sync_at: Option<i64>,
+    /// 扩展 JSON（capabilities 缓存/TOFU 指纹等，07 §3.1/§8.2）。
+    pub extra: String,
+}
+
+/// 发件身份（`identity` 表全列）。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct Identity {
+    pub id: i64,
+    pub account_id: i64,
+    pub email: String,
+    pub display_name: Option<String>,
+    pub reply_to: Option<String>,
+    pub signature_html: Option<String>,
+    pub signature_text: Option<String>,
+    pub is_default: bool,
+}
+
+/// 文件夹（`folder` 表全列；uidvalidity 变更 = 新 generation，D-13）。
+/// W12 R-20261204-011：parent_id 支持自定义文件夹嵌套（建 INBOX 之下）；
+/// is_protected = 默认五文件夹（INBOX/Drafts/Sent/Deleted/Spam）删除/改名保护。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct Folder {
+    pub id: i64,
+    pub account_id: i64,
+    pub remote_name: String,
+    pub display_name: String,
+    pub special_use: Option<SpecialUse>,
+    pub uidvalidity: i64,
+    pub last_uid: i64,
+    pub highest_modseq: i64,
+    /// JSON（`FolderSyncState`）。
+    pub sync_state: String,
+    pub is_synced: bool,
+    pub sort_order: i64,
+    /// 父文件夹（嵌套树；None = 顶层）。
+    #[serde(default)]
+    pub parent_id: Option<i64>,
+    /// 默认五文件夹保护（不可删除/不可改远端名；special_use 映射仍可编辑）。
+    #[serde(default)]
+    pub is_protected: bool,
+}
+
+/// 邮件（`message` 表全列；rowid 为 FTS5 外部内容表 content_rowid）。
+///
+/// `from_text` / `recipients` / `snippet_text` / `fts_tokens` 为 M1 派生列：
+/// 前三者是人读展示文本，`fts_tokens` 为入库前预分词 token 列（lead M1-W1 预决策，
+/// ADR 登记由 lead 负责）；`snippet` 原列名按 ADR 改为 `snippet_text`。
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct Message {
+    pub id: i64,
+    pub uuid: String,
+    pub account_id: i64,
+    pub folder_id: i64,
+    pub uid: i64,
+    pub uidvalidity: i64,
+    pub modseq: Option<i64>,
+    pub message_id: String,
+    pub in_reply_to: Option<String>,
+    /// References 展开后的 JSON 数组（`refs` 列）。
+    pub refs_json: Option<String>,
+    pub subject: Option<String>,
+    /// 派生展示文本：`Name <a@b>`。
+    pub from_text: String,
+    /// 派生展示文本：收件人+抄送拼接。
+    pub recipients: String,
+    /// 派生纯文本摘要（列表页 snippet 来源；FTS 第 5 列同名列，ADR 改名）。
+    pub snippet_text: String,
+    /// 预分词 token 列（jieba+bigram+ASCII，空格拼接；FTS 索引输入）。
+    pub fts_tokens: String,
+    pub body_text: String,
+    pub from_json: Option<String>,
+    pub to_json: Option<String>,
+    pub cc_json: Option<String>,
+    pub bcc_json: Option<String>,
+    pub reply_to_json: Option<String>,
+    pub sent_at: Option<i64>,
+    pub received_at: i64,
+    pub size: i64,
+    /// 位标志（见 `msg_flags`）。
+    pub flags: i64,
+    pub has_attachments: bool,
+    pub body_html_ref: Option<String>,
+    /// raw MIME 内容寻址引用：`blobs/<account>/<aa>/<bb>/<sha256>.zst`（D-04）。
+    pub raw_ref: Option<String>,
+    pub thread_id: i64,
+    pub fetch_state: FetchState,
+    /// 反钓鱼风险位（07 §12）。
+    pub risk_flags: i64,
+    pub auth_results: Option<String>,
+    pub flags_changed_at: Option<i64>,
+    pub orphaned: bool,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+/// 附件（`attachment` 表全列）。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct Attachment {
+    pub id: i64,
+    pub message_id: i64,
+    pub filename: String,
+    pub mime_type: String,
+    pub size: i64,
+    pub content_id: Option<String>,
+    pub is_inline: bool,
+    pub blob_ref: String,
+    /// IMAP BODY[part] 部件路径（R-20261203-018：按需 FETCH 拉取依据；
+    /// 空 = 顶层单部件附件，按 BODY[TEXT] 全段兜底；已落盘 blob 后无需再拉）。
+    pub part_path: String,
+    /// 部件传输编码（下载落地前按此解码 BODY[part] 编码态字节）。
+    pub cte: String,
+}
+
+/// 会话（`thread` 表全列；list_threads 统一命名，D-24）。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct Thread {
+    pub id: i64,
+    pub account_id: i64,
+    pub root_message_id: Option<i64>,
+    pub norm_subject: String,
+    pub participants_hash: Option<String>,
+    pub first_at: i64,
+    pub last_at: i64,
+    pub message_count: i64,
+    pub unread_count: i64,
+    pub is_muted: bool,
+    pub is_pinned: bool,
+}
+
+/// 标签（`label` 表全列）。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct Label {
+    pub id: i64,
+    pub account_id: i64,
+    pub name: String,
+    pub color: Option<String>,
+}
+
+/// 邮件↔标签关联（`message_label` 表复合主键）。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
+pub struct MessageLabel {
+    pub message_id: i64,
+    pub label_id: i64,
+}
+
+/// 规则（`rule` 表全列；account_id NULL = 全局）。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct Rule {
+    pub id: i64,
+    pub account_id: Option<i64>,
+    pub name: String,
+    pub priority: i64,
+    pub enabled: bool,
+    /// incoming | manual | both（`trigger` 列，SQL 侧加引号）。
+    pub trigger: String,
+    pub conditions_json: String,
+    pub actions_json: String,
+    pub stop_processing: bool,
+}
+
+/// 草稿（`draft` 表全列；body_ref 指向 blobs/ 逐文件 AEAD 密文，D-04a）。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct Draft {
+    pub id: i64,
+    pub account_id: i64,
+    pub identity_id: Option<i64>,
+    pub subject: Option<String>,
+    pub body_ref: Option<String>,
+    pub recipients_json: Option<String>,
+    pub updated_at: i64,
+    pub created_at: i64,
+}
+
+/// 发件队列项（`outbox` 表全列）。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct OutboxItem {
+    pub id: i64,
+    pub account_id: i64,
+    pub identity_id: Option<i64>,
+    pub mime_ref: String,
+    pub recipients_json: String,
+    pub state: OutboxState,
+    pub attempts: i64,
+    pub last_error: Option<String>,
+    pub next_retry_at: Option<i64>,
+    pub scheduled_at: Option<i64>,
+    pub sent_message_id: Option<i64>,
+}
+
+/// 待上推同步操作（`sync_op` 表全列；先落队列再批量上推，D-13/D-14）。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct SyncOp {
+    pub id: i64,
+    pub account_id: i64,
+    pub folder_id: Option<i64>,
+    pub message_id: Option<i64>,
+    pub op_type: SyncOpType,
+    pub payload_json: String,
+    pub state: OpState,
+    pub attempts: i64,
+    pub created_at: i64,
+    pub applied_at: Option<i64>,
+}
+
+/// PGP 联系人公钥（`pgp_key` 表全列，迁移 v4；v6 补 secret_armored 列）。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct PgpKey {
+    pub id: i64,
+    /// 联系人邮箱（UNIQUE，小写规范化）。
+    pub email: String,
+    /// 规范化 ASCII armor 公钥。
+    pub key_armored: String,
+    /// 主键 SHA-1 指纹 hex（40 位）。
+    pub fingerprint: String,
+    /// manual | autocrypt。
+    pub source: String,
+    pub created_at: i64,
+    pub updated_at: i64,
+    /// 本账号私钥 armor（迁移 v6；仅自己账号的行有值，解密阅读通道）。
+    #[serde(default)]
+    pub secret_armored: Option<String>,
+}
+
+/// 通讯录联系人（`contact` 表全列，迁移 v6；R-052 P3⑦ 完整链路）。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct Contact {
+    pub id: i64,
+    pub account_id: i64,
+    /// 邮箱（账号内 UNIQUE，小写规范化）。
+    pub email: String,
+    pub display_name: Option<String>,
+    /// 规范化 armor 公钥（NULL = 未录入）。
+    pub pgp_pubkey: Option<String>,
+    /// 主键指纹 hex（录入公钥时冗余，列表徽章直显）。
+    pub pgp_fingerprint: Option<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+/// 绑定设备（`device` 表全列，迁移 v5；R-052 P3⑨ Pro 设备绑定）。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct DeviceInfo {
+    pub id: i64,
+    pub account_id: i64,
+    /// 客户端稳定设备指纹（ULID）。
+    pub device_id: String,
+    pub device_name: String,
+    /// false = 已被新设备挤下线（VIP ≤5 台挤最旧）。
+    pub is_active: bool,
+    pub first_seen: i64,
+    pub last_seen: i64,
+}
+
+/// 12 表清单常量（迁移核对用，02 §5.1 顺序）。
+pub const TABLES_V1: [&str; 12] = [
+    "account",
+    "identity",
+    "folder",
+    "message",
+    "attachment",
+    "thread",
+    "label",
+    "message_label",
+    "rule",
+    "draft",
+    "outbox",
+    "sync_op",
+];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn schema_version_is_positive() {
+        assert!(SCHEMA_VERSION >= 1);
+    }
+
+    #[test]
+    fn ulid_unique_and_parseable() {
+        let a = new_ulid();
+        let b = new_ulid();
+        assert_ne!(a, b);
+        assert_eq!(a.len(), 26);
+        assert!(ulid::Ulid::from_string(&a).is_ok());
+    }
+
+    #[test]
+    fn enums_roundtrip_via_text() {
+        for (p, s) in [
+            (Provider::Imap, "imap"),
+            (Provider::Pop3, "pop3"),
+            (Provider::Gmail, "gmail"),
+            (Provider::Jmap, "jmap"),
+        ] {
+            assert_eq!(p.as_str(), s);
+            assert_eq!(Provider::from_db(s), Some(p));
+        }
+        assert_eq!(AuthType::from_db("oauth2"), Some(AuthType::OAuth2));
+        assert_eq!(Security::from_db("starttls"), Some(Security::Starttls));
+        assert_eq!(FetchState::from_db("full"), Some(FetchState::Full));
+        assert_eq!(OutboxState::from_db("retrying"), Some(OutboxState::Retrying));
+        assert_eq!(OpState::from_db("in_flight"), Some(OpState::InFlight));
+        assert_eq!(SyncOpType::from_db("append"), Some(SyncOpType::Append));
+        assert_eq!(SpecialUse::from_db("junk"), Some(SpecialUse::Junk));
+        assert_eq!(Provider::from_db("bogus"), None);
+    }
+
+    #[test]
+    fn imap_attrs_map_special_use() {
+        assert_eq!(
+            SpecialUse::from_imap_attrs(&["\\Sent".to_string()]),
+            Some(SpecialUse::Sent)
+        );
+        assert_eq!(SpecialUse::from_imap_attrs(&[]), None);
+    }
+
+    #[test]
+    fn imap_flags_map_to_bits() {
+        let bits = msg_flags::from_imap(&["\\Seen".into(), "\\Flagged".into()]);
+        assert_eq!(bits, msg_flags::SEEN | msg_flags::FLAGGED);
+        assert_eq!(msg_flags::from_imap(&["$Forwarded".into()]), msg_flags::FORWARDED);
+    }
+
+    #[test]
+    fn address_display_shapes() {
+        let a = Address { name: Some("张三".into()), email: "z@x.com".into() };
+        assert_eq!(a.to_display(), "张三 <z@x.com>");
+        let b = Address { name: Some("  ".into()), email: "a@b".into() };
+        assert_eq!(b.to_display(), "a@b");
+    }
+
+    #[test]
+    fn folder_sync_state_json_roundtrip() {
+        let s = FolderSyncState { last_full_sync_at: Some(1), ..Default::default() };
+        let j = serde_json::to_string(&s).unwrap();
+        assert_eq!(serde_json::from_str::<FolderSyncState>(&j).unwrap(), s);
+        assert_eq!(serde_json::from_str::<FolderSyncState>("{}").unwrap(), FolderSyncState::default());
+    }
+
+    #[test]
+    fn now_epoch_ms_is_reasonable() {
+        let now = now_epoch_ms();
+        // 2026-01-01 UTC 之后，2300 年之前（防时钟乱写，宽区间）
+        assert!(now > 1_767_225_600_000 && now < 10_413_796_800_000);
+    }
+
+    #[test]
+    fn tables_v1_lists_twelve() {
+        assert_eq!(TABLES_V1.len(), 12);
+    }
+}
+
+// UniFFI 脚手架（支撑 crate：jmail-api 通过 `uniffi_reexport_scaffolding!()` 合并进同一绑定产物）。
+uniffi::setup_scaffolding!();

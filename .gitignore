@@ -1,0 +1,46 @@
+# Jmail 项目构建产物与机密隔离
+
+# 机密目录：需求池（Jmail/AGENTS.md §3-3 红线：禁外泄、禁入库）
+reqpool/
+
+# 构建产物
+target/
+dist/
+node_modules/
+build/
+.gradle/
+.hvigor/
+oh_modules/
+
+# 发布归档（Release 资产走 GitHub/Gitee attachment，不入库）
+releases/
+
+# 内部部署文档（含服务器路径与 CI 细节，W18 教训：不公开上传）
+website/DEPLOY-UPDATE.md
+
+# 本地测试工具树（Strawberry Perl 便携树数百 MB；自研 mjs 工具保留）
+core/.tools/perl/
+core/.tools/strawberry-perl-portable.zip
+core/.tools/openssl-build/
+
+# 真实库快照 fixture（含真实用户邮件数据——隐私红线，永不公开入库）
+core/tests/fixtures/real-snapshot-*/
+
+# Android/鸿蒙原生库构建产物（W14b 配方可重建）
+android/app/src/main/jniLibs/*/libjmail_api.so
+
+# 环境与密钥（AGENTS.md §3-6：占位符纪律）
+.env
+*.pem
+*.key
+*.keystore
+*.p12
+minisign.key
+
+# 日志与系统文件
+*.log
+.DS_Store
+Thumbs.db
+
+# graft's local graph cache — regenerable, not committed (run `graft build`).
+/graft/

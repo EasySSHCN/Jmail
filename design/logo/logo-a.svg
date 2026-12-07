@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Jmail logo A">
+  <!--
+    Jmail LOGO 方案 A —— 几何徽章型（负空间 J）【定稿微调：J 光学居中修正版】
+    画布 512x512，徽章 448x448 圆角 96（底板中心 256,256）。
+    渐变：135° 对角 #EF5350 -> #C62828（单色相克制层次，遵循 DESIGN.md 平面化纪律）。
+    白色 J = tokens.surface #ffffff；深浅两背景均以红底白 J 呈现，天然双主题可辨识。
+
+    光学居中修正（非数学居中）：
+    原 path M298,130 L298,300 A84,84 0 0 1 130,300 L130,262（stroke 64 round）
+    原 J 包围盒 x 98..330（中心 x=214）、y 98..416（中心 y=257）
+      —— 相对底板中心 (256,256) 偏左 42px、偏下 1px；
+      且钩部弧盘质量偏下，数学居中后视觉仍偏沉。
+    修正平移 (+42, -8)（水平数学居中；垂直在数学 -1 基础上追加 -7 光学补偿，
+      补偿量 8px = 画布 1.56%，全部坐标落 4px 基数网格）：
+    新 path M340,122 L340,292 A84,84 0 0 1 172,292 L172,254
+    新包围盒 x 140..372（中心 256，左右边距各 108 对称）、
+      y 90..408（上边距 58 / 下边距 72，下重 12px 即钩部重量的光学平衡）。
+  -->
+  <title>Jmail</title>
+  <defs>
+    <linearGradient id="jA-red" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#EF5350"/>
+      <stop offset="1" stop-color="#C62828"/>
+    </linearGradient>
+  </defs>
+  <!-- 徽章底板：留白 32 = spacing.xl 24px 体系的外延（32 = 8 x 4px 基数） -->
+  <rect x="32" y="32" width="448" height="448" rx="96" ry="96" fill="url(#jA-red)"/>
+  <!-- 负空间 J：竖笔 + 下半圆钩，圆角笔画端部（呼应 r-pill/r-lg 圆角语言） -->
+  <path d="M 340 122 L 340 292 A 84 84 0 0 1 172 292 L 172 254"
+        fill="none" stroke="#FFFFFF" stroke-width="64" stroke-linecap="round"/>
+</svg>

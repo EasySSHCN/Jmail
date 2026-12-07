@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Jmail logo F1 16px variant">
+  <!-- F1 16px 锐利简化版：J + 浅弧轨道线；弧线 32 -> 精确 1px@16px（光学校准）；
+       弧色中银 #8E93A0（浅 bg/深 bg 双安全：亮银浅底不可见、石墨深底不可见，取中档） -->
+  <title>Jmail</title>
+  <defs>
+    <linearGradient id="jF116-j" gradientUnits="userSpaceOnUse" x1="256" y1="100" x2="256" y2="430">
+      <stop offset="0" stop-color="#EF5350"/>
+      <stop offset="1" stop-color="#C62828"/>
+    </linearGradient>
+  </defs>
+  <path d="M 380 316 A 170 60 0 0 1 130 300"
+        fill="none" stroke="#8E93A0" stroke-width="32" stroke-linecap="round"/>
+  <path d="M 312 128 L 312 330 A 72 72 0 0 1 168 330 L 168 288"
+        fill="none" stroke="url(#jF116-j)" stroke-width="56" stroke-linecap="round"/>
+</svg>

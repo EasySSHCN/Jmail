@@ -1,0 +1,185 @@
+# Jmail release：全量发布流水线（docs/08 §4.1/§4.2/§7.3-5/6、docs/04 §6/§7、docs/09 §4）
+# 触发：里程碑 tag v*（人工 Go/No-Go 后打 tag，docs/08 §9）或手动 workflow_dispatch。
+# 链路：三平台全量构建 → 签名 → 归档 → latest.json（minisign 签名）→ push-release → 通知邮件。
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: '发布通道（stable / beta）'
+        required: true
+        default: stable
+      notes:
+        description: '更新说明（写入 latest.json notes）'
+        required: false
+        default: ''
+
+jobs:
+  build-windows:
+    name: Windows 构建 + EV 签名 + latest.json
+    runs-on: windows-latest
+    env:
+      MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+      MINISIGN_PASSWORD: ${{ secrets.MINISIGN_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9   # <pnpm 版本占位>
+
+      - name: 版本一致性硬门禁
+        shell: pwsh
+        run: ./scripts/verify-version-sync.ps1 -RepoRoot ${{ github.workspace }}
+
+      - name: 构建（前端 + tauri build + 单测 + SHA256SUMS）
+        shell: pwsh
+        run: ./scripts/build-windows.ps1 -RepoRoot ${{ github.workspace }}
+
+      - name: EV 代码签名（Azure Trusted Signing）
+        uses: azure/trusted-signing-action@v0
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          trusted-signing-account-name: ${{ secrets.AZURE_TRUSTED_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ secrets.AZURE_CERT_PROFILE_NAME }}
+          files-folder: dist/windows
+          files-folder-filter: exe
+          timestamp-rfc3161: http://timestamp.digicert.com
+
+      - name: 验签自检
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem dist\windows -Filter *.exe | Select-Object -First 1
+          if ($exe) {
+            & signtool verify /pa /v $exe.FullName
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: 推送更新清单与产物
+        shell: pwsh
+        run: >
+          ./scripts/push-release.ps1 -ArtifactDir dist/windows
+          -Channel ${{ github.event_name == 'workflow_dispatch' && inputs.channel || 'stable' }}
+          -Notes "${{ github.event_name == 'workflow_dispatch' && inputs.notes || github.ref_name }}"
+          -RepoRoot ${{ github.workspace }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: |
+            website/update/
+            dist/windows/SHA256SUMS
+          retention-days: 90
+
+  build-android:
+    name: Android cn + global 构建
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: 构建
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleCnRelease :app:assembleGlobalRelease
+        # Play 上架 AAB + Play App Signing 在商店侧托管（docs/08 §4.3）
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apks
+          path: android/app/build/outputs/apk/**/release/*.apk
+          retention-days: 90
+
+  build-harmony:
+    name: HarmonyOS 构建
+    runs-on: ubuntu-latest
+    env:
+      OHOS_NDK_HOME: ${{ github.workspace }}/ohos-sdk
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-linux-ohos
+
+      - name: OHOS SDK + command-line-tools（占位，待基建固化）
+        run: |
+          echo "[占位] 解压 OHOS NDK 与 DevEco command-line-tools（hvigorw 入 PATH）"
+
+      - name: NAPI .so + hvigor assembleHap
+        working-directory: harmony
+        run: |
+          (cd ../core && cargo build --release --target aarch64-unknown-linux-ohos -p jmail-platform)
+          hvigorw assembleHap --mode module -p product=default
+        # <crate/feature/product 占位>：与 ci-harmony.yml 同源校正
+
+      - name: AGC 签名（占位）
+        # secrets：AGC_KEY_STORE_B64 / AGC_KEY_PASSWORD / AGC_CERT_PATH / AGC_PROFILE_PATH
+        run: echo "[占位] AGC 签名材料注入后启用（docs/08 §4.3）"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: harmony-hap
+          path: harmony/entry/build/default/outputs/default/*.hap
+          retention-days: 90
+
+  publish-and-notify:
+    name: 归档 + 通知
+    runs-on: ubuntu-latest
+    needs: [build-windows, build-android, build-harmony]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: GitHub Release 归档（releases/v<版本>/<平台> 同源产物，docs/08 §4.2）
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          files: |
+            artifacts/windows-x64/**
+            artifacts/android-apks/**
+            artifacts/harmony-hap/**
+          generate_release_notes: true
+        # 公测期保留最近 10 个版本策略由官网 /download/archive 落地（docs/09 §3.3）
+
+      - name: 版本通知邮件（docs/08 §7.3-6）
+        env:
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          NOTIFY_TO: ${{ secrets.NOTIFY_TO }}
+        run: |
+          TAG="${{ github.ref_name }}"
+          SUBJECT="Jmail 版本发布通知：$TAG"
+          printf 'Jmail %s 已发布。\n\n产物：GitHub Release（Windows x64 / Android cn+global / HarmonyOS HAP）。\n更新清单：https://jmail.cn/update/latest.json（minisign 签名）。\n本批产物 SHA256SUMS 随归档发布。\n' "$TAG" > notify-body.txt
+          pwsh ./scripts/notify-email.ps1 -Subject "$SUBJECT" -BodyFile notify-body.txt
+
+      - name: 发布结果出口检查（latest.json signature 非空才允许上线 stable）
+        shell: pwsh
+        run: |
+          $lj = "website/update/latest.json"
+          if (-not (Test-Path $lj)) { Write-Host "::warning::latest.json 不存在（Windows job 未产出？）"; exit 1 }
+          $j = Get-Content $lj -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ([string]::IsNullOrWhiteSpace([string]$j.signature)) {
+            Write-Host "::error::latest.json signature 为空：MINISIGN_SECRET_KEY 机密缺失，stable 通道禁止上线（D-08 三重校验会拒绝）"
+            exit 1
+          }
+          Write-Host "[OK] latest.json 已带 minisign 签名。"
+        # 注：signature 为空时 push-release 已留警告日志；此处为发布面硬出口校验

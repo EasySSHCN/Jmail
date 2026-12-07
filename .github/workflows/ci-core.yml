@@ -1,0 +1,102 @@
+# Jmail ci-core：Rust 核心流水线（docs/08 §4.1 矩阵）
+# 链路：fmt → clippy -D warnings → cargo test → 集成测试（容器化 Dovecot/Postfix）→ cargo audit
+# 集成测试服务器本地形态：core/tests/docker-compose.yml（Dovecot IMAP+POP3 IDLE/CONDSTORE/QRESYNC
+#   + Postfix SMTP 587 STARTTLS + 自签 CA fixture + fixtures/maildir EML 种子，docs/08 §5.3）。
+#   CI 镜像由该 compose 同源构建后推送内部镜像仓库，<镜像地址占位> 待基建替换。
+name: ci-core
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'core/**'
+      - '.github/workflows/ci-core.yml'
+  pull_request:
+    paths:
+      - 'core/**'
+
+jobs:
+  lint-test:
+    name: fmt + clippy + 单测
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 Rust 工具链
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: rustfmt 检查
+        run: cargo fmt --all --check
+
+      - name: clippy（警告即错误，docs/08 §3）
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: cargo test（全 workspace 单测，覆盖率核心 crate ≥70% 门禁见 docs/08 §5.1）
+        run: cargo test --workspace
+
+  integration:
+    name: 集成测试（容器化邮件服务器）
+    runs-on: ubuntu-latest
+    services:
+      dovecot:
+        # 镜像占位：由 core/tests/docker-compose.yml 同源构建（自签 CA + IDLE/CONDSTORE/QRESYNC 开启）
+        # 上线前替换为内部镜像仓库地址，如 ghcr.io/<ORG占位>/jmail-test-dovecot:latest
+        image: <DOVECOT_TEST_IMAGE占位>
+        ports:
+          - 1143:143   # IMAP（STARTTLS）
+          - 1995:993   # IMAPS
+          - 1110:110   # POP3
+          - 1993:995   # POP3S
+        options: >-
+          --health-cmd "nc -z localhost 143"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      postfix:
+        # 镜像占位：同 compose 构建（587 STARTTLS + SASL）
+        image: <POSTFIX_TEST_IMAGE占位>
+        ports:
+          - 1587:587
+        options: >-
+          --health-cmd "nc -z localhost 587"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # 集成测试用服务器坐标（容器端口映射；测试内等待端口就绪后注入种子邮件）
+      JMAIL_TEST_IMAP_HOST: 127.0.0.1:1143
+      JMAIL_TEST_IMAPS_HOST: 127.0.0.1:1995
+      JMAIL_TEST_SMTP_HOST: 127.0.0.1:1587
+      JMAIL_TEST_CA_FILE: core/tests/fixtures/ca/ca.crt   # 自签 CA fixture（TOFU/企业 CA 路径，docs/08 §5.2）
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: 等待邮件服务端口就绪
+        run: |
+          for p in 1143 1995 1587; do
+            timeout 60 bash -c "until nc -z 127.0.0.1 $p; do sleep 2; done"
+          done
+
+      - name: 集成测试（账户→同步→搜索→规则全链，docs/08 §5.1）
+        # 本地形态：docker compose -f core/tests/docker-compose.yml up -d 后跑同一测试入口
+        run: cargo test -p jmail-api --test integration --features integration-tests
+        # <集成测试特性名占位>：以 core/tests 实际 cfg(feature) 为准，工程就绪后校正
+
+  audit:
+    name: 依赖安全审计
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 cargo-audit
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+
+      - name: cargo audit（依赖变更走安全审计，docs/08 §1/D-22）
+        run: cargo audit --file core/Cargo.lock
+        continue-on-error: false

@@ -1,0 +1,64 @@
+# Jmail ci-harmony：HarmonyOS 构建流水线（docs/08 §4.1、docs/06）
+# 链路：ohos target .so（NAPI，D-11）→ hvigor assembleHap → AGC 签名（占位）→ HAP 归档
+name: ci-harmony
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'core/**'
+      - 'harmony/**'
+      - '.github/workflows/ci-harmony.yml'
+  pull_request:
+    paths:
+      - 'core/**'
+      - 'harmony/**'
+
+jobs:
+  build:
+    name: ohos .so + hvigor assembleHap
+    runs-on: ubuntu-latest
+    env:
+      # OpenHarmony NDK（含 aarch64-unknown-linux-ohos linker），<安装方式占位>：action/镜像待基建
+      OHOS_NDK_HOME: ${{ github.workspace }}/ohos-sdk
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 Rust 工具链 + ohos target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-linux-ohos
+
+      - name: 安装 OpenHarmony SDK / NDK
+        # <OHOS SDK 安装占位>：M0-2 POC（ohos target .so）验证后固化安装 action 或自建镜像
+        run: |
+          echo "[占位] 解压 OpenHarmony NDK 到 \$OHOS_NDK_HOME（aarch64-unknown-linux-ohos linker）"
+          echo "[占位] cargo config linker：ar = llvm-ar，linker = aarch64-unknown-linux-ohos-clang"
+
+      - name: 构建 NAPI .so（core/bindings cdylib，D-11）
+        working-directory: core
+        run: cargo build --release --target aarch64-unknown-linux-ohos -p jmail-platform
+        # <crate/feature 占位>：以 core 实际 NAPI 出口 crate 为准；产物复制到 harmony/entry/libs/arm64-v8a/
+
+      - name: 安装 DevEco command-line tools（hvigor）
+        # <command-line-tools 安装占位>：DevEco 官方 commandline-tools 包或内部镜像
+        run: |
+          echo "[占位] 解压 command-line-tools 并将 bin 加入 PATH（hvigorw 可用）"
+
+      - name: hvigor assembleHap
+        working-directory: harmony
+        run: hvigorw assembleHap --mode module -p product=default
+        # <product/target 占位>：以 harmony/build-profile.json5 实际 product 为准
+
+      - name: AGC 签名（占位：签名材料走机密，docs/08 §4.3）
+        # <AGC 签名占位>：harmony-app-signing 类 action 或 hvigor signingConfigs 注入：
+        #   secrets：AGC_KEY_STORE_B64 / AGC_KEY_PASSWORD / AGC_CERT_PATH / AGC_PROFILE_PATH
+        # AGC 签名仅在 release 流水线启用；ci-harmony 产未签名 HAP 供 CI 校验结构。
+        run: echo "[占位] AGC 签名材料未配置：CI 产出未签名 HAP；release.yml 中以机密注入签名"
+
+      - name: HAP 归档
+        uses: actions/upload-artifact@v4
+        with:
+          name: harmony-hap
+          path: harmony/entry/build/default/outputs/default/*.hap
+          retention-days: 90

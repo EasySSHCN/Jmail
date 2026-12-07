@@ -1,0 +1,3 @@
+# ArkTS 混淆规则（release 模式默认关；M3 W7-8 性能/包体阶段评估启用）
+# NAPI .so 导出符号名若经 ArkTS 动态加载（import 'libjmail_core.so'）需保留：
+# -keep-property-name: init/listThreads/subscribeEvent

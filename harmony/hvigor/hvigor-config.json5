@@ -1,0 +1,22 @@
+{
+  // modelVersion 为项目结构版本（DevEco 模板口径）；构建链 hvigor 版本由 DevEco 安装目录
+  // tools/hvigor 6.26.22 提供（hvigorw.bat 直连本机 hvigor，与 modelVersion 解耦）。
+  "modelVersion": "5.0.0",
+  "dependencies": {},
+  "execution": {
+    // "analyze": "normal",
+    // "daemon": true,
+    // "incremental": true,
+    // "parallel": true,
+    // "typeCheck": false
+  },
+  "logging": {
+    // "level": "info"
+  },
+  "debugging": {
+    // "stacktrace": false
+  },
+  "nodeOptions": {
+    // "maxOldSpaceSize": 8192
+  }
+}
