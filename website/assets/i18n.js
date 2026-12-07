@@ -27,7 +27,13 @@
     "theme.toLight": { zh: "☀️ 浅色", en: "☀️ Light" },
     "msg.downloadSoon": { zh: "该平台安装包构建中，正式下载将在公测后开放——欢迎到「反馈」页报名公测。", en: "This installer is still being built; official downloads open after the public beta — sign up on the Feedback page." },
     "msg.comingSoon": { zh: "购买功能将在公测后开放，敬请期待。", en: "Purchases will open after the public beta. Stay tuned." },
-    "msg.mailto": { zh: "已唤起邮件客户端（mailto 占位通道）。正式提交接口部署后启用，反馈将进入需求池复核流程（S1→S2→入池）。", en: "Your mail app has been opened (placeholder mailto channel). Once the official submission API is live, feedback enters the review pipeline (S1 → S2 → pool)." },
+    "msg.mailto": { zh: "已唤起邮件客户端（本地预览降级通道）。线上访问时表单将直接加密提交到官网接口。", en: "Your mail app has been opened (local-preview fallback channel). Online, the form submits directly to the site API over an encrypted envelope." },
+    "msg.fbSending": { zh: "正在加密提交…", en: "Encrypting and submitting…" },
+    "msg.fbOk": { zh: "✅ 已收录（编号 {id}）！反馈进入需求池复核流程（S1 官网反馈 → S2 复审 → 入池）。", en: "✅ Received (ID {id})! Your feedback enters the review pipeline (S1 site feedback → S2 review → pool)." },
+    "msg.fbRate": { zh: "⏳ 提交过于频繁：同一 IP 每小时限 5 条、两条间隔 1 分钟，请稍后再试。", en: "⏳ Rate limited: 5 submissions per IP per hour with a 1-minute gap. Please try later." },
+    "msg.fbErr": { zh: "❌ 提交失败：{msg}。可稍后重试，或发送邮件至 support@jmail.cn。", en: "❌ Submission failed: {msg}. Try again later, or email support@jmail.cn." },
+    "msg.fbShort": { zh: "反馈内容至少 5 个字。", en: "Your message must be at least 5 characters." },
+    "msg.fbLong": { zh: "反馈内容最长 2000 字，请精简后提交。", en: "Your message is limited to 2000 characters. Please shorten it." },
 
     /* ---------- 首页 ---------- */
     "idx.title": { zh: "Jmail · 本地优先的多账户邮件客户端（绿色免安装 · 毫秒级搜索）", en: "Jmail · Local-first multi-account email client (portable · instant search)" },
@@ -151,7 +157,7 @@
     "fb.body.ph": { zh: "请描述：期望的功能 / 复现步骤 / 所用邮箱服务商与系统环境。", en: "Please describe: the feature you want / steps to reproduce / your mail provider and system environment." },
     "fb.body.note": { zh: "表单不自动采集设备指纹或诊断数据；如需附诊断包，请先在客户端「导出诊断包」，再粘贴其摘要。", en: "This form never collects device fingerprints or diagnostics; to attach a diagnostics package, export it in the client first and paste its summary here." },
     "fb.submit": { zh: "提交反馈", en: "Submit feedback" },
-    "fb.submit.note.html": { zh: "📮 当前提交动作为 <code class=\"inline\">mailto:support@jmail.cn</code> 占位通道。<strong>正式提交接口部署后启用</strong>，届时反馈将生成编号（FB-日期-序号）并进入需求池复核流程（S1 官网反馈 → S2 复审 → 入池），全链可追溯。", en: "📮 The current action is a placeholder <code class=\"inline\">mailto:support@jmail.cn</code> channel. <strong>It switches to the official API once deployed</strong>; feedback then gets an ID (FB-date-seq) and enters the review pipeline (S1 site feedback → S2 review → pool), fully traceable." },
+    "fb.submit.note.html": { zh: "📮 提交经加密信封直送官网接口（<code class=\"inline\">api/feedback/submit.php</code>），成功即显示「已收录」并生成编号（fb-时间-随机码），随后进入需求池复核流程（S1 官网反馈 → S2 复审 → 入池），全链可追溯。同一 IP 每小时限 5 条。", en: "📮 Submissions go straight to the site API (<code class=\"inline\">api/feedback/submit.php</code>) in an encrypted envelope; success shows \"Received\" with an ID (fb-time-random), then the review pipeline (S1 site feedback → S2 review → pool), fully traceable. Rate limit: 5 per IP per hour." },
     "fb.beta.note": { zh: "🧪 想尝鲜？在内容里写「报名公测」即可加入内测名单（beta 与正式版数据目录隔离）。", en: "🧪 Want early builds? Include \"beta signup\" in your message to join the beta list (beta and stable use isolated data directories)." },
 
     /* ---------- 隐私政策 ---------- */

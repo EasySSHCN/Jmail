@@ -3,6 +3,8 @@
    职责：① 导航高亮（按 body[data-page] 匹配 nav[data-nav]）
         ② 主题切换（dark class + localStorage，配合 <head> 内联预置防闪烁）
         ③ 下载/购买占位按钮事件（data-download / data-coming-soon → toast）
+        ④ 反馈表单加密信封提交（WebCrypto AES-256-GCM + HMAC-SHA256 →
+           api/feedback/submit.php；file:// 预览降级 mailto）
    纯原生 JS，零依赖，file:// 直开可用
    ============================================================ */
 (function () {
@@ -103,24 +105,121 @@
     }
   }
 
-  /* ---------- feedback.html：mailto 占位提交 ---------- */
+  /* ---------- feedback.html：加密信封真实提交（2026-12-07 api/feedback 上线） ---------- */
+  var FB_API = "api/feedback/";
+  var FB_MASTER = null; // 经 envkey.php 获取的公开混淆密钥（协议完整性用途，见 keys.example.php 说明）
+
+  function fbB64(bytes) {
+    var s = "";
+    for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    return btoa(s);
+  }
+  function fbB64d(str) {
+    var s = atob(str), out = new Uint8Array(s.length);
+    for (var i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+    return out;
+  }
+  function fbHmacBytes(keyRaw, msgStr) {
+    return crypto.subtle.importKey("raw", keyRaw, { name: "HMAC", hash: "SHA-256" }, false, ["sign"])
+      .then(function (k) { return crypto.subtle.sign("HMAC", k, new TextEncoder().encode(msgStr)); })
+      .then(function (buf) { return new Uint8Array(buf); });
+  }
+  function fbBuildEnvelope(payload) {
+    var masterReady = FB_MASTER
+      ? Promise.resolve(FB_MASTER)
+      : fetch(FB_API + "envkey.php", { cache: "no-store" })
+          .then(function (r) { return r.json(); })
+          .then(function (j) {
+            if (!j || !j.ok || !j.master) throw new Error(j && j.message ? j.message : "环境密钥获取失败");
+            FB_MASTER = fbB64d(j.master);
+            return FB_MASTER;
+          });
+    return masterReady.then(function (masterRaw) {
+      return fbHmacBytes(masterRaw, "enc").then(function (encKeyRaw) {
+        return fbHmacBytes(masterRaw, "mac").then(function (macKeyRaw) {
+          return crypto.subtle.importKey("raw", encKeyRaw, { name: "AES-GCM" }, false, ["encrypt"])
+            .then(function (encKey) {
+              var nonce = crypto.getRandomValues(new Uint8Array(12));
+              var plain = new TextEncoder().encode(JSON.stringify(payload));
+              return crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce, tagLength: 128 }, encKey, plain)
+                .then(function (buf) {
+                  var ctTag = new Uint8Array(buf);
+                  var ct = ctTag.subarray(0, ctTag.length - 16);
+                  var tag = ctTag.subarray(ctTag.length - 16);
+                  var nonceB = fbB64(nonce), ctB = fbB64(ct), tagB = fbB64(tag);
+                  var ts = String(Date.now());
+                  return fbHmacBytes(macKeyRaw, ts + "." + nonceB + "." + ctB + "." + tagB)
+                    .then(function (mac) {
+                      return { v: 1, alg: "A256GCM-HS256", ts: ts, nonce: nonceB, ct: ctB, tag: tagB, mac: fbB64(mac) };
+                    });
+                });
+            });
+        });
+      });
+    });
+  }
+  function fbMailtoFallback(type, nick, mail, body) {
+    var subject = "[Jmail反馈][" + (type || "功能建议") + "]" + (nick || "匿名用户");
+    var text = "类型：" + (type || "") + "\n昵称：" + (nick || "匿名") +
+      "\n邮箱：" + (mail || "未填写") + "\n内容：\n" + (body || "");
+    window.location.href = "mailto:support@jmail.cn?subject=" + encodeURIComponent(subject) +
+      "&body=" + encodeURIComponent(text);
+    showToast(JM("msg.mailto", "已唤起邮件客户端（本地预览降级通道；线上页面将直接提交到官网接口）。"));
+  }
   function bindFeedbackForm() {
     var form = document.getElementById("feedback-form");
     if (!form) return;
+    var btn = form.querySelector("button[type=submit]");
     form.addEventListener("submit", function (ev) {
       ev.preventDefault();
-      var type = document.getElementById("fb-type");
-      var nick = document.getElementById("fb-nick");
-      var mail = document.getElementById("fb-mail");
-      var body = document.getElementById("fb-body");
-      var subject = "[Jmail反馈][" + (type ? type.value : "功能建议") + "]" +
-        (nick && nick.value ? nick.value : "匿名用户");
-      var text = "类型：" + (type ? type.value : "") + "\n昵称：" + (nick && nick.value ? nick.value : "匿名") +
-        "\n邮箱：" + (mail && mail.value ? mail.value : "未填写") + "\n内容：\n" + (body ? body.value : "");
-      // 占位动作：正式提交接口部署后替换为 API 调用（进入 S1→S2→需求池）
-      window.location.href = "mailto:support@jmail.cn?subject=" + encodeURIComponent(subject) +
-        "&body=" + encodeURIComponent(text);
-      showToast(JM("msg.mailto", "已唤起邮件客户端（mailto 占位通道）。正式提交接口部署后启用，反馈将进入需求池复核流程（S1→S2→入池）。"));
+      var type = (document.getElementById("fb-type") || {}).value || "功能建议";
+      var nick = ((document.getElementById("fb-nick") || {}).value || "").trim();
+      var mail = ((document.getElementById("fb-mail") || {}).value || "").trim();
+      var body = ((document.getElementById("fb-body") || {}).value || "").trim();
+      if (body.length < 5) {
+        showToast(JM("msg.fbShort", "反馈内容至少 5 个字。"));
+        return;
+      }
+      if (body.length > 2000) {
+        showToast(JM("msg.fbLong", "反馈内容最长 2000 字，请精简后提交。"));
+        return;
+      }
+      // 联系方式：昵称 + 邮箱（服务端上限 120 字符，客户端先截断避免被拒）
+      var contact = mail ? (nick ? nick + " <" + mail + ">" : mail) : nick;
+      if (contact.length > 120) contact = contact.slice(0, 120);
+      // file:// 本地预览无 secure context（WebCrypto 不可用）→ 降级 mailto
+      if (!window.crypto || !crypto.subtle || location.protocol === "file:") {
+        fbMailtoFallback(type, nick, mail, body);
+        return;
+      }
+      if (btn) btn.disabled = true;
+      showToast(JM("msg.fbSending", "正在加密提交…"));
+      fbBuildEnvelope({ type: type, contact: contact, content: body, appVersion: "" })
+        .then(function (env) {
+          return fetch(FB_API + "submit.php", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(env)
+          });
+        })
+        .then(function (r) {
+          return r.json().catch(function () { return null; }).then(function (j) { return { status: r.status, j: j }; });
+        })
+        .then(function (res) {
+          var j = res.j;
+          if (res.status === 200 && j && j.ok) {
+            showToast(JM("msg.fbOk", "✅ 已收录（编号 {id}）！反馈进入需求池复核流程（S1 官网反馈 → S2 复审 → 入池）。").replace("{id}", j.id || "FB"));
+            form.reset();
+          } else if (res.status === 429) {
+            showToast(JM("msg.fbRate", "⏳ " + (j && j.message ? j.message : "提交过于频繁：同一 IP 每小时限 5 条、两条间隔 1 分钟。")));
+          } else {
+            showToast(JM("msg.fbErr", "❌ 提交失败：" + (j && j.message ? j.message : "HTTP " + res.status) + "。可稍后重试，或邮件 support@jmail.cn。"));
+          }
+        })
+        .catch(function (e) {
+          showToast(JM("msg.fbErr", "❌ 提交失败：" + (e && e.message ? e.message : "网络错误") + "。可稍后重试，或邮件 support@jmail.cn。"));
+        })
+        .then(function () { if (btn) btn.disabled = false; });
     });
   }
 
