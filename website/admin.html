@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jmail 反馈后台</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" type="image/png" href="favicon.png">
+<style>
+  :root { --bg:#0b1220; --panel:#131c30; --line:#26334e; --txt:#dbe4f5; --mut:#8fa0c0; --acc:#e5484d; --ok:#3fb950; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--txt); font:14px/1.6 "Segoe UI","Microsoft YaHei",sans-serif; padding:24px; }
+  .wrap { max-width:1080px; margin:0 auto; }
+  h1 { font-size:20px; margin-bottom:4px; }
+  .brand-dot { color:var(--acc); }
+  .sub { color:var(--mut); font-size:12px; margin-bottom:18px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:20px; }
+  label { display:block; font-size:12px; color:var(--mut); margin:10px 0 4px; }
+  input, textarea, select { width:100%; background:#0e1730; color:var(--txt); border:1px solid var(--line); border-radius:6px; padding:8px 10px; font:inherit; }
+  input:focus, textarea:focus, select:focus { outline:1px solid var(--acc); }
+  .row { display:flex; gap:12px; }
+  .row > div { flex:1; }
+  button { background:var(--acc); color:#fff; border:0; border-radius:6px; padding:9px 16px; font:inherit; cursor:pointer; margin-top:14px; }
+  button.ghost { background:transparent; border:1px solid var(--line); color:var(--mut); }
+  button.mini { padding:4px 10px; margin:0; font-size:12px; }
+  button.ok { background:var(--ok); }
+  #captcha-img { height:46px; border-radius:6px; cursor:pointer; display:block; }
+  .msg { margin-top:12px; font-size:13px; min-height:20px; }
+  .msg.err { color:#ff7b81; } .msg.ok { color:var(--ok); }
+  header.bar { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+  .toolbar { display:flex; gap:8px; align-items:center; margin-bottom:12px; }
+  .toolbar select { width:auto; }
+  .item { border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:10px; background:#101a2e; }
+  .item .meta { color:var(--mut); font-size:12px; display:flex; flex-wrap:wrap; gap:10px; margin-bottom:6px; }
+  .item .type { color:#f0b429; }
+  .item .contact { color:#7ee2b8; }
+  .item .content { white-space:pre-wrap; word-break:break-word; }
+  .item .reply-box { margin-top:8px; display:none; }
+  .item .reply-text { margin-top:8px; padding:8px 10px; background:#0e1730; border-left:3px solid var(--ok); border-radius:4px; white-space:pre-wrap; font-size:13px; }
+  .item .ops { display:flex; gap:8px; margin-top:10px; }
+  .badge { font-size:11px; border:1px solid var(--line); border-radius:10px; padding:1px 8px; color:var(--mut); }
+  .badge.pub { color:var(--ok); border-color:var(--ok); }
+  .badge.new { color:#f0b429; border-color:#f0b429; }
+  .hidden { display:none; }
+  a { color:var(--mut); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Jmail <span class="brand-dot">·</span> 反馈后台</h1>
+  <p class="sub">jmail.cn 反馈管理（数据落盘 /www/wwwroot/jmail-data/，页面仅白名单 IP 可达）</p>
+
+  <!-- 登录 -->
+  <div id="login-card" class="card" style="max-width:420px;">
+    <div class="row">
+      <div><label>用户名</label><input id="lg-user" autocomplete="username"></div>
+      <div><label>密码</label><input id="lg-pass" type="password" autocomplete="current-password"></div>
+    </div>
+    <label>图形验证码（点击刷新）</label>
+    <img id="captcha-img" alt="验证码" title="点击刷新">
+    <input id="lg-captcha" maxlength="8" placeholder="输入上图 5 位字符" style="margin-top:8px;">
+    <button id="lg-btn">登录</button>
+    <div id="lg-msg" class="msg"></div>
+  </div>
+
+  <!-- 主面板 -->
+  <div id="panel" class="hidden">
+    <header class="bar">
+      <div>欢迎，<b id="who"></b> <span id="total" class="badge"></span></div>
+      <div>
+        <button class="mini ghost" id="btn-pwd">改密</button>
+        <button class="mini ghost" id="btn-refresh">刷新</button>
+        <button class="mini ghost" id="btn-logout">退出</button>
+      </div>
+    </header>
+    <div class="toolbar">
+      <label style="margin:0;">筛选</label>
+      <select id="filter">
+        <option value="all">全部</option>
+        <option value="new">未回复</option>
+        <option value="replied">已回复</option>
+        <option value="public">已公开</option>
+      </select>
+      <span style="color:var(--mut);font-size:12px;">自动刷新 60s</span>
+    </div>
+    <div id="list"></div>
+    <div id="panel-msg" class="msg"></div>
+  </div>
+
+  <!-- 改密弹层 -->
+  <div id="pwd-card" class="card hidden" style="max-width:420px;margin-top:16px;">
+    <label>当前密码</label><input id="pw-cur" type="password">
+    <label>新用户名（留空不变）</label><input id="pw-user">
+    <label>新密码（留空不变，≥8 位）</label><input id="pw-new" type="password">
+    <button id="pw-btn">提交修改</button>
+    <button class="ghost" id="pw-cancel">取消</button>
+    <div id="pw-msg" class="msg"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var API = "api/feedback/admin.php";
+  var CAP = "api/captcha/img.php";
+  var S = { user: "", token: "", items: [], timer: null };
+
+  function $(id) { return document.getElementById(id); }
+  function msg(id, text, cls) { var el = $(id); el.textContent = text; el.className = "msg " + (cls || ""); }
+
+  async function api(payload) {
+    var r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    var j = null;
+    try { j = await r.json(); } catch (e) { /* 空/非 JSON */ }
+    if (!j) j = { ok: false, message: "HTTP " + r.status };
+    return j;
+  }
+
+  /* ---------- 登录 ---------- */
+  function loadCaptcha() { $("captcha-img").src = CAP + "?t=" + Date.now(); }
+  $("captcha-img").addEventListener("click", loadCaptcha);
+  loadCaptcha();
+
+  $("lg-btn").addEventListener("click", async function () {
+    msg("lg-msg", "登录中…");
+    var j = await api({
+      action: "login",
+      user: $("lg-user").value.trim(),
+      pass: $("lg-pass").value,
+      captchaId: $("captcha-img").dataset.cid || "",
+      captchaCode: $("lg-captcha").value.trim()
+    });
+    if (!j.ok) {
+      msg("lg-msg", j.message || "登录失败", "err");
+      $("lg-captcha").value = "";
+      var cap = await fetch(CAP, { cache: "no-store" }).then(function (r) { return r.json(); }).catch(function () { return null; });
+      if (cap && cap.ok) { $("captcha-img").dataset.cid = cap.id; $("captcha-img").src = cap.img; }
+      return;
+    }
+    S.user = j.user; S.token = j.token;
+    $("lg-user").value = ""; $("lg-pass").value = ""; $("lg-captcha").value = "";
+    $("login-card").classList.add("hidden");
+    $("panel").classList.remove("hidden");
+    $("who").textContent = S.user;
+    refresh();
+    if (S.timer) clearInterval(S.timer);
+    S.timer = setInterval(refresh, 60000);
+  });
+
+  /* 登录前预取验证码 id（img src 为 data: URI，id 需从 JSON 取） */
+  (async function () {
+    var cap = await fetch(CAP, { cache: "no-store" }).then(function (r) { return r.json(); }).catch(function () { return null; });
+    if (cap && cap.ok) { $("captcha-img").dataset.cid = cap.id; $("captcha-img").src = cap.img; }
+    else msg("lg-msg", "验证码加载失败：" + (cap && cap.message ? cap.message : "网络错误"), "err");
+  })();
+
+  $("btn-logout").addEventListener("click", function () {
+    S.token = ""; S.items = [];
+    if (S.timer) clearInterval(S.timer);
+    $("panel").classList.add("hidden");
+    $("login-card").classList.remove("hidden");
+    loadCaptcha();
+  });
+
+  /* ---------- 列表 ---------- */
+  async function refresh() {
+    msg("panel-msg", "加载中…");
+    var j = await api({ action: "list", user: S.user, token: S.token });
+    if (!j.ok) {
+      msg("panel-msg", j.message || "加载失败", "err");
+      if (r4(j)) logoutLocal();
+      return;
+    }
+    S.items = j.items || [];
+    $("total").textContent = "共 " + (j.total || 0) + " 条";
+    render();
+    msg("panel-msg", "更新于 " + new Date().toLocaleTimeString("zh-CN"), "ok");
+  }
+  function r4(j) { return /过期|未登录/.test(j.message || ""); }
+  function logoutLocal() { $("btn-logout").click(); }
+
+  function esc(s) {
+    var d = document.createElement("div");
+    d.textContent = s == null ? "" : String(s);
+    return d.innerHTML;
+  }
+
+  function render() {
+    var f = $("filter").value;
+    var box = $("list");
+    box.innerHTML = "";
+    var shown = 0;
+    S.items.forEach(function (it) {
+      if (f === "new" && it.status === "replied") return;
+      if (f === "replied" && it.status !== "replied") return;
+      if (f === "public" && !it.public) return;
+      shown++;
+      var el = document.createElement("div");
+      el.className = "item";
+      el.innerHTML =
+        '<div class="meta">' +
+        '<span><b>' + esc(it.id) + '</b></span>' +
+        '<span>' + esc(it.date || "") + '</span>' +
+        '<span class="type">' + esc(it.type || "") + '</span>' +
+        '<span class="contact">' + esc(it.contact || "匿名") + '</span>' +
+        (it.appVersion ? '<span>v' + esc(it.appVersion) + '</span>' : '') +
+        '<span class="badge ' + (it.status === "replied" ? "" : "new") + '">' + (it.status === "replied" ? "已回复" : "未回复") + '</span>' +
+        (it.public ? '<span class="badge pub">公开</span>' : '') +
+        '</div>' +
+        '<div class="content">' + esc(it.content) + '</div>' +
+        (it.reply ? '<div class="reply-text">↩ ' + esc(it.reply) + '</div>' : '') +
+        '<div class="ops">' +
+        '<button class="mini ghost op-reply">回复</button>' +
+        '<button class="mini ghost op-pub">' + (it.public ? "取消公开" : "设为公开") + '</button>' +
+        '<button class="mini ghost op-del">删除</button>' +
+        '</div>' +
+        '<div class="reply-box"><textarea rows="2" placeholder="回复内容（1-2000 字）"></textarea>' +
+        '<button class="mini ok op-send">发送回复</button></div>';
+      var rb = el.querySelector(".reply-box");
+      el.querySelector(".op-reply").addEventListener("click", function () {
+        rb.style.display = rb.style.display === "block" ? "none" : "block";
+        rb.querySelector("textarea").value = it.reply || "";
+      });
+      el.querySelector(".op-send").addEventListener("click", async function () {
+        var t = rb.querySelector("textarea").value.trim();
+        if (!t) { msg("panel-msg", "回复内容为空", "err"); return; }
+        var j = await api({ action: "reply", user: S.user, token: S.token, id: it.id, reply: t });
+        if (j.ok) { msg("panel-msg", "已回复 " + it.id, "ok"); refresh(); }
+        else { msg("panel-msg", j.message || "回复失败", "err"); if (r4(j)) logoutLocal(); }
+      });
+      el.querySelector(".op-pub").addEventListener("click", async function () {
+        var j = await api({ action: "setpublic", user: S.user, token: S.token, id: it.id, public: !it.public });
+        if (j.ok) { refresh(); } else { msg("panel-msg", j.message || "操作失败", "err"); if (r4(j)) logoutLocal(); }
+      });
+      el.querySelector(".op-del").addEventListener("click", async function () {
+        if (!window.confirm("确认删除 " + it.id + "？该操作不可恢复。")) return;
+        var j = await api({ action: "delete", user: S.user, token: S.token, id: it.id });
+        if (j.ok) { msg("panel-msg", "已删除 " + it.id, "ok"); refresh(); }
+        else { msg("panel-msg", j.message || "删除失败", "err"); if (r4(j)) logoutLocal(); }
+      });
+      box.appendChild(el);
+    });
+    if (!shown) box.innerHTML = '<p style="color:var(--mut);">（无匹配条目）</p>';
+  }
+
+  $("btn-refresh").addEventListener("click", refresh);
+  $("filter").addEventListener("change", render);
+
+  /* ---------- 改密 ---------- */
+  $("btn-pwd").addEventListener("click", function () { $("pwd-card").classList.toggle("hidden"); msg("pw-msg", ""); });
+  $("pw-cancel").addEventListener("click", function () { $("pwd-card").classList.add("hidden"); });
+  $("pw-btn").addEventListener("click", async function () {
+    var j = await api({
+      action: "changepwd", user: S.user, token: S.token,
+      curpass: $("pw-cur").value, newuser: $("pw-user").value.trim(), newpass: $("pw-new").value
+    });
+    if (j.ok) {
+      msg("pw-msg", "已修改，请用新凭据重新登录", "ok");
+      setTimeout(function () { $("btn-logout").click(); $("pwd-card").classList.add("hidden"); }, 1200);
+    } else msg("pw-msg", j.message || "修改失败", "err");
+  });
+})();
+</script>
+</body>
+</html>

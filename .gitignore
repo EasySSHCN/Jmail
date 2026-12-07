@@ -36,6 +36,8 @@ android/app/src/main/jniLibs/*/libjmail_api.so
 *.keystore
 *.p12
 minisign.key
+# 反馈 API 真实凭据（只存在于服务器 jmail.cn:/www/wwwroot/jmail.cn/api/feedback/keys.php）
+website/api/feedback/keys.php
 
 # 日志与系统文件
 *.log
