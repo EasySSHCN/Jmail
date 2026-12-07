@@ -1,11 +1,11 @@
 /* ============================================================
-   Jmail 官网脚本 · assets/site.js
+   Jmail 官网脚本 · assets/site.js（M1-W37 梳理版）
    职责：① 导航高亮（按 body[data-page] 匹配 nav[data-nav]）
-        ② 主题切换（dark class + localStorage，配合 <head> 内联预置防闪烁）
-        ③ 下载/购买占位按钮事件（data-download / data-coming-soon → toast）
-        ④ 反馈表单加密信封提交（WebCrypto AES-256-GCM + HMAC-SHA256 →
-           api/feedback/submit.php；file:// 预览降级 mailto）
-   纯原生 JS，零依赖，file:// 直开可用
+         ② 主题切换（dark class + localStorage，配合 <head> 内联预置防闪烁）
+         ③ 下载/购买按钮事件（data-download / data-coming-soon → toast）
+         ④ 反馈表单加密信封提交（WebCrypto AES-256-GCM + HMAC-SHA256 →
+            api/feedback/submit.php；file:// 预览降级 mailto）
+   纯原生 JS，零依赖，file:// 直开可用；文案 i18n 键见 assets/i18n.js
    ============================================================ */
 (function () {
   "use strict";
@@ -90,7 +90,7 @@
         } else {
           a.addEventListener("click", function (ev) {
             ev.preventDefault();
-            showToast(JM("msg.downloadSoon", "该平台安装包构建中——欢迎到「反馈」页报名移动端公测。"));
+            showToast(JM("msg.downloadSoon", "该平台安装包仍在筹备——欢迎到「反馈」页报名移动端公测。"));
           });
         }
       })(dl[i]);

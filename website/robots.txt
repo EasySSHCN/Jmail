@@ -3,5 +3,8 @@ User-agent: *
 Allow: /
 # 更新清单为机器文件（客户端消费，CI 签名覆盖），不进搜索索引
 Disallow: /update/
+# 反馈 API 与后台为动态接口/管理面，不进搜索索引
+Disallow: /api/
+Disallow: /admin.html
 
 Sitemap: https://www.jmail.cn/sitemap.xml

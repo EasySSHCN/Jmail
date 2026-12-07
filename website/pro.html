@@ -3,21 +3,186 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title data-i18n-doc="pro.title">Jmail · 页面调整中</title>
+<title data-i18n-doc="pro.title">Jmail Pro · 效率与扩展（¥60/年 · ¥198 买断）</title>
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
 <link rel="icon" type="image/png" href="favicon.png">
-<meta name="description" content="Jmail 官网页面调整中。Jmail——本地优先的多账户邮件客户端，请从 jmail.cn 下载。">
-<meta name="robots" content="noindex, nofollow">
-<link rel="stylesheet" href="assets/style.css">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<meta name="description" content="Jmail Pro：免费版 5 账户之上，不限账户数、无限规则、全部主题 + 自定义色、应用锁与生物识别、优先邮件支持。¥60/年（公测期首年 ¥48）、¥12/月、¥198 买断含 3 年更新。Pro 只卖效率与扩展，安全与隐私基线永远免费。">
+<meta name="keywords" content="Jmail Pro,邮件客户端会员,买断制软件,无广告邮件客户端,Pro 订阅">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Jmail">
+<meta property="og:title" content="Jmail Pro · 效率与扩展">
+<meta property="og:description" content="¥60/年 · ¥12/月 · ¥198 买断含 3 年更新；安全与隐私基线永远免费。">
+<meta property="og:url" content="https://www.jmail.cn/pro.html">
+<meta property="og:image" content="https://jmail.cn/assets/og-brand.png">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Jmail Pro · 效率与扩展">
+<meta name="twitter:description" content="¥60/年 · ¥12/月 · ¥198 买断含 3 年更新；安全与隐私基线永远免费。">
+<meta name="twitter:image" content="https://jmail.cn/assets/og-brand.png">
+<link rel="canonical" href="https://www.jmail.cn/pro.html">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Product",
+  "name": "Jmail Pro",
+  "description": "Jmail Pro 会员：不限账户数、无限规则、全部主题 + 自定义色、应用锁与生物识别、优先邮件支持。",
+  "brand": { "@type": "Brand", "name": "Jmail" },
+  "url": "https://www.jmail.cn/pro.html",
+  "offers": [
+    { "@type": "Offer", "name": "订阅 · 年付", "price": "60", "priceCurrency": "CNY", "availability": "https://schema.org/PreOrder" },
+    { "@type": "Offer", "name": "订阅 · 月付", "price": "12", "priceCurrency": "CNY", "availability": "https://schema.org/PreOrder" },
+    { "@type": "Offer", "name": "买断制（含 3 年更新）", "price": "198", "priceCurrency": "CNY", "availability": "https://schema.org/PreOrder" }
+  ]
+}
+</script>
+<link rel="stylesheet" href="assets/style.css?v=20261208">
 <script>(function(){try{var q=location.search,t=localStorage.getItem("jmail-theme");if(q.indexOf("theme=dark")>=0)t="dark";else if(q.indexOf("theme=light")>=0)t="light";if(t==="dark"||(!t&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}})();</script>
 </head>
-<body data-page="standalone">
+<body data-page="pro">
 
-<main class="notfound container">
-  <h1 style="font-size:28px;" data-i18n="pro.h1">页面调整中</h1>
-  <p class="muted" data-i18n="pro.line">本页面内容正在调整，暂时停用。</p>
-  <p><a href="index.html" data-i18n="pro.back">返回 Jmail 首页</a></p>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="index.html"><img class="logo-img logo-img-light" src="assets/logo-light.png?v=20261208" alt="" width="26" height="26"><img class="logo-img logo-img-dark" src="assets/logo-dark.png?v=20261208" alt="" width="26" height="26"><span class="bw-j">J</span><span class="bw-mail">mail</span></a>
+    <nav class="site-nav" aria-label="主导航">
+      <a href="index.html" data-nav="index" data-i18n="nav.home">首页</a>
+      <a href="download.html" data-nav="download" data-i18n="nav.download">下载</a>
+      <a href="announcement.html" data-nav="announcement" data-i18n="nav.announcement">公告</a>
+      <a href="docs.html" data-nav="docs" data-i18n="nav.docs">文档</a>
+      <a href="pro.html" data-nav="pro" data-i18n="nav.pro">Pro</a>
+      <a href="feedback.html" data-nav="feedback" data-i18n="nav.feedback">反馈</a>
+    </nav>
+    <button id="lang-toggle" class="theme-btn" type="button" aria-label="切换语言">繁</button>
+    <button id="theme-toggle" class="theme-btn" type="button" aria-label="切换深浅主题">🌙 深色</button>
+  </div>
+</header>
+
+<main>
+  <section class="hero container" style="padding-bottom:32px;">
+    <span class="brand-chip">Jmail Pro</span>
+    <h1 data-i18n="pro.h1">Jmail Pro</h1>
+    <p class="sub" data-i18n="pro.sub">Pro 只卖「效率与扩展」；安全与隐私基线永远免费</p>
+    <p><span class="status-badge" data-i18n="pro.badge">🧪 公测期购买暂未开放 · 定价已定，开通时间以官网公告为准</span></p>
+  </section>
+
+  <!-- 定价卡 -->
+  <section class="section container" style="padding-top:16px;">
+    <div class="price-cards">
+      <div class="price-card">
+        <div class="p-name" data-i18n="pro.free.h3">免费版</div>
+        <div class="p-num" data-i18n="pro.free.num">¥0</div>
+        <p class="p-note" data-i18n="pro.free.note">公测版全功能免费体验</p>
+        <p style="margin-top:14px;"><a class="btn btn-ghost btn-sm" href="download.html" data-i18n="nav.download">下载</a></p>
+      </div>
+      <div class="price-card recommend">
+        <span class="p-flag" data-i18n="pro.year.note">公测期首年 ¥48</span>
+        <div class="p-name" data-i18n="pro.year.h3">订阅 · 年付</div>
+        <div class="p-num"><span data-i18n="pro.year.num">¥60</span><small data-i18n="pro.year.unit"> / 年</small></div>
+        <p class="p-note" data-i18n="pro.year.note">公测期首年 ¥48</p>
+        <p style="margin-top:14px;"><button class="btn btn-primary btn-sm" type="button" data-coming-soon aria-disabled="true" data-i18n="pro.buy">公测后开放购买</button></p>
+      </div>
+      <div class="price-card">
+        <div class="p-name" data-i18n="pro.month.h3">订阅 · 月付</div>
+        <div class="p-num"><span data-i18n="pro.month.num">¥12</span><small data-i18n="pro.month.unit"> / 月</small></div>
+        <p class="p-note" data-i18n="pro.month.note">试用入口</p>
+        <p style="margin-top:14px;"><button class="btn btn-ghost btn-sm" type="button" data-coming-soon aria-disabled="true" data-i18n="pro.buy">公测后开放购买</button></p>
+      </div>
+      <div class="price-card">
+        <div class="p-name" data-i18n="pro.life.h3">买断制</div>
+        <div class="p-num"><span data-i18n="pro.life.num">¥198</span></div>
+        <p class="p-note" data-i18n="pro.life.note">含 3 年更新，之后可选续</p>
+        <p style="margin-top:14px;"><button class="btn btn-ghost btn-sm" type="button" data-coming-soon aria-disabled="true" data-i18n="pro.buy">公测后开放购买</button></p>
+      </div>
+    </div>
+    <p class="muted" style="margin-top:16px;font-size:13px;" data-i18n="pro.pledge.lead">收入只来自 Pro；以下承诺写入隐私政策，买断与订阅都不改变：</p>
+    <div class="trustbar" style="justify-content:flex-start;padding-top:6px;">
+      <span data-i18n="pro.pledge1">无广告</span>
+      <span data-i18n="pro.pledge2">不出售邮件数据</span>
+      <span data-i18n="pro.pledge3">邮件不经 Jmail 服务器中转</span>
+    </div>
+  </section>
+
+  <!-- 免费 / Pro 对照 -->
+  <section class="section alt">
+    <div class="container">
+      <h2 data-i18n="pro.table.h2">免费 / Pro 能力对照</h2>
+      <div class="table-wrap">
+        <table class="compare">
+          <thead>
+            <tr><th data-i18n="pro.th1">能力</th><th data-i18n="pro.th2">免费</th><th data-i18n="pro.th3">Pro</th></tr>
+          </thead>
+          <tbody>
+            <tr><td data-i18n="pro.r1c1">账户数</td><td data-i18n="pro.r1c2">5 个</td><td class="yes" data-i18n="pro.r1c3">不限</td></tr>
+            <tr><td data-i18n="pro.r2c1">收件规则</td><td data-i18n="pro.r2c2">10 条 · 单条件单动作</td><td class="yes" data-i18n="pro.r2c3">不限 · 多条件多动作 · 正则 · 规则链</td></tr>
+            <tr><td data-i18n="pro.r3c1">主题</td><td data-i18n="pro.r3c2">亮 / 暗 2 套</td><td class="yes" data-i18n="pro.r3c3">全部主题 + 自定义色</td></tr>
+            <tr><td data-i18n="pro.r4c1">应用锁 / 生物识别</td><td data-i18n="pro.r4c2">便携主密码（安全基线，免费）</td><td class="yes" data-i18n="pro.r4c3">应用锁 + 生物识别</td></tr>
+            <tr><td data-i18n="pro.r5c1">定时发送 / 稍后发送</td><td class="yes" data-i18n="pro.r5c2">支持</td><td class="yes" data-i18n="pro.r5c3">支持</td></tr>
+            <tr><td data-i18n="pro.r6c1">智能通知 · 追踪像素报告</td><td data-i18n="pro.r6c2">基础防护</td><td class="yes" data-i18n="pro.r6c3">完整能力</td></tr>
+            <tr><td data-i18n="pro.r7c1">设备数</td><td data-i18n="pro.r7c2">不限（本地无账号）</td><td data-i18n="pro.r7c3">1 个 Pro 账号 ≤ 5 台</td></tr>
+            <tr><td data-i18n="pro.r8c1">支持</td><td data-i18n="pro.r8c2">社区 / 文档</td><td class="yes" data-i18n="pro.r8c3">优先邮件支持</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted" style="margin-top:14px;"><a href="privacy.html" data-i18n="footer.privacy">隐私政策</a></p>
+    </div>
+  </section>
+
+  <!-- Pro FAQ -->
+  <section class="section container">
+    <h2 data-i18n="pro.faq.h2">Pro 常见问题</h2>
+    <details class="faq" open>
+      <summary data-i18n="pro.faq1.q">现在能买吗？</summary>
+      <p data-i18n="pro.faq1.a">暂未开放。公测期全功能免费；支付渠道（微信 / 支付宝 / 商店 IAP）在公测正式开通时上线，届时本页可直接购买并在应用内兑换激活码。</p>
+    </details>
+    <details class="faq">
+      <summary data-i18n="pro.faq2.q">鸿蒙端怎么携带 Pro 权益？</summary>
+      <p data-i18n="pro.faq2.a">双通道：华为账号 Login Kit（可选）+ 激活码（邮箱 + 订单号）；不与邮件账户绑定，非必需登录。</p>
+    </details>
+  </section>
 </main>
 
-<script src="assets/i18n.js"></script>
+<footer class="site-footer">
+  <div class="footer-grid">
+    <div>
+      <h4><span class="bw-j" style="color:var(--brand-red);">J</span><span class="bw-mail">mail</span></h4>
+      <p data-i18n="footer.brand.desc">Jmail（捷妹儿）——多账户聚合、本地优先的邮件客户端。单文件绿色免安装，邮件只存在你自己的设备里。</p>
+    </div>
+    <div>
+      <h4 data-i18n="footer.col.product">产品</h4>
+      <ul>
+        <li><a href="download.html" data-i18n="footer.download">下载</a></li>
+        <li><a href="announcement.html" data-i18n="footer.announcement">升级公告</a></li>
+        <li><a href="pro.html" data-i18n="footer.col.pro">Pro 方案</a></li>
+        <li><a href="feedback.html" data-i18n="footer.feedback">反馈与公测报名</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4 data-i18n="footer.col.resources">资源</h4>
+      <ul>
+        <li><a href="docs.html" data-i18n="footer.col.docs">文档中心</a></li>
+        <li><a href="index.html#faq" data-i18n="footer.col.faq">常见问题</a></li>
+        <li><a href="privacy.html" data-i18n="footer.privacy">隐私政策</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4 data-i18n="footer.col.community">社区</h4>
+      <ul>
+        <li><a href="https://github.com/EasySSHCN/Jmail" target="_blank" rel="noopener" data-i18n="footer.col.github">GitHub 仓库</a></li>
+        <li><a href="https://gitee.com/easyssh/Jmail" target="_blank" rel="noopener" data-i18n="footer.col.gitee">Gitee 仓库</a></li>
+        <li><a href="https://github.com/EasySSHCN/Jmail/releases" target="_blank" rel="noopener" data-i18n="footer.col.release">Release 下载</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="friend-links"><span data-i18n="footer.friends">友情链接</span>：<a href="https://easyssh.cn/" target="_blank" rel="noopener">EasySSH官网</a> · <a href="https://easyrdp.cn/" target="_blank" rel="noopener">EasyRDP官网</a> · <a href="https://xdownload.cn/" target="_blank" rel="noopener">XDownload官网</a></div>
+  <div class="footer-bottom">
+    <span data-i18n="footer.copyright">© 2026 Jmail · 本页与 update/latest.json 清单同源发布</span>
+    <span><!-- ICP备案号占位：待备案后替换 --><span data-i18n="footer.icp">ICP 备案号占位</span></span>
+  </div>
+</footer>
+
+<script src="assets/i18n.js?v=20261208"></script>
+<script src="assets/site.js?v=20261208"></script>
 </body>
 </html>
