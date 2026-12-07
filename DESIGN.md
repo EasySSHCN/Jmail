@@ -75,6 +75,21 @@ input/textarea/select：surface 底 + border + `--r-md`；**focus 只把 border 
 - 回执状态 chip：sent→success 描边 / queued·retrying·sending→warning / failed→danger。
 
 ### 状态栏 / 杂项
+
+### 品牌区（LOGO + 「Jmail」字符 · **双皮肤统一方案，永久强制**）
+
+> LB 2026-12-08 明令：项目任何出现「LOGO 图标 + Jmail 字符」的场景**必须**按本节执行（永久规范，学习库 alwaysFollow 锚定）。
+
+| 维度 | 浅色皮肤 | 暗色皮肤 |
+|---|---|---|
+| LOGO 图标（J 图形） | `logo-light.png`（透明红渐变 J，适配浅底） | `logo-dark.png`（适配暗底） |
+| 「J」字符 | `#ef5350`（红） | `#ffffff`（白） |
+| 「mail」字符 | 主题正文色（`--c-text` / 官网 `var(--text)`） | `#ef5350`（红） |
+
+- 参照基准：软件端 TopBar（`styles.css` `.brand .bw-j` / `.brand .bw-mail` + `[data-theme="dark"]` 变体）——原生即本方案。
+- 官网锚点差异：官网暗色用 `html.dark`（class），软件端用 `[data-theme="dark"]`（attr）——选择器勿混用。
+- 「Jmail」必须拆双 span（`bw-j` + `bw-mail`）；i18n/文案变更不得整节点重写破坏拆分。
+- 适用面：软件端、官网页头、admin 后台、下载卡片、移动端/鸿蒙品牌区、README/文档、营销物料。
 - statusbar 26px，xs 灰字；同步中 `.spin` 圆环 0.8s（primary 顶边）。
 - 快捷键提示用 `<kbd>`（Consolas xs + surfaceAlt + `--r-sm`）；滚动条 10px、thumb `--r-pill` border 色。
 

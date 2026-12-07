@@ -65,6 +65,7 @@
 | docs/pool-governance-report.md | **池状态治理报告**（2026-12-06：待开发 52→2，50 条核对回写，失真根因与防复发建议） |
 | docs/manual-intervention-checklist.md | **YG 手工介入清单（法务/测试）** |
 | docs/m1-w35-report.md | **M1-W35 LB 实测 12 项台账闭环 + v0.1.5 发布**（dist 门禁/QQ 两层能力定性/毒 op 模式，池清零） |
+| docs/m1-w36-report.md | **M1-W36 公测收口**：反馈链 P0 闭环（API+后台+白名单门禁）/mock 回归补全（315 绿）/绑定零漂移/ADR v0.2c 草案 |
 
 ## 3. 硬规则（红线，违反即停止合并/回滚）
 
@@ -75,6 +76,7 @@
 5. **版本号唯一来源**：`windows/src-tauri/tauri.conf.json`，与 `core/Cargo.toml`、Android `build.gradle`、鸿蒙 `AppScope/app.json5` 四处一致性校验（`scripts/verify-version-sync.ps1`），不一致先同步再构建。
 6. **占位符纪律**：任何密钥/账户/服务器地址一律占位符（CLIENT_ID、SMTP_HOST、<备案号> 等），禁止提交真实凭据。
 7. **PS 5.1 兼容**：含中文 .ps1 必须 UTF-8 **带 BOM**；`$PSScriptRoot` 不用于参数默认值（脚本体内解析）；`ConvertTo-Json` 显式 `-Depth 10`；日期自行拼 ISO8601（docs/08 §8）。
+8. **品牌双皮肤统一（LB 2026-12-08 明令永久强制）**：任何出现「LOGO 图标 + Jmail 字符」的场景必须按 DESIGN.md §4「品牌区」执行——浅色：`logo-light.png` + 「J」`#ef5350` +「mail」正文色；暗色：`logo-dark.png` + 「J」`#ffffff` +「mail」`#ef5350`；「Jmail」必须拆 `bw-j`/`bw-mail` 双 span 且 i18n 变更不得破坏拆分。定义详见 DESIGN.md §4 品牌区 + 学习库 alwaysFollow 锚定（.trail/learnings）。
 
 ## 4. 会话接入与技能要求
 
@@ -126,7 +128,8 @@ Jmail/
 - [x] **池状态全面治理**（R-20261204-035 续·YG 质询触发）：52 条待开发逐条对照波次报告/releases 归档核对实际交付，**50 条批量回写**（完成发布 v0.1.1×40 / v0.1.2×6 / web×2；已开发未发布×2：R-008 vacuum 待正库窗口、R-080 P:\ 旧版待 YG 终验）；真 backlog 52→**2**（R-031 verify 脚本 [workspace.package] 适配未完成——脚本 L32 仍读 [package] 段实证保留；R-052 Pro roadmap）；治理后待处理计数 52→4（报告 docs/pool-governance-report.md，机器池备份 reqpool/backup/）
 - [x] **M1-W25~W34 各波完成**（报告见 §2 索引：m1-w25~w34 系列五份汇总报告）：core 六域修复（W25）→ 接线收口（W26）→ 自测门禁 v4（W22/W27）→ PGP 端到端/规则引擎/设备绑定/定时发送/自定义主题/智能通知/追踪像素/生物识别预留（W26/W28）→ W28 MIME/双夹自测（W28）→ 复测修复（W29，v0.1.3）→ W30 20 项台账（R-058~098，v0.1.4·7A439867 双部署）→ W31/W32 复测台账（R-099~101）→ W34 代理全量（R-102，m1w34-proxy，GLM-5.3-Flash）→ W35 接续（见下行）
 - [x] **M1-W35：LB 实测 12 项台账闭环（R-20261204-103）+ v0.1.5 发布三处部署**（报告 docs/m1-w35-report.md）：m1w35-fix 归档打断接续 → GLM-5.4 走查定级 → **出包链路缺陷根因修复（beforeBuildCommand 空=前端从不进包，⑧⑨⑩⑫「已修但看不到」的共同根因）** → dist 断言门禁固化（tsc→vite build→IndexOf 七项→tauri build）→ 五修复线+三追加线+F9 收口（12 线并行/串行，热点文件单写者）→ 复测→修复→重打→终版 **v0.1.5 · 20.30MB · SHA256 3B961885…07075**（target/releases/jmail-demo/P:\ 四处一致 + jmail.cn latest.json 0.1.5 实值）→ **QQ IMAP 两层能力天花板定性**（R-20261207-104 入池，ADR v0.2c 候选）→ 回放器毒 op 饿死模式修复（tried 集+前缀门+原文上浮）→ core 306/0/1 → **池 130 条待处理清零**（101/102/103 完成发布回写）
-- [ ] M1-W36（候选）：LB v0.1.5 终验反馈波；ADR v0.2c 深层夹映射决策（R-20261207-104）；mock server 补 COPYUID/SEARCH HEADER 分支；Android 绑定复核（folder_unread_counts_json 已移出 export 块）
+- [x] **M1-W36：公测收口四线完成**（报告 docs/m1-w36-report.md）：**反馈链 P0 闭环**（feedback.html 有表单无 api 的公测缺口——移植同机 EasyRDP 机制全链部署，端到端 4 用例 PASS，admin geo 白名单 404 隐身，keys.php 服务器生成零入库，commit 72d66a8）；mock 回归补全（SEARCH HEADER/COPYUID 三形态/stale 注入，core **315/0/1**，commit 364ab50）；Android 绑定零漂移复核 ✅；ADR v0.2c 草案落盘（C 基线+B 挂载候选，docs/adr-draft-v0.2c.md，两决策点待 LB）。公测发布记录 R-20261207-106 已入池（131 条）。
+- [ ] M1-W37（候选）：公测反馈处置波；ADR v0.2c 拍板（C 基线确认/B 挂载探针+实施）；Jmail 反馈采集定时任务（LB 开口即建）；GitHub 重推核对（94d8a29 待推，家宽 443 抖动后台重试中）
 - [ ] 法务并行（关键路径）：~~域名注册~~✅ → ICP 备案（待 YG 确认服务器归属与备案状态）→ 软著 → Gmail/Microsoft OAuth 审核 → 商店账号 → EV 证书（见 docs/manual-intervention-checklist.md）
 
 ## 7. 变更记录
@@ -146,3 +149,5 @@ Jmail/
 | 2026-12-06 | v1.1 | **池状态全面治理**（YG 质询触发）：50 条待开发逐条核对实际交付后回写（完成发布 v0.1.1×40 / v0.1.2×6 / web×2 + 已开发未发布×2，statusHistory 留痕，机器池先备份 reqpool/backup/），真 backlog 52→2（R-031 脚本适配实证未完成保留 / R-052 Pro roadmap）；**人读池 §6 重写为治理后六节 109 条**（v1.2）；新增 docs/pool-governance-report.md（前后对比/lead 预核对差异裁决/失真根因/防复发：发布第 7 步全量回扫+波次报告强制池回写清单）；§2 补 W14/W18~W24 八份报告 + ADR v0.1o 草案 + 治理报告索引 | lead（m1w17-docs-sync 执行） |
 | 2026-12-07 | v1.2 | **M1-W35 完成 + v0.1.5 发布三处部署**（归档会话接续·12 线并行/串行）：LB 12 项台账（R-103）全闭环（9 项实测 PASS+①投影深修+⑪QQ 两层能力裁决+⑫错误浮出+②OS 定位裁决）；**出包链路根因修复**（beforeBuildCommand 空→前端从不进包）+ dist 断言门禁固化；R-101/102/103 完成发布回写 + R-104/105 记录入池（池 130 条待处理清零）；R-031 [workspace.package] 适配补遗完成（三用例锁定）；终版 SHA256 3B961885…07075（target/releases/jmail-demo/P:\ + jmail.cn 四处一致）；§1/§2/§6 同步，新增 docs/m1-w35-report.md | lead |
 | 2026-12-07 | v1.3 | **v0.1.5 全渠道公测发布**（LB 指令，R-20261207-106 入池）：GitHub EasySSHCN/Jmail + Gitee easyssh/Jmail 建仓首推（720 文件 10.1MB，脱敏门禁过——reqpool/真实库快照 db/perl 树/DEPLOY-UPDATE 排除；.gitignore 补 releases/ 等五条）+ 双平台 Release v0.1.5 公测版（exe+SHA256SUMS 附件，GitHub digest 自动核验一致）+ 官网 download.html v0.1.5 卡片（自营直链 downloads/Jmail-0.1.5.exe + 双仓备选）+ site.js 真实下载逻辑；APK/HAP 保持公测筹备占位；线上终验三渠道全绿 | lead |
+| 2026-12-07 | v1.4 | **M1-W36 公测收口四线完成**：反馈链 P0 闭环（表单无 api 的公测缺口——移植 EasyRDP 机制，API 五件+admin.html+数据目录+geo 白名单+DDNS cron，端到端 4 用例 PASS，keys.php 服务器生成零入库）；mock 回归补全（SEARCH HEADER/COPYUID 三形态/stale 注入，core 315/0/1）；Android 绑定零漂移复核；ADR v0.2c 草案（C 基线+B 挂载候选，两决策点待 LB）；新增 docs/m1-w36-report.md + docs/adr-draft-v0.2c.md 入 §2 索引；§6 更新 | lead |
+| 2026-12-08 | v1.5 | **LB 公测首批实测反馈处置**（download 页 toast 居中/自动检查文案纠错三处（默认 24h+可自定义+「设置→常用」）/官网全站梳理改版启动）+ **品牌双皮肤统一方案升格永久强制**（红线 8 新增：LOGO 切图+Jmail 字符撞色双皮肤搭配，DESIGN.md §4 品牌区固化，学习库 alwaysFollow 锚定；官网 7 页页头已对齐 commit 557c80b） | lead |
