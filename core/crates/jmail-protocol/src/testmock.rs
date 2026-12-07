@@ -4,9 +4,12 @@
 //! IMAP：greeting / CAPABILITY / LOGIN / AUTHENTICATE XOAUTH2 / LIST / SELECT(UIDVALIDITY/
 //! UIDNEXT/HIGHESTMODSEQ) / UID SEARCH / UID FETCH(ENVELOPE+HEADER+TEXT 字面量) / IDLE
 //! （控制通道可推 `* n EXISTS`，DONE 收尾）/ APPEND(APPENDUID) / LOGOUT。
+//! W36 F2 补全：UID SEARCH HEADER Message-ID（真实表匹配 + 命中表注入）/
+//! UID COPY stale 拒绝注入 / COPYUID 三形态（Tagged/Untagged/Missing）。
 //! SMTP：220 / EHLO(SIZE/AUTH PLAIN) / AUTH PLAIN 校验 / MAIL/RCPT/DATA（点倒置还原捕获）/ 221。
 //! 安全语义：mock 走明文（Security::None 为测试显式选择；生产路径仍 D-16 强校验）。
 
+use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWriteExt, BufReader};
@@ -47,6 +50,18 @@ impl MockMessage {
     }
 }
 
+/// W36 F2（mock 补全）：COPYUID 响应形态（RFC 4315 §3.2）——与
+/// `parse_copyuid` 6 形态纯单测对齐做协议级覆盖。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CopyUidStyle {
+    /// 主流（QQ 等）：tagged OK 行内嵌 `[COPYUID …]`（W35 既有默认行为）。
+    Tagged,
+    /// untagged `* OK [COPYUID …]` + tagged 行纯 OK（RFC 4315 允许的第二形态）。
+    Untagged,
+    /// 无 UIDPLUS 老服务器：纯 OK 无 COPYUID（客户端回退 UIDNEXT-1 推定）。
+    Missing,
+}
+
 /// IMAP mock 配置。
 #[derive(Debug, Clone)]
 pub struct MiniImapConfig {
@@ -61,6 +76,18 @@ pub struct MiniImapConfig {
     /// `NO [NONEXISTENT] Folder not exist!`（LB 双副本传播窗口同构），耗尽后
     /// 回 OK。跨连接共享计数（Arc）——测试「父失败子等待重试」用。
     pub create_fail_budget: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+    /// W36 F2：COPYUID 响应形态（默认 Tagged = W35 既有行为，零回归）。
+    pub copy_uid_style: CopyUidStyle,
+    /// W36 F2：UID COPY 拒绝注入——Some(uid) 时 COPY 该 uid 回 stale 文案
+    /// `NO [NONEXISTENT] Mails not exist, maybe already deleted or filtered`
+    /// （复现 QQ 反垃圾把源件服务端清理/过滤）。Arc 运行期可改——测试先首
+    /// 同步拿到真实本地 uid 再注入。
+    pub copy_reject_uid: Arc<Mutex<Option<u32>>>,
+    /// W36 F2：UID SEARCH HEADER Message-ID 命中表注入（mid 小写键 → 命中
+    /// uid 集）。键存在即覆盖真实表匹配：空集 = 服务端已清理零命中形态；
+    /// [42] = 本地 uid 错位、服务端原件仍在真实 uid 形态。模拟「服务端在
+    /// 首同步之后发生变化」——静态邮件表表达不了的时序。
+    pub search_header_hits: Arc<Mutex<HashMap<String, Vec<u32>>>>,
 }
 
 impl MiniImapConfig {
@@ -72,6 +99,9 @@ impl MiniImapConfig {
             messages,
             list_lines: None,
             create_fail_budget: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
+            copy_uid_style: CopyUidStyle::Tagged,
+            copy_reject_uid: Arc::new(Mutex::new(None)),
+            search_header_hits: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 }
@@ -89,6 +119,10 @@ pub struct MiniImapControl {
     pub commands: Arc<Mutex<Vec<String>>>,
     /// 关停开关（R-018 离线路径测试：send(true) 后 listener 关闭）。
     pub shutdown_tx: tokio::sync::watch::Sender<bool>,
+    /// W36 F2：UID COPY stale 拒绝注入句柄（运行期可改）。
+    pub copy_reject_uid: Arc<Mutex<Option<u32>>>,
+    /// W36 F2：UID SEARCH HEADER Message-ID 命中表注入句柄。
+    pub search_header_hits: Arc<Mutex<HashMap<String, Vec<u32>>>>,
 }
 
 impl MiniImapControl {
@@ -101,6 +135,19 @@ impl MiniImapControl {
     /// 关停 mock（端口关闭 → 客户端连接被拒 → 离线分支）。
     pub fn shutdown(&self) {
         let _ = self.shutdown_tx.send(true);
+    }
+    /// W36 F2：注入 UID COPY stale 拒绝（Some(uid) = COPY 该 uid 回
+    /// `Mails not exist` stale 文案；None = 不拒——W35 既有行为）。
+    pub fn set_copy_reject_uid(&self, uid: Option<u32>) {
+        *self.copy_reject_uid.lock().expect("copy reject lock") = uid;
+    }
+    /// W36 F2：注入 SEARCH HEADER Message-ID 命中表（mid → uid 集；
+    /// 空集 = 服务端已清理零命中；键存在即覆盖真实表匹配）。
+    pub fn set_search_header_hits(&self, mid: &str, hits: Vec<u32>) {
+        self.search_header_hits
+            .lock()
+            .expect("search hits lock")
+            .insert(mid.to_ascii_lowercase(), hits);
     }
 }
 
@@ -118,7 +165,13 @@ pub async fn spawn_mini_imap(cfg: MiniImapConfig) -> MiniImap {
     let (tx, rx) = mpsc::unbounded_channel::<IdleNotify>();
     let commands: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
     let (shutdown_tx, mut shutdown_rx) = tokio::sync::watch::channel(false);
-    let control = MiniImapControl { notify_tx: tx, commands: commands.clone(), shutdown_tx };
+    let control = MiniImapControl {
+        notify_tx: tx,
+        commands: commands.clone(),
+        shutdown_tx,
+        copy_reject_uid: cfg.copy_reject_uid.clone(),
+        search_header_hits: cfg.search_header_hits.clone(),
+    };
     let cfg = Arc::new(cfg);
     let rx = Arc::new(tokio::sync::Mutex::new(rx));
     tokio::spawn(async move {
@@ -255,18 +308,52 @@ async fn serve_imap(
                 let rest = line.splitn(3, ' ').nth(2).unwrap_or("").trim().to_string();
                 let upper = rest.to_ascii_uppercase();
                 if upper.starts_with("SEARCH") {
-                    // UID SEARCH UID <a>:<b>
-                    let mut uids = String::new();
-                    if let Some(range) = rest.split(' ').last() {
-                        if let Some((a, b)) = range.split_once(':') {
-                            let a: u32 = a.parse().unwrap_or(1);
-                            let b: u32 = if b == "*" { u32::MAX } else { b.parse().unwrap_or(u32::MAX) };
-                            for m in &cfg.messages {
-                                if m.uid >= a && m.uid <= b {
-                                    uids.push_str(&format!(" {}", m.uid));
+                    // W36 F2：UID SEARCH HEADER Message-ID "<mid>"——按 Message-ID
+                    // 复核真实 uid（R-103⑤⑥ stale 复核链的 mock 侧）。命中表注入
+                    // 优先（服务端首同步后变化：QQ 反垃圾清理 → 检索不见原件 /
+                    // uid 错位 → 原件在真实 uid），无注入走邮件表真实匹配
+                    // （大小写不敏感，RFC 3501 HEADER 检索语义）。零命中回 `* SEARCH` 空行。
+                    let tokens: Vec<&str> = rest.split(' ').filter(|t| !t.is_empty()).collect();
+                    let is_header_mid = tokens.len() >= 4
+                        && tokens[1].eq_ignore_ascii_case("HEADER")
+                        && tokens[2].eq_ignore_ascii_case("Message-ID");
+                    let hits: Vec<u32> = if is_header_mid {
+                        let mid = tokens[3..].join(" ");
+                        let mid = mid.trim().trim_matches('"');
+                        let injected = cfg
+                            .search_header_hits
+                            .lock()
+                            .expect("search hits lock")
+                            .get(&mid.to_ascii_lowercase())
+                            .cloned();
+                        match injected {
+                            Some(v) => v,
+                            None => cfg
+                                .messages
+                                .iter()
+                                .filter(|m| m.message_id.eq_ignore_ascii_case(mid))
+                                .map(|m| m.uid)
+                                .collect(),
+                        }
+                    } else {
+                        // 既有 UID SEARCH UID <a>:<b> 范围分支（W1 既有行为）
+                        let mut v = Vec::new();
+                        if let Some(range) = rest.split(' ').last() {
+                            if let Some((a, b)) = range.split_once(':') {
+                                let a: u32 = a.parse().unwrap_or(1);
+                                let b: u32 = if b == "*" { u32::MAX } else { b.parse().unwrap_or(u32::MAX) };
+                                for m in &cfg.messages {
+                                    if m.uid >= a && m.uid <= b {
+                                        v.push(m.uid);
+                                    }
                                 }
                             }
                         }
+                        v
+                    };
+                    let mut uids = String::new();
+                    for u in &hits {
+                        uids.push_str(&format!(" {u}"));
                     }
                     wr.write_all(format!("* SEARCH{uids}\r\n").as_bytes()).await?;
                     wr.write_all(format!("{tag} OK SEARCH completed\r\n").as_bytes()).await?;
@@ -341,6 +428,11 @@ async fn serve_imap(
                 } else if upper.starts_with("COPY") {
                     // R-20261204-103⑪（W35 追加）：UID COPY <uid> "dst"——回 COPYUID
                     // （UIDPLUS；dst uid = uidvalidity*1000+序列，供回放 uid 回写断言）
+                    // W36 F2 补全：① COPY 拒绝注入（copy_reject_uid 命中 → QQ 反垃圾
+                    // stale 文案 `NO [NONEXISTENT] Mails not exist, maybe already
+                    // deleted or filtered`，is_stale_copy_reject 判定入口同源）；
+                    // ② COPYUID 响应三形态（Tagged 主流 / Untagged `* OK [COPYUID …]`
+                    // + tagged 纯 OK / Missing 无 UIDPLUS 老服务器）。
                     let src_uid: u32 = rest
                         .split(' ')
                         .nth(1)
@@ -348,12 +440,38 @@ async fn serve_imap(
                         .trim_matches('"')
                         .parse()
                         .unwrap_or(1);
-                    let dst_uid = cfg.uidvalidity * 1000 + (cfg.messages.len() as u32) + 1;
-                    let resp = format!(
-                        "{tag} OK [COPYUID {0} {1} {2}] COPY completed\r\n",
-                        cfg.uidvalidity, src_uid, dst_uid
-                    );
-                    wr.write_all(resp.as_bytes()).await?;
+                    let reject = *cfg.copy_reject_uid.lock().expect("copy reject lock");
+                    if reject == Some(src_uid) {
+                        wr.write_all(
+                            format!(
+                                "{tag} NO [NONEXISTENT] Mails not exist, maybe already deleted or filtered\r\n"
+                            )
+                            .as_bytes(),
+                        )
+                        .await?;
+                    } else {
+                        let dst_uid = cfg.uidvalidity * 1000 + (cfg.messages.len() as u32) + 1;
+                        match cfg.copy_uid_style {
+                            CopyUidStyle::Tagged => {
+                                let resp = format!(
+                                    "{tag} OK [COPYUID {0} {1} {2}] COPY completed\r\n",
+                                    cfg.uidvalidity, src_uid, dst_uid
+                                );
+                                wr.write_all(resp.as_bytes()).await?;
+                            }
+                            CopyUidStyle::Untagged => {
+                                let resp = format!(
+                                    "* OK [COPYUID {0} {1} {2}] COPY completed\r\n",
+                                    cfg.uidvalidity, src_uid, dst_uid
+                                );
+                                wr.write_all(resp.as_bytes()).await?;
+                                wr.write_all(format!("{tag} OK COPY completed\r\n").as_bytes()).await?;
+                            }
+                            CopyUidStyle::Missing => {
+                                wr.write_all(format!("{tag} OK COPY completed\r\n").as_bytes()).await?;
+                            }
+                        }
+                    }
                 } else {
                     wr.write_all(format!("{tag} BAD unknown uid subcommand\r\n").as_bytes()).await?;
                 }
