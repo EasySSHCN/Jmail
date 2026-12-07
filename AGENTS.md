@@ -66,6 +66,7 @@
 | docs/manual-intervention-checklist.md | **YG 手工介入清单（法务/测试）** |
 | docs/m1-w35-report.md | **M1-W35 LB 实测 12 项台账闭环 + v0.1.5 发布**（dist 门禁/QQ 两层能力定性/毒 op 模式，池清零） |
 | docs/m1-w36-report.md | **M1-W36 公测收口**：反馈链 P0 闭环（API+后台+白名单门禁）/mock 回归补全（315 绿）/绑定零漂移/ADR v0.2c 草案 |
+| docs/m1-w37-report.md | **M1-W37 官网全站梳理改版**：参照三站骨架（JSON-LD/徽章/changelog/定价页）/8 项文案失实修正/品牌红线全程遵守（2a10f3d） |
 
 ## 3. 硬规则（红线，违反即停止合并/回滚）
 
@@ -129,7 +130,8 @@ Jmail/
 - [x] **M1-W25~W34 各波完成**（报告见 §2 索引：m1-w25~w34 系列五份汇总报告）：core 六域修复（W25）→ 接线收口（W26）→ 自测门禁 v4（W22/W27）→ PGP 端到端/规则引擎/设备绑定/定时发送/自定义主题/智能通知/追踪像素/生物识别预留（W26/W28）→ W28 MIME/双夹自测（W28）→ 复测修复（W29，v0.1.3）→ W30 20 项台账（R-058~098，v0.1.4·7A439867 双部署）→ W31/W32 复测台账（R-099~101）→ W34 代理全量（R-102，m1w34-proxy，GLM-5.3-Flash）→ W35 接续（见下行）
 - [x] **M1-W35：LB 实测 12 项台账闭环（R-20261204-103）+ v0.1.5 发布三处部署**（报告 docs/m1-w35-report.md）：m1w35-fix 归档打断接续 → GLM-5.4 走查定级 → **出包链路缺陷根因修复（beforeBuildCommand 空=前端从不进包，⑧⑨⑩⑫「已修但看不到」的共同根因）** → dist 断言门禁固化（tsc→vite build→IndexOf 七项→tauri build）→ 五修复线+三追加线+F9 收口（12 线并行/串行，热点文件单写者）→ 复测→修复→重打→终版 **v0.1.5 · 20.30MB · SHA256 3B961885…07075**（target/releases/jmail-demo/P:\ 四处一致 + jmail.cn latest.json 0.1.5 实值）→ **QQ IMAP 两层能力天花板定性**（R-20261207-104 入池，ADR v0.2c 候选）→ 回放器毒 op 饿死模式修复（tried 集+前缀门+原文上浮）→ core 306/0/1 → **池 130 条待处理清零**（101/102/103 完成发布回写）
 - [x] **M1-W36：公测收口四线完成**（报告 docs/m1-w36-report.md）：**反馈链 P0 闭环**（feedback.html 有表单无 api 的公测缺口——移植同机 EasyRDP 机制全链部署，端到端 4 用例 PASS，admin geo 白名单 404 隐身，keys.php 服务器生成零入库，commit 72d66a8）；mock 回归补全（SEARCH HEADER/COPYUID 三形态/stale 注入，core **315/0/1**，commit 364ab50）；Android 绑定零漂移复核 ✅；ADR v0.2c 草案落盘（C 基线+B 挂载候选，docs/adr-draft-v0.2c.md，两决策点待 LB）。公测发布记录 R-20261207-106 已入池（131 条）。
-- [ ] M1-W37（候选）：公测反馈处置波；ADR v0.2c 拍板（C 基线确认/B 挂载探针+实施）；Jmail 反馈采集定时任务（LB 开口即建）；GitHub 重推核对（94d8a29 待推，家宽 443 抖动后台重试中）
+- [x] **M1-W37：官网全站梳理改版 + LB 首批实测反馈处置**（报告 docs/m1-w37-report.md，commit 2a10f3d 双仓）：P0 直修三项（toast 居中/升级文案三处纠错/品牌撞色 7 页页头对齐+og 品牌分享卡+tab 色不可改结论）；全站 12 文件 +1410/−488（JSON-LD@graph/版本徽章/五版 changelog/Pro 真定价页/占位全灭/i18n 三语 357 键/缓存戳/sitemap）；**8 项文案失实修正**；线上 15 URL 全 200 + lead 抽验全绿；品牌红线 §3-8 全程遵守。挂账 R-20261208-107（波次报告哈希 vs 归档不一致核对）。
+- [ ] M1-W38（候选）：公测反馈处置；ADR v0.2c 拍板（R-104）；R-107 哈希口径核对回写；Jmail 反馈采集定时任务（LB 开口即建）
 - [ ] 法务并行（关键路径）：~~域名注册~~✅ → ICP 备案（待 YG 确认服务器归属与备案状态）→ 软著 → Gmail/Microsoft OAuth 审核 → 商店账号 → EV 证书（见 docs/manual-intervention-checklist.md）
 
 ## 7. 变更记录
@@ -151,3 +153,4 @@ Jmail/
 | 2026-12-07 | v1.3 | **v0.1.5 全渠道公测发布**（LB 指令，R-20261207-106 入池）：GitHub EasySSHCN/Jmail + Gitee easyssh/Jmail 建仓首推（720 文件 10.1MB，脱敏门禁过——reqpool/真实库快照 db/perl 树/DEPLOY-UPDATE 排除；.gitignore 补 releases/ 等五条）+ 双平台 Release v0.1.5 公测版（exe+SHA256SUMS 附件，GitHub digest 自动核验一致）+ 官网 download.html v0.1.5 卡片（自营直链 downloads/Jmail-0.1.5.exe + 双仓备选）+ site.js 真实下载逻辑；APK/HAP 保持公测筹备占位；线上终验三渠道全绿 | lead |
 | 2026-12-07 | v1.4 | **M1-W36 公测收口四线完成**：反馈链 P0 闭环（表单无 api 的公测缺口——移植 EasyRDP 机制，API 五件+admin.html+数据目录+geo 白名单+DDNS cron，端到端 4 用例 PASS，keys.php 服务器生成零入库）；mock 回归补全（SEARCH HEADER/COPYUID 三形态/stale 注入，core 315/0/1）；Android 绑定零漂移复核；ADR v0.2c 草案（C 基线+B 挂载候选，两决策点待 LB）；新增 docs/m1-w36-report.md + docs/adr-draft-v0.2c.md 入 §2 索引；§6 更新 | lead |
 | 2026-12-08 | v1.5 | **LB 公测首批实测反馈处置**（download 页 toast 居中/自动检查文案纠错三处（默认 24h+可自定义+「设置→常用」）/官网全站梳理改版启动）+ **品牌双皮肤统一方案升格永久强制**（红线 8 新增：LOGO 切图+Jmail 字符撞色双皮肤搭配，DESIGN.md §4 品牌区固化，学习库 alwaysFollow 锚定；官网 7 页页头已对齐 commit 557c80b） | lead |
+| 2026-12-08 | v1.6 | **M1-W37 官网全站梳理改版完成**（LB 指令，w37-revamp 执行，commit 2a10f3d 双仓，线上 15 URL 全 200）：参照 EasySSH/EasyRDP/XDownload 骨架——JSON-LD@graph 三实体/OG+twitter 全套/hero 版本徽章/v0.1.1~v0.1.5 五版 changelog 逐版 SHA 公示/Pro 真定价页（¥0/¥60/¥12/¥198，孤儿页复活）/四列页脚+三站互链/缓存戳/sitemap robots 更新/i18n 三语 357 键零缺失；**8 项文案失实修正**（构建中徽章/verval 覆盖 bug/截图注记版本/占位 changelog/假链接/设置→关于/SHA 假文件名等）；新增 docs/m1-w37-report.md 入 §2；挂账 R-20261208-107（波次报告哈希 vs 归档不一致） | lead |
