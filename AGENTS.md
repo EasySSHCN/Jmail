@@ -61,6 +61,7 @@
 | docs/m1-w23-fix-report.md | M1-W23 自测 FAIL 修复（R-075：P0×3+P1×3+附带×3+demo 补造；splash 二轮深挖真根因） |
 | docs/m1-w24-report.md | M1-W24 W16 复测八任务修复（R-077~084 全交付，224 绿，v0.1.2 终版 D9D14E68） |
 | docs/adr-draft-v0.1o.md | ADR v0.1o 草案：create_folder 离线容错（本地先行+sync_op 回放，W23 提出，已并入 02 §9.2） |
+| docs/adr-draft-v0.2c.md | **ADR v0.2c 草案：服务器层级能力差异下的文件夹映射策略**（QQ 两层能力实证，C 基线+B 挂载候选，待 LB 拍板） |
 | docs/pool-governance-report.md | **池状态治理报告**（2026-12-06：待开发 52→2，50 条核对回写，失真根因与防复发建议） |
 | docs/manual-intervention-checklist.md | **YG 手工介入清单（法务/测试）** |
 | docs/m1-w35-report.md | **M1-W35 LB 实测 12 项台账闭环 + v0.1.5 发布**（dist 门禁/QQ 两层能力定性/毒 op 模式，池清零） |
@@ -144,3 +145,4 @@ Jmail/
 | 2026-12-05 | v1.0 | R-20261204-035 收尾：m1-w13-report **v1.1 补记**与 **m1-w14b-android-jni-report** 入 §2/§6/README 索引（m1-w14-report.md 尚未落盘，待产出后补）；**人读池全量补录**（只读机器池 72 条核对后分六节写入：完成发布 14 v0.1.1 / 已开发未发布 2 / 待开发 47 / 暂缓 1 / 记录 3 / 已关闭 5，机器池零改动） | lead（m1w17-docs-sync 执行） |
 | 2026-12-06 | v1.1 | **池状态全面治理**（YG 质询触发）：50 条待开发逐条核对实际交付后回写（完成发布 v0.1.1×40 / v0.1.2×6 / web×2 + 已开发未发布×2，statusHistory 留痕，机器池先备份 reqpool/backup/），真 backlog 52→2（R-031 脚本适配实证未完成保留 / R-052 Pro roadmap）；**人读池 §6 重写为治理后六节 109 条**（v1.2）；新增 docs/pool-governance-report.md（前后对比/lead 预核对差异裁决/失真根因/防复发：发布第 7 步全量回扫+波次报告强制池回写清单）；§2 补 W14/W18~W24 八份报告 + ADR v0.1o 草案 + 治理报告索引 | lead（m1w17-docs-sync 执行） |
 | 2026-12-07 | v1.2 | **M1-W35 完成 + v0.1.5 发布三处部署**（归档会话接续·12 线并行/串行）：LB 12 项台账（R-103）全闭环（9 项实测 PASS+①投影深修+⑪QQ 两层能力裁决+⑫错误浮出+②OS 定位裁决）；**出包链路根因修复**（beforeBuildCommand 空→前端从不进包）+ dist 断言门禁固化；R-101/102/103 完成发布回写 + R-104/105 记录入池（池 130 条待处理清零）；R-031 [workspace.package] 适配补遗完成（三用例锁定）；终版 SHA256 3B961885…07075（target/releases/jmail-demo/P:\ + jmail.cn 四处一致）；§1/§2/§6 同步，新增 docs/m1-w35-report.md | lead |
+| 2026-12-07 | v1.3 | **v0.1.5 全渠道公测发布**（LB 指令，R-20261207-106 入池）：GitHub EasySSHCN/Jmail + Gitee easyssh/Jmail 建仓首推（720 文件 10.1MB，脱敏门禁过——reqpool/真实库快照 db/perl 树/DEPLOY-UPDATE 排除；.gitignore 补 releases/ 等五条）+ 双平台 Release v0.1.5 公测版（exe+SHA256SUMS 附件，GitHub digest 自动核验一致）+ 官网 download.html v0.1.5 卡片（自营直链 downloads/Jmail-0.1.5.exe + 双仓备选）+ site.js 真实下载逻辑；APK/HAP 保持公测筹备占位；线上终验三渠道全绿 | lead |
