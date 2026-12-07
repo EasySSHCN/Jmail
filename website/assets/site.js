@@ -70,13 +70,28 @@
   }
 
   function bindPlaceholderActions() {
-    // 下载按钮：href="#" 占位，点击提示「构建中·公测报名」
+    // 下载按钮（v0.1.5 公测版上线）：Windows=官网自营直链；APK/HAP 保持公测占位
+    var WIN_DL = "https://jmail.cn/downloads/Jmail-0.1.5.exe";
+    var WIN_SHA = "3b961885d23099ebff12a88f9c495876d6d4416e4136b6bc16e0fddc92d07075";
     var dl = document.querySelectorAll("a[data-download]");
     for (var i = 0; i < dl.length; i++) {
-      dl[i].addEventListener("click", function (ev) {
-        ev.preventDefault();
-        showToast(JM("msg.downloadSoon", "该平台安装包构建中，正式下载将在公测后开放——欢迎到「反馈」页报名公测。"));
-      });
+      (function (a) {
+        var plat = a.getAttribute("data-download");
+        if (plat === "win") {
+          a.setAttribute("href", WIN_DL);
+          a.setAttribute("download", "Jmail-0.1.5.exe");
+          var badge = a.parentElement.querySelector(".dl-sha");
+          if (badge) badge.textContent = "v0.1.5 公测版 · 20.3MB · SHA256 " + WIN_SHA.slice(0, 16) + "…";
+          a.addEventListener("click", function () {
+            showToast(JM("msg.dlStarted", "下载已开始：Jmail-0.1.5.exe（公测版）。首次运行 SmartScreen 提示选「仍要运行」。"));
+          });
+        } else {
+          a.addEventListener("click", function (ev) {
+            ev.preventDefault();
+            showToast(JM("msg.downloadSoon", "该平台安装包构建中——欢迎到「反馈」页报名移动端公测。"));
+          });
+        }
+      })(dl[i]);
     }
     // 购买按钮：占位「公测后开放」
     var buy = document.querySelectorAll("[data-coming-soon]");
