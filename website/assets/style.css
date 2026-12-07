@@ -215,13 +215,14 @@ code.inline {
 
 /* ---------- Toast ---------- */
 .toast {
-  position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%) translateY(20px);
+  position: fixed; left: 50%; top: 44%; transform: translate(-50%, -50%) scale(.96);
   background: var(--text); color: var(--bg);
-  padding: 12px 22px; border-radius: var(--radius-lg); font-size: 14px;
-  opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s;
+  padding: 14px 26px; border-radius: var(--radius-lg); font-size: 15px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, .35);
+  opacity: 0; pointer-events: none; transition: opacity .22s, transform .22s;
   max-width: min(560px, 88vw); z-index: 50; text-align: center;
 }
-.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 
 /* ---------- 页脚 ---------- */
 .site-footer {
@@ -293,3 +294,9 @@ main h2::after {
   content: ""; display: block; width: 44px; height: 3px; margin-top: 10px;
   border-radius: 2px; background: linear-gradient(90deg, #EF5350, #C62828);
 }
+
+/* 页头 brand 双字符撞色（对齐软件端 TopBar：浅色 J 红+mail 正文色；暗色 J 白+mail 红） */
+.brand .bw-j { color: #ef5350; }
+.brand .bw-mail { color: var(--text); }
+html.dark .brand .bw-j { color: #ffffff; }
+html.dark .brand .bw-mail { color: #ef5350; }
