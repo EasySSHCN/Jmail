@@ -67,6 +67,7 @@
 | docs/m1-w35-report.md | **M1-W35 LB 实测 12 项台账闭环 + v0.1.5 发布**（dist 门禁/QQ 两层能力定性/毒 op 模式，池清零） |
 | docs/m1-w36-report.md | **M1-W36 公测收口**：反馈链 P0 闭环（API+后台+白名单门禁）/mock 回归补全（315 绿）/绑定零漂移/ADR v0.2c 草案 |
 | docs/m1-w37-report.md | **M1-W37 官网全站梳理改版**：参照三站骨架（JSON-LD/徽章/changelog/定价页）/8 项文案失实修正/品牌红线全程遵守（2a10f3d） |
+| docs/m1-w38-report.md | **M1-W38 动画大图 v0.1.5 重制 + 8 缺失页面 + hotfix**（原生分辨率直出/脱敏自检表/暗色撞色 CDP 实证澄清） |
 
 ## 3. 硬规则（红线，违反即停止合并/回滚）
 
@@ -131,7 +132,8 @@ Jmail/
 - [x] **M1-W35：LB 实测 12 项台账闭环（R-20261204-103）+ v0.1.5 发布三处部署**（报告 docs/m1-w35-report.md）：m1w35-fix 归档打断接续 → GLM-5.4 走查定级 → **出包链路缺陷根因修复（beforeBuildCommand 空=前端从不进包，⑧⑨⑩⑫「已修但看不到」的共同根因）** → dist 断言门禁固化（tsc→vite build→IndexOf 七项→tauri build）→ 五修复线+三追加线+F9 收口（12 线并行/串行，热点文件单写者）→ 复测→修复→重打→终版 **v0.1.5 · 20.30MB · SHA256 3B961885…07075**（target/releases/jmail-demo/P:\ 四处一致 + jmail.cn latest.json 0.1.5 实值）→ **QQ IMAP 两层能力天花板定性**（R-20261207-104 入池，ADR v0.2c 候选）→ 回放器毒 op 饿死模式修复（tried 集+前缀门+原文上浮）→ core 306/0/1 → **池 130 条待处理清零**（101/102/103 完成发布回写）
 - [x] **M1-W36：公测收口四线完成**（报告 docs/m1-w36-report.md）：**反馈链 P0 闭环**（feedback.html 有表单无 api 的公测缺口——移植同机 EasyRDP 机制全链部署，端到端 4 用例 PASS，admin geo 白名单 404 隐身，keys.php 服务器生成零入库，commit 72d66a8）；mock 回归补全（SEARCH HEADER/COPYUID 三形态/stale 注入，core **315/0/1**，commit 364ab50）；Android 绑定零漂移复核 ✅；ADR v0.2c 草案落盘（C 基线+B 挂载候选，docs/adr-draft-v0.2c.md，两决策点待 LB）。公测发布记录 R-20261207-106 已入池（131 条）。
 - [x] **M1-W37：官网全站梳理改版 + LB 首批实测反馈处置**（报告 docs/m1-w37-report.md，commit 2a10f3d 双仓）：P0 直修三项（toast 居中/升级文案三处纠错/品牌撞色 7 页页头对齐+og 品牌分享卡+tab 色不可改结论）；全站 12 文件 +1410/−488（JSON-LD@graph/版本徽章/五版 changelog/Pro 真定价页/占位全灭/i18n 三语 357 键/缓存戳/sitemap）；**8 项文案失实修正**；线上 15 URL 全 200 + lead 抽验全绿；品牌红线 §3-8 全程遵守。挂账 R-20261208-107（波次报告哈希 vs 归档不一致核对）。
-- [ ] M1-W38（候选）：公测反馈处置；ADR v0.2c 拍板（R-104）；R-107 哈希口径核对回写；Jmail 反馈采集定时任务（LB 开口即建）
+- [x] **M1-W38：动画大图 v0.1.5 重制 + 8 缺失页面**（w38-shot/w38-pages 双线）：动画大图浅/暗双态按 hotfix 界面重截——**原生分辨率直出策略**（1x=1161×778 纯原生、2x=2149×1440 屏内最大原生截+Lanczos 放大 2322 档，超屏 PrintWindow 截不全实证沿用回退路径）+ **2 帧动画 webp 70-88KB 全达标**（LB 几十 KB 口径）+ 脱敏自检表 8 帧全过（demo 数据/未读徽章入图/虚构标注）+ commit 8ed9acd 双仓线上 200；8 缺失页面见 W38-pages 行（89416db）；**暗色撞色「疑反」CDP 实证澄清**：J=rgb(255,255,255)/mail=rgb(239,83,80) 与红线 8 完全一致（观察误读=红色 LogoMark 图形与文字 J 视觉混淆），无需 hotfix。
+- [ ] M1-W39（候选）：公测反馈处置；ADR v0.2c 拍板（R-104）；R-107 哈希口径核对回写；Jmail 反馈采集定时任务（LB 开口即建）
 - [ ] 法务并行（关键路径）：~~域名注册~~✅ → ICP 备案（待 YG 确认服务器归属与备案状态）→ 软著 → Gmail/Microsoft OAuth 审核 → 商店账号 → EV 证书（见 docs/manual-intervention-checklist.md）
 
 ## 7. 变更记录
@@ -155,3 +157,4 @@ Jmail/
 | 2026-12-08 | v1.5 | **LB 公测首批实测反馈处置**（download 页 toast 居中/自动检查文案纠错三处（默认 24h+可自定义+「设置→常用」）/官网全站梳理改版启动）+ **品牌双皮肤统一方案升格永久强制**（红线 8 新增：LOGO 切图+Jmail 字符撞色双皮肤搭配，DESIGN.md §4 品牌区固化，学习库 alwaysFollow 锚定；官网 7 页页头已对齐 commit 557c80b） | lead |
 | 2026-12-08 | v1.6 | **M1-W37 官网全站梳理改版完成**（LB 指令，w37-revamp 执行，commit 2a10f3d 双仓，线上 15 URL 全 200）：参照 EasySSH/EasyRDP/XDownload 骨架——JSON-LD@graph 三实体/OG+twitter 全套/hero 版本徽章/v0.1.1~v0.1.5 五版 changelog 逐版 SHA 公示/Pro 真定价页（¥0/¥60/¥12/¥198，孤儿页复活）/四列页脚+三站互链/缓存戳/sitemap robots 更新/i18n 三语 357 键零缺失；**8 项文案失实修正**（构建中徽章/verval 覆盖 bug/截图注记版本/占位 changelog/假链接/设置→关于/SHA 假文件名等）；新增 docs/m1-w37-report.md 入 §2；挂账 R-20261208-107（波次报告哈希 vs 归档不一致） | lead |
 | 2026-12-08 | v1.7 | **v0.1.5 hotfix 替换发布**（LB 公测实测浅色皮肤邮件列表暗黑块截图实锤，R-20261208-108）：tokens.ts --c-bg-deep 恒注 dark.bg 改按主题注入（CDP 实证浅色 rgb(245,247,250)）；全链替换——四处部署+downloads 包体+latest.json+download/announcement/changelog 哈希公示+双平台 Release 删旧重建（新 SHA256 6f5b8d2e…59d05，GitHub digest 自动核验一致）+ commit 84269ef；W37 改版 h1.5/v1.6 与官网全站 h1.6 changelog 行的 v0.1.5 SHA 公示已随替换更新 | lead |
+| 2026-12-08 | v1.8 | **M1-W38 动画大图重制 + 8 缺失页面上线**（w38-shot/w38-pages 双线，commit 8ed9acd/89416db 双仓）：动画大图浅/暗按 hotfix 界面重截——**原生分辨率直出**（1x 1161×778 纯原生/2x 屏内最大原生截+Lanczos 2322 档）+ 2 帧动画 webp **70-88KB 全达标**（LB 几十 KB 口径，5 帧减 2 帧）+ 脱敏自检表 8 帧全过（未读徽章入图）+ v0.1.5 三个截图新坑配方沉淀（R-083 空态守卫/ui-config 重写/小窗虚拟化改 CDP 路线）；8 缺失页面上线（changelog/manual/migration/compare/contributing/agreement/coc/security，页脚互链闭环+i18n+247 键+sitemap 15 URL）；**暗色撞色「疑反」CDP 实证澄清**（与红线 8 完全一致，LogoMark 图形误读）；§2/§6 更新 | lead |
