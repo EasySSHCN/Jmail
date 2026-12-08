@@ -1,0 +1,28 @@
+# Jmail（捷妹儿）
+
+多账户聚合、本地优先的邮件客户端。Windows 单文件绿色版 → Android → 鸿蒙（HarmonyOS NEXT）。官网：[jmail.cn](https://jmail.cn) · 镜像 [jmail.vip](https://jmail.vip)。
+
+- 三栏界面（账户 / 文件夹 / 列表+阅读窗），多账户聚合收发
+- 本地优先：SQLCipher 加密库 + FTS 全文检索，增量同步，离线先行操作
+- 自建 IMAP/SMTP 协议栈（rustls），代理全链支持（SOCKS5/HTTP，含订阅与分流）
+- PGP 端到端加密、规则引擎、定时发送、智能通知、追踪像素防护
+- 在线自更新（latest.json 契约），官网 [changelog](https://jmail.cn/changelog.html) 逐版公示 SHA256
+
+## 发布记录
+
+### v0.2.0（2026-12-08 · Stable 公测转正）
+
+公测两轮收官（v0.1.5 发布 + v0.1.5 hotfix 浅色底色换发），正式转 Stable。
+
+特性摘要：
+
+- **代理全链**：SOCKS5/HTTP 代理全量支持（收发/同步/头像/图片代理全覆盖）
+- **未读徽章**：文件夹未读计数徽章（folder-badge / folderUnreadCounts）
+- **子文件夹离线先行**：rename/delete/move 离线容错 + sync_op STORE 回放（ADR v0.2b）
+- **反馈链闭环**：官网反馈表单 → API → 后台 → geo 白名单门禁全链（W36）
+- **官网全站改版**：JSON-LD / 版本徽章 / 逐版 changelog SHA 公示 / Pro 定价页 / 8 缺失页面补齐（W37/W38）
+- **浅色皮肤底色修复**：邮件列表底色随主题注入（--c-bg-deep），浅暗双态一致
+
+Windows 单文件：`Jmail.exe` · SHA256 `724ce0e53783b16295b43f77fe178796e3f548c3ff92b6d8564ba00efcde8ebe`
+
+归档：`releases/v0.2.0/`（Jmail.exe + SHA256SUMS） · 下载：[jmail.cn/download.html](https://jmail.cn/download.html)
