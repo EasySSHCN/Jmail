@@ -12,7 +12,12 @@ mod commands;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+// W40：系统托盘（Foxmail 模式）——tray::{TrayIconBuilder,TrayIconEvent} + menu::MenuBuilder
+use tauri::{
+    menu::{MenuBuilder, MenuEvent},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    Emitter, Manager, WebviewUrl, WebviewWindowBuilder,
+};
 
 /// W15 R-024②：进程入口时刻（boot-log.csv 时延零点；main 第一行置位）。
 pub static PROCESS_START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
@@ -218,11 +223,17 @@ fn spawn_main_window(
     }
     let _ = win.set_focus();
     // W12 R-023：关闭时保存窗口状态（ui-config.json windowState）
+    // W40（LB）：X 关闭语义改为「隐藏到托盘」（Foxmail 模式）——prevent_close +
+    // 状态落盘 + hide()；进程与托盘保持驻留，托盘「退出(X)」才是真退出。
+    // 仅拦主窗：阅读窗/进度窗/解锁窗等子窗关闭保持原有销毁行为。
+    // 原 W32「关窗即 std::process::exit」兜底随托盘化退役（真退出由托盘
+    // app.exit(0) 路径承接，且主窗再无销毁路径触发原兜底场景）。
     {
         let win2 = win.clone();
         let cfg_path2 = cfg_path.clone();
         win.on_window_event(move |e| {
-            if let tauri::WindowEvent::CloseRequested { .. } = e {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = e {
+                api.prevent_close();
                 let Ok(scale) = win2.scale_factor() else { return };
                 let Ok(pos) = win2.outer_position() else { return };
                 let Ok(size) = win2.outer_size() else { return };
@@ -242,13 +253,124 @@ fn spawn_main_window(
                 if let Ok(s) = serde_json::to_string(&cfg) {
                     let _ = std::fs::write(&cfg_path2, s);
                 }
-                // W32：主窗关闭即退出进程——60s 兜底 loop 持有 tokio runtime 会导致
-                // 窗口关闭后进程驻留（LB 实测多次）；状态已写盘，此处退出安全。
-                std::process::exit(0);
+                let _ = win2.hide();
             }
         });
     }
     Ok(win)
+}
+
+// ── W40：系统托盘（LB 指令，参照 Foxmail 托盘语义）────────────────────────────
+// 图标 = 红底白 J LOGO（icons/tray-32.png，设计线 LOGO1 正源资产）；
+// 右键菜单七项（文案 v1 静态中文，i18n 键 W40 后续波次接）；
+// 左键单击 = 主窗显示/隐藏 toggle；主窗 X 关闭 = 隐藏到托盘（见 spawn_main_window
+// 的 CloseRequested 分支），托盘「退出(X)」才是真退出（Foxmail 语义，无确认框）。
+//
+// 菜单事件分发选型：**emit 事件给前端 store**（非 Rust 直调 core）——
+// fetch-all/fetch-new 复用前端 syncAllAccounts/syncAccount 整条链路（F8 错误
+// 浮出链 + sync-all-state 进度子窗编排 + 智能通知计数），compose-new 复用
+// openCompose 弹窗；Rust 侧零业务逻辑，前端收敛点唯一。单账户「收取新邮件」
+// 的选中账户状态在前端 store（selectedAccountId），emit 路线天然拿得到。
+const TRAY_ID_SHOW: &str = "show";
+const TRAY_ID_MINIMIZE: &str = "minimize";
+const TRAY_ID_FETCH_ALL: &str = "fetch-all";
+const TRAY_ID_FETCH_NEW: &str = "fetch-new";
+const TRAY_ID_COMPOSE_NEW: &str = "compose-new";
+const TRAY_ID_QUIT: &str = "quit";
+
+/// 主窗前置（show + unminimize + set_focus；窗口缺失静默——解锁/便携分支首窗
+/// 尚未建立时菜单项无目标，属正常态）。
+fn show_main_window(app: &tauri::AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.show();
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+    }
+}
+
+/// 主窗显示/隐藏 toggle（托盘左键单击；最小化态视为「不在前台」→ 恢复前置）。
+fn toggle_main_window(app: &tauri::AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let minimized = w.is_minimized().unwrap_or(false);
+        if w.is_visible().unwrap_or(false) && !minimized {
+            let _ = w.hide();
+        } else {
+            show_main_window(app);
+        }
+    }
+}
+
+/// 托盘右键菜单事件分发（id 见 TRAY_ID_* 常量）。
+fn handle_tray_menu_event(app: &tauri::AppHandle, event: MenuEvent) {
+    match event.id().as_ref() {
+        TRAY_ID_SHOW => show_main_window(app),
+        TRAY_ID_MINIMIZE => {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.hide();
+            }
+        }
+        // 收取类：emit 广播 → 主窗 webview store 消费（App.tsx 监听）；
+        // 窗口隐藏时 WebView2 仍存活，监听不丢。
+        TRAY_ID_FETCH_ALL => {
+            let _ = app.emit("tray-fetch-all", ());
+        }
+        TRAY_ID_FETCH_NEW => {
+            let _ = app.emit("tray-fetch-new", ());
+        }
+        TRAY_ID_COMPOSE_NEW => {
+            // Foxmail 语义：写新邮件必须先见到主窗
+            show_main_window(app);
+            let _ = app.emit("tray-compose-new", ());
+        }
+        TRAY_ID_QUIT => {
+            // 真退出（Foxmail 语义）：托盘退出直接退出，无确认框。
+            // app.exit(0) → 事件循环退出 → cleanup_before_exit → 进程终止；
+            // 不复用 W32 的 std::process::exit 兜底（该兜底服务于「无窗驻留」，
+            // 正规退出路径 tauri 自行收尾）。
+            app.exit(0);
+        }
+        _ => {}
+    }
+}
+
+/// 托盘构建（setup 内调用；三个凭据模式分支共通——portable 解锁期无主窗，
+/// 菜单项按缺窗静默处理）。
+fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
+    let version = app.package_info().version.to_string();
+    let menu = MenuBuilder::new(app)
+        .text(TRAY_ID_SHOW, "显示主窗口(S)")
+        .text(TRAY_ID_MINIMIZE, "最小化到托盘(M)")
+        .separator()
+        .text(TRAY_ID_FETCH_ALL, "收取所有邮箱的邮件(C)")
+        .text(TRAY_ID_FETCH_NEW, "收取新邮件(G)")
+        .text(TRAY_ID_COMPOSE_NEW, "写新邮件(N)")
+        .separator()
+        .text(TRAY_ID_QUIT, "退出(X)")
+        .build()?;
+    let tray = TrayIconBuilder::with_id("jmail-tray")
+        // 红底白 J LOGO（W13 tray 资产族正源；include_image! 路径相对 src-tauri）
+        .icon(tauri::include_image!("icons/tray-32.png"))
+        .menu(&menu)
+        .tooltip(format!("Jmail v{version}"))
+        // 左键单击留给 toggle（on_tray_icon_event），右键才弹菜单
+        .show_menu_on_left_click(false)
+        .on_menu_event(handle_tray_menu_event)
+        .on_tray_icon_event(|tray, event| {
+            // 左键抬起 = toggle（Foxmail：单击切换主窗显隐）
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                toggle_main_window(tray.app_handle());
+            }
+        })
+        .build(app)?;
+    // TrayIcon 已在 manager 注册常驻；forget 掉 handle 防 Drop 侧移除
+    //（tauri2 Drop 语义历史上曾连带移除托盘，此处显式保活）
+    std::mem::forget(tray);
+    Ok(())
 }
 
 fn main() {
@@ -303,6 +425,12 @@ fn main() {
             };
             handle.manage(state);
             commands::boot_log(&data_dir, "shell_up");
+            // W40：系统托盘（放在凭据模式分支之前——portable 解锁期早退路径也要有托盘；
+            // 构建失败即 setup 报错退出，绝不出现无托盘静默降级）
+            if let Err(e) = build_tray(&handle) {
+                eprintln!("Jmail 托盘初始化失败: {e}");
+                std::process::exit(1);
+            }
             // W27-1：定时 outbox 扫描兜底（60s 间隔；双保险之二——覆盖「sync 不频繁」场景）。
             // 解锁前 core 未置位则本轮跳过（core() 失败即 continue），解锁后自动生效。
             {
