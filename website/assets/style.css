@@ -394,3 +394,60 @@ html.dark .price-card .p-flag { color: #111827; }
   .hero .cta .btn { width: 100%; text-align: center; }
   .price-card .p-num { font-size: 30px; }
 }
+
+/* ============================================================
+   20. M1-W38 新页专用样式（changelog / manual / migration /
+       compare / contributing / agreement / coc / security）
+   仅文件尾部追加：既有规则（含 W38 .section.alt 限宽圆角）零改动。
+   色值全部复用既有 CSS 变量 / 品牌红 rgba（见文件头注释）。
+   ============================================================ */
+
+/* 侧栏目录 + 正文双栏（manual / migration） */
+.doc-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 32px; align-items: start; }
+.doc-toc {
+  position: sticky; top: 84px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 16px 18px;
+  font-size: 14px;
+}
+.doc-toc .toc-title { font-weight: 600; margin: 0 0 10px; color: var(--text); }
+.doc-toc nav { display: flex; flex-direction: column; gap: 6px; }
+.doc-toc a { color: var(--text-secondary); padding: 2px 6px; border-radius: var(--radius-sm); }
+.doc-toc a:hover { color: var(--primary); background: var(--surface-alt); }
+
+/* 分节卡片（锚点滚动留出 sticky 页头高度） */
+.doc-sec {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 24px 28px; margin-bottom: 20px;
+  scroll-margin-top: 84px;
+}
+.doc-sec h2 { font-size: 20px; margin: 0 0 12px; }
+.doc-sec h3 { font-size: 16px; margin: 18px 0 8px; }
+.doc-sec p, .doc-sec li { color: var(--text-secondary); font-size: 15px; }
+.doc-sec ul { margin: 8px 0; padding-left: 20px; }
+.doc-sec li { margin-bottom: 6px; }
+
+/* 快捷键 kbd（DESIGN.md §4：Consolas xs + surfaceAlt + r-sm） */
+kbd {
+  display: inline-block; padding: 1px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt); border: 1px solid var(--border);
+  font-family: Consolas, "Courier New", monospace; font-size: 12px; color: var(--text);
+}
+
+/* 公测条款横幅 / 页面警示胶囊（品牌红点缀，同 brand-chip 语系） */
+.page-banner {
+  display: inline-block; padding: 6px 18px;
+  border-radius: var(--radius-pill);
+  background: rgba(239,83,80,.10); border: 1px solid rgba(239,83,80,.45);
+  color: var(--brand-red-deep); font-size: 14px; font-weight: 600;
+}
+html.dark .page-banner { color: var(--brand-red); }
+
+/* 对比表脚注 */
+.compare-note { font-size: 13px; margin-top: 12px; }
+
+@media (max-width: 860px) {
+  .doc-layout { grid-template-columns: 1fr; }
+  .doc-toc { position: static; }
+}
