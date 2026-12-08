@@ -72,20 +72,20 @@
   }
 
   function bindPlaceholderActions() {
-    // 下载按钮（v0.1.5 公测版上线）：Windows=官网自营直链；APK/HAP 保持公测占位
-    var WIN_DL = "https://jmail.cn/downloads/Jmail-0.1.5.exe";
-    var WIN_SHA = "6f5b8d2e9a6fce4628c89a889047638352dc743a195996343a4d73a403a59d05";
+    // 下载按钮（v0.2.0 正式版上线）：Windows=官网自营直链；APK/HAP 保持公测占位
+    var WIN_DL = "https://jmail.cn/downloads/Jmail-0.2.0.exe";
+    var WIN_SHA = "724ce0e53783b16295b43f77fe178796e3f548c3ff92b6d8564ba00efcde8ebe";
     var dl = document.querySelectorAll("a[data-download]");
     for (var i = 0; i < dl.length; i++) {
       (function (a) {
         var plat = a.getAttribute("data-download");
         if (plat === "win") {
           a.setAttribute("href", WIN_DL);
-          a.setAttribute("download", "Jmail-0.1.5.exe");
+          a.setAttribute("download", "Jmail-0.2.0.exe");
           var badge = a.parentElement.querySelector(".dl-sha");
-          if (badge) badge.textContent = "v0.1.5 公测版 · 20.3MB · SHA256 " + WIN_SHA.slice(0, 16) + "…";
+          if (badge) badge.textContent = "v0.2.0 正式版 · 20.3MB · SHA256 " + WIN_SHA.slice(0, 16) + "…";
           a.addEventListener("click", function () {
-            showToast(JM("msg.dlStarted", "下载已开始：Jmail-0.1.5.exe（公测版）。首次运行 SmartScreen 提示选「仍要运行」。"));
+            showToast(JM("msg.dlStarted", "下载已开始：Jmail-0.2.0.exe（正式版）。首次运行 SmartScreen 提示选「仍要运行」。"));
           });
         } else {
           a.addEventListener("click", function (ev) {
