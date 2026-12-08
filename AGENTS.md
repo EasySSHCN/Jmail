@@ -8,7 +8,7 @@
 - 产品：**Jmail**（中文名：**捷妹儿**）——多账户聚合、本地优先的邮件客户端；官网域名 **jmail.cn**（主站）+ **jmail.vip**（国际镜像/短链；含 www 共四域名已注册并 HTTPS 就绪，2026-12-03 实测）
 - 平台路线：Windows 单文件绿色 exe → Android → 鸿蒙（HarmonyOS NEXT 优先，兼容 OpenHarmony）
 - 对标：Foxmail（本机 REA 逆向证据见 docs/03）
-- 当前阶段：**M1（W1~W38 完成；v0.2.0 正式版 Stable（公测转正，SHA256 724ce0e5…de8ebe）已全渠道发布，公测反馈闭环运行中）**（里程碑与 Go/No-Go 门禁见 docs/01 §2.2）
+- 当前阶段：**M1（W1~W39 完成；v0.3.0 正式版（系统托盘上线，SHA256 62132884…88AAB）已全渠道发布，公测反馈闭环运行中）**（里程碑与 Go/No-Go 门禁见 docs/01 §2.2）
 
 ## 2. 文档索引（docs/，全部规范的事实来源）
 
@@ -134,7 +134,7 @@ Jmail/
 - [x] **M1-W37：官网全站梳理改版 + LB 首批实测反馈处置**（报告 docs/m1-w37-report.md，commit 2a10f3d 双仓）：P0 直修三项（toast 居中/升级文案三处纠错/品牌撞色 7 页页头对齐+og 品牌分享卡+tab 色不可改结论）；全站 12 文件 +1410/−488（JSON-LD@graph/版本徽章/五版 changelog/Pro 真定价页/占位全灭/i18n 三语 357 键/缓存戳/sitemap）；**8 项文案失实修正**；线上 15 URL 全 200 + lead 抽验全绿；品牌红线 §3-8 全程遵守。挂账 R-20261208-107（波次报告哈希 vs 归档不一致核对）。
 - [x] **M1-W38：动画大图 v0.1.5 重制 + 8 缺失页面**（w38-shot/w38-pages 双线）：动画大图浅/暗双态按 hotfix 界面重截——**原生分辨率直出策略**（1x=1161×778 纯原生、2x=2149×1440 屏内最大原生截+Lanczos 放大 2322 档，超屏 PrintWindow 截不全实证沿用回退路径）+ **2 帧动画 webp 70-88KB 全达标**（LB 几十 KB 口径）+ 脱敏自检表 8 帧全过（demo 数据/未读徽章入图/虚构标注）+ commit 8ed9acd 双仓线上 200；8 缺失页面见 W38-pages 行（89416db）；**暗色撞色「疑反」CDP 实证澄清**：J=rgb(255,255,255)/mail=rgb(239,83,80) 与红线 8 完全一致（观察误读=红色 LogoMark 图形与文字 J 视觉混淆），无需 hotfix。
 - [x] **M1-W39：v0.2.0 正式版（Stable·公测转正）全渠道发布**（LB 授权全量推进+DSH 拍板）：前置四项（公测反馈零积压/ADR v0.2c 正式采纳入 02 §9.2/R-107 哈希口径回写注记/反馈采集定时任务 schedule-df6aea8d 每日 09:15）→ Windows CLI 内测 **PASS**（T1 启动/T2 浅色三栏底色/T3 未读徽章/T4 点开减一+阅读打开/T5 版本徽章/T6 暗色撞色/T8 错误浮出链路/T9 橙态按代码路径+https-only 设计判定/T10 设置入口；分支 A 产物 SHA+分支 C UIA+CDP）→ 版本 bump **v0.2.0** 四处+README 新建 → 单点构建（dist 断言+tauri 599s）→ 归档 releases/v0.2.0 → 全渠道：jmail.cn（downloads 0.2.0 包+latest.json 0.2.0+全站版本串 ~70 处语义分类替换 w39-webver）/GitHub Stable Release（digest 核验一致）/Gitee Stable Release/双仓 tag v0.2.0+main 同步。池 134 条（R-109 发布记录）。
-- [ ] M1-W40（候选）：公测反馈处置（定时任务自动）；ADR v0.2c C 方案建夹前置提示（W39 排期项）；W40 官网内容巡检（新 8 页内容校对）
+- [ ] M1-W41（候选）：公测反馈处置（定时任务自动）；托盘菜单 i18n 三语接入（现为静态中文）；托盘失败气泡通知（隐藏态错误可见性增强）；官网内容巡检（新 8 页校对）
 - [ ] 法务并行（关键路径）：~~域名注册~~✅ → ICP 备案（待 YG 确认服务器归属与备案状态）→ 软著 → Gmail/Microsoft OAuth 审核 → 商店账号 → EV 证书（见 docs/manual-intervention-checklist.md）
 
 ## 7. 变更记录
