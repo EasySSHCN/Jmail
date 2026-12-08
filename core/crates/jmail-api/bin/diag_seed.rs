@@ -131,8 +131,14 @@ fn run() -> i32 {
     let day: i64 = 24 * hour;
 
     // ── 清理本工具数据域（幂等重灌）─────────────────────────
+    // W38 扩展：应用运行期会写 attachment/sync_op/outbox 等引用行（点击已读写
+    // sync_op 等），按 FK 依赖序先清引用表再清主表，否则 DELETE FROM message
+    // 触发 FOREIGN KEY constraint failed（v0.1.5 库实测）。
     if let Err(e) = conn.execute_batch(
-        "DELETE FROM message; DELETE FROM thread; DELETE FROM folder; DELETE FROM identity; DELETE FROM account;",
+        "DELETE FROM attachment; DELETE FROM message_label; DELETE FROM label; \
+         DELETE FROM sync_op; DELETE FROM outbox; DELETE FROM draft; \
+         DELETE FROM device; DELETE FROM contact; \
+         DELETE FROM message; DELETE FROM thread; DELETE FROM folder; DELETE FROM identity; DELETE FROM account;",
     ) {
         eprintln!("清理旧数据失败: {e}");
         return 2;
