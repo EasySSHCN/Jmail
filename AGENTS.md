@@ -8,7 +8,7 @@
 - 产品：**Jmail**（中文名：**捷妹儿**）——多账户聚合、本地优先的邮件客户端；官网域名 **jmail.cn**（主站）+ **jmail.vip**（国际镜像/短链；含 www 共四域名已注册并 HTTPS 就绪，2026-12-03 实测）
 - 平台路线：Windows 单文件绿色 exe → Android → 鸿蒙（HarmonyOS NEXT 优先，兼容 OpenHarmony）
 - 对标：Foxmail（本机 REA 逆向证据见 docs/03）
-- 当前阶段：**M1（W1~W37 完成；v0.1.5 hotfix（浅色列表底色，SHA256 6f5b8d2e…59d05）已替换发布四渠道，公测运行中）**（里程碑与 Go/No-Go 门禁见 docs/01 §2.2）
+- 当前阶段：**M1（W1~W38 完成；v0.2.0 正式版 Stable（公测转正，SHA256 724ce0e5…de8ebe）已全渠道发布，公测反馈闭环运行中）**（里程碑与 Go/No-Go 门禁见 docs/01 §2.2）
 
 ## 2. 文档索引（docs/，全部规范的事实来源）
 
@@ -133,7 +133,8 @@ Jmail/
 - [x] **M1-W36：公测收口四线完成**（报告 docs/m1-w36-report.md）：**反馈链 P0 闭环**（feedback.html 有表单无 api 的公测缺口——移植同机 EasyRDP 机制全链部署，端到端 4 用例 PASS，admin geo 白名单 404 隐身，keys.php 服务器生成零入库，commit 72d66a8）；mock 回归补全（SEARCH HEADER/COPYUID 三形态/stale 注入，core **315/0/1**，commit 364ab50）；Android 绑定零漂移复核 ✅；ADR v0.2c 草案落盘（C 基线+B 挂载候选，docs/adr-v0.2c.md，两决策点待 LB）。公测发布记录 R-20261207-106 已入池（131 条）。
 - [x] **M1-W37：官网全站梳理改版 + LB 首批实测反馈处置**（报告 docs/m1-w37-report.md，commit 2a10f3d 双仓）：P0 直修三项（toast 居中/升级文案三处纠错/品牌撞色 7 页页头对齐+og 品牌分享卡+tab 色不可改结论）；全站 12 文件 +1410/−488（JSON-LD@graph/版本徽章/五版 changelog/Pro 真定价页/占位全灭/i18n 三语 357 键/缓存戳/sitemap）；**8 项文案失实修正**；线上 15 URL 全 200 + lead 抽验全绿；品牌红线 §3-8 全程遵守。挂账 R-20261208-107（波次报告哈希 vs 归档不一致核对）。
 - [x] **M1-W38：动画大图 v0.1.5 重制 + 8 缺失页面**（w38-shot/w38-pages 双线）：动画大图浅/暗双态按 hotfix 界面重截——**原生分辨率直出策略**（1x=1161×778 纯原生、2x=2149×1440 屏内最大原生截+Lanczos 放大 2322 档，超屏 PrintWindow 截不全实证沿用回退路径）+ **2 帧动画 webp 70-88KB 全达标**（LB 几十 KB 口径）+ 脱敏自检表 8 帧全过（demo 数据/未读徽章入图/虚构标注）+ commit 8ed9acd 双仓线上 200；8 缺失页面见 W38-pages 行（89416db）；**暗色撞色「疑反」CDP 实证澄清**：J=rgb(255,255,255)/mail=rgb(239,83,80) 与红线 8 完全一致（观察误读=红色 LogoMark 图形与文字 J 视觉混淆），无需 hotfix。
-- [ ] M1-W39（候选）：公测反馈处置；ADR v0.2c 拍板（R-104）；R-107 哈希口径核对回写；Jmail 反馈采集定时任务（LB 开口即建）
+- [x] **M1-W39：v0.2.0 正式版（Stable·公测转正）全渠道发布**（LB 授权全量推进+DSH 拍板）：前置四项（公测反馈零积压/ADR v0.2c 正式采纳入 02 §9.2/R-107 哈希口径回写注记/反馈采集定时任务 schedule-df6aea8d 每日 09:15）→ Windows CLI 内测 **PASS**（T1 启动/T2 浅色三栏底色/T3 未读徽章/T4 点开减一+阅读打开/T5 版本徽章/T6 暗色撞色/T8 错误浮出链路/T9 橙态按代码路径+https-only 设计判定/T10 设置入口；分支 A 产物 SHA+分支 C UIA+CDP）→ 版本 bump **v0.2.0** 四处+README 新建 → 单点构建（dist 断言+tauri 599s）→ 归档 releases/v0.2.0 → 全渠道：jmail.cn（downloads 0.2.0 包+latest.json 0.2.0+全站版本串 ~70 处语义分类替换 w39-webver）/GitHub Stable Release（digest 核验一致）/Gitee Stable Release/双仓 tag v0.2.0+main 同步。池 134 条（R-109 发布记录）。
+- [ ] M1-W40（候选）：公测反馈处置（定时任务自动）；ADR v0.2c C 方案建夹前置提示（W39 排期项）；W40 官网内容巡检（新 8 页内容校对）
 - [ ] 法务并行（关键路径）：~~域名注册~~✅ → ICP 备案（待 YG 确认服务器归属与备案状态）→ 软著 → Gmail/Microsoft OAuth 审核 → 商店账号 → EV 证书（见 docs/manual-intervention-checklist.md）
 
 ## 7. 变更记录
@@ -158,3 +159,4 @@ Jmail/
 | 2026-12-08 | v1.6 | **M1-W37 官网全站梳理改版完成**（LB 指令，w37-revamp 执行，commit 2a10f3d 双仓，线上 15 URL 全 200）：参照 EasySSH/EasyRDP/XDownload 骨架——JSON-LD@graph 三实体/OG+twitter 全套/hero 版本徽章/v0.1.1~v0.1.5 五版 changelog 逐版 SHA 公示/Pro 真定价页（¥0/¥60/¥12/¥198，孤儿页复活）/四列页脚+三站互链/缓存戳/sitemap robots 更新/i18n 三语 357 键零缺失；**8 项文案失实修正**（构建中徽章/verval 覆盖 bug/截图注记版本/占位 changelog/假链接/设置→关于/SHA 假文件名等）；新增 docs/m1-w37-report.md 入 §2；挂账 R-20261208-107（波次报告哈希 vs 归档不一致） | lead |
 | 2026-12-08 | v1.7 | **v0.1.5 hotfix 替换发布**（LB 公测实测浅色皮肤邮件列表暗黑块截图实锤，R-20261208-108）：tokens.ts --c-bg-deep 恒注 dark.bg 改按主题注入（CDP 实证浅色 rgb(245,247,250)）；全链替换——四处部署+downloads 包体+latest.json+download/announcement/changelog 哈希公示+双平台 Release 删旧重建（新 SHA256 6f5b8d2e…59d05，GitHub digest 自动核验一致）+ commit 84269ef；W37 改版 h1.5/v1.6 与官网全站 h1.6 changelog 行的 v0.1.5 SHA 公示已随替换更新 | lead |
 | 2026-12-08 | v1.8 | **M1-W38 动画大图重制 + 8 缺失页面上线**（w38-shot/w38-pages 双线，commit 8ed9acd/89416db 双仓）：动画大图浅/暗按 hotfix 界面重截——**原生分辨率直出**（1x 1161×778 纯原生/2x 屏内最大原生截+Lanczos 2322 档）+ 2 帧动画 webp **70-88KB 全达标**（LB 几十 KB 口径，5 帧减 2 帧）+ 脱敏自检表 8 帧全过（未读徽章入图）+ v0.1.5 三个截图新坑配方沉淀（R-083 空态守卫/ui-config 重写/小窗虚拟化改 CDP 路线）；8 缺失页面上线（changelog/manual/migration/compare/contributing/agreement/coc/security，页脚互链闭环+i18n+247 键+sitemap 15 URL）；**暗色撞色「疑反」CDP 实证澄清**（与红线 8 完全一致，LogoMark 图形误读）；§2/§6 更新 | lead |
+| 2026-12-08 | v1.9 | **v0.2.0 正式版（Stable·公测转正）全渠道发布**（LB 授权全量推进，goal-fae844e3）：前置四项（反馈零积压/ADR v0.2c 正式采纳入 02 §9.2/R-107 回写注记/反馈采集定时任务 schedule-df6aea8d）→ Windows CLI 内测 PASS（T1-T10，浅色底色/撞色/徽章/浮出链路/橙态按代码路径判定）→ bump v0.2.0 四处+README 新建（f9baa4d）→ 单点构建 → 全渠道发布（jmail.cn downloads+latest.json+全站版本串 ~70 处 w39-webver 45b5015/GitHub+Gitee Stable Release digest 核验一致/tag v0.2.0）；池 134 条（R-109 发布记录）；notify-email SMTP env 缺失按占位纪律跳过记录 | lead |
