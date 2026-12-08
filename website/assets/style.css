@@ -66,7 +66,8 @@ h2 { font-size: 26px; margin: 0 0 16px; }
 h3 { font-size: 18px; margin: 0 0 8px; }
 .container { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
 .section { padding: 56px 0; }
-.section.alt { background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+/* R-W38（LB 反馈）：底色带宽度与内容栏（1080）对齐——全站 13 处统一限宽圆角 */
+.section.alt { background: var(--surface); border: 1px solid var(--border); max-width: 1080px; margin: 0 auto; border-radius: var(--radius-lg); overflow: hidden; }
 .muted { color: var(--text-secondary); }
 .lead { color: var(--text-secondary); font-size: 17px; }
 
@@ -138,13 +139,13 @@ html.dark .brand-chip { color: var(--brand-red); border-color: rgba(239,83,80,.5
 }
 .status-badge.ok { color: var(--success); }
 
-/* hero 品牌红氛围光（LOGO 定稿派生，两套主题各调） */
-.hero {
+/* hero 品牌红氛围光（R-W38 LB 反馈：渐变升全宽层，原挂 1080 容器在宽屏右缘出现硬色差竖线；两套主题各调） */
+.hero-band {
   background:
     radial-gradient(1100px 380px at 50% -80px, rgba(239,83,80,.12), transparent 70%),
     radial-gradient(900px 320px at 85% 115%, rgba(198,40,40,.07), transparent 70%);
 }
-html.dark .hero {
+html.dark .hero-band {
   background:
     radial-gradient(1100px 380px at 50% -80px, rgba(239,83,80,.16), transparent 70%),
     radial-gradient(900px 320px at 85% 115%, rgba(198,40,40,.10), transparent 70%);
