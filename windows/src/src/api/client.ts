@@ -244,6 +244,11 @@ export const api = {
   writeTextFile: (path: string, content: string): Promise<void> =>
     invoke("write_text_file", { path, content }),
   readTextFile: (path: string): Promise<string> => invoke("read_text_file", { path }),
+
+  // ── W41 任务1：托盘菜单三语切换（Rust 侧原地重建托盘菜单）────────────────
+  /** lang = 前端语言值原样透传（"zh" | "zh-TW" | "en"，壳侧归一化） */
+  setTrayLanguage: (lang: string): Promise<void> =>
+    invoke("set_tray_language", { lang }),
 };
 
 /** 订阅同步进度事件流（壳侧 EventBridge → `sync-event`） */

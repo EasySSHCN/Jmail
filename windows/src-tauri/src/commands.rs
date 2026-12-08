@@ -2637,6 +2637,33 @@ pub fn read_text_file(path: String) -> Result<String, String> {
     String::from_utf8(bytes).map_err(|_| "文件不是 UTF-8 文本".into())
 }
 
+// ── W41 任务1：托盘菜单语言切换（三语；方案 A = 语言变化时重建托盘菜单）──────
+
+/// 前端 i18n 引擎（localStorage "jmail.lang"，zh/zh-TW/en 循环）在语言初始化与
+/// 切换时调用：归一化存入 AppState.tray_lang（会话态，持久真源在前端），并经
+/// TrayIcon::set_menu 原地重建托盘菜单（图标/事件监听保持，见 main.rs
+/// set_tray_menu）。归一化容错：zh-TW 变体归 zh-TW，其余非 en 值一律归 zh。
+#[tauri::command]
+pub fn set_tray_language(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    lang: String,
+) -> Result<(), String> {
+    let norm = match lang.as_str() {
+        "zh-TW" | "zh_HK" | "zh-HK" | "zh_TW" => "zh-TW",
+        "en" => "en",
+        _ => "zh",
+    };
+    {
+        let mut g = state
+            .tray_lang
+            .write()
+            .map_err(|_| "托盘语言状态锁不可用".to_string())?;
+        *g = norm.to_string();
+    }
+    crate::set_tray_menu(&app, norm).map_err(|e| format!("托盘菜单重建失败: {e}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

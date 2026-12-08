@@ -311,6 +311,31 @@ let pendingPulledNew = 0;
 /** F8（R-103⑫）：本轮收取失败摘要——sync-all-state failed 事件累计（监听即时
  * 浮出状态条原文），收尾消费：有失败则拦截「收取完成」假成功文案并 showError。 */
 let pendingSyncFailed = "";
+
+/** W41 任务2：托盘失败气泡通知（tauri-plugin-notification）——主窗隐藏态
+ * （托盘驻留/X 关闭=隐藏）收取失败时系统通知浮出错误摘要（截断 120 字符）。
+ * 权限就绪即发（Windows 无预授权流程，requestPermission 仅兜底）；标题静态
+ * 中文（三语键后续波次接），失败信息本体仍走应用内链路（状态条 + showError
+ * 照常）——通知=系统级增强通道，仅隐藏态发保证可见态不双弹。
+ * 可见性判定走壳侧 Window.isVisible()：v3 自测实证（selftest-w41-v3.log）
+ * WebView2 的 document.visibilityState 在壳窗隐藏后仍为 "visible"——wry 隐藏
+ * 只藏 HWND 不同步 WebView2 Controller.IsVisible，托盘模式 document.hidden
+ * 恒 false（通知永不触发的真 bug 面），故必须以壳侧窗口状态为真值。 */
+async function notifySyncFailure(msg: string): Promise<void> {
+  try {
+    const { getCurrentWindow } = await import("@tauri-apps/api/window");
+    if (await getCurrentWindow().isVisible()) return; // 可见态：只走应用内浮出
+    const { isPermissionGranted, requestPermission, sendNotification } =
+      await import("@tauri-apps/plugin-notification");
+    let granted = await isPermissionGranted();
+    if (!granted) granted = (await requestPermission()) === "granted";
+    if (granted) {
+      sendNotification({ title: "Jmail 收取失败", body: msg.slice(0, 120) });
+    }
+  } catch {
+    /* 通知不可用（非 Tauri 环境/权限拒绝）：静默——增强通道不打扰主链路 */
+  }
+}
 /** W23 附带⑨：ui-config 补丁串行队列——saveUiPatch 为读-改-写整份文件，
  * 并发调用（如列表分隔线拖拽 mouseup 落盘与双击适宽落盘背靠背）以「最后写者
  * 胜」覆盖整份文件，先写补丁被吞（C3 双击适宽值 257 被拖拽值 240 覆盖复现）。
@@ -629,6 +654,10 @@ export const useStore = create<Store>((set, get) => ({
               accountId: st.accountId,
             },
           });
+          // W41 任务2：托盘模式失败可见性——隐藏态（壳侧 isVisible 真值，
+          // 判定在 notifySyncFailure 内聚）发系统通知（摘要 120 字符）；
+          // 可见态只走应用内浮出（状态条+showError），不双弹。
+          void notifySyncFailure(msg);
         }
       }).catch(() => {
         /* 非 Tauri 环境 */

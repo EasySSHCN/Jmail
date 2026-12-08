@@ -11,6 +11,8 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 # W40：系统托盘（Foxmail 模式）——托盘图标/右键菜单/左键 toggle 需 tray-icon feature
 tauri = { version = "2", features = ["tray-icon"] }
+# W41 任务2：托盘失败气泡通知（主窗隐藏态收取失败系统通知浮出；F8 链增强）
+tauri-plugin-notification = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["time"] }
