@@ -20,7 +20,7 @@ android {
         minSdk = 29        // Android 10（05 §2：与 08 §5.2 兼容矩阵 10/12/14/15 对齐）
         targetSdk = 35     // 05 §2：随当期 Play 要求（API 35）
         versionCode = 1    // AGENTS.md 红线 5：与 tauri.conf.json/Cargo.toml/app.json5 四处一致
-        versionName = "0.3.0"
+        versionName = "0.4.0"
         // 05 §7.1：versionCode = (major*1_000_000 + minor*1_000 + patch)*10 + channelIdx（M2 打包时启用）
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
