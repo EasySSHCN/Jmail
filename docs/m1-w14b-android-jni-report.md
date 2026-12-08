@@ -21,7 +21,7 @@
 | 项 | 结果 |
 |---|---|
 | cargo-ndk | **未预装 → `cargo install cargo-ndk --locked` 联网安装 v4.1.2，耗时 98s** |
-| ANDROID_NDK | `ANDROID_NDK_HOME` 空、`ANDROID_HOME=C:\Users\ZhenAn\AppData\Local\Android\Sdk` 下枚举命中 `ndk\android-ndk-r27c`（Pkg.Revision **27.2.12479018**，r27c）；构建时显式注入 ANDROID_NDK_HOME |
+| ANDROID_NDK | `ANDROID_NDK_HOME` 空、`ANDROID_HOME=C:\Users\<USER>\AppData\Local\Android\Sdk` 下枚举命中 `ndk\android-ndk-r27c`（Pkg.Revision **27.2.12479018**，r27c）；构建时显式注入 ANDROID_NDK_HOME |
 | Rust Android targets | `rustup target list --installed`：aarch64-linux-android / armv7-linux-androideabi / x86_64-linux-android（另 i686）全在案 ✅ |
 | .cargo/config.toml | core/.cargo 仅 ohos 条目；**Android 无需补 linker 条目**（cargo-ndk 自注入 `-C linker=<NDK clang>`，实测成立） |
 | crate-type | jmail-api Cargo.toml `["lib","cdylib"]` 已在案（W3 绑定再生成时配好）✅ |
@@ -41,7 +41,7 @@
 | K3 | Strawberry perl 被拒：*"doesn't produce Unix like paths"* | MSWin32 原生 perl 无 unix 路径语义，openssl 跨编 unix 目标明确拒绝 | 弃用 Strawberry 主 perl，改用 **Git MSYS perl + PERL5LIB 补缺模块**：从 Strawberry `perl/lib` 拷贝纯 Perl 模块（Locale/Maketext、IPC/Cmd、Params/Check、ExtUtils 全树、Pod 全树、Module/Load 等）入 `core\.tools\perl-shim-lib` |
 | K4 | XS 模块污染：`Cwd object version 3.89 does not match bootstrap parameter 3.94` | 盲拷把 Strawberry 5.42 的 XS 绑定模块（Cwd/Encode/Data::Dumper/version 等）带入 Git perl 5.36 | **纪律：PERL5LIB shim 只放纯 Perl 模块，XS 一律用宿主 perl 自带**；清洗后 `use IPC::Cmd + ExtUtils::MakeMaker` 自检通过 |
 | K5 | gmake `0xc0000135`（DLL 缺失） | Strawberry gmake.exe 单拷缺运行时 DLL | PATH 补 `$tools\perl\c\bin`；`make` shim = Strawberry gmake 4.4.1（mingw），unix Makefile 的 sh 命令由 Git usr/bin 的 sh/rm/ln 兜底 |
-| K6 | `C:UsersZhenAn...clang.exe: command not found`（反斜杠被 MSYS sh 吃掉） | **cargo-ndk 无条件覆写 CC_<triple> 为反斜杠绝对路径**（显式注入正斜杠 CC_<triple> 双拼写被其覆盖，实测）；openssl unix Makefile 经 sh 展开时反斜杠即转义符 | **绕开 openssl-src 源码构建链**：复用其已解压 OpenSSL 3.6.3 源码（`target/<triple>/release/build/openssl-sys-*/out/openssl-build/build/src`）拷至 `core\.tools\openssl-build\src`，在我方受控环境手动交叉构建三份 openssl，再以 `OPENSSL_DIR` 喂给 openssl-sys（OPENSSL_NO_VENDOR=1） |
+| K6 | `C:Users<USER>...clang.exe: command not found`（反斜杠被 MSYS sh 吃掉） | **cargo-ndk 无条件覆写 CC_<triple> 为反斜杠绝对路径**（显式注入正斜杠 CC_<triple> 双拼写被其覆盖，实测）；openssl unix Makefile 经 sh 展开时反斜杠即转义符 | **绕开 openssl-src 源码构建链**：复用其已解压 OpenSSL 3.6.3 源码（`target/<triple>/release/build/openssl-sys-*/out/openssl-build/build/src`）拷至 `core\.tools\openssl-build\src`，在我方受控环境手动交叉构建三份 openssl，再以 `OPENSSL_DIR` 喂给 openssl-sys（OPENSSL_NO_VENDOR=1） |
 
 ### 2.3 openssl 三份预编译产物（`core\.tools\openssl-build\<abi>`）
 
