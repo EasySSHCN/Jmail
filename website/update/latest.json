@@ -1,10 +1,10 @@
 {
-    "$comment":  "文件头注释：v0.2.0 正式版实值版（2026-12-08 M1-W39 m1w39-webver 填充）。version/pub_date/notes/url/sha256 已填 v0.2.0 真实值——sha256 源 releases/v0.2.0/SHA256SUMS（本地实测 724ce0e53783b16295b43f77fe178796e3f548c3ff92b6d8564ba00efcde8ebe 与波次口径一致，R-107 归档实发值口径），按契约规范为小写 hex；signature 置空待 CI push-release.ps1 minisign 签名（签名动作只在 CI，禁手改签名位）。契约：docs/09-website-ops.md §4.1 与 docs/04-windows.md §6.1 逐字段一致；客户端 updater 执行 Ed25519(minisign)→SHA256→Authenticode 三重校验（规范串 [url+sha256+version+pub_date] 固定字段顺序见 updater-research.md §4.1/§2.1）。字段自检表：version=本次发布版本（语义化，无 v 前缀）；pub_date=UTC ISO8601（仅展示用，禁止硬时效字段）；notes=更新说明（客户端宽容解析字符串/对象双形态）；min_version=低于此版本强制更新；url=更新包直链 HTTPS；sha256=更新包 SHA-256 小写 hex 64 位；signature=minisign Ed25519 对 [url+sha256+version+pub_date] 规范化串的签名。本文件 UTF-8 无 BOM（DEPLOY-UPDATE.md §5-6）。",
-    "version":  "0.2.0",
+    "$comment":  "文件头注释：v0.3.0 正式版实值版（2026-12-08 M1-W39 续命 m1w39-webver 填充，系统托盘上线版本）。version/pub_date/notes/url/sha256 已填 v0.3.0 真实值——sha256 源 releases/v0.3.0/SHA256SUMS（本地实测 62132884a57e18ce6ef72215cfe369ad288a8359c1f42a85bc195b69aa088aab 与发布口径一致，R-107 归档实发值口径），按契约规范为小写 hex；signature 置空待 CI push-release.ps1 minisign 签名（签名动作只在 CI，禁手改签名位）。契约：docs/09-website-ops.md §4.1 与 docs/04-windows.md §6.1 逐字段一致；客户端 updater 执行 Ed25519(minisign)→SHA256→Authenticode 三重校验（规范串 [url+sha256+version+pub_date] 固定字段顺序见 updater-research.md §4.1/§2.1）。字段自检表：version=本次发布版本（语义化，无 v 前缀）；pub_date=UTC ISO8601（仅展示用，禁止硬时效字段）；notes=更新说明（客户端宽容解析字符串/对象双形态）；min_version=低于此版本强制更新；url=更新包直链 HTTPS；sha256=更新包 SHA-256 小写 hex 64 位；signature=minisign Ed25519 对 [url+sha256+version+pub_date] 规范化串的签名。本文件 UTF-8 无 BOM（DEPLOY-UPDATE.md §5-6）。",
+    "version":  "0.3.0",
     "pub_date":  "2026-12-08",
-    "notes":  "v0.2.0 正式版（Stable，公测两轮收官）：公测转正式 + 浅色列表底色 hotfix + 反馈链全链（加密信封提交+后台白名单门禁）+ 官网全站改版（8 新页）+ 动画大图 hotfix 界面重制（原生分辨率直出）+ ADR v0.2c 正式采纳；继承 v0.1.5 全量特性（代理全量/未读徽章/子夹离线先行/标记垃圾 QQ 闭环等）",
+    "notes":  "v0.3.0 正式版（Stable）：系统托盘上线（对标 Foxmail）——红底白 J 托盘图标 + 右键托盘菜单（显示主窗口(S)/最小化到托盘(M)/收取所有邮箱的邮件(C)/收取新邮件(G)/写新邮件(N)/退出(X)）+ 左键单击 toggle 主窗；主窗 ✕ 关闭语义变更：✕ 改为隐藏到托盘后台常驻收信，托盘菜单「退出(X)」才是真退出（升级用户重点提示）；继承 v0.2.0 全量特性",
     "min_version":  "0.1.0",
-    "url":  "https://jmail.cn/downloads/Jmail-0.2.0.exe",
-    "sha256":  "724ce0e53783b16295b43f77fe178796e3f548c3ff92b6d8564ba00efcde8ebe",
+    "url":  "https://jmail.cn/downloads/Jmail-0.3.0.exe",
+    "sha256":  "62132884a57e18ce6ef72215cfe369ad288a8359c1f42a85bc195b69aa088aab",
     "signature":  ""
 }
