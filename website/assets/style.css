@@ -335,6 +335,7 @@ html.dark .shot .shot-dark { display: block !important; }
 }
 .cl-tag.beta { color: var(--warning); border-color: var(--warning); }
 .cl-tag.latest { color: var(--success); border-color: var(--success); }
+.cl-tag.stable { color: var(--primary); border-color: var(--primary); }
 .cl-meta { font-size: 13px; color: var(--text-secondary); }
 .cl-entry h4 { font-size: 15px; margin: 14px 0 6px; }
 .cl-entry ul { margin: 0; padding-left: 22px; color: var(--text-secondary); font-size: 15px; }
