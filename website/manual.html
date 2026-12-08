@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-i18n-doc="mn.title">操作手册 · Jmail（安装 · 账户 · 收发 · 快捷键 · 代理 · PGP · 升级）</title>
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<meta name="description" content="Jmail 操作手册：安装与 SmartScreen 指引、便携模式与数据目录、QQ/163 授权码与 Gmail/Outlook OAuth 账户添加、收发阅读、搜索与快捷键（Ctrl+K / J/K / E/#/!/S/U）、代理设置、OpenPGP、收件规则、定时发送、升级与回滚。">
+<meta name="keywords" content="Jmail操作手册,Jmail使用教程,邮件客户端快捷键,授权码登录,OpenPGP设置,代理设置,便携模式">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Jmail">
+<meta property="og:title" content="Jmail 操作手册">
+<meta property="og:description" content="从安装到进阶：账户、收发、搜索快捷键、代理、PGP、规则、定时发送、升级回滚，一页讲清。">
+<meta property="og:url" content="https://www.jmail.cn/manual.html">
+<meta property="og:image" content="https://jmail.cn/assets/og-brand.png">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Jmail 操作手册">
+<meta name="twitter:description" content="从安装到进阶：账户、收发、搜索快捷键、代理、PGP、规则、定时发送、升级回滚，一页讲清。">
+<meta name="twitter:image" content="https://jmail.cn/assets/og-brand.png">
+<link rel="canonical" href="https://www.jmail.cn/manual.html">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "name": "Jmail 操作手册",
+  "description": "Jmail（捷妹儿）操作手册：安装、账户、收发、快捷键、代理、PGP、规则、定时发送与升级。",
+  "url": "https://www.jmail.cn/manual.html",
+  "inLanguage": "zh-CN",
+  "isPartOf": { "@type": "WebSite", "name": "Jmail", "url": "https://www.jmail.cn/" }
+}
+</script>
+<link rel="stylesheet" href="assets/style.css?v=20261208">
+<script>(function(){try{var q=location.search,t=localStorage.getItem("jmail-theme");if(q.indexOf("theme=dark")>=0)t="dark";else if(q.indexOf("theme=light")>=0)t="light";if(t==="dark"||(!t&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}})();</script>
+</head>
+<body data-page="docs">
+
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="index.html"><img class="logo-img logo-img-light" src="assets/logo-light.png?v=20261208" alt="" width="26" height="26"><img class="logo-img logo-img-dark" src="assets/logo-dark.png?v=20261208" alt="" width="26" height="26"><span class="bw-j">J</span><span class="bw-mail">mail</span></a>
+    <nav class="site-nav" aria-label="主导航">
+      <a href="index.html" data-nav="index" data-i18n="nav.home">首页</a>
+      <a href="download.html" data-nav="download" data-i18n="nav.download">下载</a>
+      <a href="announcement.html" data-nav="announcement" data-i18n="nav.announcement">公告</a>
+      <a href="docs.html" data-nav="docs" data-i18n="nav.docs">文档</a>
+      <a href="pro.html" data-nav="pro" data-i18n="nav.pro">Pro</a>
+      <a href="feedback.html" data-nav="feedback" data-i18n="nav.feedback">反馈</a>
+    </nav>
+    <button id="lang-toggle" class="theme-btn" type="button" aria-label="切换语言">繁</button>
+    <button id="theme-toggle" class="theme-btn" type="button" aria-label="切换深浅主题">🌙 深色</button>
+  </div>
+</header>
+
+<main>
+  <section class="hero container" style="padding-bottom:32px;">
+    <h1 data-i18n="mn.h1">操作手册</h1>
+    <p class="sub" data-i18n="mn.sub">从安装到进阶：账户 · 收发 · 快捷键 · 代理 · PGP · 规则 · 定时 · 升级，一页讲清</p>
+    <p class="muted" style="max-width:820px;margin:0 auto;" data-i18n-html="mn.note.html">手册对应 <strong>v0.1.5 公测版</strong>；快捷键与功能入口以客户端实际界面为准，后续版本的变更会在<a href="changelog.html">版本更新记录</a>同步说明。</p>
+  </section>
+
+  <section class="section container" style="padding-top:0;">
+    <div class="doc-layout">
+      <aside class="doc-toc">
+        <p class="toc-title" data-i18n="mn.toc">本页目录</p>
+        <nav aria-label="手册目录">
+          <a href="#install" data-i18n="mn.s1">1 · 安装与首次运行</a>
+          <a href="#accounts" data-i18n="mn.s2">2 · 添加邮箱账户</a>
+          <a href="#mail" data-i18n="mn.s3">3 · 收发与阅读</a>
+          <a href="#search" data-i18n="mn.s4">4 · 搜索与快捷键</a>
+          <a href="#proxy" data-i18n="mn.s5">5 · 代理设置</a>
+          <a href="#pgp" data-i18n="mn.s6">6 · OpenPGP 加密</a>
+          <a href="#rules" data-i18n="mn.s7">7 · 收件规则</a>
+          <a href="#schedule" data-i18n="mn.s8">8 · 定时发送</a>
+          <a href="#update" data-i18n="mn.s9">9 · 升级与回滚</a>
+        </nav>
+      </aside>
+
+      <div class="doc-main">
+        <section id="install" class="doc-sec">
+          <h2 data-i18n="mn.s1">1 · 安装与首次运行</h2>
+          <h3 data-i18n="mn.s1a">下载与 SmartScreen</h3>
+          <ul>
+            <li>从<a href="download.html">下载页</a>获取 <code class="inline">Jmail-0.1.5.exe</code>（20.30MB，单文件），建议先核对下载页公示的 SHA-256。</li>
+            <li>双击即可运行，无需安装。公测版暂未做代码签名（EV 证书在途），首次运行 SmartScreen 弹窗点「更多信息 → 仍要运行」；每次升级后会再提示一次。</li>
+            <li>杀软误报请核对 SHA-256 后放行，也可到<a href="feedback.html">反馈页</a>提交协助申诉。</li>
+          </ul>
+          <h3 data-i18n="mn.s1b">便携模式</h3>
+          <ul>
+            <li>把 exe 放进任意目录（含 U 盘）即可携带；放到可移动盘会自动进入便携模式，数据随盘走。</li>
+            <li>便携模式零注册表、零 AppData 残留；可选开启「主密码」保护凭据（首启三选一策略，Argon2id 派生密钥）。</li>
+          </ul>
+          <h3 data-i18n="mn.s1c">数据目录</h3>
+          <ul>
+            <li>数据目录判定顺序：<code class="inline">--data-dir</code> 启动参数 → <code class="inline">JmailData</code> 环境变量 → exe 同级 <code class="inline">data\</code> → 可移动盘自动判定 → <code class="inline">%APPDATA%\Jmail</code> 兜底。</li>
+            <li>目录内含 <code class="inline">jmail.db</code>（SQLCipher 加密库）、<code class="inline">blobs\</code>（附件密文）、<code class="inline">secrets.enc</code>（凭据）与 <code class="inline">portable.flag</code>（便携标记）。</li>
+            <li>备份整目录即可完整迁移；详见<a href="migration.html">迁移指南</a>。</li>
+          </ul>
+        </section>
+
+        <section id="accounts" class="doc-sec">
+          <h2 data-i18n="mn.s2">2 · 添加邮箱账户</h2>
+          <h3 data-i18n="mn.s2a">QQ / 163 / 126（授权码 + IMAP/SMTP）</h3>
+          <ul>
+            <li>账户向导中选择服务商，按内置指引到邮箱网页端「设置 → 账户」开启 IMAP/SMTP 并生成<strong>授权码</strong>（不是登录密码）。</li>
+            <li>把授权码填进向导即可；凭据经系统级加密（Windows DPAPI）落盘 <code class="inline">secrets.enc</code>。</li>
+          </ul>
+          <h3 data-i18n="mn.s2b">Gmail / Outlook（OAuth 授权）</h3>
+          <ul>
+            <li>向导中选择 Gmail 或 Outlook，浏览器弹窗完成 Google / Microsoft OAuth 授权；访问与刷新令牌只存本机密钥库。</li>
+            <li>OAuth 审核在法务清单推进中；公测期如遇未验证应用提示，按页面指引进入高级选项继续。</li>
+          </ul>
+          <h3 data-i18n="mn.s2c">企业自建 / 其他 IMAP</h3>
+          <ul>
+            <li>填写 IMAP / SMTP 服务器地址、端口与 SSL 选项；连接走 rustls 强校验（证书或主机名不匹配即拒绝，不降级）。</li>
+            <li>账户支持「重新授权」（验证成功才覆盖旧凭据）与「删除」（软删可恢复）。</li>
+          </ul>
+        </section>
+
+        <section id="mail" class="doc-sec">
+          <h2 data-i18n="mn.s3">3 · 收发与阅读</h2>
+          <ul>
+            <li><strong>收取</strong>：左栏点「收取」或工具栏按钮；进度窗按账号展示，失败账号会明确提示。支持 IDLE 实时推送的服务商自动保持新邮件。</li>
+            <li><strong>撰写</strong>：<kbd>Ctrl</kbd>+<kbd>N</kbd> 新邮件；支持附件多选与清单管理、定时 / 稍后发送、HTML 或纯文本正文。</li>
+            <li><strong>安全阅读</strong>：邮件 HTML 永远在 sandbox iframe 内净化渲染（禁脚本）；外链先确认再打开；远程图片默认经 <code class="inline">jmail-img://</code> 本地图片代理加载，追踪像素自动检测拦截。</li>
+            <li><strong>附件</strong>：逐个下载或批量；附件落盘逐文件加密（XChaCha20-Poly1305）。</li>
+          </ul>
+        </section>
+
+        <section id="search" class="doc-sec">
+          <h2 data-i18n="mn.s4">4 · 搜索与快捷键</h2>
+          <p><strong data-i18n="mn.s4a">全局搜索</strong>：<kbd>Ctrl</kbd>+<kbd>K</kbd> 唤起命令面板，<kbd>Ctrl</kbd>+<kbd>F</kbd> 聚焦搜索；FTS5 本地全文索引，10 万封邮件 P95 ≤ 100ms，离线完整可用。</p>
+          <h3 data-i18n="mn.s4b">快捷键清单</h3>
+          <ul>
+            <li data-i18n-html="mn.kb1"><kbd>Ctrl+K</kbd> / <kbd>Ctrl+F</kbd> —— 全局搜索 / 命令面板</li>
+            <li data-i18n-html="mn.kb2"><kbd>Ctrl+N</kbd> —— 写邮件</li>
+            <li data-i18n-html="mn.kb3"><kbd>J</kbd> / <kbd>K</kbd> —— 列表向下 / 向上移动</li>
+            <li data-i18n-html="mn.kb4"><kbd>Enter</kbd> —— 打开选中邮件</li>
+            <li data-i18n-html="mn.kb5"><kbd>R</kbd> —— 回复；<kbd>F</kbd> 转发；<kbd>Esc</kbd> 关闭 / 返回列表</li>
+            <li data-i18n-html="mn.kb6">多选 ≥2 封后批量操作：<kbd>E</kbd> 归档 · <kbd>#</kbd> 删除 · <kbd>!</kbd> 标记垃圾 · <kbd>S</kbd> 星标 · <kbd>U</kbd> 标未读（自定义快捷键规划于 M4）</li>
+          </ul>
+          <p class="muted" style="font-size:13px;" data-i18n="mn.kb.note">阅读窗内另有「阅读快捷键提示」；四套预设（Jmail / Gmail / Outlook / Foxmail 风格）可在设置中切换。</p>
+        </section>
+
+        <section id="proxy" class="doc-sec">
+          <h2 data-i18n="mn.s5">5 · 代理设置</h2>
+          <ul>
+            <li>设置 → 网络：可选 <strong>SOCKS5</strong>、<strong>HTTP CONNECT</strong> 或<strong>系统代理</strong>；支持「测试连接」一键验证。</li>
+            <li>代理作用于收 / 发全链路（IMAP、SMTP、OAuth 令牌交换、图片代理）；收发可按需走不同代理。</li>
+            <li>死代理错误会原样浮出：主窗状态条显示系统错误原文，进度窗显示「收取完成（N 个账号失败）」，不静默吞错。</li>
+          </ul>
+        </section>
+
+        <section id="pgp" class="doc-sec">
+          <h2 data-i18n="mn.s6">6 · OpenPGP 加密</h2>
+          <ul>
+            <li>设置 → 安全 → PGP 管理：生成 / 导入 / 导出 / 删除密钥；密钥只存在本机。</li>
+            <li>阅读加密邮件自动解密；带口令保护的邮件显示锁定卡（不渲染正文），点「前往解锁」输入口令后查看。</li>
+            <li>签名验证三态徽章：有效（绿）/ 无效（红）/ 未知（灰）；已加密邮件有 🔐 标识。</li>
+          </ul>
+        </section>
+
+        <section id="rules" class="doc-sec">
+          <h2 data-i18n="mn.s7">7 · 收件规则</h2>
+          <ul>
+            <li>设置 → 规则：按发件人 / 主题 / 收件人等条件把新邮件自动分拣到指定文件夹，收信时即时评估。</li>
+            <li>免费版 10 条规则（单条件单动作）；Pro 不限条数并支持多条件多动作与正则——对照见 <a href="pro.html">Pro 方案</a>。</li>
+          </ul>
+        </section>
+
+        <section id="schedule" class="doc-sec">
+          <h2 data-i18n="mn.s8">8 · 定时发送</h2>
+          <ul>
+            <li>撰写窗选「定时发送」并设定未来时刻；到点前邮件仅入 outbox 队列（⏰ 徽标可见），不会提前发出。</li>
+            <li>到点由客户端自动投递；投递前可在 outbox 页取消或修改。</li>
+          </ul>
+        </section>
+
+        <section id="update" class="doc-sec">
+          <h2 data-i18n="mn.s9">9 · 升级与回滚</h2>
+          <ul>
+            <li>默认每 24 小时自动检查一次更新（可在设置 → 常用调整间隔或手动「检查更新」）；检查仅请求 <code class="inline">jmail.cn/update/latest.json</code>，无 cookie、无设备标识。</li>
+            <li>更新包依次通过 Ed25519 签名 → SHA-256 → Authenticode 三重校验才安装；旧版保留为 <code class="inline">jmail.old.exe</code>，异常可自动还原或手动回滚。</li>
+            <li>每版变更明细见<a href="changelog.html">版本更新记录</a>。</li>
+          </ul>
+        </section>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-grid">
+    <div>
+      <h4><span class="bw-j" style="color:var(--brand-red);">J</span><span class="bw-mail">mail</span></h4>
+      <p data-i18n="footer.brand.desc">Jmail（捷妹儿）——多账户聚合、本地优先的邮件客户端。单文件绿色免安装，邮件只存在你自己的设备里。</p>
+    </div>
+    <div>
+      <h4 data-i18n="footer.col.product">产品</h4>
+      <ul>
+        <li><a href="download.html" data-i18n="footer.download">下载</a></li>
+        <li><a href="announcement.html" data-i18n="footer.announcement">升级公告</a></li>
+        <li><a href="pro.html" data-i18n="footer.col.pro">Pro 方案</a></li>
+        <li><a href="feedback.html" data-i18n="footer.feedback">反馈与公测报名</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4 data-i18n="footer.col.resources">资源</h4>
+      <ul>
+        <li><a href="docs.html" data-i18n="footer.col.docs">文档中心</a></li>
+        <li><a href="index.html#faq" data-i18n="footer.col.faq">常见问题</a></li>
+        <li><a href="changelog.html" data-i18n="footer.changelog">版本更新记录</a></li>
+        <li><a href="manual.html" data-i18n="footer.manual">操作手册</a></li>
+        <li><a href="migration.html" data-i18n="footer.migration">迁移指南</a></li>
+        <li><a href="compare.html" data-i18n="footer.compare">产品对比</a></li>
+        <li><a href="privacy.html" data-i18n="footer.privacy">隐私政策</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4 data-i18n="footer.col.community">社区</h4>
+      <ul>
+        <li><a href="https://github.com/EasySSHCN/Jmail" target="_blank" rel="noopener" data-i18n="footer.col.github">GitHub 仓库</a></li>
+        <li><a href="https://gitee.com/easyssh/Jmail" target="_blank" rel="noopener" data-i18n="footer.col.gitee">Gitee 仓库</a></li>
+        <li><a href="https://github.com/EasySSHCN/Jmail/releases" target="_blank" rel="noopener" data-i18n="footer.col.release">Release 下载</a></li>
+        <li><a href="contributing.html" data-i18n="footer.contributing">参与贡献</a></li>
+        <li><a href="code-of-conduct.html" data-i18n="footer.coc">行为准则</a></li>
+        <li><a href="security.html" data-i18n="footer.security">安全策略</a></li>
+        <li><a href="agreement.html" data-i18n="footer.agreement">用户协议</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="friend-links"><span data-i18n="footer.friends">友情链接</span>：<a href="https://easyssh.cn/" target="_blank" rel="noopener">EasySSH官网</a> · <a href="https://easyrdp.cn/" target="_blank" rel="noopener">EasyRDP官网</a> · <a href="https://xdownload.cn/" target="_blank" rel="noopener">XDownload官网</a></div>
+  <div class="footer-bottom">
+    <span data-i18n="footer.copyright">© 2026 Jmail · 本页与 update/latest.json 清单同源发布</span>
+    <span><!-- ICP备案号占位：待备案后替换 --><span data-i18n="footer.icp">ICP 备案号占位</span></span>
+  </div>
+</footer>
+
+<script src="assets/i18n.js?v=20261208"></script>
+<script src="assets/site.js?v=20261208"></script>
+</body>
+</html>

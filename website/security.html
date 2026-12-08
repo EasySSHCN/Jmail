@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-i18n-doc="sc.title">安全策略 · Jmail（漏洞披露 · 支持版本 · 加密架构）</title>
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<meta name="description" content="Jmail 安全策略：漏洞负责任披露流程（官网反馈页标注【安全】与响应时限）、受支持版本、本地加密架构摘要（SQLCipher 分级加密 + 附件 AEAD）与代码签名路线（EV 证书在途）。">
+<meta name="keywords" content="Jmail安全策略,漏洞报告,负责任披露,SQLCipher,加密架构,代码签名">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Jmail">
+<meta property="og:title" content="Jmail 安全策略">
+<meta property="og:description" content="漏洞披露流程、受支持版本、加密架构摘要与签名路线。">
+<meta property="og:url" content="https://www.jmail.cn/security.html">
+<meta property="og:image" content="https://jmail.cn/assets/og-brand.png">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Jmail 安全策略">
+<meta name="twitter:description" content="漏洞披露流程、受支持版本、加密架构摘要与签名路线。">
+<meta name="twitter:image" content="https://jmail.cn/assets/og-brand.png">
+<link rel="canonical" href="https://www.jmail.cn/security.html">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "name": "Jmail 安全策略",
+  "description": "Jmail 漏洞披露流程、受支持版本、加密架构摘要与代码签名路线。",
+  "url": "https://www.jmail.cn/security.html",
+  "inLanguage": "zh-CN",
+  "isPartOf": { "@type": "WebSite", "name": "Jmail", "url": "https://www.jmail.cn/" }
+}
+</script>
+<link rel="stylesheet" href="assets/style.css?v=20261208">
+<script>(function(){try{var q=location.search,t=localStorage.getItem("jmail-theme");if(q.indexOf("theme=dark")>=0)t="dark";else if(q.indexOf("theme=light")>=0)t="light";if(t==="dark"||(!t&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}})();</script>
+</head>
+<body data-page="security">
+
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="index.html"><img class="logo-img logo-img-light" src="assets/logo-light.png?v=20261208" alt="" width="26" height="26"><img class="logo-img logo-img-dark" src="assets/logo-dark.png?v=20261208" alt="" width="26" height="26"><span class="bw-j">J</span><span class="bw-mail">mail</span></a>
+    <nav class="site-nav" aria-label="主导航">
+      <a href="index.html" data-nav="index" data-i18n="nav.home">首页</a>
+      <a href="download.html" data-nav="download" data-i18n="nav.download">下载</a>
+      <a href="announcement.html" data-nav="announcement" data-i18n="nav.announcement">公告</a>
+      <a href="docs.html" data-nav="docs" data-i18n="nav.docs">文档</a>
+      <a href="pro.html" data-nav="pro" data-i18n="nav.pro">Pro</a>
+      <a href="feedback.html" data-nav="feedback" data-i18n="nav.feedback">反馈</a>
+    </nav>
+    <button id="lang-toggle" class="theme-btn" type="button" aria-label="切换语言">繁</button>
+    <button id="theme-toggle" class="theme-btn" type="button" aria-label="切换深浅主题">🌙 深色</button>
+  </div>
+</header>
+
+<main>
+  <section class="hero container" style="padding-bottom:32px;">
+    <h1 data-i18n="sc.h1">安全策略</h1>
+    <p class="sub" data-i18n="sc.sub">负责任披露 · 受支持版本 · 加密架构摘要</p>
+    <p class="muted" style="max-width:820px;margin:0 auto;" data-i18n-html="sc.note.html">Jmail 把「密」当作产品底线：本地数据分级加密、凭据系统级保护、更新三重校验。发现安全问题请按本页流程<strong>负责任披露</strong>——不要在公开 Issue 发布漏洞细节。</p>
+  </section>
+
+  <section class="section container" style="padding-top:0;max-width:880px;">
+    <div class="doc-sec" id="report">
+      <h2 data-i18n="sc.s1">漏洞报告渠道</h2>
+      <ul>
+        <li data-i18n-html="sc.s1a"><strong>官网反馈页（首选）</strong>：<a href="feedback.html">feedback.html</a> —— 反馈类型选「缺陷」，内容以<strong>【安全】</strong>开头并附影响描述与复现方式；该通道直送官网接口并生成编号。</li>
+        <li data-i18n-html="sc.s1b"><strong>邮件</strong>：support@jmail.cn —— 标题以【安全】开头；涉及敏感细节请自行加密说明。</li>
+      </ul>
+      <p class="muted" style="font-size:13px;" data-i18n="sc.s1.note">请不要在 GitHub / Gitee 公开 Issue 中发布漏洞细节、PoC 或利用步骤；公开披露安排见下节。</p>
+    </div>
+
+    <div class="doc-sec" id="timeline">
+      <h2 data-i18n="sc.s2">响应与披露时限</h2>
+      <ul>
+        <li data-i18n="sc.s2a">确认回执：提交后 <strong>72 小时内</strong>确认收到并给出初步定级（进入需求池复核流程，全链可追溯）。</li>
+        <li data-i18n="sc.s2b">修复节奏：严重（可致数据泄露 / 远程影响）尽快发版；一般缺陷随最近版本发布——公测期发布节奏约以周计。</li>
+        <li data-i18n="sc.s2c">公开披露：补丁发布后在本页与<a href="changelog.html">版本更新记录</a>致谢与说明（披露前与你确认署名方式；不愿具名可不具名）。</li>
+      </ul>
+    </div>
+
+    <div class="doc-sec" id="supported">
+      <h2 data-i18n="sc.s3">受支持版本</h2>
+      <div class="table-wrap">
+        <table class="compare">
+          <thead>
+            <tr>
+              <th data-i18n="sc.th1">版本</th>
+              <th data-i18n="sc.th2">状态</th>
+              <th data-i18n="sc.th3">安全更新</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>v0.1.5</strong>（公测版）</td>
+              <td class="yes" data-i18n="sc.r1c2">✅ 受支持（当前公测版）</td>
+              <td data-i18n="sc.r1c3">接收安全修复与强更（低于 min_version 会被强制升级）</td>
+            </tr>
+            <tr>
+              <td><strong>v0.1.1 ~ v0.1.4</strong></td>
+              <td data-i18n="sc.r2c2">仅历史归档</td>
+              <td data-i18n="sc.r2c3">无单独安全修复；请通过客户端自动升级到最新版</td>
+            </tr>
+            <tr>
+              <td><strong>≤ v0.1.0</strong></td>
+              <td data-i18n="sc.r3c2">未公开发布</td>
+              <td data-i18n="sc.r3c3">内部里程碑版本，不受支持</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="doc-sec" id="architecture">
+      <h2 data-i18n="sc.s4">本地加密架构摘要</h2>
+      <ul>
+        <li data-i18n="sc.s4a"><strong>数据库</strong>：SQLite 走 SQLCipher 整库加密（分级策略，全端默认开启）；正文、附件、索引全密文落盘。</li>
+        <li data-i18n="sc.s4b"><strong>附件 / 原始 MIME</strong>：逐文件 AEAD 加密（XChaCha20-Poly1305），密钥由 KEK 派生，与库密钥同一密钥体系。</li>
+        <li data-i18n="sc.s4c"><strong>凭据</strong>：secrets.enc 系统级加密——Windows DPAPI / Android Keystore / 鸿蒙 Asset Store；便携模式可用主密码（Argon2id 派生）。</li>
+        <li data-i18n="sc.s4d"><strong>传输</strong>：自研协议栈 + rustls，证书源 webpki-roots only，强校验不降级；证书或主机名不匹配即拒绝。</li>
+        <li data-i18n="sc.s4e"><strong>阅读安全</strong>：邮件 HTML 永远 sandbox iframe 净化渲染（禁脚本）；外链双层确认；远程图片经本地代理，追踪像素检测拦截。</li>
+        <li data-i18n="sc.s4f"><strong>更新链</strong>：Ed25519 清单签名 → SHA-256 比对 → Authenticode 代码签名三重校验，任一失败即拒装；旧版保留可回滚。</li>
+      </ul>
+      <p class="muted" style="font-size:13px;" data-i18n="sc.s4.note">完整设计见开源仓库 docs/07-protocol-security.md（SQLCipher 参数、密钥派生与 wrap 设计逐条在案）。</p>
+    </div>
+
+    <div class="doc-sec" id="signing">
+      <h2 data-i18n="sc.s5">代码签名路线</h2>
+      <p data-i18n-html="sc.s5.p">公测版暂<strong>未做代码签名</strong>：安装包与自更新校验链已内置 Authenticode 验证逻辑，签名生效后自动启用。<strong>EV 代码签名证书在法务清单推进中（在途口径）</strong>；完成前请以下载页公示的 SHA-256 校验安装包，SmartScreen 提示按<a href="manual.html">操作手册</a>处理。进展将在<a href="changelog.html">版本更新记录</a>公示。</p>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-grid">
+    <div>
+      <h4><span class="bw-j" style="color:var(--brand-red);">J</span><span class="bw-mail">mail</span></h4>
+      <p data-i18n="footer.brand.desc">Jmail（捷妹儿）——多账户聚合、本地优先的邮件客户端。单文件绿色免安装，邮件只存在你自己的设备里。</p>
+    </div>
+    <div>
+      <h4 data-i18n="footer.col.product">产品</h4>
+      <ul>
+        <li><a href="download.html" data-i18n="footer.download">下载</a></li>
+        <li><a href="announcement.html" data-i18n="footer.announcement">升级公告</a></li>
+        <li><a href="pro.html" data-i18n="footer.col.pro">Pro 方案</a></li>
+        <li><a href="feedback.html" data-i18n="footer.feedback">反馈与公测报名</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4 data-i18n="footer.col.resources">资源</h4>
+      <ul>
+        <li><a href="docs.html" data-i18n="footer.col.docs">文档中心</a></li>
+        <li><a href="index.html#faq" data-i18n="footer.col.faq">常见问题</a></li>
+        <li><a href="changelog.html" data-i18n="footer.changelog">版本更新记录</a></li>
+        <li><a href="manual.html" data-i18n="footer.manual">操作手册</a></li>
+        <li><a href="migration.html" data-i18n="footer.migration">迁移指南</a></li>
+        <li><a href="compare.html" data-i18n="footer.compare">产品对比</a></li>
+        <li><a href="privacy.html" data-i18n="footer.privacy">隐私政策</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4 data-i18n="footer.col.community">社区</h4>
+      <ul>
+        <li><a href="https://github.com/EasySSHCN/Jmail" target="_blank" rel="noopener" data-i18n="footer.col.github">GitHub 仓库</a></li>
+        <li><a href="https://gitee.com/easyssh/Jmail" target="_blank" rel="noopener" data-i18n="footer.col.gitee">Gitee 仓库</a></li>
+        <li><a href="https://github.com/EasySSHCN/Jmail/releases" target="_blank" rel="noopener" data-i18n="footer.col.release">Release 下载</a></li>
+        <li><a href="contributing.html" data-i18n="footer.contributing">参与贡献</a></li>
+        <li><a href="code-of-conduct.html" data-i18n="footer.coc">行为准则</a></li>
+        <li><a href="security.html" data-i18n="footer.security">安全策略</a></li>
+        <li><a href="agreement.html" data-i18n="footer.agreement">用户协议</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="friend-links"><span data-i18n="footer.friends">友情链接</span>：<a href="https://easyssh.cn/" target="_blank" rel="noopener">EasySSH官网</a> · <a href="https://easyrdp.cn/" target="_blank" rel="noopener">EasyRDP官网</a> · <a href="https://xdownload.cn/" target="_blank" rel="noopener">XDownload官网</a></div>
+  <div class="footer-bottom">
+    <span data-i18n="footer.copyright">© 2026 Jmail · 本页与 update/latest.json 清单同源发布</span>
+    <span><!-- ICP备案号占位：待备案后替换 --><span data-i18n="footer.icp">ICP 备案号占位</span></span>
+  </div>
+</footer>
+
+<script src="assets/i18n.js?v=20261208"></script>
+<script src="assets/site.js?v=20261208"></script>
+</body>
+</html>

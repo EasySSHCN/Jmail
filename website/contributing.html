@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-i18n-doc="ct.title">参与贡献 · Jmail（Issue 反馈 · PR 流程 · 社区规范）</title>
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<meta name="description" content="参与 Jmail 贡献：Issue 反馈渠道（官网反馈页 / GitHub / Gitee）、高质量反馈规范（版本号、复现步骤、期望结果）、PR 提交流程与 commit 规范、社区行为准则。">
+<meta name="keywords" content="Jmail贡献,开源贡献,Issue反馈,PR流程,参与开源">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Jmail">
+<meta property="og:title" content="参与贡献 · Jmail">
+<meta property="og:description" content="反馈渠道、反馈规范、PR 流程与社区准则——从一条 Issue 到一个合并的 PR。">
+<meta property="og:url" content="https://www.jmail.cn/contributing.html">
+<meta property="og:image" content="https://jmail.cn/assets/og-brand.png">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="参与贡献 · Jmail">
+<meta name="twitter:description" content="反馈渠道、反馈规范、PR 流程与社区准则——从一条 Issue 到一个合并的 PR。">
+<meta name="twitter:image" content="https://jmail.cn/assets/og-brand.png">
+<link rel="canonical" href="https://www.jmail.cn/contributing.html">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "name": "参与贡献 · Jmail",
+  "description": "Jmail 贡献指南：Issue 反馈渠道与规范、PR 流程、行为准则。",
+  "url": "https://www.jmail.cn/contributing.html",
+  "inLanguage": "zh-CN",
+  "isPartOf": { "@type": "WebSite", "name": "Jmail", "url": "https://www.jmail.cn/" }
+}
+</script>
+<link rel="stylesheet" href="assets/style.css?v=20261208">
+<script>(function(){try{var q=location.search,t=localStorage.getItem("jmail-theme");if(q.indexOf("theme=dark")>=0)t="dark";else if(q.indexOf("theme=light")>=0)t="light";if(t==="dark"||(!t&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}})();</script>
+</head>
+<body data-page="feedback">
+
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="index.html"><img class="logo-img logo-img-light" src="assets/logo-light.png?v=20261208" alt="" width="26" height="26"><img class="logo-img logo-img-dark" src="assets/logo-dark.png?v=20261208" alt="" width="26" height="26"><span class="bw-j">J</span><span class="bw-mail">mail</span></a>
+    <nav class="site-nav" aria-label="主导航">
+      <a href="index.html" data-nav="index" data-i18n="nav.home">首页</a>
+      <a href="download.html" data-nav="download" data-i18n="nav.download">下载</a>
+      <a href="announcement.html" data-nav="announcement" data-i18n="nav.announcement">公告</a>
+      <a href="docs.html" data-nav="docs" data-i18n="nav.docs">文档</a>
+      <a href="pro.html" data-nav="pro" data-i18n="nav.pro">Pro</a>
+      <a href="feedback.html" data-nav="feedback" data-i18n="nav.feedback">反馈</a>
+    </nav>
+    <button id="lang-toggle" class="theme-btn" type="button" aria-label="切换语言">繁</button>
+    <button id="theme-toggle" class="theme-btn" type="button" aria-label="切换深浅主题">🌙 深色</button>
+  </div>
+</header>
+
+<main>
+  <section class="hero container" style="padding-bottom:32px;">
+    <h1 data-i18n="ct.h1">参与贡献</h1>
+    <p class="sub" data-i18n="ct.sub">一条 Issue、一次复现、一个 PR——都算贡献</p>
+    <p class="muted" style="max-width:820px;margin:0 auto;" data-i18n-html="ct.note.html">Jmail 公测期以「<strong>反馈驱动开发</strong>」运转：每一条有效反馈都会登记入需求池（来源 S1 官网反馈 / S3 用户会话），经复核后进入开发排期，全程可追溯。欢迎从一条 Issue 开始。</p>
+  </section>
+
+  <section class="section container" style="padding-top:0;max-width:880px;">
+    <div class="doc-sec" id="channels">
+      <h2 data-i18n="ct.s1">反馈渠道</h2>
+      <ul>
+        <li data-i18n-html="ct.s1a"><strong>官网反馈页（推荐）</strong>：<a href="feedback.html">feedback.html</a> —— 表单直送官网接口，≤72 小时进入复核并生成编号，普通用户无需注册任何账号。</li>
+        <li data-i18n-html="ct.s1b"><strong>GitHub</strong>：<a href="https://github.com/EasySSHCN/Jmail/issues" target="_blank" rel="noopener">github.com/EasySSHCN/Jmail/issues</a> —— 适合开发者讨论，支持 Markdown 与截图。</li>
+        <li data-i18n-html="ct.s1c"><strong>Gitee</strong>：<a href="https://gitee.com/easyssh/Jmail/issues" target="_blank" rel="noopener">gitee.com/easyssh/Jmail/issues</a> —— 国内访问更稳，与 GitHub 同步维护。</li>
+      </ul>
+      <p class="muted" style="font-size:13px;" data-i18n-html="ct.s1.note">安全漏洞请勿公开提交：<a href="security.html">安全策略页</a>说明了负责任披露流程（官网反馈页标注【安全】）。</p>
+    </div>
+
+    <div class="doc-sec" id="howto">
+      <h2 data-i18n="ct.s2">反馈规范（高质量 Issue 长什么样）</h2>
+      <ul>
+        <li data-i18n="ct.s2a">✅ 版本号与环境：来自「设置 → 关于」的版本（如 v0.1.5 公测版）+ Windows 版本；便携 / 安装目录。</li>
+        <li data-i18n="ct.s2b">✅ 复现步骤：从打开软件到问题出现，每一步做什么；能稳定复现请标注「必现」，偶发标注概率。</li>
+        <li data-i18n="ct.s2c">✅ 期望结果 vs 实际结果：你认为应该发生什么、实际发生了什么（附截图更佳）。</li>
+        <li data-i18n="ct.s2d">✅ 邮箱服务商与场景：QQ / 163 / Gmail / 自建 IMAP；是否走代理。</li>
+        <li data-i18n="ct.s2e">❌ 请勿包含：真实密码、授权码、他人邮件内容；如需诊断信息，用客户端「导出诊断包」并粘贴摘要（表单不自动采集设备数据）。</li>
+      </ul>
+    </div>
+
+    <div class="doc-sec" id="pr">
+      <h2 data-i18n="ct.s3">PR 流程</h2>
+      <ul>
+        <li data-i18n-html="ct.s3a"><strong>1 · Fork</strong>：从 <a href="https://github.com/EasySSHCN/Jmail" target="_blank" rel="noopener">EasySSHCN/Jmail</a> fork 仓库到自己的账号。</li>
+        <li data-i18n-html="ct.s3b"><strong>2 · 分支</strong>：从主分支拉出 <code class="inline">feat/xxx</code> 或 <code class="inline">fix/xxx</code> 分支，一个分支只做一件事。</li>
+        <li data-i18n-html="ct.s3c"><strong>3 · Commit</strong>：<code class="inline">类型: 摘要</code> 格式（feat / fix / docs / refactor / test / chore），相关 Issue 请在正文引用编号。</li>
+        <li data-i18n-html="ct.s3d"><strong>4 · 验证</strong>：提交前本地跑通 <code class="inline">cargo test</code>（core 侧改动）与 <code class="inline">tsc</code>（前端改动）；UI 改动请附截图。</li>
+        <li data-i18n-html="ct.s3e"><strong>5 · PR</strong>：描述改了什么、为什么、怎么验证的；维护者复核后合并。</li>
+      </ul>
+      <p class="muted" style="font-size:13px;" data-i18n-html="ct.s3.note">工程红线提示（详见仓库 AGENTS.md）：架构上 UI 层只经 core/bindings 门面访问协议与存储，依赖单向；技术选型（D-01~D-24）变更须走 ADR 流程，不接受静默偏离。</p>
+    </div>
+
+    <div class="doc-sec" id="conduct">
+      <h2 data-i18n="ct.s4">社区规范</h2>
+      <p data-i18n="ct.s4.p">参与 Issue、PR 与各渠道讨论前，请先读一遍<a href="code-of-conduct.html">行为准则</a>——尊重、包容、不 spam、尊重他人隐私。简单说：对事不对人。</p>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-grid">
+    <div>
+      <h4><span class="bw-j" style="color:var(--brand-red);">J</span><span class="bw-mail">mail</span></h4>
+      <p data-i18n="footer.brand.desc">Jmail（捷妹儿）——多账户聚合、本地优先的邮件客户端。单文件绿色免安装，邮件只存在你自己的设备里。</p>
+    </div>
+    <div>
+      <h4 data-i18n="footer.col.product">产品</h4>
+      <ul>
+        <li><a href="download.html" data-i18n="footer.download">下载</a></li>
+        <li><a href="announcement.html" data-i18n="footer.announcement">升级公告</a></li>
+        <li><a href="pro.html" data-i18n="footer.col.pro">Pro 方案</a></li>
+        <li><a href="feedback.html" data-i18n="footer.feedback">反馈与公测报名</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4 data-i18n="footer.col.resources">资源</h4>
+      <ul>
+        <li><a href="docs.html" data-i18n="footer.col.docs">文档中心</a></li>
+        <li><a href="index.html#faq" data-i18n="footer.col.faq">常见问题</a></li>
+        <li><a href="changelog.html" data-i18n="footer.changelog">版本更新记录</a></li>
+        <li><a href="manual.html" data-i18n="footer.manual">操作手册</a></li>
+        <li><a href="migration.html" data-i18n="footer.migration">迁移指南</a></li>
+        <li><a href="compare.html" data-i18n="footer.compare">产品对比</a></li>
+        <li><a href="privacy.html" data-i18n="footer.privacy">隐私政策</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4 data-i18n="footer.col.community">社区</h4>
+      <ul>
+        <li><a href="https://github.com/EasySSHCN/Jmail" target="_blank" rel="noopener" data-i18n="footer.col.github">GitHub 仓库</a></li>
+        <li><a href="https://gitee.com/easyssh/Jmail" target="_blank" rel="noopener" data-i18n="footer.col.gitee">Gitee 仓库</a></li>
+        <li><a href="https://github.com/EasySSHCN/Jmail/releases" target="_blank" rel="noopener" data-i18n="footer.col.release">Release 下载</a></li>
+        <li><a href="contributing.html" data-i18n="footer.contributing">参与贡献</a></li>
+        <li><a href="code-of-conduct.html" data-i18n="footer.coc">行为准则</a></li>
+        <li><a href="security.html" data-i18n="footer.security">安全策略</a></li>
+        <li><a href="agreement.html" data-i18n="footer.agreement">用户协议</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="friend-links"><span data-i18n="footer.friends">友情链接</span>：<a href="https://easyssh.cn/" target="_blank" rel="noopener">EasySSH官网</a> · <a href="https://easyrdp.cn/" target="_blank" rel="noopener">EasyRDP官网</a> · <a href="https://xdownload.cn/" target="_blank" rel="noopener">XDownload官网</a></div>
+  <div class="footer-bottom">
+    <span data-i18n="footer.copyright">© 2026 Jmail · 本页与 update/latest.json 清单同源发布</span>
+    <span><!-- ICP备案号占位：待备案后替换 --><span data-i18n="footer.icp">ICP 备案号占位</span></span>
+  </div>
+</footer>
+
+<script src="assets/i18n.js?v=20261208"></script>
+<script src="assets/site.js?v=20261208"></script>
+</body>
+</html>
