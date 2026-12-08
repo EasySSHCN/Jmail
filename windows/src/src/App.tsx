@@ -177,6 +177,45 @@ function Shell() {
     };
   }, []);
 
+  // ── W40：系统托盘事件联动（LB 指令，Foxmail 模式）─────────────────────────
+  // 壳侧托盘菜单 emit 三事件；前端 store 复用既有链路（选型理由见 main.rs
+  // build_tray 注释）：fetch-all → syncAllAccounts 全量编排（F8 错误浮出链 +
+  // 进度子窗 + 智能通知计数全复用）；fetch-new → 选中账户（聚合态取首账户）
+  // 单账户 syncAccount（同一条 sync_all_sequential 编排链）；compose-new →
+  // openCompose 弹窗。窗口隐藏态下 WebView2 存活，监听不丢。
+  React.useEffect(() => {
+    let unAll: (() => void) | undefined;
+    let unNew: (() => void) | undefined;
+    let unCompose: (() => void) | undefined;
+    let dead = false;
+    void (async () => {
+      try {
+        const { listen } = await import("@tauri-apps/api/event");
+        if (dead) return;
+        unAll = await listen("tray-fetch-all", () => {
+          void useStore.getState().syncAllAccounts();
+        });
+        unNew = await listen("tray-fetch-new", () => {
+          const st = useStore.getState();
+          const id = st.selectedAccountId ?? st.accounts[0]?.id ?? null;
+          if (id != null) void st.syncAccount(id);
+          else void st.syncAllAccounts(); // 无账户 → 全量编排自然空转收尾
+        });
+        unCompose = await listen("tray-compose-new", () => {
+          useStore.getState().openCompose();
+        });
+      } catch {
+        /* 非 Tauri 环境（纯浏览器 dev）静默 */
+      }
+    })();
+    return () => {
+      dead = true;
+      unAll?.();
+      unNew?.();
+      unCompose?.();
+    };
+  }, []);
+
   // ── W11 布局状态机（R-010 多选缩回 + R-012 三模式统一）────────────────
   const bottom = s.readerLayout === "bottom";
   const multiMode = s.multiSelectedIds.length > 0;
