@@ -141,11 +141,13 @@ html.dark .brand-chip { color: var(--brand-red); border-color: rgba(239,83,80,.5
 
 /* hero 品牌红氛围光（R-W38 LB 反馈：渐变升全宽层，原挂 1080 容器在宽屏右缘出现硬色差竖线；两套主题各调） */
 .hero-band {
+  border-bottom: 1px solid var(--border);
   background:
     radial-gradient(1100px 380px at 50% -80px, rgba(239,83,80,.12), transparent 70%),
     radial-gradient(900px 320px at 85% 115%, rgba(198,40,40,.07), transparent 70%);
 }
 html.dark .hero-band {
+  border-bottom: 1px solid var(--border);
   background:
     radial-gradient(1100px 380px at 50% -80px, rgba(239,83,80,.16), transparent 70%),
     radial-gradient(900px 320px at 85% 115%, rgba(198,40,40,.10), transparent 70%);
