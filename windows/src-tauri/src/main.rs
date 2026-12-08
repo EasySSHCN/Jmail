@@ -39,6 +39,9 @@ pub struct AppState {
     pub cred_mode: String,
     /// W15：「记得我」会话级主密码（勾选时进程内存保留；未勾选解锁后即弃）。
     pub session_master_password: std::sync::Mutex<Option<String>>,
+    /// W41 任务1：托盘菜单语言（前端 i18n 引擎经 set_tray_language 置位；
+    /// "zh" | "zh-TW" | "en"，默认 zh——持久真源在前端 localStorage jmail.lang）。
+    pub tray_lang: std::sync::RwLock<String>,
 }
 
 impl AppState {
@@ -333,20 +336,70 @@ fn handle_tray_menu_event(app: &tauri::AppHandle, event: MenuEvent) {
     }
 }
 
+/// W41 任务1：托盘菜单文案三语表（六项与 W40 顺序一致；zh 为 v0.3.0 原文案）。
+fn tray_menu_texts(lang: &str) -> [String; 6] {
+    match lang {
+        "zh-TW" => [
+            "顯示主視窗(S)".into(),
+            "最小化到托盤(M)".into(),
+            "收取所有信箱的郵件(C)".into(),
+            "收取新郵件(G)".into(),
+            "寫新郵件(N)".into(),
+            "結束(X)".into(),
+        ],
+        "en" => [
+            "Show Main Window(S)".into(),
+            "Minimize to Tray(M)".into(),
+            "Fetch All Mailboxes(C)".into(),
+            "Fetch New Mail(G)".into(),
+            "New Message(N)".into(),
+            "Quit(X)".into(),
+        ],
+        // zh 与未知值兜底（前端归一化后仅 zh/zh-TW/en 三值，此处双保险）
+        _ => [
+            "显示主窗口(S)".into(),
+            "最小化到托盘(M)".into(),
+            "收取所有邮箱的邮件(C)".into(),
+            "收取新邮件(G)".into(),
+            "写新邮件(N)".into(),
+            "退出(X)".into(),
+        ],
+    }
+}
+
+/// W41 任务1：按语言构建托盘菜单（build_tray 首建与 set_tray_language 重建共用；
+/// 菜单项 id 恒定（TRAY_ID_* 不随语言变），语言只换显示文本）。
+fn build_tray_menu(app: &tauri::AppHandle, lang: &str) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    let [show, minimize, fetch_all, fetch_new, compose_new, quit] = tray_menu_texts(lang);
+    MenuBuilder::new(app)
+        .text(TRAY_ID_SHOW, show)
+        .text(TRAY_ID_MINIMIZE, minimize)
+        .separator()
+        .text(TRAY_ID_FETCH_ALL, fetch_all)
+        .text(TRAY_ID_FETCH_NEW, fetch_new)
+        .text(TRAY_ID_COMPOSE_NEW, compose_new)
+        .separator()
+        .text(TRAY_ID_QUIT, quit)
+        .build()
+}
+
+/// W41 任务1：托盘菜单原地重建（语言切换）——TrayIcon::set_menu 只换菜单，
+/// 图标/tooltip/左键 toggle/on_menu_event 监听全部保持；tray 缺失（异常路径）
+/// 静默返回（菜单重建无目标即无操作）。
+pub(crate) fn set_tray_menu(app: &tauri::AppHandle, lang: &str) -> tauri::Result<()> {
+    let menu = build_tray_menu(app, lang)?;
+    if let Some(tray) = app.tray_by_id("jmail-tray") {
+        tray.set_menu(Some(menu))?;
+    }
+    Ok(())
+}
+
 /// 托盘构建（setup 内调用；三个凭据模式分支共通——portable 解锁期无主窗，
-/// 菜单项按缺窗静默处理）。
-fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
+/// 菜单项按缺窗静默处理。W41 任务1：lang 参数化（首建跟随默认 zh，前端启动
+/// 后 set_tray_language 对齐实际语言；存会话态 tray_lang 供诊断）。
+fn build_tray(app: &tauri::AppHandle, lang: &str) -> tauri::Result<()> {
     let version = app.package_info().version.to_string();
-    let menu = MenuBuilder::new(app)
-        .text(TRAY_ID_SHOW, "显示主窗口(S)")
-        .text(TRAY_ID_MINIMIZE, "最小化到托盘(M)")
-        .separator()
-        .text(TRAY_ID_FETCH_ALL, "收取所有邮箱的邮件(C)")
-        .text(TRAY_ID_FETCH_NEW, "收取新邮件(G)")
-        .text(TRAY_ID_COMPOSE_NEW, "写新邮件(N)")
-        .separator()
-        .text(TRAY_ID_QUIT, "退出(X)")
-        .build()?;
+    let menu = build_tray_menu(app, lang)?;
     let tray = TrayIconBuilder::with_id("jmail-tray")
         // 红底白 J LOGO（W13 tray 资产族正源；include_image! 路径相对 src-tauri）
         .icon(tauri::include_image!("icons/tray-32.png"))
@@ -389,6 +442,9 @@ fn main() {
     let cred_mode = read_cred_mode(&data_dir);
 
     tauri::Builder::default()
+        // W41 任务2：托盘失败气泡通知（tauri-plugin-notification——主窗隐藏态
+        // 收取失败系统通知浮出，F8 错误浮出链增强；前端经 JS 插件 API 调用）
+        .plugin(tauri_plugin_notification::init())
         // W15 R-W4#4：jmail-img:// 图片代理（07 §13：Rust 代理拉取 → img-cache/<sha256>
         // → 自定义协议缓存直出；未命中 404，由前端 fetch_remote_image 预热后设置 src）
         .register_uri_scheme_protocol("jmail-img", {
@@ -422,12 +478,14 @@ fn main() {
                 data_note: root.note,
                 cred_mode: cred_mode.clone(),
                 session_master_password: std::sync::Mutex::new(None),
+                tray_lang: std::sync::RwLock::new("zh".to_string()),
             };
             handle.manage(state);
             commands::boot_log(&data_dir, "shell_up");
             // W40：系统托盘（放在凭据模式分支之前——portable 解锁期早退路径也要有托盘；
             // 构建失败即 setup 报错退出，绝不出现无托盘静默降级）
-            if let Err(e) = build_tray(&handle) {
+            // W41 任务1：首建用默认 zh——前端启动即调 set_tray_language 对齐实际语言。
+            if let Err(e) = build_tray(&handle, "zh") {
                 eprintln!("Jmail 托盘初始化失败: {e}");
                 std::process::exit(1);
             }
@@ -608,6 +666,8 @@ fn main() {
             commands::hello_unlock,
             commands::write_text_file,
             commands::read_text_file,
+            // W41 任务1：托盘菜单三语切换（前端语言初始化/切换时调用，重建菜单）
+            commands::set_tray_language,
         ])
         .run(tauri::generate_context!())
         .expect("Jmail 启动失败");

@@ -1,0 +1,21 @@
+# M1-W41 exe 编译路径 remap 根治（脱敏终审发现：v0.3.0 exe 内嵌 29 处本机编译路径
+# `B:\Users\ZhenAn\...\Jmail\core\crates\...\src\*.rs`，Rust panic Location 字符串）。
+#
+# 机制：rustc `--remap-path-prefix` 对 rustc 发出的所有路径（file!()/panic Location/
+# 调试信息）做前缀重映射。本机实测（2026-12-08，首编实证）：多条规则匹配时
+# 「后声明的规则胜出」（后声明覆盖先声明）——故 Jmail 具体规则必须声明在
+# deepseek-harness 泛化规则之后，才能拿到 C:\jmail-src 短路径（首版顺序写反，
+# core 29 处全部落到了 C:\build\default-workspace\Jmail\... 即此因）。
+#
+# TOML 写法：单引号 literal string 内反斜杠即字面反斜杠（免 \\ 转义）。
+# 注意前缀必须与编译期真实绝对路径逐字符一致（含 default-workspace 段）才能命中。
+#
+# 覆盖面：exe 构建由本目录 cargo 命令驱动（src-tauri 单包 workspace，path 依赖拉入
+# core workspace 的 10 个 crate 同进程编译，config 按 cwd 向上收集）→ 一份 config
+# 覆盖壳 + core 全量。core\.cargo\config.toml 已有 ohos 交叉编译配置，仅影响 core
+# 目录下直接执行的 cargo 命令（cargo test / ohos 交叉编译），与本 exe 门禁链路无关。
+[build]
+rustflags = [
+    '--remap-path-prefix=B:\Users\ZhenAn\Documents\deepseek-harness=C:\build',
+    '--remap-path-prefix=B:\Users\ZhenAn\Documents\deepseek-harness\default-workspace\Jmail=C:\jmail-src',
+]

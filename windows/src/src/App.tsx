@@ -216,6 +216,18 @@ function Shell() {
     };
   }, []);
 
+  // ── W41 任务1：托盘菜单三语联动（语言跟随软件语言）───────────────────────
+  // 语言真源 = 前端 i18n 引擎（store.lang，localStorage "jmail.lang"）；启动
+  // 初始化（App 首帧 setState 回填）与设置页切换（store.setLang）都收敛到
+  // store.lang —— 订阅该值变化即 invoke 壳侧原地重建托盘菜单（首次挂载亦触发
+  // =「启动即调」；reader 子窗不渲染 Shell，单写者 = 主窗）。失败静默：
+  // 托盘菜单文案退化为壳侧默认 zh，不影响任何功能路径。
+  React.useEffect(() => {
+    void api.setTrayLanguage(s.lang).catch(() => {
+      /* 非 Tauri 环境（纯浏览器 dev）静默 */
+    });
+  }, [s.lang]);
+
   // ── W11 布局状态机（R-010 多选缩回 + R-012 三模式统一）────────────────
   const bottom = s.readerLayout === "bottom";
   const multiMode = s.multiSelectedIds.length > 0;
