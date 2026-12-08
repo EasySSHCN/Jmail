@@ -73,8 +73,13 @@ export function applyTokensToDom(theme: "light" | "dark"): void {
   setAll("fs", tokens.fontSize);
   setAll("sp", tokens.spacing);
   setAll("r", tokens.radius);
-  // R-20261204-100⑩：最底暗黑层（tokens.json dark.bg 原值注入，零新色值）
-  el.style.setProperty("--c-bg-deep", tokens.color.dark.bg);
+  // R-20261204-100⑩：最底层（R-W38 LB 浅色皮肤实测反馈修正：原恒注 dark.bg
+  // 导致浅色下邮件列表呈暗黑块与整体割裂）——随主题取各自 tokens bg
+  // （浅 #f5f7fa / 暗 #111827，零新色值）；行本体仍为 surface，形成行/栏底色差。
+  el.style.setProperty(
+    "--c-bg-deep",
+    theme === "dark" ? tokens.color.dark.bg : tokens.color.light.bg,
+  );
   // W25 R-052：自定义主题色覆盖（注入在全量注入之后 = 后写覆盖先写）
   if (customPrimary) {
     el.style.setProperty("--c-primary", customPrimary);
