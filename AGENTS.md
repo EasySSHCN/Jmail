@@ -8,7 +8,7 @@
 - 产品：**Jmail**（中文名：**捷妹儿**）——多账户聚合、本地优先的邮件客户端；官网域名 **jmail.cn**（主站）+ **jmail.vip**（国际镜像/短链；含 www 共四域名已注册并 HTTPS 就绪，2026-12-03 实测）
 - 平台路线：Windows 单文件绿色 exe → Android → 鸿蒙（HarmonyOS NEXT 优先，兼容 OpenHarmony）
 - 对标：Foxmail（本机 REA 逆向证据见 docs/03）
-- 当前阶段：**M1（W1~W35 完成，v0.1.5 终版发布并三处部署，LB 终验中）**（里程碑与 Go/No-Go 门禁见 docs/01 §2.2）
+- 当前阶段：**M1（W1~W37 完成；v0.1.5 hotfix（浅色列表底色，SHA256 6f5b8d2e…59d05）已替换发布四渠道，公测运行中）**（里程碑与 Go/No-Go 门禁见 docs/01 §2.2）
 
 ## 2. 文档索引（docs/，全部规范的事实来源）
 
@@ -154,3 +154,4 @@ Jmail/
 | 2026-12-07 | v1.4 | **M1-W36 公测收口四线完成**：反馈链 P0 闭环（表单无 api 的公测缺口——移植 EasyRDP 机制，API 五件+admin.html+数据目录+geo 白名单+DDNS cron，端到端 4 用例 PASS，keys.php 服务器生成零入库）；mock 回归补全（SEARCH HEADER/COPYUID 三形态/stale 注入，core 315/0/1）；Android 绑定零漂移复核；ADR v0.2c 草案（C 基线+B 挂载候选，两决策点待 LB）；新增 docs/m1-w36-report.md + docs/adr-draft-v0.2c.md 入 §2 索引；§6 更新 | lead |
 | 2026-12-08 | v1.5 | **LB 公测首批实测反馈处置**（download 页 toast 居中/自动检查文案纠错三处（默认 24h+可自定义+「设置→常用」）/官网全站梳理改版启动）+ **品牌双皮肤统一方案升格永久强制**（红线 8 新增：LOGO 切图+Jmail 字符撞色双皮肤搭配，DESIGN.md §4 品牌区固化，学习库 alwaysFollow 锚定；官网 7 页页头已对齐 commit 557c80b） | lead |
 | 2026-12-08 | v1.6 | **M1-W37 官网全站梳理改版完成**（LB 指令，w37-revamp 执行，commit 2a10f3d 双仓，线上 15 URL 全 200）：参照 EasySSH/EasyRDP/XDownload 骨架——JSON-LD@graph 三实体/OG+twitter 全套/hero 版本徽章/v0.1.1~v0.1.5 五版 changelog 逐版 SHA 公示/Pro 真定价页（¥0/¥60/¥12/¥198，孤儿页复活）/四列页脚+三站互链/缓存戳/sitemap robots 更新/i18n 三语 357 键零缺失；**8 项文案失实修正**（构建中徽章/verval 覆盖 bug/截图注记版本/占位 changelog/假链接/设置→关于/SHA 假文件名等）；新增 docs/m1-w37-report.md 入 §2；挂账 R-20261208-107（波次报告哈希 vs 归档不一致） | lead |
+| 2026-12-08 | v1.7 | **v0.1.5 hotfix 替换发布**（LB 公测实测浅色皮肤邮件列表暗黑块截图实锤，R-20261208-108）：tokens.ts --c-bg-deep 恒注 dark.bg 改按主题注入（CDP 实证浅色 rgb(245,247,250)）；全链替换——四处部署+downloads 包体+latest.json+download/announcement/changelog 哈希公示+双平台 Release 删旧重建（新 SHA256 6f5b8d2e…59d05，GitHub digest 自动核验一致）+ commit 84269ef；W37 改版 h1.5/v1.6 与官网全站 h1.6 changelog 行的 v0.1.5 SHA 公示已随替换更新 | lead |

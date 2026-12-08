@@ -74,7 +74,7 @@
   function bindPlaceholderActions() {
     // 下载按钮（v0.1.5 公测版上线）：Windows=官网自营直链；APK/HAP 保持公测占位
     var WIN_DL = "https://jmail.cn/downloads/Jmail-0.1.5.exe";
-    var WIN_SHA = "3b961885d23099ebff12a88f9c495876d6d4416e4136b6bc16e0fddc92d07075";
+    var WIN_SHA = "6f5b8d2e9a6fce4628c89a889047638352dc743a195996343a4d73a403a59d05";
     var dl = document.querySelectorAll("a[data-download]");
     for (var i = 0; i < dl.length; i++) {
       (function (a) {
