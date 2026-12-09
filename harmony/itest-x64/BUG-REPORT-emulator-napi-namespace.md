@@ -1,4 +1,6 @@
-# DevEco 模拟器 NAPI 符号解析差异工单材料 v3 终版（最小纯 C 复现补齐）
+﻿# DevEco 模拟器 NAPI 符号解析差异工单材料 v3 终版（最小纯 C 复现补齐）
+
+> **工单号：D660404（2026-12-09 已提交华为开发者联盟，跟踪中）**——华为回复工单结论后回填本文件"跟踪记录"节。
 
 > 提交渠道：华为开发者联盟工单（developer.huawei.com → 支持 → 在线提单，工具与平台类目）；或 DevEco Studio 26.0.1 Help → 联系技术支持（M）。
 > 附件：本文件 + harmony/itest-x64/{PROBE-REPORT, mini_napi.c, s*.jpeg, p*.jpeg} + 双产物 readelf 输出 + hilog 时间窗。
@@ -54,3 +56,10 @@ Windows x86_64 宿主环境（DevEco Studio 26.0.1.450，模拟器 emulator 5.1.
 ## 七、附件
 
 探针报告两轮 T0 至 T4 原文（PROBE-REPORT-emulator-napi-scope.md）、探针源码（probe.c/napi_compat_shim.c）、最小复现源码与 so（mini_napi.c/libmini_napi.so）、双产物 readelf 输出、hilog 时间窗（$TEMP/mini-hilog.txt 快照）、截图（s*.jpeg/p*.jpeg）。
+
+## 跟踪记录
+
+| 日期 | 事件 |
+|---|---|
+| 2026-12-09 | 工单 D660404 提交（华为开发者联盟，类目：开发测试工具与套件/模拟器/手机模拟器，API 版本号=19）；预期 1~2 个工作日首复 |
+| （待回填） | 华为首次回复 / 结论 / 影响后续镜像版本 |
