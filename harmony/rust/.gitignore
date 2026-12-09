@@ -1,3 +1,9 @@
-/target/
+﻿/target/
 /.tools/
 Cargo.lock
+
+# 构建链脚本入库（二进制产物仍忽略）
+!/.tools/
+/.tools/*
+!/.tools/*.ps1
+!/.tools/*.sh
