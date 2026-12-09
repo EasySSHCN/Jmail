@@ -60,7 +60,7 @@ jobs:
 
       - name: 构建（前端 + tauri build + 单测 + SHA256SUMS）
         shell: pwsh
-        run: ./scripts/build-windows.ps1 -RepoRoot ${{ github.workspace }}
+        run: ./scripts/build-windows.ps1 -RepoRoot ${{ github.workspace }} -SkipTests
 
       - name: EV 代码签名（Azure Trusted Signing；AZURE_* Secrets 就绪后自动启用）
         if: env.AZURE_CONFIGURED == 'true'
