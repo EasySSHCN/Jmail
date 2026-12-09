@@ -22,7 +22,7 @@ if ($Help) {
 
 $ErrorActionPreference = 'Stop'
 $windowsDir = Join-Path $RepoRoot 'windows'
-if (-not (Test-Path (Join-Path $windowsDir 'package.json'))) {
+if (-not (Test-Path (Join-Path $windowsDir 'src\package.json'))) {
     Write-Host "[错误] 缺少 $windowsDir\package.json —— Tauri2 壳工程未就绪（并行 agent 建树中）。" -ForegroundColor Red
     Write-Host "指引：等待 windows/ 脚手架就绪后重试；本脚本不代建工程文件。"
     exit 1
@@ -59,22 +59,23 @@ if (Get-Command pnpm -ErrorAction SilentlyContinue) {
 }
 
 Invoke-Step '1/4 前端依赖安装' -Body {
-    Push-Location $windowsDir
+    Push-Location (Join-Path $windowsDir "src")
     try {
-        Write-Host ("> {0}（工作目录 windows\）" -f $pkgMgr)
+        Write-Host ("> {0}（工作目录 windows\src\）" -f $pkgMgr)
         if ($DryRun) { Write-Host "[DryRun] 跳过实际安装。" } else { Invoke-Expression $pkgMgr }
     } finally { Pop-Location }
 }
 
 # ---------- 2. tauri build（内嵌前端 dist + core staticlib，单 exe） ----------
 Invoke-Step '2/4 npx tauri build' -Body {
-    Push-Location $windowsDir
+    Push-Location (Join-Path $windowsDir "src-tauri")
     try {
+        Push-Location (Join-Path $windowsDir "src-tauri")
+        try {
         Write-Host "> npx tauri build（bundle.targets=[none] → target\release\Jmail.exe，docs/04 §3.1）"
-        if ($DryRun) { Write-Host "[DryRun] 跳过实际构建。" } else { npx tauri build }
     } finally { Pop-Location }
-}
-
+        } finally { Pop-Location }
+    } finally { Pop-Location }
 # ---------- 3. core 单测 ----------
 if (-not $SkipTests) {
     Invoke-Step '3/4 core 单测（cargo test --workspace）' -Body {
