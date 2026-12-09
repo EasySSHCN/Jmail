@@ -1,7 +1,7 @@
 ---
-version: "Jmail DESIGN.md v1.0"
+version: "Jmail DESIGN.md v1.1"
 name: Jmail（捷妹儿）Design System
-basedOn: design/tokens.json v0.1.0 —— 数值唯一权威，本文是它的语言化解释
+basedOn: design/tokens.json v0.2.0（2026-12-09 mobile 维度升版，升版清单 docs/10-mobile-ui-adaptive.md §1.3）—— 数值唯一权威，本文是它的语言化解释
 formatRef: Google Stitch DESIGN.md 规范 × VoltAgent/awesome-design-md 语料（格式母本，pinned dd50aa80080529ed23ef8e5a908e3fbd298ce625）
 license: 项目内部规范。格式参考上游 MIT 语料；如复制上游原文片段，保留其 frontmatter analyzedBy/license 行。
 consumers: windows/src（Tauri2 React）· android/（Compose）· harmony/（ArkTS）· website/（jmail.cn）
@@ -62,6 +62,7 @@ Jmail 是本地优先的多账户邮件客户端，Foxmail 血统。视觉气质
 - 侧栏行：高 44px（`--sp-list-row-height`）；hover/active → surfaceAlt；active 另加 primary 文字 + 600。账户头 600，文件夹行缩进 `2×lg`。右侧 count 灰色 xs。
 - 会话行：高 64px，行间 surfaceAlt 细线；**selected = 左侧 3px primary 内嵌条**（inset shadow，不是高亮块）；unread = 发件人 700 + 主题 600 + 蓝色 badge（pill，min-width 18px）。
 - 徽标/标记：badge（primary 底白字 pill）> chip（1px border 灰）> `mark`（warning 底高亮，搜索命中）。
+- **移动端 compact 选中态变体（v1.1 增补，来源 docs/10 §1.2）**：触控面（compact）列表选中态换载体为**整行 surfaceAlt 底 + primary 文字**（触控反馈需要更大视觉面积）；medium/expanded 维持左侧 3px primary 内嵌条原语义。触控会话行高 72px（`mobile.threadRowHeight`，tokens v0.2.0），抽屉/树行保持 44px。
 
 ### 输入
 input/textarea/select：surface 底 + border + `--r-md`；**focus 只把 border 变 primary**，无外发光。撰写正文 min-height 220 可拖拽。
