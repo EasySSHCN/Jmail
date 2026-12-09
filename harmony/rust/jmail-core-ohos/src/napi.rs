@@ -104,7 +104,11 @@ extern "C" {
         result: *mut napi_ref,
     ) -> napi_status;
     fn napi_delete_reference(env: napi_env, ref_: napi_ref) -> napi_status;
-    fn napi_create_threadsafe_function(
+    // 模拟器 API 19 兼容（napi_compat_shim.c）：libace_napi tsfn 导出组在 app
+    // namespace 不可解析（RTLD_NOW 重定位失败 9568347 链路）。弱未定义引用 + 判空
+    // 包装：真机 API 26 运行时有强符号 → 真调用；模拟器缺符号 → no-op，create
+    // 失败时 spawn_promise 立即 reject，全部非 tsfn 接口照常工作。
+    fn jmail_create_threadsafe_function_compat(
         env: napi_env,
         func: napi_value,
         async_resource: napi_value,
@@ -117,12 +121,12 @@ extern "C" {
         call_js_cb: napi_threadsafe_function_call_js,
         result: *mut napi_threadsafe_function,
     ) -> napi_status;
-    fn napi_call_threadsafe_function(
+    fn jmail_call_threadsafe_function_compat(
         func: napi_threadsafe_function,
         data: *mut c_void,
         is_blocking: napi_threadsafe_function_call_mode,
     ) -> napi_status;
-    fn napi_release_threadsafe_function(
+    fn jmail_release_threadsafe_function_compat(
         func: napi_threadsafe_function,
         mode: napi_threadsafe_function_release_mode,
     ) -> napi_status;
@@ -195,13 +199,13 @@ unsafe extern "C" fn promise_resolve_cb(env: napi_env, _cb: napi_value, ctx: *mu
         }
     }
     // 引用归零 → 触发 promise_ctx_finalize 释放 ctx
-    napi_release_threadsafe_function(p.tsfn, NAPI_TSFN_RELEASE);
+    jmail_release_threadsafe_function_compat(p.tsfn, NAPI_TSFN_RELEASE);
 }
 
 /// 模块级投递（usize 地址 → 裸指针；tokio block 内零裸指针捕获）。
 fn deliver_promise_result(tsfn_addr: usize, payload_addr: usize) {
     unsafe {
-        napi_call_threadsafe_function(
+        jmail_call_threadsafe_function_compat(
             tsfn_addr as napi_threadsafe_function,
             payload_addr as *mut c_void,
             NAPI_TSFN_BLOCKING,
@@ -237,7 +241,7 @@ where
         napi_create_string_utf8(env, cname.as_ptr(), cname.to_bytes().len(), &mut name);
         let ctx = Box::into_raw(Box::new(PromiseCtx { deferred, tsfn: ptr::null_mut() })) as *mut c_void;
         let mut t: napi_threadsafe_function = ptr::null_mut();
-        if napi_create_threadsafe_function(
+        if jmail_create_threadsafe_function_compat(
             env,
             ptr::null_mut(), // func：call_js_cb 模式允许空
             ptr::null_mut(),
@@ -251,8 +255,14 @@ where
             &mut t,
         ) != NAPI_OK
         {
+            // tsfn 缺失（模拟器 API 19 app namespace）：立即 reject，不吞 Promise。
+            // ctx 手动回收（finalize 挂在 tsfn 上，未创建成功不会触发）。
+            let msg = c"Jmail core: threadsafe function unavailable on this runtime (emulator NAPI tsfn exports missing)";
+            let mut err_val: napi_value = ptr::null_mut();
+            napi_create_error(env, ptr::null_mut(), str_to_value(env, &String::from_utf8_lossy(msg.to_bytes())), &mut err_val);
+            napi_reject_deferred(env, deferred, if err_val.is_null() { str_to_value(env, &String::from_utf8_lossy(msg.to_bytes())) } else { err_val });
             drop(Box::from_raw(ctx as *mut PromiseCtx));
-            return None;
+            return Some(promise);
         }
         // ctx 里回填 tsfn（供 resolve 后 release）
         (*(ctx as *mut PromiseCtx)).tsfn = t;
@@ -313,7 +323,7 @@ unsafe impl Sync for ProgressBridge {}
 impl Drop for ProgressBridge {
     fn drop(&mut self) {
         unsafe {
-            napi_release_threadsafe_function(self.tsfn, NAPI_TSFN_RELEASE);
+            jmail_release_threadsafe_function_compat(self.tsfn, NAPI_TSFN_RELEASE);
         }
     }
 }
@@ -333,7 +343,7 @@ impl jmail_api::SyncProgressCallback for ProgressBridge {
         };
         let payload = Box::into_raw(Box::new(ProgressPayload(cstr))) as *mut c_void;
         unsafe {
-            napi_call_threadsafe_function(self.tsfn, payload, NAPI_TSFN_BLOCKING);
+            jmail_call_threadsafe_function_compat(self.tsfn, payload, NAPI_TSFN_BLOCKING);
         }
     }
 }
@@ -351,7 +361,7 @@ pub fn make_progress_bridge(env: napi_env, callback: napi_value) -> Option<Progr
         let cname = c"jmail_sync_progress";
         napi_create_string_utf8(env, cname.as_ptr(), cname.to_bytes().len(), &mut name);
         let mut tsfn: napi_threadsafe_function = ptr::null_mut();
-        if napi_create_threadsafe_function(
+        if jmail_create_threadsafe_function_compat(
             env,
             callback, // 用户 function：call_js_cb 的 js_callback 形参即此值
             ptr::null_mut(),
