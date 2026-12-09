@@ -1,0 +1,22 @@
+{
+  "color": [
+    { "name": "start_window_background", "value": "#111827" },
+    { "name": "pane_background", "value": "#273449" },
+    { "name": "c_bg", "value": "#111827" },
+    { "name": "c_surface", "value": "#1F2937" },
+    { "name": "c_surface_alt", "value": "#273449" },
+    { "name": "c_primary", "value": "#60A5FA" },
+    { "name": "c_primary_hover", "value": "#93C5FD" },
+    { "name": "c_accent", "value": "#38BDF8" },
+    { "name": "c_success", "value": "#4ADE80" },
+    { "name": "c_warning", "value": "#FBBF24" },
+    { "name": "c_danger", "value": "#F87171" },
+    { "name": "c_text", "value": "#E5E7EB" },
+    { "name": "c_text_secondary", "value": "#9CA3AF" },
+    { "name": "c_border", "value": "#374151" },
+    { "name": "c_unread_badge", "value": "#60A5FA" },
+    { "name": "brand_j", "value": "#FFFFFF" },
+    { "name": "brand_mail", "value": "#EF5350" },
+    { "name": "brand_badge_bg", "value": "#1F2937" }
+  ]
+}

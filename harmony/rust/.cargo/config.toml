@@ -1,0 +1,14 @@
+# OpenHarmony NDK 链接配置（复刻 M0 验证④配方，core/.cargo/config.toml 同源）
+# 工具链来源：DevEco Studio sdk/default/openharmony/native/llvm/bin/clang.exe + native/sysroot
+# 与官方 wrapper（aarch64-unknown-linux-ohos-clang）参数一致：
+#   clang --target=aarch64-linux-ohos --sysroot=<sysroot> -D__MUSL__
+# cc crate（libsqlite3-sys SQLCipher / openssl-src / zstd-sys / ring 的 C 构建链）
+# 通过 OHOS_NDK_HOME 发现 aarch64-unknown-linux-ohos-clang（构建时设置环境变量）。
+
+[target.aarch64-unknown-linux-ohos]
+linker = "C:/Program Files/Huawei/DevEco Studio/sdk/default/openharmony/native/llvm/bin/clang.exe"
+rustflags = [
+    "-C", "link-arg=--target=aarch64-linux-ohos",
+    "-C", "link-arg=--sysroot=C:/Program Files/Huawei/DevEco Studio/sdk/default/openharmony/native/sysroot",
+    "-C", "link-arg=-D__MUSL__",
+]

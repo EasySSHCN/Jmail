@@ -1,0 +1,20 @@
+{
+  "float": [
+    { "name": "mobile_thread_row_height", "value": "72.0" },
+    { "name": "mobile_drawer_row_height", "value": "44.0" },
+    { "name": "mobile_bottom_nav_height", "value": "80.0" },
+    { "name": "mobile_top_bar_height", "value": "56.0" },
+    { "name": "mobile_action_bar_height", "value": "56.0" },
+    { "name": "mobile_setting_row_height", "value": "56.0" },
+    { "name": "mobile_avatar_size", "value": "40.0" },
+    { "name": "mobile_fab_size", "value": "56.0" },
+    { "name": "mobile_touch_target_min", "value": "44.0" },
+    { "name": "mobile_gutter_edge", "value": "24.0" },
+    { "name": "mobile_sync_chip_height", "value": "20.0" },
+    { "name": "breakpoint_medium", "value": "600.0" },
+    { "name": "breakpoint_expanded", "value": "840.0" },
+    { "name": "reader_body_size", "value": "16.0" },
+    { "name": "thread_list_width", "value": "320.0" },
+    { "name": "r_lg", "value": "16.0" }
+  ]
+}

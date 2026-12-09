@@ -1,0 +1,14 @@
+# Jmail（捷妹儿）鸿蒙 NAPI 绑定 workspace（M3 W1~W2）
+# 独立于 core/ workspace（core 只读红线——本文件不触碰 core/Cargo.toml）。
+# path 依赖 core/crates/jmail-api 门面（AGENTS.md 架构红线 2：UI → core 单向）。
+
+[workspace]
+resolver = "2"
+members = ["jmail-core-ohos"]
+
+# 发布档与 core/Cargo.toml [profile.release] 对齐（v0.1x LTO=fat 策略 / docs/06 §4.1）
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
