@@ -360,6 +360,15 @@ pub(crate) unsafe extern "C" fn is_syncing_impl(env: napi_env, cbinfo: napi_call
     })
 }
 
+// ── LB 探针线：NAPI 符号作用域取证（probe.c T0~T4，模拟器 API 19 工单证据）──
+
+/// NAPI 导出 jprobeRun(): number —— ROUND2 探针（引擎完全初始化后由
+/// EntryAbility onWindowStageCreate 调用；返回 verdict 代码 0~3，全文走 hilog）。
+pub(crate) unsafe extern "C" fn jprobe_run_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let _ = read_args(env, cbinfo, 0);
+    i64_to_value(env, crate::napi_jprobe_run() as i64)
+}
+
 // ── Promise 组装工具 ──
 
 /// async block 收敛 helper：String 载荷 → Result<JsResult, String>（`?` 友好契约）。

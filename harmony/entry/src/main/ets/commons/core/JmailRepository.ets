@@ -45,6 +45,8 @@ interface JmailNativeApi {
   markFolderRead(folderId: number): Promise<string>;
   cancelSync(accountId: number): Promise<boolean>;
   isSyncing(accountId: number): Promise<boolean>;
+  /** LB 探针线：NAPI 符号作用域取证 ROUND2（同步，verdict 代码 0~3）。 */
+  jprobeRun(): number;
 }
 
 const jmail = jmailNative as Object as JmailNativeApi;
@@ -101,6 +103,20 @@ export class JmailRepository {
 
   static isInitialized(): boolean {
     return JmailRepository.initialized;
+  }
+
+  /**
+   * LB 探针线：ROUND2 NAPI 符号作用域取证（probe.c T0~T4，onWindowStageCreate
+   * 引擎完全初始化后触发）。同步无副作用，verdict 代码 0~3：0 NOT_MAPPED /
+   * 1 LOADED_NOT_GLOBAL / 2 NS_BLOCKED / 3 GLOBAL_RESTORED(B0 时序)；
+   * 证据全文走 hilog（域 0xC0DE 标签 JPROBE）。探针失败返回 -1 不阻塞业务。
+   */
+  static jprobeRun(): number {
+    try {
+      return jmail.jprobeRun();
+    } catch (e) {
+      return -1;
+    }
   }
 
   /** 凭据库形态（portable-master-password / ephemeral…；v0.1 口径 docs/m1-w15）。 */

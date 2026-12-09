@@ -31,6 +31,18 @@ export default class EntryAbility extends UIAbility {
 
   onWindowStageCreate(windowStage: window.WindowStage): void {
     hilog.info(DOMAIN, TAG, 'onWindowStageCreate');
+    // LB 探针线 ROUND2：引擎完全初始化后显式触发 NAPI 符号作用域取证
+    // （probe.c T0~T4，hilog 域 0xC0DE 标签 JPROBE；ROUND1 为 so 加载 constructor）。
+    const probeVerdict = JmailRepository.jprobeRun();
+    hilog.info(DOMAIN, TAG, 'napi probe ROUND2 verdict=%{public}d', probeVerdict);
+    // 独立探针 so（libjmail_probe.so，纯 C 零 NAPI 硬引用，模拟器可独立加载）：
+    // 动态 import 触发加载 → constructor 即 T0~T4 ROUND1；so 内部 3s 延迟线程
+    // ROUND2D 兜底引擎完全初始化后取证；失败可捕获（缺 so 不阻塞业务）。
+    import('libjmail_probe.so').then((m: ESObject) => {
+      hilog.info(DOMAIN, TAG, 'probe so dynamic import ok');
+    }).catch((e: ESObject) => {
+      hilog.error(DOMAIN, TAG, 'probe so dynamic import failed: %{public}s', JSON.stringify(e));
+    });
     windowStage.loadContent('pages/Index', (err) => {
       if (err.code) {
         hilog.error(DOMAIN, TAG, 'loadContent failed: %{public}s', JSON.stringify(err));
