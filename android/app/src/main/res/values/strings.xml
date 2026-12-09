@@ -3,10 +3,194 @@
 <resources>
     <string name="app_name">Jmail 捷妹儿</string>
     <string name="tagline">本地优先的多账户邮件客户端</string>
-    <string name="pane_folders">文件夹</string>
-    <string name="pane_folders_note">账户/文件夹树占位（lg 三栏左栏）</string>
-    <string name="pane_list">收件箱</string>
-    <string name="pane_read">阅读</string>
-    <string name="pane_read_note">会话阅读窗格占位（正文渲染禁 JS，见 05 §4.1）</string>
-    <string name="skeleton_note">M4 工程骨架占位页：数据接入将经 core/bindings（UniFFI），UI 层零协议零 SQL</string>
+
+    <!-- 底部导航三 Tab（docs/10 §2.1） -->
+    <string name="tab_mailbox">邮箱</string>
+    <string name="tab_search">搜索</string>
+    <string name="tab_settings">设置</string>
+
+    <!-- 邮箱 Tab：顶栏 / 同步芯片 -->
+    <string name="mailbox_title">聚合收件箱</string>
+    <string name="sync_in_progress">同步中</string>
+
+    <!-- 抽屉（docs/10 §2.2） -->
+    <string name="drawer_inbox">聚合收件箱</string>
+    <string name="drawer_account_a">账户 A</string>
+    <string name="drawer_folder_inbox">收件箱</string>
+    <string name="drawer_folder_sent">已发送</string>
+    <string name="drawer_settings">设置</string>
+
+    <!-- 搜索 Tab 占位 -->
+    <string name="search_query_hint">搜索邮件</string>
+    <string name="search_empty">输入关键词搜索全部邮件（核心 FTS5 全库检索）</string>
+
+    <!-- 设置 Tab 占位（分组列表形态，docs/10 §4 #13） -->
+    <string name="settings_group_common">常用</string>
+    <string name="settings_group_account">账户</string>
+    <string name="settings_group_about">关于</string>
+    <string name="settings_row_notifications">通知</string>
+    <string name="settings_row_appearance">外观</string>
+    <string name="settings_row_gestures">列表手势</string>
+    <string name="settings_row_accounts">账户管理</string>
+    <string name="settings_row_outbox">发件箱</string>
+    <string name="settings_row_about">关于</string>
+    <string name="settings_row_diagnostics">诊断导出</string>
+
+    <!-- 阅读页占位（docs/10 §5.3 骨架） -->
+    <string name="read_thread_placeholder">会话线程 · 占位</string>
+    <string name="read_body_placeholder">阅读区占位：正文经核心净化渲染，禁 JS（05 §4.1）</string>
+    <string name="read_pane_empty">选择一封邮件阅读</string>
+
+    <!-- ===== M2 W3-W4 数据接线（四页真数据 + 账户向导）===== -->
+    <!-- 错误分型（CoreError 六型映射，标题三语 / detail 原文直出） -->
+    <string name="err_store">存储错误</string>
+    <string name="err_crypto">加解密错误</string>
+    <string name="err_protocol">协议/网络错误</string>
+    <string name="err_config">配置错误</string>
+    <string name="err_not_found">未找到</string>
+    <string name="err_locked">已锁定（需主密码）</string>
+    <string name="err_core_init">核心初始化失败</string>
+    <string name="err_generic">操作失败</string>
+    <string name="err_no_special_folder">未找到归档/垃圾文件夹</string>
+
+    <!-- 邮箱页：core 降级错误卡 / 空态 / 顶栏 ⋯ 菜单 / toast -->
+    <string name="core_error_card_title">核心初始化失败</string>
+    <string name="core_error_card_retry">重试</string>
+    <string name="empty_no_account_title">还没有账户</string>
+    <string name="empty_no_account_body">添加一个邮箱账户开始收发邮件（QQ/163 等使用授权码）</string>
+    <string name="empty_no_account_add">添加账户</string>
+    <string name="empty_folder">此文件夹暂无邮件</string>
+    <string name="list_loading">加载中…</string>
+    <string name="menu_sync_now">立即同步</string>
+    <string name="menu_mark_all_read">全部已读</string>
+    <string name="sync_failed_chip">同步失败 · 点击重试</string>
+    <string name="sync_done_toast">同步完成 · 新邮件 %1$s 封</string>
+    <string name="mark_read_done_toast">已标记 %1$s 封为已读</string>
+
+    <!-- 账户向导（docs/10 §5.8 内测口径：手动 IMAP/SMTP + 授权码） -->
+    <string name="wizard_title">添加账户</string>
+    <string name="wizard_display_name">显示名（可选）</string>
+    <string name="wizard_email">邮箱地址</string>
+    <string name="wizard_imap">IMAP 服务器</string>
+    <string name="wizard_smtp">SMTP 服务器</string>
+    <string name="wizard_ssl">SSL 加密</string>
+    <string name="wizard_secret">授权码 / 密码</string>
+    <string name="wizard_test">测试连接</string>
+    <string name="wizard_add_sync">添加并同步</string>
+    <string name="wizard_adding">添加中…</string>
+    <string name="wizard_field_required">此项不能为空</string>
+    <string name="wizard_field_email">邮箱格式不正确</string>
+    <string name="wizard_field_port">端口需为 1–65535</string>
+    <string name="wizard_test_imap_ok">IMAP 连接成功</string>
+    <string name="wizard_test_imap_fail">IMAP 连接失败</string>
+    <string name="wizard_test_smtp_ok">SMTP 连接成功</string>
+    <string name="wizard_test_smtp_fail">SMTP 连接失败</string>
+
+    <!-- 撰写页（docs/10 §5.5 全屏推栈；附件选择器后置 W6+） -->
+    <string name="compose_title">撰写</string>
+    <string name="compose_to">收件人（逗号分隔）</string>
+    <string name="compose_subject">主题</string>
+    <string name="compose_body_hint">正文…</string>
+    <string name="compose_send">发送</string>
+    <string name="compose_sending">发送中…</string>
+    <string name="compose_sent_toast">已加入发件箱</string>
+    <string name="compose_field_to">收件人格式不正确</string>
+    <string name="compose_quote_header">在 %1$s 写道：</string>
+
+    <!-- 阅读页（真数据 + 动作） -->
+    <string name="read_loading">加载中…</string>
+    <string name="read_no_messages">会话为空</string>
+    <string name="read_confirm_delete_title">删除邮件</string>
+    <string name="read_confirm_delete_body">将移入垃圾箱（已删除标记随同步上推服务端）</string>
+    <string name="dialog_cancel">取消</string>
+    <string name="dialog_confirm">确定</string>
+    <string name="archive_done_toast">已归档</string>
+    <string name="read_menu_delete">删除</string>
+    <string name="read_menu_unread">标为未读</string>
+    <string name="read_menu_star">星标切换</string>
+
+    <!-- 搜索页（docs/10 §5.4：300ms 防抖 + 语法 chips 与核心语法对齐 docs/07） -->
+    <string name="search_no_results">没有找到匹配的邮件</string>
+    <string name="search_chip_from">from:</string>
+    <string name="search_chip_to">to:</string>
+    <string name="search_chip_subject">subject:</string>
+    <string name="search_chip_attach">has:attachment</string>
+
+    <!-- 无障碍语义（contentDescription） -->
+    <string name="cd_open_drawer">打开抽屉</string>
+    <string name="cd_search">搜索</string>
+    <string name="cd_more">更多</string>
+    <string name="cd_back">返回</string>
+    <string name="cd_compose">撰写</string>
+    <string name="cd_close">关闭</string>
+    <string name="cd_send">发送</string>
+    <string name="action_reply">回复</string>
+    <string name="action_reply_all">回复全部</string>
+    <string name="action_forward">转发</string>
+    <string name="action_archive">归档</string>
+    <string name="action_more">更多</string>
+
+    <!-- ===== M2 W5-W6 交互波：手势/批量/撤销（docs/10 §5.1/§5.2/§5.6）===== -->
+    <!-- 撤销提示条（core 无专用 undo，撤销 = 反向 moveMessage 回原夹，报告注明） -->
+    <string name="undo_archived">已归档 %1$d 项</string>
+    <string name="undo_deleted">已删除 %1$d 项</string>
+    <string name="undo_moved">已移动 %1$d 项</string>
+    <string name="undo_junk">已标记垃圾邮件 %1$d 项</string>
+    <string name="undo_action">撤销</string>
+
+    <!-- 批量操作条 -->
+    <string name="batch_selected_count">已选 %1$d</string>
+    <string name="batch_select_all_page">全选本页</string>
+    <string name="batch_junk">垃圾邮件</string>
+    <string name="batch_toggle_read">已读/未读</string>
+    <string name="batch_star">星标</string>
+    <string name="batch_archive">归档</string>
+    <string name="batch_delete">删除</string>
+    <string name="batch_move">移动</string>
+    <string name="batch_more">更多</string>
+    <string name="cd_batch_select_all">全选本页</string>
+    <string name="cd_batch_toggle_read">切换所选已读/未读</string>
+    <string name="cd_batch_star">星标所选</string>
+    <string name="cd_batch_archive">归档所选</string>
+    <string name="cd_batch_delete">删除所选</string>
+    <string name="cd_batch_move">移动所选</string>
+    <string name="cd_batch_more">更多批量动作</string>
+    <string name="move_sheet_title">移动到文件夹</string>
+
+    <!-- 行长按菜单（手势等价项，§5.1 无障碍冗余） -->
+    <string name="row_menu_multiselect">多选</string>
+
+    <!-- 离线态（§5.7） -->
+    <string name="offline_banner">离线 · 邮件缓存可读</string>
+
+    <!-- 空态体系（D4） -->
+    <string name="empty_no_network_title">暂无网络连接</string>
+    <string name="empty_no_network_body">检查网络后重试；已缓存邮件仍可读可搜</string>
+    <string name="empty_no_network_retry">重试</string>
+
+    <!-- ===== 阅读页 D3 单封动作 / D5 上下封 ===== -->
+    <string name="msg_menu_reply">回复此封</string>
+    <string name="msg_menu_forward">转发此封</string>
+    <string name="msg_menu_star">星标</string>
+    <string name="msg_menu_unread">标未读</string>
+    <string name="msg_menu_delete">删除此封</string>
+    <string name="msg_menu_raw">查看原始</string>
+    <string name="raw_dialog_title">原始邮件</string>
+    <string name="raw_dialog_from">发件人：%1$s</string>
+    <string name="raw_dialog_to">收件人：%1$s</string>
+    <string name="read_prev">上一封</string>
+    <string name="read_next">下一封</string>
+    <string name="cd_read_prev">上一封会话</string>
+    <string name="cd_read_next">下一封会话</string>
+
+    <!-- ===== 命令面板 / 快捷键（desktop-eq，M4 候选顺延线 R-20261209-001/002）===== -->
+    <string name="palette_search_hint">输入命令…</string>
+    <string name="palette_compose">撰写新邮件</string>
+    <string name="palette_sync">立即同步</string>
+    <string name="palette_switch_account">切换账户：%1$s</string>
+    <string name="palette_toggle_theme">切换主题（浅色/深色）</string>
+    <string name="palette_open_settings">打开设置</string>
+    <string name="palette_search_mail">搜索邮件</string>
+    <string name="palette_empty">无匹配命令</string>
+    <string name="settings_gestures_summary">滑动归档/删除 · 长按多选</string>
 </resources>

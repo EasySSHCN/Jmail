@@ -4,6 +4,8 @@
 
     <!-- 收发邮件（用户自己的 IMAP/SMTP 服务器） -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- W5-W6 离线态（docs/10 §5.7）：ConnectivityManager 网络状态监听 -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Android 13+ 运行时通知权限（05 §6：隐私同意后弹一次） -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- 实时模式前台服务（05 §5.2）：Android 9+ 基础权限 + Android 14+ dataSync 类型权限 -->

@@ -1,12 +1,190 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- English (05 §2 i18n) -->
+<!-- English (05 §2 i18n)；translated from Simplified Chinese baseline -->
 <resources>
     <string name="app_name">Jmail</string>
     <string name="tagline">Local-first multi-account mail client</string>
-    <string name="pane_folders">Folders</string>
-    <string name="pane_folders_note">Account/folder tree placeholder (lg three-pane left column)</string>
-    <string name="pane_list">Inbox</string>
-    <string name="pane_read">Read</string>
-    <string name="pane_read_note">Thread reading pane placeholder (body rendering with JS disabled, see 05 §4.1)</string>
-    <string name="skeleton_note">M4 skeleton placeholder: data access goes through core/bindings (UniFFI); UI layer has zero protocol and zero SQL</string>
+
+    <!-- Bottom navigation tabs (docs/10 §2.1) -->
+    <string name="tab_mailbox">Mail</string>
+    <string name="tab_search">Search</string>
+    <string name="tab_settings">Settings</string>
+
+    <!-- Mail tab: top bar / sync chip -->
+    <string name="mailbox_title">Unified Inbox</string>
+    <string name="sync_in_progress">Syncing</string>
+
+    <!-- Navigation drawer (docs/10 §2.2) -->
+    <string name="drawer_inbox">Unified Inbox</string>
+    <string name="drawer_account_a">Account A</string>
+    <string name="drawer_folder_inbox">Inbox</string>
+    <string name="drawer_folder_sent">Sent</string>
+    <string name="drawer_settings">Settings</string>
+
+    <!-- Search tab placeholder -->
+    <string name="search_query_hint">Search mail</string>
+    <string name="search_empty">Type keywords to search all mail (core FTS5 full-text)</string>
+
+    <!-- Settings tab placeholder (grouped list, docs/10 §4 #13) -->
+    <string name="settings_group_common">General</string>
+    <string name="settings_group_account">Account</string>
+    <string name="settings_group_about">About</string>
+    <string name="settings_row_notifications">Notifications</string>
+    <string name="settings_row_appearance">Appearance</string>
+    <string name="settings_row_gestures">List gestures</string>
+    <string name="settings_row_accounts">Account management</string>
+    <string name="settings_row_outbox">Outbox</string>
+    <string name="settings_row_about">About</string>
+    <string name="settings_row_diagnostics">Diagnostics export</string>
+
+    <!-- Read screen placeholder (docs/10 §5.3 skeleton) -->
+    <string name="read_thread_placeholder">Thread · placeholder</string>
+    <string name="read_body_placeholder">Reading pane placeholder: body is sanitized by the core and rendered with JS disabled (05 §4.1)</string>
+    <string name="read_pane_empty">Select a message to read</string>
+
+    <!-- M2 W3-W4 data wiring -->
+    <string name="err_store">Storage error</string>
+    <string name="err_crypto">Crypto error</string>
+    <string name="err_protocol">Protocol/network error</string>
+    <string name="err_config">Configuration error</string>
+    <string name="err_not_found">Not found</string>
+    <string name="err_locked">Locked (master password required)</string>
+    <string name="err_core_init">Core initialization failed</string>
+    <string name="err_generic">Operation failed</string>
+    <string name="err_no_special_folder">Archive/trash folder not found</string>
+
+    <string name="core_error_card_title">Core initialization failed</string>
+    <string name="core_error_card_retry">Retry</string>
+    <string name="empty_no_account_title">No account yet</string>
+    <string name="empty_no_account_body">Add a mail account to start sending and receiving (QQ/163 use app passwords)</string>
+    <string name="empty_no_account_add">Add account</string>
+    <string name="empty_folder">No mail in this folder</string>
+    <string name="list_loading">Loading…</string>
+    <string name="menu_sync_now">Sync now</string>
+    <string name="menu_mark_all_read">Mark all read</string>
+    <string name="sync_failed_chip">Sync failed · tap to retry</string>
+    <string name="sync_done_toast">Sync finished · %1$s new messages</string>
+    <string name="mark_read_done_toast">Marked %1$s as read</string>
+
+    <string name="wizard_title">Add account</string>
+    <string name="wizard_display_name">Display name (optional)</string>
+    <string name="wizard_email">Email address</string>
+    <string name="wizard_imap">IMAP server</string>
+    <string name="wizard_smtp">SMTP server</string>
+    <string name="wizard_ssl">SSL encryption</string>
+    <string name="wizard_secret">App password / password</string>
+    <string name="wizard_test">Test connection</string>
+    <string name="wizard_add_sync">Add and sync</string>
+    <string name="wizard_adding">Adding…</string>
+    <string name="wizard_field_required">This field is required</string>
+    <string name="wizard_field_email">Invalid email format</string>
+    <string name="wizard_field_port">Port must be 1–65535</string>
+    <string name="wizard_test_imap_ok">IMAP connected</string>
+    <string name="wizard_test_imap_fail">IMAP connection failed</string>
+    <string name="wizard_test_smtp_ok">SMTP connected</string>
+    <string name="wizard_test_smtp_fail">SMTP connection failed</string>
+
+    <string name="compose_title">Compose</string>
+    <string name="compose_to">To (comma separated)</string>
+    <string name="compose_subject">Subject</string>
+    <string name="compose_body_hint">Body…</string>
+    <string name="compose_send">Send</string>
+    <string name="compose_sending">Sending…</string>
+    <string name="compose_sent_toast">Added to outbox</string>
+    <string name="compose_field_to">Invalid recipient format</string>
+    <string name="compose_quote_header">On %1$s wrote:</string>
+
+    <string name="read_loading">Loading…</string>
+    <string name="read_no_messages">Empty thread</string>
+    <string name="read_confirm_delete_title">Delete message</string>
+    <string name="read_confirm_delete_body">Moves to trash (deleted flag is replayed to the server on sync)</string>
+    <string name="dialog_cancel">Cancel</string>
+    <string name="dialog_confirm">OK</string>
+    <string name="archive_done_toast">Archived</string>
+    <string name="read_menu_delete">Delete</string>
+    <string name="read_menu_unread">Mark unread</string>
+    <string name="read_menu_star">Toggle star</string>
+
+    <string name="search_no_results">No matching messages</string>
+    <string name="search_chip_from">from:</string>
+    <string name="search_chip_to">to:</string>
+    <string name="search_chip_subject">subject:</string>
+    <string name="search_chip_attach">has:attachment</string>
+
+    <!-- Accessibility semantics (contentDescription) -->
+    <string name="cd_open_drawer">Open drawer</string>
+    <string name="cd_search">Search</string>
+    <string name="cd_more">More</string>
+    <string name="cd_back">Back</string>
+    <string name="cd_compose">Compose</string>
+    <string name="cd_close">Close</string>
+    <string name="cd_send">Send</string>
+    <string name="action_reply">Reply</string>
+    <string name="action_reply_all">Reply all</string>
+    <string name="action_forward">Forward</string>
+    <string name="action_archive">Archive</string>
+    <string name="action_more">More</string>
+
+    <!-- ===== M2 W5-W6 interaction wave: gestures/batch/undo (docs/10 §5.1/§5.2/§5.6) ===== -->
+    <!-- Undo bar (core has no dedicated undo; undo = reverse moveMessage back to origin folder) -->
+    <string name="undo_archived">Archived %1$d item(s)</string>
+    <string name="undo_deleted">Deleted %1$d item(s)</string>
+    <string name="undo_moved">Moved %1$d item(s)</string>
+    <string name="undo_junk">Marked junk %1$d item(s)</string>
+    <string name="undo_action">Undo</string>
+
+    <!-- Batch bar -->
+    <string name="batch_selected_count">%1$d selected</string>
+    <string name="batch_select_all_page">Select page</string>
+    <string name="batch_junk">Junk</string>
+    <string name="batch_toggle_read">Read/Unread</string>
+    <string name="batch_star">Star</string>
+    <string name="batch_archive">Archive</string>
+    <string name="batch_delete">Delete</string>
+    <string name="batch_move">Move</string>
+    <string name="batch_more">More</string>
+    <string name="cd_batch_select_all">Select all on page</string>
+    <string name="cd_batch_toggle_read">Toggle read/unread for selection</string>
+    <string name="cd_batch_star">Star selection</string>
+    <string name="cd_batch_archive">Archive selection</string>
+    <string name="cd_batch_delete">Delete selection</string>
+    <string name="cd_batch_move">Move selection</string>
+    <string name="cd_batch_more">More batch actions</string>
+    <string name="move_sheet_title">Move to folder</string>
+
+    <!-- Row long-press menu (gesture equivalents) -->
+    <string name="row_menu_multiselect">Multi-select</string>
+
+    <!-- Offline state (§5.7) -->
+    <string name="offline_banner">Offline · cached mail readable</string>
+
+    <!-- Empty states (D4) -->
+    <string name="empty_no_network_title">No network connection</string>
+    <string name="empty_no_network_body">Check your network and retry; cached mail stays readable and searchable</string>
+    <string name="empty_no_network_retry">Retry</string>
+
+    <!-- ===== Read page D3 per-message actions / D5 prev-next ===== -->
+    <string name="msg_menu_reply">Reply to this message</string>
+    <string name="msg_menu_forward">Forward this message</string>
+    <string name="msg_menu_star">Star</string>
+    <string name="msg_menu_unread">Mark unread</string>
+    <string name="msg_menu_delete">Delete this message</string>
+    <string name="msg_menu_raw">View raw</string>
+    <string name="raw_dialog_title">Raw message</string>
+    <string name="raw_dialog_from">From: %1$s</string>
+    <string name="raw_dialog_to">To: %1$s</string>
+    <string name="read_prev">Newer</string>
+    <string name="read_next">Older</string>
+    <string name="cd_read_prev">Previous thread</string>
+    <string name="cd_read_next">Next thread</string>
+
+    <!-- ===== Command palette / shortcuts (desktop-eq) ===== -->
+    <string name="palette_search_hint">Type a command…</string>
+    <string name="palette_compose">Compose new mail</string>
+    <string name="palette_sync">Sync now</string>
+    <string name="palette_switch_account">Switch account: %1$s</string>
+    <string name="palette_toggle_theme">Toggle theme (light/dark)</string>
+    <string name="palette_open_settings">Open settings</string>
+    <string name="palette_search_mail">Search mail</string>
+    <string name="palette_empty">No matching commands</string>
+    <string name="settings_gestures_summary">Swipe archive/delete · long-press multi-select</string>
 </resources>

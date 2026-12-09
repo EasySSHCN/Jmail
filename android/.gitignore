@@ -16,3 +16,4 @@ local.properties
 *.jks
 *.keystore
 keystore.jmail
+keystore/
