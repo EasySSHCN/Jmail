@@ -1,10 +1,10 @@
-{
+﻿{
     "$comment":  "文件头注释：v0.4.0 正式版实值版（2026-12-08 M1-W39 续命第三轮 m1w39-webver 填充，托盘三语+失败气泡通知+构建脱敏版本）。version/pub_date/notes/url/sha256 已填 v0.4.0 真实值——sha256 源 releases/v0.4.0/SHA256SUMS（本地实测 ebaf04aa18b3aca0e63c25465585a94ad484a30a40b246937e32a9872419d15e 与发布口径一致，R-107 归档实发值口径；产物 20472320B=19.52MB，openssl 重编净收益），按契约规范为小写 hex；signature 置空待 CI push-release.ps1 minisign 签名（签名动作只在 CI，禁手改签名位）。契约：docs/09-website-ops.md §4.1 与 docs/04-windows.md §6.1 逐字段一致；客户端 updater 执行 Ed25519(minisign)→SHA256→Authenticode 三重校验（规范串 [url+sha256+version+pub_date] 固定字段顺序见 updater-research.md §4.1/§2.1）。字段自检表：version=本次发布版本（语义化，无 v 前缀）；pub_date=UTC ISO8601（仅展示用，禁止硬时效字段）；notes=更新说明（客户端宽容解析字符串/对象双形态）；min_version=低于此版本强制更新；url=更新包直链 HTTPS；sha256=更新包 SHA-256 小写 hex 64 位；signature=minisign Ed25519 对 [url+sha256+version+pub_date] 规范化串的签名。本文件 UTF-8 无 BOM（DEPLOY-UPDATE.md §5-6）。",
-    "version":  "0.4.0",
-    "pub_date":  "2026-12-08",
-    "notes":  "v0.4.0 正式版（Stable）：托盘菜单 i18n 三语（简/繁/EN 跟随软件语言）+ 托盘失败气泡通知（主窗隐藏态收取失败弹 Windows 系统通知，含错误原文摘要，勿扰模式受系统控制）+ exe 构建脱敏（--remap-path-prefix+产物层等长替换双保险，零本机路径残留，openssl 重编净收益包体反减约 0.9MB）；继承 v0.3.0 系统托盘全量能力",
+    "version": "0.5.0",
+    "pub_date": "2026-12-09",
+    "notes": "v0.5.0 正式版（Stable）：Android 版首发（多账户聚合收发/会话视图/全文搜索/离线先行，与 Windows 端同一加密核心）+ 移动端四形态自适应（手机/折叠屏/平板/键鼠桌面窗口）+ 手势与批量操作 + 撤销回退 + 深浅双主题三语；Windows 端继承托盘全量能力并随版本同步升级",
     "min_version":  "0.1.0",
-    "url":  "https://jmail.cn/downloads/Jmail-0.4.0.exe",
-    "sha256":  "ebaf04aa18b3aca0e63c25465585a94ad484a30a40b246937e32a9872419d15e",
+    "url": "https://jmail.cn/downloads/Jmail-0.5.0.exe",
+    "sha256": "b482d42ff8baddebe22a57c1652551887768dd79bed1ab95891d7fe4f667ef97",
     "signature":  ""
 }
