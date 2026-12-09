@@ -1056,6 +1056,7 @@ pub fn hide_sync_window(app: AppHandle) -> Result<(), String> {
 }
 
 // ── W12 R-20261204-025：在线升级三件套后端（latest.json 拉取 + 版本比较）─────
+// ── W42 D-08：升级动线落地（updater/ 六模块；本文件为唯一桥接层）──────────────
 
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -1063,37 +1064,62 @@ pub struct UpdateInfoDto {
     pub version: String,
     pub notes: String,
     pub url: String,
+    /// W42：低于清单 min_version 强更线 → 升级动线不可关闭（前端隐藏「稍后/忽略」）。
+    pub forced: bool,
+    pub min_version: String,
 }
 
-/// 检查更新：拉 latest.json（JMAIL_UPDATE_URL 可覆盖模拟清单）→ 与当前版本比较。
-/// 无新版/解析失败 → Ok(None 形态 version=""）。下载安装（rename-swap）由
-/// updater 六模块后续波接入——「立即升级」本轮跳转下载页（报告注明）。
+/// 检查更新：拉 latest.json（JMAIL_UPDATE_URL 可覆盖模拟清单）→ guard.rs 语义化版本
+/// 比较（修复旧字符串序 1.1.10<1.1.9 隐患）→ min_version 强更线判定。
+/// 旧「跳浏览器手动下载」通道保留（验签失败回退 + 设置页手动入口）。
 #[tauri::command]
 pub async fn check_update(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<Option<UpdateInfoDto>, String> {
-    let url = std::env::var("JMAIL_UPDATE_URL")
-        .unwrap_or_else(|_| "https://jmail.cn/update/latest.json".to_string());
-    let body = state
-        .core()?
-        .fetch_latest_update_json(&url)
-        .await
-        .map_err(|e| e.to_string())?;
-    let v: serde_json::Value = serde_json::from_str(&body).map_err(|e| format!("latest.json 解析失败: {e}"))?;
-    let version = v
-        .get("version")
-        .and_then(|x| x.as_str())
-        .unwrap_or_default()
-        .trim_start_matches('v')
-        .to_string();
-    let notes = v.get("notes").and_then(|x| x.as_str()).unwrap_or_default().to_string();
-    let dl = v.get("url").and_then(|x| x.as_str()).unwrap_or_default().to_string();
     let current = app.package_info().version.to_string();
-    if version.is_empty() || version <= current {
-        return Ok(None);
+    let result = crate::updater::check(&state, &current).await?;
+    Ok(result.map(|r| UpdateInfoDto {
+        version: r.version,
+        notes: r.notes,
+        url: r.url,
+        forced: r.forced,
+        min_version: r.min_version,
+    }))
+}
+
+/// W42 D-08：完整升级动线（清单验签 → 下载 → sha256+Authenticode → rename-swap →
+/// 分离重启）。进度/结果经 tauri event 推前端：update-progress{phase,percent,message}
+/// / update-result{ok,phase,message,manualFallback}。Err = "PHASE|message" 供 invoke
+/// Promise 复位按钮态；manualFallback=true 时前端提供跳浏览器手动下载回退。
+#[tauri::command]
+pub async fn perform_update(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    let current = app.package_info().version.to_string();
+    let app_for_result = app.clone();
+    match crate::updater::run_update(app, &state, &current).await {
+        Ok(()) => {
+            // swap 已发起分离重启（新 exe --upgraded 启动）——本进程延迟退出交接，
+            // 给分离进程留出启动窗口（EasySSH update_flow APP_FOR_QUIT 同款时序）。
+            let a = app_for_result.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(1200));
+                a.exit(0);
+            });
+            Ok(())
+        }
+        Err(f) => {
+            let _ = app_for_result.emit(
+                "update-result",
+                crate::updater::UpdateResultEvent {
+                    ok: false,
+                    phase: f.phase,
+                    message: f.message.clone(),
+                    manual_fallback: f.manual_fallback,
+                },
+            );
+            Err(format!("{}|{}", f.phase, f.message))
+        }
     }
-    Ok(Some(UpdateInfoDto { version, notes, url: dl }))
 }
 
 #[tauri::command]

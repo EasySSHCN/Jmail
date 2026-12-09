@@ -15,7 +15,8 @@ tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-notification = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tokio = { version = "1", features = ["time"] }
+# W42：tokio 补 net/io-util（download.rs TcpStream 分段读流；运行时仍由 tauri::async_runtime 提供）
+tokio = { version = "1", features = ["time", "net", "io-util"] }
 # R-20261203-018：附件下载保存对话框（rfd = Tauri dialog 插件底层；直用免插件
 # JS API 与 capability 配置，Windows 走 IFileDialog 原生对话框）
 rfd = "0.15"
@@ -33,13 +34,31 @@ base64 = "0.22"
 # W15 R-W4#4：jmail-img:// 图片代理缓存键（sha256(url) hex，07 §13 blobs/img-cache/<sha256> 口径）
 sha2 = "0.10"
 
+# W42 D-08 updater：minisign Ed25519 验签（jedisct1 minisign-verify 纯验证 crate；
+# 与发布侧 minisign CLI 0.11 同作者同格式——canonical 串 url\nsha256\nversion\npub_date
+# 与 scripts/push-release.ps1 L88 逐字节一致，verify.rs 内注释为准）。
+minisign-verify = "0.2"
+
+# W42 D-08 updater download.rs：复用 core 同款 TLS 底座（jmail-crypto::tls::connector，
+# rustls + webpki-roots 强校验，D-17 同源零关闭开关）——不引入新第三方 HTTP 栈，
+# HTTP/1.1 分段读流在本模块实现（对齐 jmail-protocol https_get 同族形态）。
+jmail-crypto = { path = "../../core/crates/jmail-crypto" }
+# W42：download.rs SNI 名构造（与 core workspace 同 1.x 系；jmail-crypto 依赖面一致）
+rustls-pki-types = "1"
+
 # W26 R-052 P3⑧：Windows Hello（WinRT UserConsentVerifier 认证中心 API——探测+认证；
 # default-features 关闭避免全量 Win32 特性面膨胀；与 tauri 内部 windows 版本解耦，
 # 壳侧只传裸句柄 isize）
+# W42 D-08 updater：追加 Win32_Security_WinTrust + Win32_Security_Cryptography
+# （WINTRUST_DATA 结构体在 windows 0.61 受 Cryptography feature 门控；WinVerifyTrustEx
+# Authenticode 宽序校验，verify.rs——EV 证书手工清单 B5 就绪前无签名 exe 跳过该层并记日志，
+# 签名存在则必须有效）。
 windows = { version = "0.61", default-features = false, features = [
     "Foundation",
     "Security_Credentials_UI",
     "Win32_Foundation",
+    "Win32_Security_WinTrust",
+    "Win32_Security_Cryptography",
 ] }
 
 # 发布档与 docs/04 §4.1 / core workspace profile 对齐（W8 体积收口：基线从未配置——
