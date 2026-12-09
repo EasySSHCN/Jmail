@@ -1,9 +1,40 @@
 {
-  "current": "0.4.0",
+  "current": "0.5.0",
   "scheme": "语义化版本 vX.Y.Z：重大变更.功能.修复；同日 hotfix 并入当日版本卡，versions 最新在前",
-  "updatedAt": "2026-12-08",
-  "total": 38,
+  "updatedAt": "2026-12-09",
+  "total": 44,
   "versions": [
+    {
+      "ver": "0.5.0",
+      "date": "2026-12-09",
+      "summary": "移动端首发：Android 版上线（cn APK 官网直下）· 四形态自适应 · 手势批量撤销 · Windows 端同步升级",
+      "items": [
+        {
+          "title": "Android 版首发（cn APK 官网直下）",
+          "detail": "Kotlin + Compose + 共享 Rust 核心（UniFFI/JNA），多账户聚合收发 / 会话视图 / 全文搜索 / 离线先行，与 Windows 端同一核心同一库"
+        },
+        {
+          "title": "移动端 UI 适应性设计全量落地",
+          "detail": "四形态断点（手机单栏 / 折叠屏平板双栏 / 平板横屏三栏 / 桌面窗口键鼠形态）· 底部三 Tab + 账户抽屉 · 手势四件套 · 深浅双主题三语"
+        },
+        {
+          "title": "手势四件套 + 批量操作 + 撤销回退",
+          "detail": "下拉刷新 / 左滑归档 / 右滑删除 / 长按多选 · 批量操作条 · 撤销提示条（5 秒内可撤销归档 / 删除 / 移动）"
+        },
+        {
+          "title": "桌面窗口键鼠形态",
+          "detail": "物理键盘接入自动恢复快捷键四套预设（C 撰写 / E 归档 / # 删除 / S 星标 / R 回复 / J·K 导航 / F5 同步）与 Ctrl+K 命令面板"
+        },
+        {
+          "title": "core Tokio runtime P0 修复",
+          "detail": "移动端 FFI 线程模型下 6 处裸跑网络函数包入 runtime——Android 原生崩溃根除，17 触点全量审计，桌面行为零变化（core 311 测试持平）"
+        },
+        {
+          "title": "签名与上架口径",
+          "detail": "Android 自建发布签名（商店正式签名随商店上架切换）；鸿蒙 HAP 已构建，AGC 签名接入后随应用市场上架；SHA-256 双产物在下载页公示（exe b482d42f… / apk 48f60b9d…）"
+        }
+      ]
+    },
     {
       "ver": "0.4.0",
       "date": "2026-12-08",
