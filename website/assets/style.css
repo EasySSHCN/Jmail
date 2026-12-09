@@ -107,6 +107,10 @@ html.dark .brand .bw-mail { color: var(--brand-red); }
   padding: 5px 12px; font-size: 13px; cursor: pointer; white-space: nowrap;
 }
 .theme-btn:hover { border-color: var(--primary); color: var(--primary); }
+/* 页头语言直选三按钮（简/繁/EN，R-20261208-112）：当前语言 aria-pressed 高亮 */
+.lang-group { display: inline-flex; gap: 4px; }
+.lang-btn { padding: 5px 10px; font-size: 13px; }
+.lang-btn[aria-pressed="true"] { color: var(--primary); border-color: var(--primary); font-weight: 600; }
 
 /* ---------- 3. Hero ---------- */
 .hero { padding: 80px 0 64px; text-align: center; }
@@ -292,7 +296,7 @@ code.inline {
 /* ---------- 14. 页脚（四列，参照 EasySSH/EasyRDP 成熟骨架） ---------- */
 .site-footer {
   border-top: 1px solid var(--border); background: var(--surface);
-  padding: 36px 0 24px; margin-top: 0;
+  padding: 36px 0 24px; margin-top: 48px;   /* R-20261208-117: 页脚上缘空隙分隔（LB docs.html 反馈） */
 }
 .footer-grid {
   max-width: 1080px; margin: 0 auto; padding: 0 24px;
@@ -322,7 +326,7 @@ code.inline {
   border: 1px solid var(--border); border-radius: var(--radius-lg);
   box-shadow: 0 14px 40px rgba(0,0,0,.18); overflow: hidden;
 }
-.shot { aspect-ratio: 1161 / 778; }
+.shot { aspect-ratio: 1145 / 770; }
 .shot img, .shot picture { display: block; width: 100%; height: 100%; max-width: 100%; object-fit: cover; }
 .shot .shot-dark { display: none !important; }
 html.dark .shot .shot-light { display: none !important; }
@@ -459,3 +463,32 @@ html.dark .page-banner { color: var(--brand-red); }
   .doc-layout { grid-template-columns: 1fr; }
   .doc-toc { position: static; }
 }
+
+/* ============================================================
+   21. 公告页版本卡片折叠 + 完整分页（R-20261208-113）
+   折叠：.an-collapsible 默认展开；.collapsed 隐藏 .cl-head 以外全部子节点
+   分页：.pager 由 changelog.html 内联脚本渲染（首页/上一页/页码/下一页/末页+每页条数+摘要）
+   ============================================================ */
+.an-collapsible { cursor: pointer; }
+.an-collapsible > .cl-head { user-select: none; }
+.an-collapsible > .cl-head::after {
+  content: "▾"; float: right; color: var(--text-secondary);
+  font-size: 14px; line-height: 1.6;
+}
+.an-collapsible.collapsed > .cl-head::after { content: "▸"; }
+.an-collapsible.collapsed > :not(.cl-head) { display: none; }
+.an-collapsible.collapsed { padding-bottom: 14px; }
+.an-collapsible > a { cursor: pointer; }
+.pager {
+  display: flex; flex-wrap: wrap; gap: 8px 10px; justify-content: center;
+  align-items: center; margin-top: 22px; font-size: 14px; color: var(--text-secondary);
+}
+.pager .pg-btn { padding: 4px 12px; font-size: 13px; }
+.pager .pg-btn[aria-current="true"] { color: var(--primary); border-color: var(--primary); font-weight: 600; }
+.pager .pg-btn[disabled] { opacity: .45; cursor: default; }
+.pager .pg-btn[disabled]:hover { border-color: var(--border); color: var(--text-secondary); background: var(--surface); }
+.pager select {
+  padding: 4px 8px; font-size: 13px; color: var(--text); background: var(--bg);
+  border: 1px solid var(--border); border-radius: var(--radius-md); font-family: inherit;
+}
+.pager .pg-summary { text-align: center; }

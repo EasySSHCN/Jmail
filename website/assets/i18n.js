@@ -1,8 +1,9 @@
 /* ============================================================
    Jmail 官网 i18n · assets/i18n.js（M1-W37 三语版：简 / 繁 / EN）
    职责：① 简/繁/英字典（全站 data-i18n 键）② 语言引擎（zh 默认，
-         zh→hant→en 循环切换）③ localStorage('jmail-lang') 记忆
-         ④ <html lang> 同步（zh-CN / zh-Hant / en）
+         页头/页脚「下一语言」单按钮循环 #lang-toggle/.lang-cycle；
+         兼容直选 .lang-btn；localStorage('jmail-lang') 记忆）
+         ③ <html lang> 同步（zh-CN / zh-Hant / en）
    约定：页面元素标记 data-i18n（textContent）/ data-i18n-html（innerHTML，
         允许 <strong>/<a>/<code>）/ data-i18n-ph（placeholder）；
         <title data-i18n-doc="键"> 切换标题。
@@ -17,17 +18,25 @@
     /* ---------- 全站公共 ---------- */
     "nav.home": { zh: "首页", hant: "首頁", en: "Home" },
     "nav.download": { zh: "下载", hant: "下載", en: "Download" },
-    "nav.announcement": { zh: "公告", hant: "公告", en: "Changelog" },
+    "nav.announcement": { zh: "版本更新记录", hant: "版本更新記錄", en: "Changelog" },
+    "nav.features": { zh: "特性", hant: "特性", en: "Features" },
     "nav.docs": { zh: "文档", hant: "文檔", en: "Docs" },
     "nav.pro": { zh: "Pro", hant: "Pro", en: "Pro" },
     "nav.feedback": { zh: "反馈", hant: "反饋", en: "Feedback" },
     "footer.privacy": { zh: "隐私政策", hant: "隱私政策", en: "Privacy Policy" },
     "footer.announcement": { zh: "升级公告", hant: "升級公告", en: "Release Notes" },
     "footer.download": { zh: "下载", hant: "下載", en: "Download" },
-    "footer.feedback": { zh: "反馈与公测报名", hant: "反饋與公測報名", en: "Feedback & Beta Signup" },
+    "footer.feedback": { zh: "反馈与建议", hant: "反饋與建議", en: "Feedback & Suggestions" },
     "footer.icp": { zh: "ICP 备案号占位", hant: "ICP 備案號佔位", en: "ICP license placeholder" },
     "footer.brand.desc": { zh: "Jmail（捷妹儿）——多账户聚合、本地优先的邮件客户端。单文件绿色免安装，邮件只存在你自己的设备里。", hant: "Jmail（捷妹兒）——多帳戶聚合、本地優先的郵件用戶端。單檔案綠色免安裝，郵件只存在你自己的裝置裡。", en: "Jmail — a local-first, multi-account email client. One portable file, no install; your mail lives only on your own devices." },
     "footer.col.product": { zh: "产品", hant: "產品", en: "Product" },
+    "footer.col.features": { zh: "核心特性", hant: "核心特性", en: "Core features" },
+    "idx.feat.more": { zh: "查看全部特性 →", hant: "查看全部特性 →", en: "View all features →" },
+    "ft.h1": { zh: "核心特性", hant: "核心特性", en: "Core Features" },
+    "ft.sub": { zh: "16 个真实特性全量清单 · 每页 9 个翻阅 · 与版本发布同步增长", hant: "16 個真實特性全量清單 · 每頁 9 個翻閱 · 與版本發布同步增長", en: "All 16 real features · 9 per page · growing with every release" },
+    "ft.badge": { zh: "📌 全部特性已在 v0.4.0 正式版（Stable）中可用", hant: "📌 全部特性已在 v0.4.0 正式版（Stable）中可用", en: "📌 All features available in v0.4.0 Stable" },
+    "ft.more.h2": { zh: "下载体验", hant: "下載體驗", en: "Get Jmail" },
+    "ft.more.p": { zh: "全部特性开箱即用——单文件绿色免安装，前往<a href=\"download.html\">下载页</a>获取当前版本；每个版本的增改记录见<a href=\"changelog.html\">版本更新记录</a>。", hant: "全部特性開箱即用——單文件綠色免安裝，前往<a href=\"download.html\">下載頁</a>獲取當前版本；每個版本的增改記錄見<a href=\"changelog.html\">版本更新記錄</a>。", en: "Every feature works out of the box — grab the current build from the <a href=\"download.html\">download page</a>; per-version changes live on the <a href=\"changelog.html\">changelog</a>." },
     "footer.col.resources": { zh: "资源", hant: "資源", en: "Resources" },
     "footer.col.community": { zh: "社区", hant: "社區", en: "Community" },
     "footer.col.docs": { zh: "文档中心", hant: "文檔中心", en: "Documentation" },
@@ -42,8 +51,8 @@
     "aria.lang": { zh: "切换语言", hant: "切換語言", en: "Toggle language" },
     "theme.toDark": { zh: "🌙 深色", hant: "🌙 深色", en: "🌙 Dark" },
     "theme.toLight": { zh: "☀️ 浅色", hant: "☀️ 淺色", en: "☀️ Light" },
-    "msg.downloadSoon": { zh: "该平台安装包仍在筹备——欢迎到「反馈」页报名移动端公测。", hant: "該平台安裝包仍在籌備——歡迎到「反饋」頁報名行動端公測。", en: "This installer is still in preparation — sign up for the mobile beta on the Feedback page." },
-    "msg.comingSoon": { zh: "购买功能将在公测后开放，敬请期待。", hant: "購買功能將在公測後開放，敬請期待。", en: "Purchases will open after the public beta. Stay tuned." },
+    "msg.downloadSoon": { zh: "该平台安装包仍在筹备——欢迎到「反馈」页留下移动端期望。", hant: "該平台安裝包仍在籌備——歡迎到「反饋」頁留下行動端期望。", en: "This installer is still in preparation — share your mobile expectations on the Feedback page." },
+    "msg.comingSoon": { zh: "购买功能即将开放，敬请期待。", hant: "購買功能即將開放，敬請期待。", en: "Purchases will open soon. Stay tuned." },
     "msg.dlStarted": { zh: "下载已开始：Jmail-0.4.0.exe（正式版）。首次运行 SmartScreen 提示选「仍要运行」。", hant: "下載已開始：Jmail-0.4.0.exe（正式版）。首次執行 SmartScreen 提示選「仍要執行」。", en: "Download started: Jmail-0.4.0.exe (Stable). On first run, choose \"Run anyway\" at the SmartScreen prompt." },
     "msg.mailto": { zh: "已唤起邮件客户端（本地预览降级通道）。线上访问时表单将直接加密提交到官网接口。", hant: "已喚起郵件用戶端（本地預覽降級通道）。線上存取時表單將直接加密提交到官網介面。", en: "Your mail app has been opened (local-preview fallback channel). Online, the form submits directly to the site API over an encrypted envelope." },
     "msg.fbSending": { zh: "正在加密提交…", hant: "正在加密提交…", en: "Encrypting and submitting…" },
@@ -114,8 +123,8 @@
     "idx.platforms.h2": { zh: "全平台覆盖", hant: "全平台覆蓋", en: "Every platform" },
     "idx.platforms.lead": { zh: "同一核心，三种形态，按你的设备选择。", hant: "同一核心，三種形態，按你的裝置選擇。", en: "One core, three shapes — pick your device." },
     "idx.badge.win": { zh: "🪟 Windows · v0.4.0 正式版已发布（单文件绿色 exe · 系统托盘）", hant: "🪟 Windows · v0.4.0 正式版已發布（單檔案綠色 exe · 系統托盤）", en: "🪟 Windows · v0.4.0 Stable released (single-file portable exe · system tray)" },
-    "idx.badge.android": { zh: "🤖 Android · 原生应用（公测筹备中）", hant: "🤖 Android · 原生應用（公測籌備中）", en: "🤖 Android · native app (beta in preparation)" },
-    "idx.badge.harmony": { zh: "🌊 鸿蒙 · HarmonyOS NEXT 原生（公测筹备中）", hant: "🌊 鴻蒙 · HarmonyOS NEXT 原生（公測籌備中）", en: "🌊 HarmonyOS · NEXT native (beta in preparation)" },
+    "idx.badge.android": { zh: "🤖 Android · 原生应用（研发筹备中）", hant: "🤖 Android · 原生應用（研發籌備中）", en: "🤖 Android · native app (in development)" },
+    "idx.badge.harmony": { zh: "🌊 鸿蒙 · HarmonyOS NEXT 原生（研发筹备中）", hant: "🌊 鴻蒙 · HarmonyOS NEXT 原生（研發籌備中）", en: "🌊 HarmonyOS · NEXT native (in development)" },
     "idx.platforms.cta": { zh: "前往下载", hant: "前往下載", en: "Go to downloads" },
     "idx.cl.h2": { zh: "版本更新历史", hant: "版本更新歷史", en: "Version history" },
     "idx.cl.lead": { zh: "八个已发布版本全程可考，SHA-256 与 releases/ 归档一致；完整日志见升级公告。", hant: "八個已發布版本全程可考，SHA-256 與 releases/ 歸檔一致；完整日誌見升級公告。", en: "Eight released builds, fully traceable; SHA-256 matches the releases/ archive. Full log on the Release Notes page." },
@@ -133,7 +142,7 @@
     "idx.faq4.q": { zh: "QQ / 163 / 126 邮箱能用吗？怎么登录？", hant: "QQ / 163 / 126 信箱能用嗎？怎麼登入？", en: "Do QQ / 163 / 126 mailboxes work? How do I sign in?" },
     "idx.faq4.a": { zh: "能用。QQ / 163 / 126 使用「授权码 + IMAP/SMTP」方式接入，客户端内置授权码向导逐步指引；Gmail / Outlook 走 OAuth 授权。", hant: "能用。QQ / 163 / 126 使用「授權碼 + IMAP/SMTP」方式接入，用戶端內建授權碼精靈逐步指引；Gmail / Outlook 走 OAuth 授權。", en: "Yes. QQ / 163 / 126 connect via \"app password + IMAP/SMTP\" with a built-in step-by-step wizard; Gmail / Outlook use OAuth." },
     "idx.faq5.q": { zh: "Android / 鸿蒙版什么时候发布？", hant: "Android / 鴻蒙版什麼時候發布？", en: "When do the Android / HarmonyOS versions arrive?" },
-    "idx.faq5.a": { zh: "公测筹备中。Android 与鸿蒙（HarmonyOS NEXT）与 Windows 共用同一核心，发布节奏以官网公告与升级公告页为准。", hant: "公測籌備中。Android 與鴻蒙（HarmonyOS NEXT）與 Windows 共用同一核心，發布節奏以官網公告與升級公告頁為準。", en: "In preparation for the public beta. Android and HarmonyOS NEXT share the same core as Windows; release timing follows announcements on this site and the Release Notes page." },
+    "idx.faq5.a": { zh: "移动端筹备中。Android 与鸿蒙（HarmonyOS NEXT）与 Windows 共用同一核心，发布节奏以官网公告与升级公告页为准。", hant: "行動端籌備中。Android 與鴻蒙（HarmonyOS NEXT）與 Windows 共用同一核心，發布節奏以官網公告與升級公告頁為準。", en: "Mobile is in preparation. Android and HarmonyOS NEXT share the same core as Windows; release timing follows announcements on this site and the Release Notes page." },
 
     /* ---------- 下载页 ---------- */
     "dl.title": { zh: "下载 Jmail · Windows 绿色版 / Android / 鸿蒙", hant: "下載 Jmail · Windows 綠色版 / Android / 鴻蒙", en: "Download Jmail · Windows portable / Android / HarmonyOS" },
@@ -150,18 +159,18 @@
     "dl.win.btn": { zh: "下载 Jmail-0.4.0.exe", hant: "下載 Jmail-0.4.0.exe", en: "Download Jmail-0.4.0.exe" },
     "dl.backup": { zh: "备选：", hant: "備選：", en: "Mirrors: " },
     "dl.win.note": { zh: "正式版暂免签名（EV 证书在途）：首次运行 SmartScreen 提示选「仍要运行」即可", hant: "正式版暫免簽章（EV 憑證在途）：首次執行 SmartScreen 提示選「仍要執行」即可", en: "Stable is unsigned for now (EV certificate pending): at the first-run SmartScreen prompt choose \"Run anyway\"" },
-    "dl.mobile.ver": { zh: "公测筹备中", hant: "公測籌備中", en: "beta in preparation" },
+    "dl.mobile.ver": { zh: "筹备中", hant: "籌備中", en: "in preparation" },
     "dl.android.desc": { zh: "原生应用 · 国内五大商店与 Google Play 上架后商店为主，官网 APK 直下兜底", hant: "原生應用 · 國內五大商店與 Google Play 上架後商店為主，官網 APK 直下兜底", en: "Native app · store listings lead once available in the major China stores and Google Play; direct APK from this site as the fallback" },
     "dl.android.btn": { zh: "下载 APK", hant: "下載 APK", en: "Download APK" },
     "dl.harmony.desc": { zh: "HarmonyOS NEXT 走 AGC 市场；OpenHarmony 提供 HAP sideload 包", hant: "HarmonyOS NEXT 走 AGC 市場；OpenHarmony 提供 HAP sideload 包", en: "HarmonyOS NEXT ships via AppGallery; OpenHarmony gets a sideloadable HAP" },
     "dl.harmony.btn": { zh: "下载 HAP", hant: "下載 HAP", en: "Download HAP" },
-    "dl.note": { zh: "移动端公测筹备中 · 欢迎到「反馈」页报名", hant: "行動端公測籌備中 · 歡迎到「反饋」頁報名", en: "Mobile beta in preparation · sign up on the Feedback page" },
+    "dl.note": { zh: "移动端筹备中 · 欢迎到「反馈」页留下期望与建议", hant: "行動端籌備中 · 歡迎到「反饋」頁留下期望與建議", en: "Mobile in preparation · share your expectations on the Feedback page" },
     "dl.antifake.html": { zh: "🔒 防假冒提示：请只从 <strong>jmail.cn</strong> 下载 Jmail。每个安装包在下载页公示 SHA-256；发现捆绑/假冒包请在<a href=\"feedback.html\">反馈页</a>举报。", hant: "🔒 防假冒提示：請只從 <strong>jmail.cn</strong> 下載 Jmail。每個安裝包在下載頁公示 SHA-256；發現捆綁/假冒包請在<a href=\"feedback.html\">反饋頁</a>舉報。", en: "🔒 Anti-impersonation notice: download Jmail only from <strong>jmail.cn</strong>. Every installer's SHA-256 is published on this page; report bundles or fakes on the <a href=\"feedback.html\">Feedback page</a>." },
     "dl.sha.h2": { zh: "SHA-256 校验说明", hant: "SHA-256 校驗說明", en: "SHA-256 verification" },
     "dl.sha.lead": { zh: "下载完成后建议校验文件哈希，与下载页公示值比对一致后再运行。", hant: "下載完成後建議校驗檔案雜湊，與下載頁公示值比對一致後再執行。", en: "After downloading, verify the file hash against the published value before running it." },
     "dl.sha.win.h3": { zh: "Windows（cmd / PowerShell）", hant: "Windows（cmd / PowerShell）", en: "Windows (cmd / PowerShell)" },
     "dl.sha.unix.h3": { zh: "macOS / Linux / 通用", hant: "macOS / Linux / 通用", en: "macOS / Linux / universal" },
-    "dl.sha.example": { zh: "示例格式：<code class=\"inline\">ab12cd34…（64 位小写 hex）</code>。每个版本的 SHA-256 与签名证书指纹将随发布在下载页与历史版本归档同步公示。", hant: "示例格式：<code class=\"inline\">ab12cd34…（64 位小寫 hex）</code>。每個版本的 SHA-256 與簽章憑證指紋將隨發布在下載頁與歷史版本歸檔同步公示。", en: "Example format: <code class=\"inline\">ab12cd34… (64 lowercase hex chars)</code>. Each build's SHA-256 and signing-certificate fingerprint are published on the download page and in the release archive." },
+    "dl.sha.example": { zh: "示例格式：<code class=\"inline\">ab12cd34…（64 位小写 hex）</code>。每个版本的 SHA-256 与签名证书指纹将随发布在下载页同步公示。", hant: "示例格式：<code class=\"inline\">ab12cd34…（64 位小寫 hex）</code>。每個版本的 SHA-256 與簽章憑證指紋將隨發布在下載頁同步公示。", en: "Example format: <code class=\"inline\">ab12cd34… (64 lowercase hex chars)</code>. Each build's SHA-256 and signing-certificate fingerprint are published on the download page and in the release archive." },
     "dl.channel.h2": { zh: "stable / beta 双通道", hant: "stable / beta 雙通道", en: "stable / beta channels" },
     "dl.channel.th1": { zh: "通道", hant: "通道", en: "Channel" },
     "dl.channel.th2": { zh: "入口", hant: "入口", en: "Where" },
@@ -171,7 +180,7 @@
     "dl.ch.stable.where": { zh: "本页", hant: "本頁", en: "This page" },
     "dl.ch.stable.note": { zh: "面向所有用户，版本号无后缀", hant: "面向所有用戶，版本號無後綴", en: "For everyone; version numbers carry no suffix" },
     "dl.ch.beta": { zh: "beta 内测", hant: "beta 內測", en: "beta" },
-    "dl.ch.beta.where": { zh: "公测报名获取", hant: "公測報名獲取", en: "Get via beta signup" },
+    "dl.ch.beta.where": { zh: "内测报名获取", hant: "內測報名獲取", en: "Get via beta signup" },
     "dl.ch.beta.note": { zh: "版本号后缀 <code class=\"inline\">-beta.N</code>；内测数据目录与正式版隔离（<code class=\"inline\">--data-dir</code> 区分）", hant: "版本號後綴 <code class=\"inline\">-beta.N</code>；內測資料目錄與正式版隔離（<code class=\"inline\">--data-dir</code> 區分）", en: "Versions carry a <code class=\"inline\">-beta.N</code> suffix; beta uses an isolated data directory (<code class=\"inline\">--data-dir</code>)" },
     "dl.channel.note.html": { zh: "客户端自更新采用 Ed25519 签名 + SHA-256 + Authenticode 三重校验，任何一步失败即回滚（<code class=\"inline\">jmail.old.exe</code>），详情见<a href=\"docs.html\">文档中心</a>。", hant: "用戶端自更新採用 Ed25519 簽章 + SHA-256 + Authenticode 三重校驗，任何一步失敗即回滾（<code class=\"inline\">jmail.old.exe</code>），詳見<a href=\"docs.html\">文檔中心</a>。", en: "The client's self-update runs a triple check — Ed25519 signature + SHA-256 + Authenticode — and rolls back (<code class=\"inline\">jmail.old.exe</code>) if any step fails. See the <a href=\"docs.html\">Docs center</a>." },
     "dl.auto.h2": { zh: "自动检查更新（客户端内完成）", hant: "自動檢查更新（用戶端內完成）", en: "Automatic updates (handled in the client)" },
@@ -182,9 +191,9 @@
     "dl.auto2.p": { zh: "发现新版本后自动下载更新包，依次通过 <strong>Ed25519 签名验签 → SHA-256 比对 → Authenticode 代码签名校验</strong> 才会安装；任何一步失败即删除暂存并通知，绝不安装来源不明的包。", hant: "發現新版本後自動下載更新包，依次通過 <strong>Ed25519 簽章驗證 → SHA-256 比對 → Authenticode 程式碼簽章校驗</strong> 才會安裝；任何一步失敗即刪除暫存並通知，絕不安裝來源不明的包。", en: "When a new version is found, the package downloads automatically and installs only after passing <strong>Ed25519 signature verification → SHA-256 comparison → Authenticode code-signing check</strong>. Any failure deletes the staging file and notifies you — packages of unknown origin are never installed." },
     "dl.auto3.h3": { zh: "↩️ 可回滚", hant: "↩️ 可回滾", en: "↩️ Rollback ready" },
     "dl.auto3.p": { zh: "升级采用「重命名替换」：旧版保留为 <code class=\"inline\">jmail.old.exe</code>，新版启动异常可自动还原；也可在「设置 → 常用」手动「回滚到上一版」。低于 <code class=\"inline\">min_version</code> 的安全版本会被强制更新（不可跳过）。", hant: "升級採用「重新命名替換」：舊版保留為 <code class=\"inline\">jmail.old.exe</code>，新版啟動異常可自動還原；也可在「設定 → 常用」手動「回滾到上一版」。低於 <code class=\"inline\">min_version</code> 的安全版本會被強制更新（不可跳過）。", en: "Upgrades replace by renaming: the previous build is kept as <code class=\"inline\">jmail.old.exe</code> and restores automatically if the new one misbehaves; you can also roll back manually in Settings → General. Security releases below <code class=\"inline\">min_version</code> update forcefully (cannot be skipped)." },
-    "dl.auto.note.html": { zh: "不想自动检查？设置页可关闭自动检查（改为仅手动）或选择「仅检查不下载」；内网环境同样只影响本机行为，检查请求仍不含任何标识。每个版本的新增与修复内容见<a href=\"announcement.html\">升级公告</a>。", hant: "不想自動檢查？設定頁可關閉自動檢查（改為僅手動）或選擇「僅檢查不下載」；內網環境同樣只影響本機行為，檢查請求仍不含任何標識。每個版本的新增與修復內容見<a href=\"announcement.html\">升級公告</a>。", en: "Prefer manual? Settings can disable automatic checks (manual only) or choose \"check but don't download\"; on intranets this only affects local behavior and the check still carries no identifiers. What each build adds and fixes is on the <a href=\"announcement.html\">Release Notes</a> page." },
+    "dl.auto.note.html": { zh: "不想自动检查？设置页可关闭自动检查（改为仅手动）或选择「仅检查不下载」；内网环境同样只影响本机行为，检查请求仍不含任何标识。每个版本的新增与修复内容见<a href=\"changelog.html\">更新日志</a>。", hant: "不想自動檢查？設定頁可關閉自動檢查（改為僅手動）或選擇「僅檢查不下載」；內網環境同樣只影響本機行為，檢查請求仍不含任何標識。每個版本的新增與修復內容見<a href=\"changelog.html\">更新日誌</a>。", en: "Prefer manual? Settings can disable automatic checks (manual only) or choose \"check but don't download\"; on intranets this only affects local behavior and the check still carries no identifiers. What each build adds and fixes is on the <a href=\"changelog.html\">Changelog</a> page." },
     "dl.history.h2": { zh: "历史版本归档", hant: "歷史版本歸檔", en: "Release archive" },
-    "dl.history.lead": { zh: "stable 全量保留；公测期保留最近 10 个版本，与 CI 发布产物同源同哈希（禁止二次打包）。SHA-256 与 releases/ 归档一致。", hant: "stable 全量保留；公測期保留最近 10 個版本，與 CI 發布產物同源同雜湊（禁止二次打包）。SHA-256 與 releases/ 歸檔一致。", en: "stable builds are kept in full; during the beta the latest 10 builds are kept — same source and hashes as the CI artifacts (no re-packaging). SHA-256 matches the releases/ archive." },
+    "dl.history.lead": { zh: "stable 全量保留；历史版本保留最近 10 个，与 CI 发布产物同源同哈希（禁止二次打包）。SHA-256 与 releases/ 归档一致。", hant: "stable 全量保留；歷史版本保留最近 10 個，與 CI 發布產物同源同雜湊（禁止二次打包）。SHA-256 與 releases/ 歸檔一致。", en: "stable builds are kept in full; the latest 10 historical builds are kept — same source and hashes as the CI artifacts (no re-packaging). SHA-256 matches the releases/ archive." },
     "dl.history.th1": { zh: "版本", hant: "版本", en: "Version" },
     "dl.history.th2": { zh: "发布日期", hant: "發布日期", en: "Released" },
     "dl.history.th3": { zh: "体积", hant: "體積", en: "Size" },
@@ -252,7 +261,7 @@
     "docs.qs1.h3": { zh: "1 · 下载", hant: "1 · 下載", en: "1 · Download" },
     "docs.qs1.p": { zh: "从下载页获取 Jmail-0.4.0.exe（19.52MB），按需核对 SHA-256 后放到任意目录（建议非系统临时目录）。", hant: "從下載頁獲取 Jmail-0.4.0.exe（19.52MB），按需核對 SHA-256 後放到任意目錄（建議非系統臨時目錄）。", en: "Get Jmail-0.4.0.exe (19.52 MB) from the download page, verify SHA-256 if you like, and drop it in any folder (not a system temp dir)." },
     "docs.qs2.h3": { zh: "2 · 首次运行", hant: "2 · 首次執行", en: "2 · First run" },
-    "docs.qs2.p": { zh: "双击即用。公测版未签名，SmartScreen 提示选「仍要运行」；每次更新后会重新提示一次。", hant: "雙擊即用。公測版未簽章，SmartScreen 提示選「仍要執行」；每次更新後會重新提示一次。", en: "Double-click to run. The public beta is unsigned — choose \"Run anyway\" at the SmartScreen prompt (it asks again once after each update)." },
+    "docs.qs2.p": { zh: "双击即用。安装包未签名，SmartScreen 提示选「仍要运行」；每次更新后会重新提示一次。", hant: "雙擊即用。安裝包未簽章，SmartScreen 提示選「仍要執行」；每次更新後會重新提示一次。", en: "Double-click to run. The installer is unsigned — choose \"Run anyway\" at the SmartScreen prompt (it asks again once after each update)." },
     "docs.qs3.h3": { zh: "3 · 添加账户", hant: "3 · 新增帳戶", en: "3 · Add accounts" },
     "docs.qs3.p": { zh: "账户向导里选服务商：QQ / 163 / 126 按引导生成并填入授权码；Gmail / Outlook 走 OAuth 授权；企业邮箱填 IMAP/SMTP 服务器与凭据。", hant: "帳戶精靈裡選服務商：QQ / 163 / 126 按引導產生並填入授權碼；Gmail / Outlook 走 OAuth 授權；企業信箱填 IMAP/SMTP 伺服器與憑證。", en: "Pick your provider in the account wizard: QQ / 163 / 126 generate and paste an app password; Gmail / Outlook use OAuth; self-hosted mail takes IMAP/SMTP servers and credentials." },
     "docs.kb.h2": { zh: "使用要点", hant: "使用要點", en: "Usage notes" },
@@ -263,7 +272,7 @@
     "docs.kb3.h3": { zh: "🔁 更新与回滚", hant: "🔁 更新與回滾", en: "🔁 Updates & rollback" },
     "docs.kb3.p": { zh: "升级自动完成、三重校验；异常时 jmail.old.exe 自动还原，也可在「设置 → 常用」手动回滚。", hant: "升級自動完成、三重校驗；異常時 jmail.old.exe 自動還原，也可在「設定 → 常用」手動回滾。", en: "Updates run automatically with triple verification; jmail.old.exe restores on trouble, or roll back manually in Settings → General." },
     "docs.kb4.h3": { zh: "🛡️ SmartScreen 与杀软误报", hant: "🛡️ SmartScreen 與防毒誤報", en: "🛡️ SmartScreen & antivirus false positives" },
-    "docs.kb4.p": { zh: "公测版免签名（EV 证书在法务清单中）会触发提示；请核对下载页 SHA-256 后放行。杀软误报可提交反馈页协助申诉。", hant: "公測版免簽章（EV 憑證在法務清單中）會觸發提示；請核對下載頁 SHA-256 後放行。防毒誤報可提交反饋頁協助申訴。", en: "The unsigned public beta (EV certificate pending in the legal checklist) triggers prompts; verify the SHA-256 on the download page, then allow. Report antivirus false positives via the Feedback page." },
+    "docs.kb4.p": { zh: "安装包暂未签名（EV 证书在法务清单中）会触发提示；请核对下载页 SHA-256 后放行。杀软误报可提交反馈页协助申诉。", hant: "安裝包暫未簽章（EV 憑證在法務清單中）會觸發提示；請核對下載頁 SHA-256 後放行。防毒誤報可提交反饋頁協助申訴。", en: "The unsigned installer (EV certificate pending in the legal checklist) triggers prompts; verify the SHA-256 on the download page, then allow. Report antivirus false positives via the Feedback page." },
     "docs.sec.h2": { zh: "安全基线", hant: "安全基線", en: "Security baseline" },
     "docs.sec1.h3": { zh: "传输", hant: "傳輸", en: "Transport" },
     "docs.sec1.p": { zh: "自研协议栈 + rustls（证书源 webpki-roots only），强校验不降级；证书与主机名不匹配即拒绝。", hant: "自研協定棧 + rustls（憑證源 webpki-roots only），強校驗不降級；憑證與主機名不匹配即拒絕。", en: "Self-built protocol stack on rustls (webpki-roots only), strict validation with no downgrade; mismatched certificates or hostnames are rejected." },
@@ -276,12 +285,12 @@
     "docs.cover.h2": { zh: "文档将覆盖", hant: "文檔將覆蓋", en: "What the docs will cover" },
     "docs.cover.list.html": { zh: "✓ 添加邮箱账户（授权码 / OAuth 图文步骤）　✓ 快捷键与命令面板　✓ 便携模式与 U 盘使用<br>✓ SmartScreen 弹窗处理与杀软误报申诉　✓ 更新与回滚说明（jmail.old.exe）　✓ Foxmail/Outlook/Thunderbird 迁移指引（M4）", hant: "✓ 新增信箱帳戶（授權碼 / OAuth 圖文步驟）　✓ 快捷鍵與命令面板　✓ 便攜模式與 USB 使用<br>✓ SmartScreen 彈窗處理與防毒誤報申訴　✓ 更新與回滾說明（jmail.old.exe）　✓ Foxmail/Outlook/Thunderbird 遷移指引（M4）", en: "✓ Adding mail accounts (app-password / OAuth walkthroughs)　✓ Shortcuts and the command palette　✓ Portable mode on USB drives<br>✓ Handling SmartScreen prompts and antivirus false positives　✓ Updates and rollback (jmail.old.exe)　✓ Migration from Foxmail/Outlook/Thunderbird (M4)" },
     "docs.oss.h2": { zh: "开源与社区", hant: "開源與社區", en: "Open source & community" },
-    "docs.oss.p.html": { zh: "源码与 Release 归档：<a href=\"https://github.com/EasySSHCN/Jmail\" target=\"_blank\" rel=\"noopener\">github.com/EasySSHCN/Jmail</a> · <a href=\"https://gitee.com/easyssh/Jmail\" target=\"_blank\" rel=\"noopener\">gitee.com/easyssh/Jmail</a> —— Issues 与 Discussions 随公测开放，欢迎通过<a href=\"feedback.html\">反馈页</a>提交问题。", hant: "原始碼與 Release 歸檔：<a href=\"https://github.com/EasySSHCN/Jmail\" target=\"_blank\" rel=\"noopener\">github.com/EasySSHCN/Jmail</a> · <a href=\"https://gitee.com/easyssh/Jmail\" target=\"_blank\" rel=\"noopener\">gitee.com/easyssh/Jmail</a> —— Issues 與 Discussions 隨公測開放，歡迎透過<a href=\"feedback.html\">反饋頁</a>提交問題。", en: "Source and Release archives: <a href=\"https://github.com/EasySSHCN/Jmail\" target=\"_blank\" rel=\"noopener\">github.com/EasySSHCN/Jmail</a> · <a href=\"https://gitee.com/easyssh/Jmail\" target=\"_blank\" rel=\"noopener\">gitee.com/easyssh/Jmail</a> — Issues and Discussions open with the public beta; file problems via the <a href=\"feedback.html\">Feedback page</a>." },
+    "docs.oss.p.html": { zh: "源码与 Release 归档：<a href=\"https://github.com/EasySSHCN/Jmail\" target=\"_blank\" rel=\"noopener\">github.com/EasySSHCN/Jmail</a> · <a href=\"https://gitee.com/easyssh/Jmail\" target=\"_blank\" rel=\"noopener\">gitee.com/easyssh/Jmail</a> —— Issues 与 Discussions 开放中，欢迎通过<a href=\"feedback.html\">反馈页</a>提交问题。", hant: "原始碼與 Release 歸檔：<a href=\"https://github.com/EasySSHCN/Jmail\" target=\"_blank\" rel=\"noopener\">github.com/EasySSHCN/Jmail</a> · <a href=\"https://gitee.com/easyssh/Jmail\" target=\"_blank\" rel=\"noopener\">gitee.com/easyssh/Jmail</a> —— Issues 與 Discussions 開放中，歡迎透過<a href=\"feedback.html\">反饋頁</a>提交問題。", en: "Source and Release archives: <a href=\"https://github.com/EasySSHCN/Jmail\" target=\"_blank\" rel=\"noopener\">github.com/EasySSHCN/Jmail</a> · <a href=\"https://gitee.com/easyssh/Jmail\" target=\"_blank\" rel=\"noopener\">gitee.com/easyssh/Jmail</a> — Issues and Discussions are open; file problems via the <a href=\"feedback.html\">Feedback page</a>." },
     "docs.oss.note": { zh: "WebView2 运行时指引与离线包（Windows 老系统）：将随首个 Windows 正式版发布于独立页面。", hant: "WebView2 執行時指引與離線包（Windows 舊系統）：將隨首個 Windows 正式版發布於獨立頁面。", en: "WebView2 runtime guidance and an offline installer (for older Windows): a dedicated page shipping with the first stable Windows release." },
 
     /* ---------- 反馈页 ---------- */
-    "fb.title": { zh: "反馈与公测报名 · Jmail", hant: "反饋與公測報名 · Jmail", en: "Feedback & Beta Signup · Jmail" },
-    "fb.h1": { zh: "反馈与公测报名", hant: "反饋與公測報名", en: "Feedback & Beta Signup" },
+    "fb.title": { zh: "反馈与建议 · Jmail", hant: "反饋與建議 · Jmail", en: "Feedback & Suggestions · Jmail" },
+    "fb.h1": { zh: "反馈与建议", hant: "反饋與建議", en: "Feedback & Suggestions" },
     "fb.lead": { zh: "你的每一条反馈都会被认真对待：反馈收集后 ≤72 小时进入复核，通过后登记入需求池并全程可追溯。", hant: "你的每一條反饋都會被認真對待：反饋收集後 ≤72 小時進入複核，通過後登記入需求池並全程可追溯。", en: "Every piece of feedback is taken seriously: review starts within 72 hours; accepted items enter the requirements pool with a full audit trail." },
     "fb.nick": { zh: "昵称", hant: "暱稱", en: "Nickname" },
     "fb.nick.ph": { zh: "怎么称呼你（可留空）", hant: "怎麼稱呼你（可留空）", en: "What should we call you? (optional)" },
@@ -296,7 +305,7 @@
     "fb.body.note": { zh: "表单不自动采集设备指纹或诊断数据；如需附诊断包，请先在客户端「导出诊断包」，再粘贴其摘要。", hant: "表單不自動採集裝置指紋或診斷資料；如需附診斷包，請先在用戶端「匯出診斷包」，再貼上其摘要。", en: "This form never collects device fingerprints or diagnostics; to attach a diagnostics package, export it in the client first and paste its summary here." },
     "fb.submit": { zh: "提交反馈", hant: "提交反饋", en: "Submit feedback" },
     "fb.submit.note.html": { zh: "📮 提交经加密信封直送官网接口（<code class=\"inline\">api/feedback/submit.php</code>），成功即显示「已收录」并生成编号（fb-时间-随机码），随后进入需求池复核流程（S1 官网反馈 → S2 复审 → 入池），全链可追溯。同一 IP 每小时限 5 条。", hant: "📮 提交經加密信封直送官網介面（<code class=\"inline\">api/feedback/submit.php</code>），成功即顯示「已收錄」並產生編號（fb-時間-隨機碼），隨後進入需求池複核流程（S1 官網反饋 → S2 複審 → 入池），全鏈可追溯。同一 IP 每小時限 5 條。", en: "📮 Submissions go straight to the site API (<code class=\"inline\">api/feedback/submit.php</code>) in an encrypted envelope; success shows \"Received\" with an ID (fb-time-random), then the review pipeline (S1 site feedback → S2 review → pool), fully traceable. Rate limit: 5 per IP per hour." },
-    "fb.beta.note": { zh: "🧪 想尝鲜？在内容里写「报名公测」即可加入内测名单（beta 与正式版数据目录隔离）。", hant: "🧪 想嘗鮮？在內容裡寫「報名公測」即可加入內測名單（beta 與正式版資料目錄隔離）。", en: "🧪 Want early builds? Include \"beta signup\" in your message to join the beta list (beta and stable use isolated data directories)." },
+    "fb.beta.note": { zh: "🧪 想尝鲜？在内容里写「报名内测」即可加入 beta 通道名单（beta 与正式版数据目录隔离）。", hant: "🧪 想嘗鮮？在內容裡寫「報名內測」即可加入 beta 通道名單（beta 與正式版資料目錄隔離）。", en: "🧪 Want early builds? Include \"beta signup\" in your message to join the beta list (beta and stable use isolated data directories)." },
 
     /* ---------- 隐私政策 ---------- */
     "pv.title": { zh: "隐私政策 · Jmail（v1.0）", hant: "隱私政策 · Jmail（v1.0）", en: "Privacy Policy · Jmail (v1.0)" },
@@ -368,14 +377,14 @@
     "pro.title": { zh: "Jmail Pro · 效率与扩展（¥60/年 · ¥198 买断）", hant: "Jmail Pro · 效率與擴展（¥60/年 · ¥198 買斷）", en: "Jmail Pro · efficiency & extensions (¥60/yr · ¥198 lifetime)" },
     "pro.h1": { zh: "Jmail Pro", hant: "Jmail Pro", en: "Jmail Pro" },
     "pro.sub": { zh: "Pro 只卖「效率与扩展」；安全与隐私基线永远免费", hant: "Pro 只賣「效率與擴展」；安全與隱私基線永遠免費", en: "Pro sells only \"efficiency and extensions\"; the security & privacy baseline stays free forever" },
-    "pro.badge": { zh: "🧪 公测期购买暂未开放 · 定价已定，开通时间以官网公告为准", hant: "🧪 公測期購買暫未開放 · 定價已定，開通時間以官網公告為準", en: "🧪 Purchases not open during the public beta · pricing is final; availability follows site announcements" },
+    "pro.badge": { zh: "购买暂未开放 · 定价已定，开通时间以官网公告为准", hant: "購買暫未開放 · 定價已定，開通時間以官網公告為準", en: "Purchases not open yet · pricing is final; availability follows site announcements" },
     "pro.free.h3": { zh: "免费版", hant: "免費版", en: "Free" },
     "pro.free.num": { zh: "¥0", hant: "¥0", en: "¥0" },
-    "pro.free.note": { zh: "公测版全功能免费体验", hant: "公測版全功能免費體驗", en: "Full-featured, free during the beta" },
+    "pro.free.note": { zh: "现阶段全功能免费", hant: "現階段全功能免費", en: "Full-featured and free for now" },
     "pro.year.h3": { zh: "订阅 · 年付", hant: "訂閱 · 年付", en: "Subscription · yearly" },
     "pro.year.num": { zh: "¥60", hant: "¥60", en: "¥60" },
     "pro.year.unit": { zh: " / 年", hant: " / 年", en: " / yr" },
-    "pro.year.note": { zh: "公测期首年 ¥48", hant: "公測期首年 ¥48", en: "First year ¥48 during beta" },
+    "pro.year.note": { zh: "首年优惠 ¥48", hant: "首年優惠 ¥48", en: "First-year discount ¥48" },
     "pro.month.h3": { zh: "订阅 · 月付", hant: "訂閱 · 月付", en: "Subscription · monthly" },
     "pro.month.num": { zh: "¥12", hant: "¥12", en: "¥12" },
     "pro.month.unit": { zh: " / 月", hant: " / 月", en: " / mo" },
@@ -383,7 +392,7 @@
     "pro.life.h3": { zh: "买断制", hant: "買斷制", en: "Lifetime" },
     "pro.life.num": { zh: "¥198", hant: "¥198", en: "¥198" },
     "pro.life.note": { zh: "含 3 年更新，之后可选续", hant: "含 3 年更新，之後可選續", en: "Includes 3 years of updates, renewable after" },
-    "pro.buy": { zh: "公测后开放购买", hant: "公測後開放購買", en: "Available after the beta" },
+    "pro.buy": { zh: "购买即将开放", hant: "購買即將開放", en: "Opening soon" },
     "pro.table.h2": { zh: "免费 / Pro 能力对照", hant: "免費 / Pro 能力對照", en: "Free vs Pro" },
     "pro.th1": { zh: "能力", hant: "能力", en: "Capability" },
     "pro.th2": { zh: "免费", hant: "免費", en: "Free" },
@@ -419,7 +428,7 @@
     "pro.pledge3": { zh: "邮件不经 Jmail 服务器中转", hant: "郵件不經 Jmail 伺服器中轉", en: "No relay through Jmail servers" },
     "pro.faq.h2": { zh: "Pro 常见问题", hant: "Pro 常見問題", en: "Pro FAQ" },
     "pro.faq1.q": { zh: "现在能买吗？", hant: "現在能買嗎？", en: "Can I buy it now?" },
-    "pro.faq1.a": { zh: "暂未开放。公测期全功能免费；支付渠道（微信 / 支付宝 / 商店 IAP）在公测正式开通时上线，届时本页可直接购买并在应用内兑换激活码。", hant: "暫未開放。公測期全功能免費；支付渠道（微信 / 支付寶 / 商店 IAP）在公測正式開通時上線，屆時本頁可直接購買並在應用內兌換啟用碼。", en: "Not yet. Everything is free during the beta; payment channels (WeChat / Alipay / store IAP) go live when Pro opens — you'll buy here and redeem an activation code in the app." },
+    "pro.faq1.a": { zh: "暂未开放。现阶段全功能免费；支付渠道（微信 / 支付宝 / 商店 IAP）开通时上线，届时本页可直接购买并在应用内兑换激活码。", hant: "暫未開放。現階段全功能免費；支付渠道（微信 / 支付寶 / 商店 IAP）開通時上線，屆時本頁可直接購買並在應用內兌換啟用碼。", en: "Not yet. Everything is free for now; payment channels (WeChat / Alipay / store IAP) go live when Pro opens — you'll buy here and redeem an activation code in the app." },
     "pro.faq2.q": { zh: "鸿蒙端怎么携带 Pro 权益？", hant: "鴻蒙端怎麼攜帶 Pro 權益？", en: "How does HarmonyOS carry Pro entitlements?" },
     "pro.faq2.a": { zh: "双通道：华为账号 Login Kit（可选）+ 激活码（邮箱 + 订单号）；不与邮件账户绑定，非必需登录。", hant: "雙通道：華為帳號 Login Kit（可選）+ 啟用碼（信箱 + 訂單號）；不與郵件帳戶綁定，非必需登入。", en: "Two channels: Huawei Login Kit (optional) plus activation codes (email + order number); never bound to a mail account, sign-in never required." },
 
@@ -452,7 +461,7 @@
     "cl.v012.fix1": { zh: "R-079 已读重启丢失首次修复（P0，openThread 补落库）；R-080 映射丢失分流 + 首列漂移一行加固", hant: "R-079 已讀重啟丟失首次修復（P0，openThread 補落庫）；R-080 映射丟失分流 + 首列漂移一行加固", en: "R-079 read-state loss on restart fixed for the first time (P0, openThread now persists); R-080 mapping-loss triage + one-line hardening against first-column drift" },
     "cl.v011.fix1": { zh: "W9~W15 复测反馈批量收口：链接确认框默认焦点、HTML 邮件默认纯文本策略、CSS 泄漏与链接接管、附件完整分页与批选、库维护 vacuum、同步回放与便携主密码等", hant: "W9~W15 複測反饋批量收口：連結確認框預設焦點、HTML 郵件預設純文字策略、CSS 洩漏與連結接管、附件完整分頁與批選、庫維護 vacuum、同步回放與便攜主密碼等", en: "W9–W15 retest feedback closed in bulk: link-confirm dialog default focus, HTML mail plain-text-by-default policy, CSS leak and link takeover fixes, full attachment pagination and batch select, database vacuum, sync replay and portable master password, and more" },
     "cl.v011.sec1": { zh: "core/Cargo.toml 损毁恢复工程（lock 真值 + 编译器裁判迭代 + 配置文件 BOM 双修）；发布七步归档 releases/v0.1.1/ 并附 SHA256SUMS", hant: "core/Cargo.toml 損毀恢復工程（lock 真值 + 編譯器裁判迭代 + 設定檔 BOM 雙修）；發布七步歸檔 releases/v0.1.1/ 並附 SHA256SUMS", en: "core/Cargo.toml corruption recovery project (lock file as truth + compiler-driven iteration + double BOM fix); seven-step release archiving under releases/v0.1.1/ with SHA256SUMS" },
-    "cl.more.html": { zh: "版本校验与下载说明见<a href=\"download.html\">下载页</a>；逐版摘要视图见<a href=\"announcement.html\">升级公告</a>。", hant: "版本校驗與下載說明見<a href=\"download.html\">下載頁</a>；逐版摘要檢視見<a href=\"announcement.html\">升級公告</a>。", en: "For verification and downloads see the <a href=\"download.html\">download page</a>; per-version summaries live on the <a href=\"announcement.html\">Release Notes</a> page." },
+    "cl.more.html": { zh: "版本校验与下载说明见<a href=\"download.html\">下载页</a>。", hant: "版本校驗與下載說明見<a href=\"download.html\">下載頁</a>。", en: "For verification and downloads see the <a href=\"download.html\">download page</a>." },
 
     /* ---------- 操作手册页（manual.html） ---------- */
     "mn.title": { zh: "操作手册 · Jmail（安装 · 账户 · 收发 · 快捷键 · 代理 · PGP · 升级）", hant: "操作手冊 · Jmail（安裝 · 帳戶 · 收發 · 快速鍵 · 代理 · PGP · 升級）", en: "User Manual · Jmail (install · accounts · mail · shortcuts · proxy · PGP · updates)" },
@@ -560,7 +569,7 @@
     "cp.d7f": { zh: "无独立移动端 [市场观察]", hant: "無獨立行動端 [市場觀察]", en: "No standalone mobile app [market observation]" },
     "cp.d7o": { zh: "✅ 全平台", hant: "✅ 全平台", en: "✅ All platforms" },
     "cp.d7t": { zh: "桌面为主（移动端孵化中）", hant: "桌面為主（行動端孵化中）", en: "Desktop-first (mobile incubating)" },
-    "cp.d7j": { zh: "Android / 鸿蒙 · 公测筹备中（同一核心）", hant: "Android / 鴻蒙 · 公測籌備中（同一核心）", en: "Android / HarmonyOS · beta in preparation (same core)" },
+    "cp.d7j": { zh: "Android / 鸿蒙 · 筹备中（同一核心）", hant: "Android / 鴻蒙 · 籌備中（同一核心）", en: "Android / HarmonyOS · in preparation (same core)" },
     "cp.d8": { zh: "广告与数据采集", hant: "廣告與資料採集", en: "Ads & data collection" },
     "cp.d8f": { zh: "无广告；含腾讯生态入口 [O]", hant: "無廣告；含騰訊生態入口 [O]", en: "No ads; Tencent ecosystem entry points [O]" },
     "cp.d8o": { zh: "免费版含广告 / M365 无", hant: "免費版含廣告 / M365 無", en: "Ads in free tier / none in M365" },
@@ -579,7 +588,7 @@
     "ct.title": { zh: "参与贡献 · Jmail（Issue 反馈 · PR 流程 · 社区规范）", hant: "參與貢獻 · Jmail（Issue 反饋 · PR 流程 · 社區規範）", en: "Contributing · Jmail (issues · PR flow · community)" },
     "ct.h1": { zh: "参与贡献", hant: "參與貢獻", en: "Contributing" },
     "ct.sub": { zh: "一条 Issue、一次复现、一个 PR——都算贡献", hant: "一條 Issue、一次重現、一個 PR——都算貢獻", en: "An issue, a reproduction, a pull request — all contributions" },
-    "ct.note.html": { zh: "Jmail 公测期以「<strong>反馈驱动开发</strong>」运转：每一条有效反馈都会登记入需求池（来源 S1 官网反馈 / S3 用户会话），经复核后进入开发排期，全程可追溯。欢迎从一条 Issue 开始。", hant: "Jmail 公測期以「<strong>反饋驅動開發</strong>」運轉：每一條有效反饋都會登記入需求池（來源 S1 官網反饋 / S3 用戶會話），經複核後進入開發排期，全程可追溯。歡迎從一條 Issue 開始。", en: "During the public beta Jmail runs on <strong>feedback-driven development</strong>: every valid report enters the requirements pool (source S1 site feedback / S3 user sessions), is reviewed, then scheduled — fully traceable. Start with one issue." },
+    "ct.note.html": { zh: "Jmail 以「<strong>反馈驱动开发</strong>」运转：每一条有效反馈都会登记入需求池（来源 S1 官网反馈 / S3 用户会话），经复核后进入开发排期，全程可追溯。欢迎从一条 Issue 开始。", hant: "Jmail 以「<strong>反饋驅動開發</strong>」運轉：每一條有效反饋都會登記入需求池（來源 S1 官網反饋 / S3 用戶會話），經複核後進入開發排期，全程可追溯。歡迎從一條 Issue 開始。", en: "Jmail runs on <strong>feedback-driven development</strong>: every valid report enters the requirements pool (source S1 site feedback / S3 user sessions), is reviewed, then scheduled — fully traceable. Start with one issue." },
     "ct.s1": { zh: "反馈渠道", hant: "反饋管道", en: "Feedback channels" },
     "ct.s1a": { zh: "<strong>官网反馈页（推荐）</strong>：<a href=\"feedback.html\">feedback.html</a> —— 表单直送官网接口，≤72 小时进入复核并生成编号，普通用户无需注册任何账号。", hant: "<strong>官網反饋頁（推薦）</strong>：<a href=\"feedback.html\">feedback.html</a> —— 表單直送官網介面，≤72 小時進入複核並產生編號，普通用戶無需註冊任何帳號。", en: "<strong>Site feedback page (recommended)</strong>: <a href=\"feedback.html\">feedback.html</a> — the form posts straight to the site API, review starts within 72 hours with an issue ID; no account needed." },
     "ct.s1b": { zh: "<strong>GitHub</strong>：<a href=\"https://github.com/EasySSHCN/Jmail/issues\" target=\"_blank\" rel=\"noopener\">github.com/EasySSHCN/Jmail/issues</a> —— 适合开发者讨论，支持 Markdown 与截图。", hant: "<strong>GitHub</strong>：<a href=\"https://github.com/EasySSHCN/Jmail/issues\" target=\"_blank\" rel=\"noopener\">github.com/EasySSHCN/Jmail/issues</a> —— 適合開發者討論，支援 Markdown 與截圖。", en: "<strong>GitHub</strong>: <a href=\"https://github.com/EasySSHCN/Jmail/issues\" target=\"_blank\" rel=\"noopener\">github.com/EasySSHCN/Jmail/issues</a> — best for developer discussion; Markdown and screenshots supported." },
@@ -602,20 +611,20 @@
     "ct.s4.p": { zh: "参与 Issue、PR 与各渠道讨论前，请先读一遍<a href=\"code-of-conduct.html\">行为准则</a>——尊重、包容、不 spam、尊重他人隐私。简单说：对事不对人。", hant: "參與 Issue、PR 與各管道討論前，請先讀一遍<a href=\"code-of-conduct.html\">行為準則</a>——尊重、包容、不 spam、尊重他人隱私。簡單說：對事不對人。", en: "Before joining issues, PRs or any channel, read the <a href=\"code-of-conduct.html\">Code of Conduct</a> — respect, inclusion, no spam, respect for privacy. In short: critique the code, not the person." },
 
     /* ---------- 用户协议页（agreement.html） ---------- */
-    "ag.title": { zh: "用户协议 · Jmail（公测版条款）", hant: "用戶協議 · Jmail（公測版條款）", en: "Terms of Service · Jmail (public beta terms)" },
+    "ag.title": { zh: "用户协议 · Jmail（正式版条款）", hant: "用戶協議 · Jmail（正式版條款）", en: "Terms of Service · Jmail (stable terms)" },
     "ag.h1": { zh: "用户协议", hant: "用戶協議", en: "Terms of Service" },
-    "ag.sub": { zh: "Jmail（捷妹儿）软件许可与服务条款 · 公测版", hant: "Jmail（捷妹兒）軟體授權與服務條款 · 公測版", en: "Jmail software license & service terms · public beta" },
-    "ag.banner": { zh: "⚠ 公测版条款：本协议适用于公测版本；正式版协议以正式发布为准，重大变更将提前在本页公示。", hant: "⚠ 公測版條款：本協議適用於公測版本；正式版協議以正式發布為準，重大變更將提前在本頁公示。", en: "⚠ Public beta terms: this agreement covers the public beta; the release version governs the final release, and material changes will be announced here in advance." },
-    "ag.meta": { zh: "版本：公测版 v1 · 更新日期：2026-12-08 · 配套文档：<a href=\"privacy.html\">隐私政策</a>", hant: "版本：公測版 v1 · 更新日期：2026-12-08 · 配套文檔：<a href=\"privacy.html\">隱私政策</a>", en: "Version: public beta v1 · updated 2026-12-08 · companion document: <a href=\"privacy.html\">Privacy Policy</a>" },
+    "ag.sub": { zh: "Jmail（捷妹儿）软件许可与服务条款 · 正式版", hant: "Jmail（捷妹兒）軟體授權與服務條款 · 正式版", en: "Jmail software license & service terms · stable release" },
+    "ag.banner": { zh: "本协议适用于正式版及后续更新；重大变更将提前在本页公示。", hant: "本協議適用於正式版及後續更新；重大變更將提前在本頁公示。", en: "This agreement covers the stable release and future updates; material changes will be announced here in advance." },
+    "ag.meta": { zh: "版本：正式版 v1 · 更新日期：2026-12-09 · 配套文档：<a href=\"privacy.html\">隐私政策</a>", hant: "版本：正式版 v1 · 更新日期：2026-12-09 · 配套文檔：<a href=\"privacy.html\">隱私政策</a>", en: "Version: stable v1 · updated 2026-12-09 · companion document: <a href=\"privacy.html\">Privacy Policy</a>" },
     "ag.s1": { zh: "一、许可授予", hant: "一、授權授予", en: "1. License grant" },
-    "ag.s1.p": { zh: "Jmail 客户端软件（含公测版与后续正式版）由 Jmail 项目组开发并保留全部知识产权。在遵守本协议的前提下，Jmail 授予你免费、非独占、不可转让的使用许可：你可以在自己的多台设备上安装、使用本软件。公测版按「现状」提供，用于功能验证与反馈收集。", hant: "Jmail 用戶端軟體（含公測版與後續正式版）由 Jmail 專案組開發並保留全部智慧財產權。在遵守本協議的前提下，Jmail 授予你免費、非獨占、不可轉讓的使用授權：你可以在自己的多台裝置上安裝、使用本軟體。公測版按「現狀」提供，用於功能驗證與反饋收集。", en: "The Jmail client (public beta and future releases) is developed by the Jmail project, which retains all intellectual property. Subject to these terms, Jmail grants you a free, non-exclusive, non-transferable license to install and use the software on your own devices. The public beta is provided \"as is\" for validation and feedback." },
+    "ag.s1.p": { zh: "Jmail 客户端软件（含正式版与后续更新）由 Jmail 项目组开发并保留全部知识产权。在遵守本协议的前提下，Jmail 授予你免费、非独占、不可转让的使用许可：你可以在自己的多台设备上安装、使用本软件。本软件按「现状」提供。", hant: "Jmail 用戶端軟體（含正式版與後續更新）由 Jmail 專案組開發並保留全部智慧財產權。在遵守本協議的前提下，Jmail 授予你免費、非獨占、不可轉讓的使用授權：你可以在自己的多台裝置上安裝、使用本軟體。本軟體按「現狀」提供。", en: "The Jmail client (the stable release and future updates) is developed by the Jmail project, which retains all intellectual property. Subject to these terms, Jmail grants you a free, non-exclusive, non-transferable license to install and use the software on your own devices. The software is provided \"as is\"." },
     "ag.s2": { zh: "二、数据所有权", hant: "二、資料所有權", en: "2. Data ownership" },
     "ag.s2.p1": { zh: "你的邮件、附件、账户配置、规则与所有本地数据<strong>归你本人所有</strong>。Jmail 只是查看与管理这些数据的工具：我们不出售、不共享、不挖掘你的邮件数据；除你自己的邮件服务商（收发同步）外，邮件内容不经任何 Jmail 服务器中转。", hant: "你的郵件、附件、帳戶設定、規則與所有本地資料<strong>歸你本人所有</strong>。Jmail 只是檢視與管理這些資料的工具：我們不出售、不共享、不挖掘你的郵件資料；除你自己的郵件服務商（收發同步）外，郵件內容不經任何 Jmail 伺服器中轉。", en: "Your mail, attachments, account settings, rules and all local data <strong>belong to you</strong>. Jmail is merely a tool for viewing and managing them: we never sell, share or mine your mail data; apart from your own mail provider (send/receive sync), mail content never passes through any Jmail server." },
     "ag.s2.p2": { zh: "数据处理细节以<a href=\"privacy.html\">隐私政策</a>为准；两者冲突时以隐私政策为准。", hant: "資料處理細節以<a href=\"privacy.html\">隱私政策</a>為準；兩者衝突時以隱私政策為準。", en: "Data handling details are governed by the <a href=\"privacy.html\">Privacy Policy</a>; where the two conflict, the Privacy Policy prevails." },
     "ag.s3": { zh: "三、本地存储与备份责任", hant: "三、本地儲存與備份責任", en: "3. Local storage & backup responsibility" },
     "ag.s3.p": { zh: "Jmail 采用本地优先架构：邮件数据默认只存在你的设备里（加密落盘）。这意味着<strong>备份与保管的责任在你</strong>——请妥善备份数据目录；设备丢失、磁盘损坏或误删除导致的本地数据损失，需靠你自己的备份恢复。服务器侧邮件不受影响，可通过重新同步找回仍存在于服务商服务器上的邮件。", hant: "Jmail 採用本地優先架構：郵件資料預設只存在你的裝置裡（加密落盤）。這意味著<strong>備份與保管的责任在你</strong>——請妥善備份資料目錄；裝置遺失、磁碟損壞或誤刪導致的本地資料損失，需靠你自己的備份恢復。伺服器側郵件不受影響，可透過重新同步找回仍存在於服務商伺服器上的郵件。", en: "Jmail is local-first: mail data lives only on your device by default (encrypted). That means <strong>backup and safekeeping are your responsibility</strong> — keep a copy of the data directory; losses from device loss, disk failure or accidental deletion can only be restored from your own backups. Mail still on the provider's server is unaffected and returns via re-sync." },
     "ag.s4": { zh: "四、免责声明", hant: "四、免責聲明", en: "4. Disclaimers" },
-    "ag.s4.p1": { zh: "公测版本按「现状」提供，不作任何明示或默示的适销性、特定用途适用性承诺。在法律允许的最大范围内，对于因使用或无法使用本软件导致的直接或间接损失（包括数据丢失、利润损失），Jmail 项目组不承担责任。", hant: "公測版本按「現狀」提供，不作任何明示或默示的適銷性、特定用途適用性承諾。在法律允許的最大範圍內，對於因使用或無法使用本軟體導致的直接或間接損失（包括資料丟失、利潤損失），Jmail 專案組不承擔責任。", en: "The public beta is provided \"as is\", without any express or implied warranty of merchantability or fitness for a particular purpose. To the maximum extent permitted by law, the Jmail project is not liable for direct or indirect losses (including data loss or lost profits) arising from use of, or inability to use, the software." },
+    "ag.s4.p1": { zh: "本软件按「现状」提供，不作任何明示或默示的适销性、特定用途适用性承诺。在法律允许的最大范围内，对于因使用或无法使用本软件导致的直接或间接损失（包括数据丢失、利润损失），Jmail 项目组不承担责任。", hant: "本軟體按「現狀」提供，不作任何明示或默示的適銷性、特定用途適用性承諾。在法律允許的最大範圍內，對於因使用或無法使用本軟體導致的直接或間接損失（包括資料丟失、利潤損失），Jmail 專案組不承擔責任。", en: "The software is provided \"as is\", without any express or implied warranty of merchantability or fitness for a particular purpose. To the maximum extent permitted by law, the Jmail project is not liable for direct or indirect losses (including data loss or lost profits) arising from use of, or inability to use, the software." },
     "ag.s4.p2": { zh: "邮件收发依赖你的邮件服务商与网络环境；服务商接口变更、配额限制或网络故障导致的收发异常不属于本软件缺陷，我们会配合排查并跟进适配。", hant: "郵件收發依賴你的郵件服務商與網路環境；服務商介面變更、配額限制或網路故障導致的收發異常不屬於本軟體缺陷，我們會配合排查並跟進適配。", en: "Sending and receiving depend on your mail provider and network. Provider-side API changes, quota limits or network failures are not software defects; we will help investigate and keep adapting." },
     "ag.s5": { zh: "五、使用限制", hant: "五、使用限制", en: "5. Restrictions" },
     "ag.s5a": { zh: "不得对本软件进行逆向工程、反编译、反汇编，或基于本软件开发衍生作品（法律法规明确允许的范围除外）。", hant: "不得對本軟體進行逆向工程、反編譯、反組譯，或基於本軟體開發衍生作品（法律法規明確允許的範圍除外）。", en: "You may not reverse engineer, decompile or disassemble the software, or create derivative works from it (except where the law expressly allows)." },
@@ -625,11 +634,13 @@
     "ag.s6": { zh: "六、知识产权", hant: "六、智慧財產權", en: "6. Intellectual property" },
     "ag.s6.p": { zh: "「Jmail」「捷妹儿」名称、LOGO 与界面设计等的权利归 Jmail 项目组所有。软件源码遵循其发布仓库所附的开源许可；本协议仅约束软件二进制的使用。", hant: "「Jmail」「捷妹兒」名稱、LOGO 與介面設計等的權利歸 Jmail 專案組所有。軟體原始碼遵循其發布倉庫所附的開源授權；本協議僅約束軟體二進位的使用。", en: "Rights in the \"Jmail\" / \"捷妹儿\" names, LOGO and interface design belong to the Jmail project. The source code follows the open-source license attached to its repository; this agreement governs use of the software binaries only." },
     "ag.s7": { zh: "七、Pro 付费条款（预告）", hant: "七、Pro 付費條款（預告）", en: "7. Pro payment terms (preview)" },
-    "ag.s7.p1": { zh: "公测期全功能免费，购买暂未开放。规划中的 Pro 订阅 / 买断（定价与权益对照见 <a href=\"pro.html\">Pro 方案页</a>）正式开通前，我们将另行公示完整的付费条款，包括：计费周期、退款规则、发票开具与权益边界。<strong>届时以开通时公示的付费条款为准，本节不构成收费承诺。</strong>", hant: "公測期全功能免費，購買暫未開放。規劃中的 Pro 訂閱 / 買斷（定價與權益對照見 <a href=\"pro.html\">Pro 方案頁</a>）正式開通前，我們將另行公示完整的付費條款，包括：計費週期、退款規則、發票開具與權益邊界。<strong>屆時以開通時公示的付費條款為準，本節不構成收費承諾。</strong>", en: "Everything is free during the beta; purchases are not open yet. Before the planned Pro subscription / lifetime tier opens (pricing and entitlements on the <a href=\"pro.html\">Pro page</a>), full payment terms will be published — billing cycle, refund rules, invoicing and entitlement boundaries. <strong>Those published terms will govern; this section is not a billing commitment.</strong>" },
+    "ag.s7.p1": { zh: "现阶段全功能免费，购买暂未开放。规划中的 Pro 订阅 / 买断（定价与权益对照见 <a href=\"pro.html\">Pro 方案页</a>）正式开通前，我们将另行公示完整的付费条款，包括：计费周期、退款规则、发票开具与权益边界。<strong>届时以开通时公示的付费条款为准，本节不构成收费承诺。</strong>", hant: "現階段全功能免費，購買暫未開放。規劃中的 Pro 訂閱 / 買斷（定價與權益對照見 <a href=\"pro.html\">Pro 方案頁</a>）正式開通前，我們將另行公示完整的付費條款，包括：計費週期、退款規則、發票開具與權益邊界。<strong>屆時以開通時公示的付費條款為準，本節不構成收費承諾。</strong>", en: "Everything is free for now; purchases are not open yet. Before the planned Pro subscription / lifetime tier opens (pricing and entitlements on the <a href=\"pro.html\">Pro page</a>), full payment terms will be published — billing cycle, refund rules, invoicing and entitlement boundaries. <strong>Those published terms will govern; this section is not a billing commitment.</strong>" },
     "ag.s7.p2": { zh: "无论是否付费，安全与隐私基线（无广告、不出售邮件数据、邮件不经 Jmail 服务器中转）永远不变。", hant: "無論是否付費，安全與隱私基線（無廣告、不出售郵件資料、郵件不經 Jmail 伺服器中轉）永遠不變。", en: "Whether you pay or not, the security and privacy baseline (no ads, no selling of mail data, no relay through Jmail servers) never changes." },
     "ag.s8": { zh: "八、条款变更与联系方式", hant: "八、條款變更與聯絡方式", en: "8. Changes & contact" },
     "ag.s8.p1": { zh: "正式版发布时本协议将整体更新并在此公示；重大变更会在应用内与官网同时提示。继续使用即视为接受更新后的条款。", hant: "正式版發布時本協議將整體更新並在此公示；重大變更會在應用內與官網同時提示。繼續使用即視為接受更新後的條款。", en: "This agreement will be revised wholesale when the release version ships and published here; material changes are flagged in the app and on the site. Continued use constitutes acceptance of the updated terms." },
     "ag.s8.p2": { zh: "对本协议的疑问：<a href=\"feedback.html\">官网反馈页</a> · 邮箱 support@jmail.cn。", hant: "對本協議的疑問：<a href=\"feedback.html\">官網反饋頁</a> · 信箱 support@jmail.cn。", en: "Questions about these terms: the <a href=\"feedback.html\">site feedback page</a> · support@jmail.cn." },
+    "ag.s9": { zh: "九、开源许可（MIT）", hant: "九、開源許可（MIT）", en: "9. Open-source license (MIT)" },
+    "ag.s9.p": { zh: "本项目源代码以 <strong>MIT 许可证</strong>开源发布，LICENSE 文件随代码仓库分发（<a href=\"https://github.com/EasySSHCN/Jmail\" target=\"_blank\" rel=\"noopener\">GitHub 仓库</a> / <a href=\"https://gitee.com/easyssh/Jmail\" target=\"_blank\" rel=\"noopener\">Gitee 仓库</a>）。以下为许可证原文：", hant: "本專案源代碼以 <strong>MIT 授權條款</strong>開源發布，LICENSE 檔案隨代碼倉庫分發（<a href=\"https://github.com/EasySSHCN/Jmail\" target=\"_blank\" rel=\"noopener\">GitHub 倉庫</a> / <a href=\"https://gitee.com/easyssh/Jmail\" target=\"_blank\" rel=\"noopener\">Gitee 倉庫</a>）。以下為授權條款原文：", en: "The project source code is released as open source under the <strong>MIT License</strong>; the LICENSE file ships with the repository (<a href=\"https://github.com/EasySSHCN/Jmail\" target=\"_blank\" rel=\"noopener\">GitHub</a> / <a href=\"https://gitee.com/easyssh/Jmail\" target=\"_blank\" rel=\"noopener\">Gitee</a>). The license text follows:" },
 
     /* ---------- 行为准则页（code-of-conduct.html） ---------- */
     "cc.title": { zh: "行为准则 · Jmail 社区", hant: "行為準則 · Jmail 社區", en: "Code of Conduct · Jmail community" },
@@ -665,7 +676,7 @@
     "sc.s1.note": { zh: "请不要在 GitHub / Gitee 公开 Issue 中发布漏洞细节、PoC 或利用步骤；公开披露安排见下节。", hant: "請不要在 GitHub / Gitee 公開 Issue 中發布漏洞細節、PoC 或利用步驟；公開揭露安排見下節。", en: "Please don't post vulnerability details, PoCs or exploit steps in public GitHub / Gitee issues; see the disclosure timeline below." },
     "sc.s2": { zh: "响应与披露时限", hant: "回應與揭露時限", en: "Response & disclosure timeline" },
     "sc.s2a": { zh: "确认回执：提交后 <strong>72 小时内</strong>确认收到并给出初步定级（进入需求池复核流程，全链可追溯）。", hant: "確認回執：提交後 <strong>72 小時內</strong>確認收到並給出初步定級（進入需求池複核流程，全鏈可追溯）。", en: "Acknowledgement: within <strong>72 hours</strong> we confirm receipt with a preliminary severity (it enters the review pipeline, fully traceable)." },
-    "sc.s2b": { zh: "修复节奏：严重（可致数据泄露 / 远程影响）尽快发版；一般缺陷随最近版本发布——公测期发布节奏约以周计。", hant: "修復節奏：嚴重（可致資料洩露 / 遠端影響）盡快發版；一般缺陷隨最近版本發布——公測期發布節奏約以週計。", en: "Fix cadence: severe issues (data exposure / remote impact) ship ASAP; normal ones ride the next release — during the beta, releases come roughly weekly." },
+    "sc.s2b": { zh: "修复节奏：严重（可致数据泄露 / 远程影响）尽快发版；一般缺陷随最近版本发布——发布节奏约以周计。", hant: "修復節奏：嚴重（可致資料洩露 / 遠端影響）盡快發版；一般缺陷隨最近版本發布——發布節奏約以週計。", en: "Fix cadence: severe issues (data exposure / remote impact) ship ASAP; normal ones ride the next release — releases come roughly weekly." },
     "sc.s2c": { zh: "公开披露：补丁发布后在本页与<a href=\"changelog.html\">版本更新记录</a>致谢与说明（披露前与你确认署名方式；不愿具名可不具名）。", hant: "公開揭露：補丁發布後在本頁與<a href=\"changelog.html\">版本更新記錄</a>致謝與說明（揭露前與你確認署名方式；不願具名可不具名）。", en: "Public disclosure: after the patch ships we credit and explain here and in the <a href=\"changelog.html\">changelog</a> (we confirm attribution with you first; anonymous credit is fine)." },
     "sc.s3": { zh: "受支持版本", hant: "受支援版本", en: "Supported versions" },
     "sc.th1": { zh: "版本", hant: "版本", en: "Version" },
@@ -688,12 +699,18 @@
     "sc.s4f": { zh: "<strong>更新链</strong>：Ed25519 清单签名 → SHA-256 比对 → Authenticode 代码签名三重校验，任一失败即拒装；旧版保留可回滚。", hant: "<strong>更新鏈</strong>：Ed25519 清單簽章 → SHA-256 比對 → Authenticode 程式碼簽章三重校驗，任一失敗即拒裝；舊版保留可回滾。", en: "<strong>Update chain</strong>: Ed25519 manifest signature → SHA-256 comparison → Authenticode code-signing check; any failure rejects the install, and the previous build stays rollback-ready." },
     "sc.s4.note": { zh: "完整设计见开源仓库 docs/07-protocol-security.md（SQLCipher 参数、密钥派生与 wrap 设计逐条在案）。", hant: "完整設計見開源倉庫 docs/07-protocol-security.md（SQLCipher 參數、金鑰派生與 wrap 設計逐條在案）。", en: "The full design lives in docs/07-protocol-security.md in the open-source repo (SQLCipher parameters, key derivation and the wrap design, item by item)." },
     "sc.s5": { zh: "代码签名路线", hant: "程式碼簽章路線", en: "Code-signing roadmap" },
-    "sc.s5.p": { zh: "公测版暂<strong>未做代码签名</strong>：安装包与自更新校验链已内置 Authenticode 验证逻辑，签名生效后自动启用。<strong>EV 代码签名证书在法务清单推进中（在途口径）</strong>；完成前请以下载页公示的 SHA-256 校验安装包，SmartScreen 提示按<a href=\"manual.html\">操作手册</a>处理。进展将在<a href=\"changelog.html\">版本更新记录</a>公示。", hant: "公測版暫<strong>未做程式碼簽章</strong>：安裝包與自更新校驗鏈已內建 Authenticode 驗證邏輯，簽章生效後自動啟用。<strong>EV 程式碼簽章憑證在法務清單推進中（在途口徑）</strong>；完成前請以下載頁公示的 SHA-256 校驗安裝包，SmartScreen 提示按<a href=\"manual.html\">操作手冊</a>處理。進展將在<a href=\"changelog.html\">版本更新記錄</a>公示。", en: "The public beta is <strong>not code-signed yet</strong>: both the installer and the self-update chain already carry Authenticode verification logic that activates once signing goes live. <strong>An EV code-signing certificate is in progress on the legal checklist (pending status)</strong>; until then, verify installers against the SHA-256 published on the download page and handle SmartScreen per the <a href=\"manual.html\">user manual</a>. Progress is announced in the <a href=\"changelog.html\">changelog</a>." },
+    "sc.s5.p": { zh: "安装包暂<strong>未做代码签名</strong>：安装包与自更新校验链已内置 Authenticode 验证逻辑，签名生效后自动启用。<strong>EV 代码签名证书在法务清单推进中（在途口径）</strong>；完成前请以下载页公示的 SHA-256 校验安装包，SmartScreen 提示按<a href=\"manual.html\">操作手册</a>处理。进展将在<a href=\"changelog.html\">版本更新记录</a>公示。", hant: "安裝包暫<strong>未做程式碼簽章</strong>：安裝包與自更新校驗鏈已內建 Authenticode 驗證邏輯，簽章生效後自動啟用。<strong>EV 程式碼簽章憑證在法務清單推進中（在途口徑）</strong>；完成前請以下載頁公示的 SHA-256 校驗安裝包，SmartScreen 提示按<a href=\"manual.html\">操作手冊</a>處理。進展將在<a href=\"changelog.html\">版本更新記錄</a>公示。", en: "The installer is <strong>not code-signed yet</strong>: both the installer and the self-update chain already carry Authenticode verification logic that activates once signing goes live. <strong>An EV code-signing certificate is in progress on the legal checklist (pending status)</strong>; until then, verify installers against the SHA-256 published on the download page and handle SmartScreen per the <a href=\"manual.html\">user manual</a>. Progress is announced in the <a href=\"changelog.html\">changelog</a>." },
+    "an.pg.first": { zh: "首页", hant: "首頁", en: "First" },
+    "an.pg.prev": { zh: "上一页", hant: "上一頁", en: "Prev" },
+    "an.pg.next": { zh: "下一页", hant: "下一頁", en: "Next" },
+    "an.pg.last": { zh: "末页", hant: "末頁", en: "Last" },
+    "an.pg.per": { zh: "每页", hant: "每頁", en: "Per page" },
+    "an.pg.unit": { zh: "条", hant: "條", en: "" },
+    "an.pg.summary": { zh: "第 {a}-{b} 条 · 共 {n} 条", hant: "第 {a}-{b} 條 · 共 {n} 條", en: "{a}–{b} of {n}" }
   };
 
-  /* ---------- 引擎（zh 默认 · zh→hant→en 循环） ---------- */
+  /* ---------- 引擎（zh 默认 · 页头/页脚「下一语言」单按钮循环 #lang-toggle/.lang-cycle，兼容直选 .lang-btn） ---------- */
   var LANGS = ["zh", "hant", "en"];
-  var LANG_LABEL = { zh: "繁", hant: "EN", en: "中" };   // 按钮显示“下一语言”
   var LANG_HTML = { zh: "zh-CN", hant: "zh-Hant", en: "en" };
 
   function current() {
@@ -726,19 +743,49 @@
     updateBtn();
   }
   function updateBtn() {
-    var btn = document.getElementById("lang-toggle");
-    if (btn) btn.textContent = LANG_LABEL[current()] || "繁";
+    var lang = current(), i, n;
+    var nextShort = { zh: "繁", hant: "EN", en: "简" }[lang] || "繁";   // 页头=下一语言短标（简/繁/EN）
+  n = document.querySelectorAll("#lang-toggle");
+  for (i = 0; i < n.length; i++) n[i].textContent = nextShort;
+  var nextLong = { zh: "🌐 中文繁体", hant: "🌐 English", en: "🌐 中文简体" }[lang] || "🌐 中文繁体";   // 页脚=下一语言全名（借鉴 xdownload.cn）
+  n = document.querySelectorAll(".lang-cycle");
+  for (i = 0; i < n.length; i++) n[i].textContent = nextLong;
+    n = document.querySelectorAll(".lang-btn");
+    for (i = 0; i < n.length; i++) {
+      if (n[i].getAttribute("data-lang") === lang) n[i].setAttribute("aria-pressed", "true");
+      else n[i].removeAttribute("aria-pressed");
+    }
   }
+  function cycleNext() {
+    var idx = LANGS.indexOf(current());
+    setLang(LANGS[(idx + 1) % LANGS.length]);
+  }
+  function setLang(lang) {
+    if (LANGS.indexOf(lang) < 0) return;
+    try { localStorage.setItem("jmail-lang", lang); } catch (e) { /* file:// 隐私模式忽略 */ }
+    apply();
+    if (typeof window.JM_ONLANGCHANGE === "function") { try { window.JM_ONLANGCHANGE(); } catch (e) { /* 忽略 */ } }
+  }
+  window.JM_SETLANG = setLang;
   function init() {
-    var btn = document.getElementById("lang-toggle");
-    if (btn) {
-      btn.addEventListener("click", function () {
-        var idx = LANGS.indexOf(current());
-        var next = LANGS[(idx + 1) % LANGS.length];
-        try { localStorage.setItem("jmail-lang", next); } catch (e) { /* file:// 隐私模式忽略 */ }
-        apply();
-        if (typeof window.JM_ONLANGCHANGE === "function") { try { window.JM_ONLANGCHANGE(); } catch (e) { /* 忽略 */ } }
-      });
+    var i, n, b;
+    // 页头/页脚「下一语言」循环按钮（可多个：#lang-toggle 页头 + .lang-cycle 页脚）
+    n = document.querySelectorAll("#lang-toggle, .lang-cycle");
+    for (i = 0; i < n.length; i++) {
+      b = n[i];
+      (function (btn) {
+        btn.addEventListener("click", cycleNext);
+      })(b);
+    }
+    // 兼容：直选三按钮（.lang-btn，当前页面已回退不再使用，保留以防回归）
+    n = document.querySelectorAll(".lang-btn");
+    for (i = 0; i < n.length; i++) {
+      b = n[i];
+      (function (btn) {
+        btn.addEventListener("click", function () {
+          setLang(btn.getAttribute("data-lang"));
+        });
+      })(b);
     }
     apply();
   }

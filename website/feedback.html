@@ -3,18 +3,18 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title data-i18n-doc="fb.title">反馈与公测报名 · Jmail</title>
+<title data-i18n-doc="fb.title">反馈与建议 · Jmail</title>
 <link rel="icon" type="image/png" href="favicon-16.png">
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
   <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
   <link rel="icon" type="image/png" href="favicon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<meta name="description" content="向 Jmail 提交功能建议、缺陷报告或兼容问题；报名公测。反馈进入需求池复核流程（S1→S2→入池），全链可追溯。">
-<meta name="keywords" content="Jmail反馈,公测报名,功能建议,缺陷报告,兼容问题,假冒举报">
+<meta name="description" content="向 Jmail 提交功能建议、缺陷报告或兼容问题；或申请加入 beta 通道。反馈进入需求池复核流程（S1→S2→入池），全链可追溯。">
+<meta name="keywords" content="Jmail反馈,内测报名,功能建议,缺陷报告,兼容问题,假冒举报">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Jmail">
-<meta property="og:title" content="反馈与公测报名 · Jmail">
-<meta property="og:description" content="功能建议 / 缺陷 / 兼容问题反馈入口，公测报名；反馈将进入需求池复核流程。">
+<meta property="og:title" content="反馈与建议 · Jmail">
+<meta property="og:description" content="功能建议 / 缺陷 / 兼容问题反馈入口，内测报名；反馈将进入需求池复核流程。">
 <meta property="og:url" content="https://www.jmail.cn/feedback.html">
 <meta property="og:image" content="https://jmail.cn/assets/og-brand.png">
 <meta property="og:locale" content="zh_CN">
@@ -22,30 +22,35 @@
 <meta name="twitter:title" content="Jmail · 邮件，快如闪电">
 <meta name="twitter:description" content="本地优先 · 多账户聚合 · 绿色免安装 · 毫秒级本地搜索 · 永不广告不卖数据。">
 <meta name="twitter:image" content="https://jmail.cn/assets/og-brand.png"><link rel="canonical" href="https://www.jmail.cn/feedback.html">
-<link rel="stylesheet" href="assets/style.css?v=20261208">
+<link rel="stylesheet" href="assets/style.css?v=20261217">
 <script>(function(){try{var q=location.search,t=localStorage.getItem("jmail-theme");if(q.indexOf("theme=dark")>=0)t="dark";else if(q.indexOf("theme=light")>=0)t="light";if(t==="dark"||(!t&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}})();</script>
 </head>
 <body data-page="feedback">
 
 <header class="site-header">
+  <script>(function(){try{var p=location.pathname.split("/").pop()||"index.html";var r="";try{if(document.referrer)r=document.referrer;}catch(e){}new Image().src="/api/visit/track.php?p="+encodeURIComponent(p)+"&r="+encodeURIComponent(r)+"&t="+Date.now();}catch(e){}})();</script>
   <div class="header-inner">
     <a class="brand" href="index.html"><img class="logo-img logo-img-light" src="assets/logo-light.png?v=20261208" alt="" width="26" height="26"><img class="logo-img logo-img-dark" src="assets/logo-dark.png?v=20261208" alt="" width="26" height="26"><span class="bw-j">J</span><span class="bw-mail">mail</span></a>
     <nav class="site-nav" aria-label="主导航">
       <a href="index.html" data-nav="index" data-i18n="nav.home">首页</a>
       <a href="download.html" data-nav="download" data-i18n="nav.download">下载</a>
-      <a href="announcement.html" data-nav="announcement" data-i18n="nav.announcement">公告</a>
+      <a href="features.html" data-nav="features" data-i18n="nav.features">特性</a>
+      <a href="changelog.html" data-nav="announcement" data-i18n="nav.announcement">版本更新记录</a>
       <a href="docs.html" data-nav="docs" data-i18n="nav.docs">文档</a>
-      <a href="pro.html" data-nav="pro" data-i18n="nav.pro">Pro</a>
-      <a href="feedback.html" data-nav="feedback" data-i18n="nav.feedback">反馈</a>
+
+      <a href="feedback.html" data-nav="feedback" aria-current="page" data-i18n="nav.feedback">反馈</a>
     </nav>
-    <button id="lang-toggle" class="theme-btn" type="button" aria-label="切换语言">EN</button>
+    <button id="lang-toggle" class="theme-btn" type="button" aria-label="切换语言">繁</button>
     <button id="theme-toggle" class="theme-btn" type="button" aria-label="切换深浅主题">🌙 深色</button>
   </div>
 </header>
 
+
+
+
 <main>
   <section class="section container">
-    <h1 style="font-size:32px;" data-i18n="fb.h1">反馈与公测报名</h1>
+    <h1 style="font-size:32px;" data-i18n="fb.h1">反馈与建议</h1>
     <p class="lead" data-i18n="fb.lead">你的每一条反馈都会被认真对待：反馈收集后 ≤72 小时进入复核，通过后登记入需求池并全程可追溯。</p>
   </section>
 
@@ -78,7 +83,7 @@
         <p class="form-note" style="margin-top:14px;" data-i18n-html="fb.submit.note.html">
           📮 提交经加密信封直送官网接口（<code class="inline">api/feedback/submit.php</code>），成功即显示「已收录」并生成编号（fb-时间-随机码），随后进入需求池复核流程（S1 官网反馈 → S2 复审 → 入池），全链可追溯。同一 IP 每小时限 5 条。
         </p>
-        <p class="form-note" data-i18n="fb.beta.note">🧪 想尝鲜？在内容里写「报名公测」即可加入内测名单（beta 与正式版数据目录隔离）。</p>
+        <p class="form-note" data-i18n="fb.beta.note">🧪 想尝鲜？在内容里写「报名内测」即可加入 beta 通道名单（beta 与正式版数据目录隔离）。</p>
       </form>
     </div>
   </section>
@@ -87,16 +92,16 @@
 <footer class="site-footer">
   <div class="footer-grid">
     <div>
-      <h4><span class="bw-j" style="color:var(--brand-red);">J</span><span class="bw-mail">mail</span></h4>
+      <h4><span class="bw-j" style="color:var(--brand-red);">J</span><span class="bw-mail">mail</span> · <span data-i18n="idx.sub" style="font-weight:400;">多账户聚合 · 本地优先 · 绿色免安装</span></h4>
       <p data-i18n="footer.brand.desc">Jmail（捷妹儿）——多账户聚合、本地优先的邮件客户端。单文件绿色免安装，邮件只存在你自己的设备里。</p>
     </div>
     <div>
       <h4 data-i18n="footer.col.product">产品</h4>
       <ul>
         <li><a href="download.html" data-i18n="footer.download">下载</a></li>
-        <li><a href="announcement.html" data-i18n="footer.announcement">升级公告</a></li>
-        <li><a href="pro.html" data-i18n="footer.col.pro">Pro 方案</a></li>
-        <li><a href="feedback.html" data-i18n="footer.feedback">反馈与公测报名</a></li>
+        <li><a href="features.html" data-i18n="footer.col.features">核心特性</a></li>
+        <li><a href="changelog.html" data-i18n="footer.announcement">升级公告</a></li>
+        <li><a href="feedback.html" data-i18n="footer.feedback">反馈与建议</a></li>
       </ul>
     </div>
     <div>
@@ -116,7 +121,6 @@
       <ul>
         <li><a href="https://github.com/EasySSHCN/Jmail" target="_blank" rel="noopener" data-i18n="footer.col.github">GitHub 仓库</a></li>
         <li><a href="https://gitee.com/easyssh/Jmail" target="_blank" rel="noopener" data-i18n="footer.col.gitee">Gitee 仓库</a></li>
-        <li><a href="https://github.com/EasySSHCN/Jmail/releases" target="_blank" rel="noopener" data-i18n="footer.col.release">Release 下载</a></li>
         <li><a href="contributing.html" data-i18n="footer.contributing">参与贡献</a></li>
         <li><a href="code-of-conduct.html" data-i18n="footer.coc">行为准则</a></li>
         <li><a href="security.html" data-i18n="footer.security">安全策略</a></li>
@@ -128,10 +132,14 @@
   <div class="footer-bottom">
     <span data-i18n="footer.copyright">© 2026 Jmail · 本页与 update/latest.json 清单同源发布</span>
     <span><!-- ICP备案号占位：待备案后替换 --><span data-i18n="footer.icp">ICP 备案号占位</span></span>
+    <button type="button" class="theme-btn lang-cycle" aria-label="切换语言">🌐 中文繁体</button>
   </div>
 </footer>
 
-<script src="assets/i18n.js?v=20261208"></script>
-<script src="assets/site.js?v=20261208"></script>
+
+
+
+<script src="assets/i18n.js?v=20261217"></script>
+<script src="assets/site.js?v=20261217"></script>
 </body>
 </html>

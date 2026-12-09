@@ -3,263 +3,1127 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Jmail 反馈后台</title>
+<title>后台管理 — Jmail</title>
 <meta name="robots" content="noindex,nofollow">
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
 <link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="stylesheet" href="assets/style.css?v=20261217">
+<script>(function(){try{var q=location.search,t=localStorage.getItem("jmail-theme");if(q.indexOf("theme=dark")>=0)t="dark";else if(q.indexOf("theme=light")>=0)t="light";if(t==="dark"||(!t&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}})();</script>
 <style>
-  :root { --bg:#0b1220; --panel:#131c30; --line:#26334e; --txt:#dbe4f5; --mut:#8fa0c0; --acc:#e5484d; --ok:#3fb950; }
-  * { box-sizing:border-box; margin:0; padding:0; }
-  body { background:var(--bg); color:var(--txt); font:14px/1.6 "Segoe UI","Microsoft YaHei",sans-serif; padding:24px; }
-  .wrap { max-width:1080px; margin:0 auto; }
-  h1 { font-size:20px; margin-bottom:4px; }
-  .brand-dot { color:var(--acc); }
-  .sub { color:var(--mut); font-size:12px; margin-bottom:18px; }
-  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:20px; }
-  label { display:block; font-size:12px; color:var(--mut); margin:10px 0 4px; }
-  input, textarea, select { width:100%; background:#0e1730; color:var(--txt); border:1px solid var(--line); border-radius:6px; padding:8px 10px; font:inherit; }
-  input:focus, textarea:focus, select:focus { outline:1px solid var(--acc); }
-  .row { display:flex; gap:12px; }
-  .row > div { flex:1; }
-  button { background:var(--acc); color:#fff; border:0; border-radius:6px; padding:9px 16px; font:inherit; cursor:pointer; margin-top:14px; }
-  button.ghost { background:transparent; border:1px solid var(--line); color:var(--mut); }
-  button.mini { padding:4px 10px; margin:0; font-size:12px; }
-  button.ok { background:var(--ok); }
-  #captcha-img { height:46px; border-radius:6px; cursor:pointer; display:block; }
-  .msg { margin-top:12px; font-size:13px; min-height:20px; }
-  .msg.err { color:#ff7b81; } .msg.ok { color:var(--ok); }
-  header.bar { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
-  .toolbar { display:flex; gap:8px; align-items:center; margin-bottom:12px; }
-  .toolbar select { width:auto; }
-  .item { border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:10px; background:#101a2e; }
-  .item .meta { color:var(--mut); font-size:12px; display:flex; flex-wrap:wrap; gap:10px; margin-bottom:6px; }
-  .item .type { color:#f0b429; }
-  .item .contact { color:#7ee2b8; }
-  .item .content { white-space:pre-wrap; word-break:break-word; }
-  .item .reply-box { margin-top:8px; display:none; }
-  .item .reply-text { margin-top:8px; padding:8px 10px; background:#0e1730; border-left:3px solid var(--ok); border-radius:4px; white-space:pre-wrap; font-size:13px; }
-  .item .ops { display:flex; gap:8px; margin-top:10px; }
-  .badge { font-size:11px; border:1px solid var(--line); border-radius:10px; padding:1px 8px; color:var(--mut); }
-  .badge.pub { color:var(--ok); border-color:var(--ok); }
-  .badge.new { color:#f0b429; border-color:#f0b429; }
-  .hidden { display:none; }
-  a { color:var(--mut); }
+  /* ============================================================
+     Jmail 后台管理（红皮品牌版）
+     结构/功能菜单对齐 EasySSH site-server/site/admin.html：
+     site-header → 登录卡 → 管理区(fb-toolbar + admin-tabs + tab-panel) → site-footer
+     动作色一律品牌红 --brand-red/#ef5350（LOGO 定稿派生，浅暗双皮肤；
+     对齐官网 .btn-primary dark 规则）；色值全部取自既有 tokens 与官网同源惯例，无新增视觉色值。
+     ============================================================ */
+  .adm-wrap { max-width: 1080px; margin: 0 auto; }
+  .adm-title { display: block; text-align: center; margin: 0 0 14px; }
+  .adm-title h1 { font-size: 28px; margin: 0 0 10px; }
+  .adm-title .page-banner { font-size: 13px; padding: 3px 14px; }
+  .adm-sub { color: var(--text-secondary); font-size: 13px; margin: -4px 0 18px; text-align: center; }
+
+  /* ---- 登录卡片 ---- */
+  #login-box {
+    max-width: 400px; margin: 24px auto 0; padding: 26px 28px 22px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); border-top: 3px solid var(--brand-red);
+  }
+  #login-box .login-brand { text-align: center; margin: 0 0 6px; font-weight: 700; font-size: 17px; }
+  #login-box .login-note { text-align: center; color: var(--text-secondary); font-size: 12.5px; margin: 0 0 10px; }
+  #login-box label { display: block; margin-top: 13px; font-size: 14px; color: var(--text-secondary); font-weight: 600; }
+  #login-box input {
+    width: 100%; box-sizing: border-box; margin-top: 6px; padding: 9px 12px;
+    font: inherit; color: var(--text); background: var(--bg);
+    border: 1px solid var(--border); border-radius: var(--radius-md); outline: none;
+  }
+  #login-box input:focus { border-color: var(--brand-red); box-shadow: 0 0 0 3px rgba(239,83,80,.18); }
+  #login-msg { color: var(--danger); }
+  .login-btn {
+    width: 100%; margin-top: 16px; padding: 10px 0; font: inherit; font-size: 15px; font-weight: 600;
+    cursor: pointer; border: none; border-radius: var(--radius-md);
+    background: var(--brand-red); color: #fff; transition: filter .15s ease;
+  }
+  .login-btn:hover { filter: brightness(1.08); }
+  html.dark .login-btn { color: #111827; }
+  .login-btn:active { filter: brightness(.85); transform: translateY(1px); }
+
+  /* ---- 顶部标签页（功能菜单） ---- */
+  .admin-tabs {
+    display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; align-items: center;
+    border-bottom: 1px solid var(--border); padding-bottom: 12px;
+  }
+  .admin-tabs button {
+    cursor: pointer; padding: 7px 20px; font: inherit; font-size: 15px;
+    border-radius: var(--radius-md); border: 1px solid var(--border);
+    background: var(--surface); color: var(--text); transition: all .15s ease;
+  }
+  .admin-tabs button:hover { border-color: var(--brand-red); color: var(--brand-red-deep); }
+  html.dark .admin-tabs button:hover { color: var(--brand-red); }
+  .admin-tabs button.on {
+    background: var(--brand-red); color: #fff; border-color: var(--brand-red); font-weight: 600;
+  }
+  html.dark .admin-tabs button.on { color: #111827; }
+  .admin-tabs button:active { filter: brightness(.85); transform: translateY(1px); }
+  .admin-tabs .sync-label {
+    margin-left: auto; display: inline-flex; gap: 6px; align-items: center; cursor: pointer;
+    font-size: 13px; color: var(--text-secondary);
+  }
+  .admin-tabs .sync-label input {
+    width: 70px; padding: 4px 8px; font: inherit; text-align: center; color: var(--text);
+    background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); outline: none;
+  }
+  .tab-panel { display: none; }
+  .tab-panel.on { display: block; }
+
+  /* ---- 统计看板（反馈概览） ---- */
+  .stats-cards { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 20px; }
+  .stat-card, .dist-card, .fb-item, .trend-card { transition: border-color .15s ease; }
+  .stat-card:hover, .dist-card:hover, .fb-item:hover, .trend-card:hover { border-color: var(--brand-red); }
+  .stat-card {
+    flex: 1; min-width: 150px; padding: 16px 20px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: var(--radius-lg); text-align: center;
+  }
+  .stat-card .num { font-size: 30px; font-weight: 700; color: var(--brand-red-deep); }
+  html.dark .stat-card .num { color: var(--brand-red); }
+  .stat-card .label { font-size: 13px; color: var(--text-secondary); margin-top: 4px; }
+  .dist-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); padding: 16px 18px;
+  }
+  .dist-card h3 { margin: 0 0 10px; font-size: 14px; color: var(--text); }
+  .stats-grid { display: grid; gap: 14px; }
+  .stats-grid.ov-grid3 { grid-template-columns: repeat(3, 1fr); }
+  .bar-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 12.5px; }
+  .bar-row .bar-label { width: 34%; color: var(--text-secondary); word-break: break-all; }
+  .bar-row .bar-track { flex: 1; height: 10px; background: var(--surface-alt); border-radius: 999px; overflow: hidden; }
+  .bar-row .bar-fill { display: block; height: 100%; background: var(--brand-red); border-radius: 999px; }
+  .bar-row .bar-num { width: 46px; text-align: right; color: var(--text); flex: none; }
+  .trend-card { grid-column: 1 / -1; }
+  .trend-row { display: flex; align-items: flex-end; gap: 3px; height: 90px; margin-top: 8px; }
+  .trend-col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; }
+  .trend-col .t-bar { width: 100%; max-width: 18px; background: var(--brand-red); border-radius: 3px 3px 0 0; min-height: 2px; }
+  .trend-col .t-date { font-size: 9.5px; color: var(--text-secondary); margin-top: 4px; white-space: nowrap; overflow: hidden; max-width: 100%; }
+  .stats-toolbar { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 24px 0 8px; }
+  .stats-toolbar h2 { font-size: 16px; margin: 0; }
+  .stats-toolbar h2::after { display: none; }
+
+  /* ---- 工具栏/按钮（统一描边按钮体系，红皮 hover） ---- */
+  .fb-toolbar { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 8px; color: var(--text-secondary); font-size: 15px; }
+  .fb-toolbar > div { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .adm-btn {
+    cursor: pointer; padding: 5px 14px; border-radius: var(--radius-md);
+    border: 1px solid var(--border); background: var(--surface);
+    color: var(--text); font: inherit; font-size: 14px; transition: all .15s ease;
+  }
+  .adm-btn:hover:not(:disabled) { border-color: var(--brand-red); color: var(--brand-red-deep); }
+  html.dark .adm-btn:hover:not(:disabled) { color: var(--brand-red); }
+  .adm-btn:active:not(:disabled) { filter: brightness(.85); transform: translateY(1px); }
+  .adm-btn.primary { background: var(--brand-red); color: #fff; border-color: var(--brand-red); font-weight: 600; }
+  .adm-btn.primary:hover:not(:disabled) { filter: brightness(1.08); color: #fff; }
+  html.dark .adm-btn.primary { color: #111827; }
+  .adm-btn.danger { color: var(--danger); border-color: var(--danger); background: transparent; }
+  .adm-btn.danger:hover:not(:disabled) { background: rgba(220,38,38,.08); color: var(--danger); }
+  .adm-btn:disabled { opacity: .35; cursor: not-allowed; }
+  .fb-filter.active { border-color: var(--brand-red); color: var(--brand-red-deep); box-shadow: 0 0 0 1px var(--brand-red) inset; font-weight: 600; }
+  html.dark .fb-filter.active { color: var(--brand-red); }
+  #sel-all, .sel-item { width: 15px; height: 15px; accent-color: var(--brand-red); cursor: pointer; }
+
+  /* ---- 反馈条目 ---- */
+  .fb-item {
+    border: 1px solid var(--border); border-left: 3px solid var(--border);
+    border-radius: var(--radius-lg); padding: 18px 20px; margin-top: 16px;
+    background: var(--surface);
+  }
+  .fb-item:hover { border-left-color: var(--brand-red); }
+  .fb-item .meta { color: var(--text-secondary); font-size: 13px; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; word-break: break-all; overflow-wrap: anywhere; }
+  .fb-item .content {
+    margin-top: 10px; white-space: pre-wrap; color: var(--text);
+    background: var(--surface-alt); border: 1px solid var(--border);
+    border-radius: var(--radius-md); padding: 10px 14px;
+    word-break: break-all; overflow-wrap: anywhere; max-width: 100%; box-sizing: border-box;
+  }
+  .fb-item .reply-text {
+    margin-top: 10px; padding: 10px 14px; background: var(--surface-alt);
+    border-left: 3px solid var(--success); border-radius: var(--radius-sm);
+    white-space: pre-wrap; word-break: break-all; overflow-wrap: anywhere; font-size: 14px; color: var(--text);
+  }
+  .fb-item .ops, .fb-actions { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .fb-badge { display: inline-block; font-size: 12px; padding: 1px 10px; border-radius: 999px; border: 1px solid currentColor; }
+  .fb-badge.pub { color: var(--brand-red-deep); }
+  html.dark .fb-badge.pub { color: var(--brand-red); }
+  .fb-badge.new { color: var(--warning); }
+  .fb-item .reply-box, .fb-item .edit-form { display: none; margin-top: 12px; border-top: 1px dashed var(--border); padding-top: 12px; }
+  .fb-item .reply-box label, .fb-item .edit-form label { display: block; margin-top: 8px; font-size: 13px; color: var(--text-secondary); font-weight: 600; }
+  .fb-item textarea, .fb-item input[type=text], .fb-item select,
+  .modal-box input[type=text], .modal-box input[type=password], .modal-box input[type=email] {
+    width: 100%; box-sizing: border-box; font: inherit; padding: 8px 12px; margin-top: 6px;
+    border: 1px solid var(--border); border-radius: var(--radius-md);
+    background: var(--bg); color: var(--text); outline: none;
+  }
+  .fb-item textarea:focus, .fb-item input[type=text]:focus, .fb-item select:focus,
+  .modal-box input:focus { border-color: var(--brand-red); box-shadow: 0 0 0 3px rgba(239,83,80,.18); }
+  .fb-msg { margin-top: 10px; font-size: 14px; min-height: 20px; }
+
+  /* ---- 分页 ---- */
+  .fb-pager {
+    display: flex; gap: 14px; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; margin-top: 18px; padding: 12px 16px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); color: var(--text-secondary); font-size: 14px;
+  }
+  .fb-pager .pg-btns { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .pg-btn {
+    cursor: pointer; padding: 4px 12px; font: inherit; font-size: 13px;
+    border-radius: var(--radius-md); border: 1px solid var(--border);
+    background: var(--surface); color: var(--text); transition: all .15s ease;
+  }
+  .pg-btn:hover:not(:disabled):not(.on) { border-color: var(--brand-red); color: var(--brand-red-deep); }
+  html.dark .pg-btn:hover:not(:disabled):not(.on) { color: var(--brand-red); }
+  .pg-btn.on { background: var(--brand-red); color: #fff; border-color: var(--brand-red); font-weight: 600; }
+  html.dark .pg-btn.on { color: #111827; }
+  .pg-btn:disabled { opacity: .35; cursor: not-allowed; }
+  .pg-gap { color: var(--text-secondary); padding: 0 2px; }
+  .pg-size { display: flex; gap: 8px; align-items: center; color: var(--text-secondary); }
+  .pg-size input {
+    width: 70px; padding: 4px 8px; font: inherit; text-align: center; color: var(--text);
+    background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); outline: none;
+  }
+  .pg-size input:focus { border-color: var(--brand-red); box-shadow: 0 0 0 3px rgba(239,83,80,.18); }
+
+  /* ---- 弹窗（modal-box 同构 EasySSH dist-panel） ---- */
+  .modal-mask { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 210; display: none; align-items: center; justify-content: center; }
+  .modal-box {
+    width: 420px; max-width: 92vw; max-height: 88vh; overflow-y: auto;
+    background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--brand-red);
+    border-radius: var(--radius-lg); padding: 24px 26px; position: relative;
+  }
+  .modal-box h3 { margin: 0 0 4px; font-size: 17px; }
+  .modal-box .modal-note { margin: 0 0 10px; font-size: 12.5px; color: var(--text-secondary); }
+  .modal-box label { display: block; margin-top: 12px; font-size: 14px; color: var(--text-secondary); font-weight: 600; }
+  .modal-x {
+    position: absolute; top: 10px; right: 14px; cursor: pointer;
+    color: var(--text-secondary); font-size: 20px; line-height: 1; user-select: none; transition: color .15s ease;
+  }
+  .modal-x:hover { color: var(--brand-red); }
+
+  /* ---- 验证码行内 ---- */
+  .cap-row { display: flex; gap: 8px; align-items: stretch; margin-top: 6px; }
+  .cap-row input { flex: 1; min-width: 0; margin-top: 0 !important; }
+  #captcha-img {
+    height: 46px; width: 150px; flex: none; border-radius: var(--radius-md);
+    border: 1px solid var(--border); cursor: pointer; background: var(--bg); object-fit: contain;
+  }
+
+  @media (max-width: 720px) {
+    .adm-title h1 { font-size: 22px; }
+    .admin-tabs .sync-label { margin-left: 0; width: 100%; }
+    .fb-pager { justify-content: center; }
+    .stats-grid.ov-grid3 { grid-template-columns: 1fr; }
+  }
 </style>
 </head>
-<body>
-<div class="wrap">
-  <h1>Jmail <span class="brand-dot">·</span> 反馈后台</h1>
-  <p class="sub">jmail.cn 反馈管理（数据落盘 /www/wwwroot/jmail-data/，页面仅白名单 IP 可达）</p>
+<body data-page="admin">
 
-  <!-- 登录 -->
-  <div id="login-card" class="card" style="max-width:420px;">
-    <div class="row">
-      <div><label>用户名</label><input id="lg-user" autocomplete="username"></div>
-      <div><label>密码</label><input id="lg-pass" type="password" autocomplete="current-password"></div>
-    </div>
-    <label>图形验证码（点击刷新）</label>
-    <img id="captcha-img" alt="验证码" title="点击刷新">
-    <input id="lg-captcha" maxlength="8" placeholder="输入上图 5 位字符" style="margin-top:8px;">
-    <button id="lg-btn">登录</button>
-    <div id="lg-msg" class="msg"></div>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="index.html"><img class="logo-img logo-img-light" src="assets/logo-light.png?v=20261208" alt="" width="26" height="26"><img class="logo-img logo-img-dark" src="assets/logo-dark.png?v=20261208" alt="" width="26" height="26"><span class="bw-j">J</span><span class="bw-mail">mail</span></a>
+    <nav class="site-nav" aria-label="主导航">
+      <a href="index.html">首页</a>
+      <a href="download.html">下载</a>
+      <a href="changelog.html">版本更新记录</a>
+      <a href="docs.html">文档</a>
+      <a href="feedback.html">反馈</a>
+    </nav>
+    <button id="theme-toggle" class="theme-btn" type="button" aria-label="切换深浅主题">🌙 深色</button>
   </div>
+</header>
 
-  <!-- 主面板 -->
-  <div id="panel" class="hidden">
-    <header class="bar">
-      <div>欢迎，<b id="who"></b> <span id="total" class="badge"></span></div>
-      <div>
-        <button class="mini ghost" id="btn-pwd">改密</button>
-        <button class="mini ghost" id="btn-refresh">刷新</button>
-        <button class="mini ghost" id="btn-logout">退出</button>
+<main class="section" style="padding:36px 0 48px;">
+  <div class="container adm-wrap">
+    <div class="adm-title">
+      <h1>官网后台管理</h1>
+      <span class="page-banner">内部系统 · 仅白名单 IP 可达</span>
+    </div>
+    <p class="adm-sub">反馈数据落盘服务器数据目录（webroot 之外）；页面经 nginx geo 白名单门禁，非白名单 404。</p>
+
+    <!-- ============ 登录区 ============ -->
+    <div id="login-box">
+      <div class="login-brand"><span class="bw-j" style="color:var(--brand-red);">J</span><span class="bw-mail">mail</span> · 反馈后台</div>
+      <p class="login-note">管理员登录后管理官网用户反馈（登录态仅存本页会话）</p>
+      <form id="login-form">
+        <label style="display:block;margin-top:10px;">用户名
+          <input type="text" id="login-user" autocomplete="username" required />
+        </label>
+        <label style="display:block;margin-top:10px;">密码
+          <input type="password" id="login-pass" autocomplete="current-password" required />
+        </label>
+        <label style="display:block;margin-top:10px;">图形验证码（点击图片刷新）
+          <span class="cap-row">
+            <input type="text" id="login-captcha" maxlength="8" autocomplete="off" required />
+            <img id="captcha-img" alt="验证码" title="看不清？点击刷新" />
+          </span>
+        </label>
+        <button type="submit" class="login-btn">登 录</button>
+        <div style="margin-top:10px;text-align:right;">
+          <a href="#" id="fp-link" style="color:var(--brand-red-deep);font-size:13px;text-decoration:none;">忘记密码?</a>
+        </div>
+        <div id="login-msg" class="fb-msg"></div>
+      </form>
+    </div>
+
+    <!-- ============ 找回密码弹窗 ============ -->
+    <div id="fpModal" class="modal-mask">
+      <div class="modal-box">
+        <span class="modal-x" id="fp-close" title="关闭">×</span>
+        <h3>找回密码</h3>
+        <p class="modal-note">需填写<b>用户名</b>与<b>已绑定的邮箱</b>。验证码将发送到绑定邮箱，15 分钟内有效。</p>
+        <label>用户名
+          <input type="text" id="fp-user" autocomplete="username" />
+        </label>
+        <label>绑定邮箱
+          <input type="email" id="fp-email" autocomplete="email" />
+        </label>
+        <div style="margin-top:12px;">
+          <button type="button" class="adm-btn" id="fp-send">发送验证码</button>
+          <span id="fp-cd" style="margin-left:8px;font-size:12px;color:var(--text-secondary);"></span>
+        </div>
+        <label>邮箱验证码
+          <input type="text" id="fp-code" maxlength="8" autocomplete="one-time-code" style="letter-spacing:4px;" />
+        </label>
+        <label>新密码（≥8 位）
+          <input type="password" id="fp-newpass" autocomplete="new-password" />
+        </label>
+        <label>确认新密码
+          <input type="password" id="fp-newpass2" autocomplete="new-password" />
+        </label>
+        <div id="fp-msg" class="fb-msg" style="min-height:18px;"></div>
+        <div class="fb-actions" style="margin-top:8px;">
+          <button type="button" class="adm-btn primary" id="fp-reset">重置密码</button>
+          <button type="button" class="adm-btn" id="fp-cancel">取消</button>
+        </div>
       </div>
-    </header>
-    <div class="toolbar">
-      <label style="margin:0;">筛选</label>
-      <select id="filter">
-        <option value="all">全部</option>
-        <option value="new">未回复</option>
-        <option value="replied">已回复</option>
-        <option value="public">已公开</option>
-      </select>
-      <span style="color:var(--mut);font-size:12px;">自动刷新 60s</span>
     </div>
-    <div id="list"></div>
-    <div id="panel-msg" class="msg"></div>
-  </div>
 
-  <!-- 改密弹层 -->
-  <div id="pwd-card" class="card hidden" style="max-width:420px;margin-top:16px;">
-    <label>当前密码</label><input id="pw-cur" type="password">
-    <label>新用户名（留空不变）</label><input id="pw-user">
-    <label>新密码（留空不变，≥8 位）</label><input id="pw-new" type="password">
-    <button id="pw-btn">提交修改</button>
-    <button class="ghost" id="pw-cancel">取消</button>
-    <div id="pw-msg" class="msg"></div>
-  </div>
-</div>
+    <!-- ============ 管理区（登录后显示） ============ -->
+    <div id="admin-box" style="display:none;">
+      <div class="fb-toolbar" style="margin-bottom:14px;">
+        <span>管理员: <b id="who">-</b> <span id="fb-total" class="fb-badge" style="color:var(--text-secondary);"></span></span>
+        <div>
+          <button type="button" class="adm-btn" id="btn-emailset">📧 邮箱设置</button>
+          <button type="button" class="adm-btn" id="btn-changepwd">🔑 修改账号</button>
+          <button type="button" class="adm-btn" id="btn-logout">退出登录</button>
+        </div>
+      </div>
 
+      <!-- 修改账号弹窗 -->
+      <div id="cpModal" class="modal-mask">
+        <div class="modal-box">
+          <span class="modal-x" id="cp-close" title="关闭">×</span>
+          <h3>修改管理员账号</h3>
+          <p class="modal-note">用户名或密码留空表示不修改该项；改完需用新凭据重新登录（全部会话将被吊销）。</p>
+          <label>当前密码
+            <input type="password" id="cp-curpass" autocomplete="current-password" />
+          </label>
+          <label>新用户名（留空不变）
+            <input type="text" id="cp-newuser" autocomplete="username" />
+          </label>
+          <label>新密码（留空不变，≥8 位）
+            <input type="password" id="cp-newpass" autocomplete="new-password" />
+          </label>
+          <label>确认新密码
+            <input type="password" id="cp-newpass2" autocomplete="new-password" />
+          </label>
+          <div id="cp-msg" class="fb-msg" style="min-height:18px;"></div>
+          <div class="fb-actions" style="margin-top:8px;">
+            <button type="button" class="adm-btn primary" id="cp-save">保存修改</button>
+            <button type="button" class="adm-btn" id="cp-cancel">取消</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 邮箱设置弹窗 -->
+      <div id="emailModal" class="modal-mask">
+        <div class="modal-box">
+          <span class="modal-x" id="em-close" title="关闭">×</span>
+          <h3>设置绑定邮箱</h3>
+          <p class="modal-note">绑定邮箱后可通过邮箱验证码找回密码；修改绑定同样需邮箱验证。</p>
+          <p class="modal-note">当前绑定: <b id="cur-email" style="color:var(--text);">加载中…</b></p>
+          <label>新邮箱地址
+            <input type="email" id="em-email" autocomplete="email" />
+          </label>
+          <div style="margin-top:12px;">
+            <button type="button" class="adm-btn" id="em-send">发送验证码</button>
+            <span id="em-cd" style="margin-left:8px;font-size:12px;color:var(--text-secondary);"></span>
+          </div>
+          <label>邮箱验证码
+            <input type="text" id="em-code" maxlength="8" autocomplete="one-time-code" style="letter-spacing:4px;" />
+          </label>
+          <div id="em-msg" class="fb-msg" style="min-height:18px;"></div>
+          <div class="fb-actions" style="margin-top:8px;">
+            <button type="button" class="adm-btn primary" id="em-save">确认绑定</button>
+            <button type="button" class="adm-btn" id="em-cancel">取消</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 功能菜单 -->
+      <div class="admin-tabs">
+        <button type="button" data-tab="abevents">🛡 登录防护</button>
+        <button type="button" data-tab="stats">📊 客户端统计</button>
+        <button type="button" class="on" data-tab="feedback">💬 使用反馈</button>
+        <button type="button" data-tab="visit">📈 官网访客统计</button>
+        <button type="button" data-tab="updates">🚀 官网更新记录</button>
+        <label class="sync-label">看板同步
+          <input type="number" id="fb-full-refresh-sec" min="0" max="86400" step="1" title="看板数据自动异步刷新间隔秒数，0 表示关闭" /> 秒（0=关闭）
+        </label>
+      </div>
+
+      <!-- ======== 反馈概览 ======== -->
+      <div class="tab-panel" id="tab-abevents"><div class="stats-cards" id="ab-stats-cards"></div><div id="ab-table-box"></div></div>
+
+      <!-- ======== 客户端统计（stats-admin.js 注入渲染） ======== -->
+      <div class="tab-panel" id="tab-stats"></div>
+
+      <!-- ======== 官网访客统计（visit-admin.js 注入渲染） ======== -->
+      <div class="tab-panel" id="tab-visit"></div>
+
+      <!-- ======== 官网更新记录（updates-admin.js 注入渲染） ======== -->
+      <div class="tab-panel" id="tab-updates"></div>
+
+      <!-- ======== 使用反馈（顶部：反馈概览看板；下方：反馈列表区） ======== -->
+      <div class="tab-panel on" id="tab-feedback">
+        <div class="stats-cards">
+          <div class="stat-card"><div class="num" id="ov-total">-</div><div class="label">累计反馈</div></div>
+          <div class="stat-card"><div class="num" id="ov-pending">-</div><div class="label">待回复</div></div>
+          <div class="stat-card"><div class="num" id="ov-replied">-</div><div class="label">已回复</div></div>
+          <div class="stat-card"><div class="num" id="ov-public">-</div><div class="label">已公开</div></div>
+        </div>
+        <div class="stats-grid ov-grid3">
+          <div class="dist-card">
+            <h3>类型分布</h3>
+            <div id="ov-type-dist"></div>
+          </div>
+          <div class="dist-card">
+            <h3>版本分布（Top 5）</h3>
+            <div id="ov-ver-dist"></div>
+          </div>
+          <div class="dist-card">
+            <h3>联系方式留置率</h3>
+            <div id="ov-contact"></div>
+          </div>
+        </div>
+        <div class="stats-grid" style="margin-top:14px;">
+          <div class="dist-card trend-card">
+            <h3>近 7 天提交趋势</h3>
+            <div class="trend-row" id="ov-trend"></div>
+          </div>
+        </div>
+        <div class="stats-toolbar">
+          <h2>最近提交动态 <span style="font-size:13px;font-weight:normal;color:var(--text-secondary);">（最新 8 条，完整列表见下方）</span></h2>
+        </div>
+        <div id="ov-recent"></div>
+        <div id="st-msg" class="fb-msg"></div>
+
+        <div class="fb-toolbar" style="margin-top:22px;">
+          <span style="min-width:120px;" id="fb-range-info"></span>
+          <div>
+            <button type="button" class="adm-btn" id="btn-refresh">刷新</button>
+            <label style="display:inline-flex;gap:6px;align-items:center;font-size:14px;cursor:pointer;">
+              <input type="checkbox" id="sel-all" /> 全选本页
+            </label>
+            <button type="button" class="adm-btn danger" id="btn-batch-del" disabled>删除选中（0）</button>
+            <button type="button" class="adm-btn fb-filter" id="fb-filter-pending" title="只看待回复">待回复</button>
+            <button type="button" class="adm-btn fb-filter" id="fb-filter-replied" title="只看已回复">已回复</button>
+            <button type="button" class="adm-btn fb-filter" id="fb-filter-public" title="只看已公开">已公开</button>
+          </div>
+        </div>
+        <div id="fb-list"></div>
+        <div id="fb-pager" class="fb-pager"></div>
+        <div id="admin-msg" class="fb-msg"></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer" style="padding:20px 0 14px;">
+  <div class="friend-links" style="border-top:none;margin-top:0;">友情链接：<a href="https://easyssh.cn/" target="_blank" rel="noopener">EasySSH官网</a> · <a href="https://easyrdp.cn/" target="_blank" rel="noopener">EasyRDP官网</a> · <a href="https://xdownload.cn/" target="_blank" rel="noopener">XDownload官网</a></div>
+  <div class="footer-bottom" style="border-top:1px solid var(--border);">
+    <span>© 2026 Jmail · 内部后台管理页 · 官网版本 <span id="site-ver">-</span></span>
+    <span>ICP 备案号占位</span>
+  </div>
+</footer>
+
+<script src="assets/site.js?v=20261210"></script>
 <script>
 (function () {
   "use strict";
-  var API = "api/feedback/admin.php";
-  var CAP = "api/captcha/img.php";
-  var S = { user: "", token: "", items: [], timer: null };
+  var FB_API = "api/feedback/admin.php";
+  var FB_LOGIN_API = "api/feedback/login.php"; /* ab-captcha 票据门（nginx auth_request）薄转发层，登录专用 */
+  var CAP_API = "api/captcha/img.php";
+  /* 反馈类型唯一权威（与服务端 common.php FB_TYPES 同源；两个 select 均由此渲染） */
+  var FB_TYPES = ["功能建议", "缺陷", "兼容问题", "其他"];
+  var state = {
+    user: sessionStorage.getItem("fb_user") || "",
+    token: sessionStorage.getItem("fb_token") || "",
+    items: [], page: 1,
+    pageSize: Math.min(200, Math.max(1, parseInt(localStorage.getItem("fb_page_size") || "10", 10) || 10)),
+    filter: "all",
+    sel: {},          // id -> true
+    timer: null,
+    captchaId: "", capCdTimer: null
+  };
+  window.state = state; /* 登录防护 tab 依赖：ab-admin-events.js 读取全局 state.user/state.token */
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 
-  function $(id) { return document.getElementById(id); }
-  function msg(id, text, cls) { var el = $(id); el.textContent = text; el.className = "msg " + (cls || ""); }
-
-  async function api(payload) {
-    var r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-    var j = null;
-    try { j = await r.json(); } catch (e) { /* 空/非 JSON */ }
-    if (!j) j = { ok: false, message: "HTTP " + r.status };
-    return j;
+  function makeMsg(id) {
+    return function (text, isErr) {
+      var el = $(id);
+      el.textContent = text || "";
+      el.style.color = isErr ? "var(--danger)" : "var(--success)";
+    };
   }
+  var msg = makeMsg("admin-msg");
+  var stMsg = makeMsg("st-msg");
+  var loginMsg = makeMsg("login-msg");
+  var cpMsg = makeMsg("cp-msg");
+  var emMsg = makeMsg("em-msg");
+  var fpMsg = makeMsg("fp-msg");
 
-  /* ---------- 登录 ---------- */
-  function loadCaptcha() { $("captcha-img").src = CAP + "?t=" + Date.now(); }
-  $("captcha-img").addEventListener("click", loadCaptcha);
-  loadCaptcha();
+  function post(url, body, extraHeaders) {
+    var h = { "Content-Type": "application/json" };
+    if (extraHeaders) for (var hk in extraHeaders) h[hk] = extraHeaders[hk];
+    return fetch(url, { method: "POST", headers: h, body: JSON.stringify(body) })
+      .then(function (r) {
+        return r.json().catch(function () { return null; }).then(function (j) {
+          if (!j) j = { ok: false, message: "HTTP " + r.status };
+          return j;
+        });
+      })
+      .catch(function () { return { ok: false, message: "网络错误，请重试" }; });
+  }
+  var fbApi = function (b) { return post(FB_API, b); };
+  function isAuthErr(j) { return /过期|未登录/.test(j.message || ""); }
 
-  $("lg-btn").addEventListener("click", async function () {
-    msg("lg-msg", "登录中…");
-    var j = await api({
-      action: "login",
-      user: $("lg-user").value.trim(),
-      pass: $("lg-pass").value,
-      captchaId: $("captcha-img").dataset.cid || "",
-      captchaCode: $("lg-captcha").value.trim()
+  /* ================= 验证码（预取 JSON + 频控倒数） ================= */
+  function startCaptchaCountdown(sec) {
+    if (state.capCdTimer) { clearInterval(state.capCdTimer); state.capCdTimer = null; }
+    var left = Math.max(1, sec | 0);
+    var show = function () { loginMsg("验证码刷新过于频繁，请 " + left + " 秒后再试…", true); };
+    show();
+    state.capCdTimer = setInterval(function () {
+      left--;
+      if (left <= 0) { clearInterval(state.capCdTimer); state.capCdTimer = null; loginMsg(""); loadCaptcha(); }
+      else show();
+    }, 1000);
+  }
+  function loadCaptcha() {
+    return fetch(CAP_API + "?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || !j.ok) {
+        state.captchaId = "";
+        $("captcha-img").removeAttribute("src");
+        var mm = /请\s*(\d+)\s*秒/.exec((j && j.message) || "");
+        if (mm) { startCaptchaCountdown(parseInt(mm[1], 10)); return; }
+        loginMsg((j && j.message) || "验证码加载失败，请稍后重试", true);
+        setTimeout(function () {
+          if (!state.captchaId && !state.capCdTimer && $("login-box").style.display !== "none") { loginMsg(""); loadCaptcha(); }
+        }, 60000);
+        return;
+      }
+      state.captchaId = j.id;
+      $("captcha-img").src = j.img;
+      $("login-captcha").value = "";
+    }).catch(function () {});
+  }
+  $("captcha-img").addEventListener("click", function () { if (!state.capCdTimer) loadCaptcha(); });
+
+  /* ================= 标签页（localStorage 记忆） ================= */
+  var ADMIN_TABS = ["abevents", "stats", "feedback", "visit", "updates"];
+  function activateTab(name) {
+    if (ADMIN_TABS.indexOf(name) < 0) name = "feedback";
+    document.querySelectorAll(".admin-tabs button[data-tab]").forEach(function (x) {
+      x.classList.toggle("on", x.getAttribute("data-tab") === name);
     });
-    if (!j.ok) {
-      msg("lg-msg", j.message || "登录失败", "err");
-      $("lg-captcha").value = "";
-      var cap = await fetch(CAP, { cache: "no-store" }).then(function (r) { return r.json(); }).catch(function () { return null; });
-      if (cap && cap.ok) { $("captcha-img").dataset.cid = cap.id; $("captcha-img").src = cap.img; }
-      return;
-    }
-    S.user = j.user; S.token = j.token;
-    $("lg-user").value = ""; $("lg-pass").value = ""; $("lg-captcha").value = "";
-    $("login-card").classList.add("hidden");
-    $("panel").classList.remove("hidden");
-    $("who").textContent = S.user;
-    refresh();
-    if (S.timer) clearInterval(S.timer);
-    S.timer = setInterval(refresh, 60000);
+    document.querySelectorAll(".tab-panel").forEach(function (p) {
+      p.classList.toggle("on", p.id === "tab-" + name);
+    });
+    if (name === "abevents" && window.loadAbevents) window.loadAbevents();
+    else if (name === "stats" && window.loadStatsTab) window.loadStatsTab();
+    else if (name === "visit" && window.loadVisitTab) window.loadVisitTab();
+    else if (name === "updates" && window.loadUpdatesTab) window.loadUpdatesTab();
+    try { localStorage.setItem("admin_tab", name); } catch (err) {}
+  }
+  document.querySelectorAll(".admin-tabs button[data-tab]").forEach(function (b) {
+    b.addEventListener("click", function () { activateTab(b.getAttribute("data-tab")); });
   });
 
-  /* 登录前预取验证码 id（img src 为 data: URI，id 需从 JSON 取） */
-  (async function () {
-    var cap = await fetch(CAP, { cache: "no-store" }).then(function (r) { return r.json(); }).catch(function () { return null; });
-    if (cap && cap.ok) { $("captcha-img").dataset.cid = cap.id; $("captcha-img").src = cap.img; }
-    else msg("lg-msg", "验证码加载失败：" + (cap && cap.message ? cap.message : "网络错误"), "err");
+  /* ================= 登录 ================= */
+  $("login-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    loginMsg("安全校验…");
+    window.ABCaptcha.ensureTicket("admin-login").then(function (abTicket) {
+      loginMsg("登录中…");
+      return post(FB_LOGIN_API, {
+        action: "login",
+        user: $("login-user").value.trim(),
+        pass: $("login-pass").value,
+        captchaId: state.captchaId,
+        captchaCode: $("login-captcha").value.trim()
+      }, { "X-Requested-With": "fetch", "X-AB-Ticket": abTicket });
+    }).then(function (j) {
+      if (!j.ok) {
+        loginMsg(j.message || "登录失败", true);
+        state.captchaId = "";
+        $("login-captcha").value = "";
+        if (!state.capCdTimer) loadCaptcha();
+        return;
+      }
+      state.user = j.user; state.token = j.token;
+      try { sessionStorage.setItem("fb_user", j.user); sessionStorage.setItem("fb_token", j.token); } catch (err) {}
+      $("login-user").value = ""; $("login-pass").value = ""; $("login-captcha").value = "";
+      loginMsg("");
+      enterAdmin();
+    }).catch(function () {
+      loginMsg("安全校验未通过，请重试", true);
+      if (!state.capCdTimer) loadCaptcha();
+    });
+  });
+
+  function enterAdmin() {
+    $("login-box").style.display = "none";
+    $("admin-box").style.display = "";
+    $("who").textContent = state.user;
+    var savedTab = "";
+    try { savedTab = localStorage.getItem("admin_tab") || ""; } catch (err) {}
+    activateTab(savedTab);
+    loadList();
+    startAutoRefresh();
+  }
+  function logoutLocal() {
+    state.token = ""; state.user = ""; state.items = []; state.sel = {};
+    if (state.timer) { clearInterval(state.timer); state.timer = null; }
+    try { sessionStorage.removeItem("fb_user"); sessionStorage.removeItem("fb_token"); } catch (err) {}
+    $("admin-box").style.display = "none";
+    $("login-box").style.display = "";
+    state.captchaId = "";
+    if (!state.capCdTimer) loadCaptcha();
+  }
+  $("btn-logout").addEventListener("click", logoutLocal);
+
+  /* ================= 列表（筛选/分页/批量删） ================= */
+  function filteredItems() {
+    return state.items.filter(function (it) {
+      if (state.filter === "pending") return it.status !== "replied";
+      if (state.filter === "replied") return it.status === "replied";
+      if (state.filter === "public") return !!it.public;
+      return true;
+    });
+  }
+  function loadList(keepMsg) {
+    if (!keepMsg) msg("加载中…");
+    return fbApi({ action: "list", user: state.user, token: state.token }).then(function (j) {
+      if (!j.ok) {
+        msg(j.message || "加载失败", true);
+        if (isAuthErr(j)) logoutLocal();
+        return false;
+      }
+      state.items = j.items || [];
+      var ids = {};
+      state.items.forEach(function (it) { ids[it.id] = 1; });
+      /* 修剪选中集：他端已删除/当前列表不存在的条目不再保留勾选，防幽灵项误删 */
+      Object.keys(state.sel).forEach(function (id) { if (!ids[id]) delete state.sel[id]; });
+      renderAll();
+      if (!keepMsg) msg("更新于 " + new Date().toLocaleTimeString("zh-CN"));
+      return true;
+    });
+  }
+  function renderAll() {
+    var n = state.items.length;
+    $("fb-total").textContent = "共 " + n + " 条";
+    renderOverview();
+    renderList();
+  }
+  function renderList() {
+    var list = filteredItems();
+    var pages = Math.max(1, Math.ceil(list.length / state.pageSize));
+    state.page = Math.min(Math.max(1, state.page), pages);
+    var start = (state.page - 1) * state.pageSize;
+    var pageItems = list.slice(start, start + state.pageSize);
+
+    var box = $("fb-list");
+    box.innerHTML = "";
+    pageItems.forEach(function (it) {
+      box.appendChild(buildItem(it));
+    });
+    if (!pageItems.length) box.innerHTML = '<p style="color:var(--text-secondary);padding:24px 0;text-align:center;">（无匹配条目）</p>';
+
+    var fTxt = { all: "全部", pending: "待回复", replied: "已回复", public: "已公开" }[state.filter];
+    $("fb-range-info").textContent = fTxt + " · 第 " + (list.length === 0 ? 0 : start + 1) + "-" + Math.min(list.length, start + state.pageSize) + " 条";
+    renderPager(list.length, pages);
+    updateSelCount();
+  }
+  function buildItem(it) {
+    var el = document.createElement("div");
+    el.className = "fb-item";
+    el.innerHTML =
+      '<div class="meta">' +
+        '<label style="display:inline-flex;gap:6px;align-items:center;margin:0;font-size:13px;font-weight:600;color:var(--text);"><input type="checkbox" class="sel-item" data-id="' + esc(it.id) + '"' + (state.sel[it.id] ? " checked" : "") + ' /> <b>' + esc(it.id) + '</b></label>' +
+        '<span>' + esc(it.date || "") + '</span>' +
+        '<span>' + esc(it.type || "") + '</span>' +
+        '<span style="color:var(--success);">' + esc(it.contact || "匿名") + '</span>' +
+        (it.appVersion ? '<span>v' + esc(it.appVersion) + '</span>' : '') +
+        '<span class="fb-badge ' + (it.status === "replied" ? "" : "new") + '">' + (it.status === "replied" ? "已回复" : "未回复") + '</span>' +
+        (it.public ? '<span class="fb-badge pub">公开</span>' : '') +
+      '</div>' +
+      '<div class="content">' + esc(it.content) + '</div>' +
+      (it.reply ? '<div class="reply-text">↩ ' + esc(it.reply) + '</div>' : '') +
+      '<div class="ops">' +
+        '<button type="button" class="adm-btn op-reply">回复</button>' +
+        '<button type="button" class="adm-btn op-edit">编辑</button>' +
+        '<button type="button" class="adm-btn op-pub">' + (it.public ? "取消公开" : "设为公开") + '</button>' +
+        '<button type="button" class="adm-btn danger op-del">删除</button>' +
+      '</div>' +
+      '<div class="reply-box"><label>回复内容（1-2000 字，发送后标记为已回复）</label>' +
+        '<textarea rows="2" class="reply-input"></textarea>' +
+        '<div class="fb-actions"><button type="button" class="adm-btn primary op-send">发送回复</button>' +
+        '<button type="button" class="adm-btn op-cancel-reply">收起</button></div></div>' +
+      '<div class="edit-form"><label>类型</label>' +
+        '<select class="edit-type">' + FB_TYPES.map(function (tp) { return '<option>' + esc(tp) + '</option>'; }).join("") + '</select>' +
+        '<label>联系方式</label><input type="text" class="edit-contact" />' +
+        '<label>内容（5-2000 字）</label><textarea rows="3" class="edit-content"></textarea>' +
+        '<div class="fb-actions"><button type="button" class="adm-btn primary op-edit-save">保存修改</button>' +
+        '<button type="button" class="adm-btn op-cancel-edit">取消</button></div></div>';
+    el.querySelector(".edit-type").value = FB_TYPES.indexOf(it.type) >= 0 ? it.type : "其他";
+
+    var rb = el.querySelector(".reply-box"), ef = el.querySelector(".edit-form");
+    el.querySelector(".op-reply").addEventListener("click", function () {
+      ef.style.display = "none";
+      rb.style.display = rb.style.display === "block" ? "none" : "block";
+      el.querySelector(".reply-input").value = it.reply || "";
+    });
+    el.querySelector(".op-cancel-reply").addEventListener("click", function () { rb.style.display = "none"; });
+    el.querySelector(".op-send").addEventListener("click", function () {
+      var t = el.querySelector(".reply-input").value.trim();
+      if (!t) { msg("回复内容为空", true); return; }
+      fbApi({ action: "reply", user: state.user, token: state.token, id: it.id, reply: t }).then(function (j) {
+        if (j.ok) { msg("已回复 " + it.id); loadList(true); }
+        else { msg(j.message || "回复失败", true); if (isAuthErr(j)) logoutLocal(); }
+      });
+    });
+    el.querySelector(".op-edit").addEventListener("click", function () {
+      rb.style.display = "none";
+      el.querySelector(".edit-contact").value = it.contact || "";
+      el.querySelector(".edit-content").value = it.content || "";
+      ef.style.display = ef.style.display === "block" ? "none" : "block";
+    });
+    el.querySelector(".op-cancel-edit").addEventListener("click", function () { ef.style.display = "none"; });
+    el.querySelector(".op-edit-save").addEventListener("click", function () {
+      fbApi({
+        action: "edit", user: state.user, token: state.token, id: it.id,
+        type: el.querySelector(".edit-type").value,
+        contact: el.querySelector(".edit-contact").value.trim(),
+        content: el.querySelector(".edit-content").value.trim()
+      }).then(function (j) {
+        if (j.ok) { msg("已保存 " + it.id); loadList(true); }
+        else { msg(j.message || "保存失败", true); if (isAuthErr(j)) logoutLocal(); }
+      });
+    });
+    el.querySelector(".op-pub").addEventListener("click", function () {
+      fbApi({ action: "setpublic", user: state.user, token: state.token, id: it.id, public: !it.public }).then(function (j) {
+        if (j.ok) loadList();
+        else { msg(j.message || "操作失败", true); if (isAuthErr(j)) logoutLocal(); }
+      });
+    });
+    el.querySelector(".op-del").addEventListener("click", function () {
+      if (!window.confirm("确认删除 " + it.id + "？该操作不可恢复。")) return;
+      fbApi({ action: "delete", user: state.user, token: state.token, id: it.id }).then(function (j) {
+        if (j.ok) { msg("已删除 " + it.id); delete state.sel[it.id]; loadList(true); }
+        else { msg(j.message || "删除失败", true); if (isAuthErr(j)) logoutLocal(); }
+      });
+    });
+    var chk = el.querySelector(".sel-item");
+    chk.addEventListener("change", function () {
+      if (chk.checked) state.sel[it.id] = true; else delete state.sel[it.id];
+      updateSelCount();
+    });
+    return el;
+  }
+
+  /* ---- 分页器（首页/上下页/页码/末页 + 每页条数 + 跳页） ---- */
+  function renderPager(total, pages) {
+    var p = state.page;
+    var nums = [], seen = {};
+    [1, pages, p - 1, p, p + 1].forEach(function (n) {
+      if (n >= 1 && n <= pages && !seen[n]) { seen[n] = 1; nums.push(n); }
+    });
+    nums.sort(function (a, b) { return a - b; });
+    var btns = "";
+    nums.forEach(function (n, idx) {
+      if (idx > 0 && n - nums[idx - 1] > 1) btns += '<span class="pg-gap">…</span>';
+      btns += '<button type="button" class="pg-btn' + (n === p ? " on" : "") + '" data-pg="' + n + '">' + n + '</button>';
+    });
+    $("fb-pager").innerHTML =
+      '<span>当前显示第 ' + (total === 0 ? 0 : (p - 1) * state.pageSize + 1) + '-' + Math.min(total, p * state.pageSize) + ' 条 · 共 ' + total + ' 条 · 第 ' + p + '/' + pages + ' 页</span>' +
+      '<span class="pg-btns">' +
+        '<button type="button" class="pg-btn" data-pg="1"' + (p <= 1 ? " disabled" : "") + '>« 首页</button>' +
+        '<button type="button" class="pg-btn" data-pg="' + (p - 1) + '"' + (p <= 1 ? " disabled" : "") + '>‹ 上一页</button>' +
+        btns +
+        '<button type="button" class="pg-btn" data-pg="' + (p + 1) + '"' + (p >= pages ? " disabled" : "") + '>下一页 ›</button>' +
+        '<button type="button" class="pg-btn" data-pg="' + pages + '"' + (p >= pages ? " disabled" : "") + '>末页 »</button>' +
+      '</span>' +
+      '<label class="pg-size">每页 <input type="number" id="pg-size-input" min="1" max="200" value="' + state.pageSize + '" /> 条</label>';
+    $("fb-pager").querySelectorAll("[data-pg]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var n = parseInt(b.getAttribute("data-pg"), 10);
+        if (isFinite(n)) { state.page = Math.min(Math.max(1, n), pages); renderList(); }
+      });
+    });
+    $("pg-size-input").addEventListener("change", function () {
+      var v = parseInt(this.value, 10);
+      if (!isFinite(v)) v = 10;
+      v = Math.min(200, Math.max(1, v));
+      state.pageSize = v; state.page = 1;
+      try { localStorage.setItem("fb_page_size", String(v)); } catch (err) {}
+      renderList();
+    });
+  }
+
+  /* ---- 筛选按钮（再点同按钮取消回全部） ---- */
+  var FILTER_BTNS = [["fb-filter-pending", "pending"], ["fb-filter-replied", "replied"], ["fb-filter-public", "public"]];
+  function renderFilterBtns() {
+    FILTER_BTNS.forEach(function (pair) {
+      $(pair[0]).classList.toggle("active", state.filter === pair[1]);
+    });
+  }
+  FILTER_BTNS.forEach(function (pair) {
+    $(pair[0]).addEventListener("click", function () {
+      state.filter = state.filter === pair[1] ? "all" : pair[1];
+      state.page = 1;
+      renderFilterBtns();
+      renderList();
+    });
+  });
+
+  /* ---- 全选 / 批量删除 ---- */
+  function updateSelCount() {
+    var n = Object.keys(state.sel).length;
+    var b = $("btn-batch-del");
+    b.textContent = "删除选中（" + n + "）";
+    b.disabled = n === 0;
+    var box = $("fb-list");
+    var pageChk = box.querySelectorAll(".sel-item");
+    var allChecked = pageChk.length > 0;
+    pageChk.forEach(function (c) { if (!c.checked) allChecked = false; });
+    $("sel-all").checked = allChecked;
+  }
+  $("sel-all").addEventListener("change", function () {
+    var on = this.checked;
+    $("fb-list").querySelectorAll(".sel-item").forEach(function (c) {
+      c.checked = on;
+      var id = c.getAttribute("data-id");
+      if (on) state.sel[id] = true; else delete state.sel[id];
+    });
+    updateSelCount();
+  });
+  $("btn-batch-del").addEventListener("click", function () {
+    var ids = Object.keys(state.sel);
+    if (!ids.length) return;
+    if (!window.confirm("确认删除选中 " + ids.length + " 条反馈？该操作不可恢复。")) return;
+    msg("正在删除 " + ids.length + " 条…");
+    var chain = Promise.resolve(), done = 0, fail = 0, aborted = false;
+    ids.forEach(function (id) {
+      chain = chain.then(function () {
+        if (aborted) return;
+        return fbApi({ action: "delete", user: state.user, token: state.token, id: id }).then(function (j) {
+          if (j.ok) { done++; delete state.sel[id]; }
+          else { fail++; if (isAuthErr(j)) { aborted = true; logoutLocal(); } }
+        });
+      });
+    });
+    chain.then(function () {
+      msg("批量删除完成：成功 " + done + " 条" + (fail ? "，失败 " + fail + " 条" : ""), fail > 0);
+      loadList(true);
+    });
+  });
+
+  $("btn-refresh").addEventListener("click", function () { loadList(); });
+
+  /* ================= 反馈概览（纯前端聚合） ================= */
+  function dayKey(it) {
+    var ms = parseInt(it.ts, 10);
+    if (isFinite(ms) && ms > 0) {
+      var d = new Date(ms);
+      return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+    }
+    return String(it.date || "").slice(0, 10);
+  }
+  function distRows(container, pairs) {
+    var max = 1;
+    pairs.forEach(function (p) { if (p[1] > max) max = p[1]; });
+    container.innerHTML = pairs.map(function (p) {
+      return '<div class="bar-row"><span class="bar-label">' + esc(p[0]) + '</span>' +
+        '<span class="bar-track"><span class="bar-fill" style="width:' + Math.round(p[1] / max * 100) + '%;"></span></span>' +
+        '<span class="bar-num">' + p[1] + '</span></div>';
+    }).join("") || '<div style="color:var(--text-secondary);font-size:13px;padding:8px 0;">暂无数据</div>';
+  }
+  function renderOverview() {
+    var items = state.items;
+    var pending = 0, replied = 0, pub = 0;
+    var typeMap = {}, verMap = {}, withContact = 0;
+    items.forEach(function (it) {
+      if (it.status === "replied") replied++; else pending++;
+      if (it.public) pub++;
+      var t = it.type || "其他"; typeMap[t] = (typeMap[t] || 0) + 1;
+      var v = String(it.appVersion || "").trim();
+      if (v) { var key = "v" + v; verMap[key] = (verMap[key] || 0) + 1; }
+      if (String(it.contact || "").trim()) withContact++;
+    });
+    $("ov-total").textContent = items.length;
+    $("ov-pending").textContent = pending;
+    $("ov-replied").textContent = replied;
+    $("ov-public").textContent = pub;
+
+    var typePairs = Object.keys(typeMap).map(function (k) { return [k, typeMap[k]]; }).sort(function (a, b) { return b[1] - a[1]; });
+    distRows($("ov-type-dist"), typePairs);
+
+    var verPairs = Object.keys(verMap).map(function (k) { return [k, verMap[k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 5);
+    distRows($("ov-ver-dist"), verPairs);
+
+    var rate = items.length ? Math.round(withContact / items.length * 100) : 0;
+    $("ov-contact").innerHTML =
+      '<div class="bar-row"><span class="bar-label">留了联系方式</span><span class="bar-track"><span class="bar-fill" style="width:' + (items.length ? Math.round(withContact / Math.max(1, items.length) * 100) : 0) + '%;"></span></span><span class="bar-num">' + withContact + '</span></div>' +
+      '<div class="bar-row"><span class="bar-label">匿名/未留</span><span class="bar-track"><span class="bar-fill" style="width:' + (items.length ? Math.round((items.length - withContact) / Math.max(1, items.length) * 100) : 0) + '%;"></span></span><span class="bar-num">' + (items.length - withContact) + '</span></div>' +
+      '<div class="bar-row"><span class="bar-label">留置率</span><span class="bar-track"><span class="bar-fill" style="width:' + rate + '%;"></span></span><span class="bar-num">' + rate + '%</span></div>';
+
+    /* 近 7 天趋势 */
+    var days = [];
+    for (var i = 6; i >= 0; i--) {
+      var d = new Date(Date.now() - i * 86400000);
+      days.push(d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()));
+    }
+    var dayMap = {};
+    days.forEach(function (k) { dayMap[k] = 0; });
+    items.forEach(function (it) { var k = dayKey(it); if (k in dayMap) dayMap[k]++; });
+    var maxDay = 1;
+    days.forEach(function (k) { if (dayMap[k] > maxDay) maxDay = dayMap[k]; });
+    $("ov-trend").innerHTML = days.map(function (k) {
+      var h = Math.max(3, Math.round(dayMap[k] / maxDay * 84));
+      return '<div class="trend-col"><div class="t-bar" style="height:' + h + 'px;" title="' + k + '：' + dayMap[k] + ' 条"></div>' +
+        '<div class="t-date">' + k.slice(5) + '</div></div>';
+    }).join("");
+
+    /* 最近 8 条动态 */
+    var recent = state.items.slice(0, 8);
+    $("ov-recent").innerHTML = recent.length ? recent.map(function (it) {
+      var full = String(it.content || "");
+      var clip = Array.from(full).slice(0, 160).join(""); /* 按码点截断，防 emoji 代理对切断乱码 */
+      return '<div class="fb-item" style="padding:12px 16px;margin-top:10px;"><div class="meta" style="margin:0;">' +
+        '<b>' + esc(it.id) + '</b><span>' + esc(it.date || "") + '</span><span>' + esc(it.type || "") + '</span>' +
+        '<span class="fb-badge ' + (it.status === "replied" ? "" : "new") + '">' + (it.status === "replied" ? "已回复" : "未回复") + '</span>' +
+        (it.public ? '<span class="fb-badge pub">公开</span>' : '') +
+        '</div><div class="content" style="margin-top:8px;">' + esc(clip) + (clip.length < full.length ? "…" : "") + '</div></div>';
+    }).join("") : '<div style="color:var(--text-secondary);font-size:13px;padding:12px 0;">暂无反馈数据</div>';
+    stMsg("");
+  }
+
+  /* ================= 自动刷新 ================= */
+  var refreshInput = $("fb-full-refresh-sec");
+  try { refreshInput.value = localStorage.getItem("admin_refresh_sec") || "60"; } catch (err) { refreshInput.value = "60"; }
+  function startAutoRefresh() {
+    if (state.timer) { clearInterval(state.timer); state.timer = null; }
+    var sec = parseInt(refreshInput.value, 10);
+    if (!isFinite(sec) || sec <= 0) return;
+    sec = Math.min(86400, sec);
+    state.timer = setInterval(function () {
+      if (document.hidden) return;
+      loadList().then(function (ok) { if (ok) { stMsg("看板已自动同步"); setTimeout(function () { stMsg(""); }, 2500); } });
+    }, sec * 1000);
+  }
+  refreshInput.addEventListener("change", function () {
+    var v = parseInt(this.value, 10);
+    if (!isFinite(v) || v < 0) v = 0;
+    v = Math.min(86400, v);
+    this.value = v;
+    try { localStorage.setItem("admin_refresh_sec", String(v)); } catch (err) {}
+    startAutoRefresh();
+  });
+
+  /* ================= 修改账号弹窗 ================= */
+  function openModal(id) { var m = $(id); m.style.display = "flex"; }
+  function closeModal(id) { $(id).style.display = "none"; }
+  $("btn-changepwd").addEventListener("click", function () {
+    $("cp-curpass").value = ""; $("cp-newuser").value = ""; $("cp-newpass").value = ""; $("cp-newpass2").value = "";
+    cpMsg("");
+    openModal("cpModal");
+  });
+  $("cp-close").addEventListener("click", function () { closeModal("cpModal"); });
+  $("cp-cancel").addEventListener("click", function () { closeModal("cpModal"); });
+  $("cp-save").addEventListener("click", function () {
+    var np = $("cp-newpass").value, np2 = $("cp-newpass2").value;
+    if (np && np !== np2) { cpMsg("两次输入的新密码不一致", true); return; }
+    fbApi({
+      action: "changepwd", user: state.user, token: state.token,
+      curpass: $("cp-curpass").value, newuser: $("cp-newuser").value.trim(), newpass: np
+    }).then(function (j) {
+      if (j.ok) {
+        cpMsg("已修改，请用新凭据重新登录");
+        
+        setTimeout(function () { closeModal("cpModal"); logoutLocal(); }, 1200);
+      } else {
+        cpMsg(j.message || "修改失败", true);
+        if (isAuthErr(j)) { closeModal("cpModal"); logoutLocal(); }
+      }
+    });
+  });
+
+  /* ================= 邮箱设置弹窗（profile / setemail_request / setemail_confirm） ================= */
+  var emCd = { timer: null };
+  function startCd(cdId, sec) {
+    var left = sec;
+    var el = $(cdId);
+    if (emCd.timer) { clearInterval(emCd.timer); }
+    var tick = function () {
+      el.textContent = left > 0 ? left + " 秒后可重发" : "";
+      if (left <= 0) { clearInterval(emCd.timer); emCd.timer = null; }
+      left--;
+    };
+    emCd.timer = setInterval(tick, 1000);
+    tick();
+  }
+  function loadProfile() {
+    fbApi({ action: "profile", user: state.user, token: state.token }).then(function (j) {
+      if (j.ok) {
+        $("cur-email").textContent = j.email || "（未绑定）";
+      } else {
+        $("cur-email").textContent = "读取失败";
+        if (isAuthErr(j)) { closeModal("emailModal"); logoutLocal(); }
+      }
+    });
+  }
+  $("btn-emailset").addEventListener("click", function () {
+    $("em-email").value = ""; $("em-code").value = ""; emMsg("");
+    openModal("emailModal");
+    loadProfile();
+  });
+  $("em-close").addEventListener("click", function () { closeModal("emailModal"); });
+  $("em-cancel").addEventListener("click", function () { closeModal("emailModal"); });
+  $("em-send").addEventListener("click", function () {
+    var email = $("em-email").value.trim();
+    if (!email) { emMsg("请先填写新邮箱地址", true); return; }
+    if (emCd.timer) return;
+    emMsg("发送中…");
+    fbApi({ action: "setemail_request", user: state.user, token: state.token, email: email }).then(function (j) {
+      if (j.ok) { emMsg(j.message || "验证码已发送"); startCd("em-cd", 60); }
+      else { emMsg(j.message || "发送失败", true); if (isAuthErr(j)) { closeModal("emailModal"); logoutLocal(); } }
+    });
+  });
+  $("em-save").addEventListener("click", function () {
+    fbApi({
+      action: "setemail_confirm", user: state.user, token: state.token,
+      email: $("em-email").value.trim(), code: $("em-code").value.trim()
+    }).then(function (j) {
+      if (j.ok) {
+        emMsg("邮箱绑定成功");
+        loadProfile();
+        setTimeout(function () { closeModal("emailModal"); }, 1000);
+      } else {
+        emMsg(j.message || "绑定失败", true);
+        if (isAuthErr(j)) { closeModal("emailModal"); logoutLocal(); }
+      }
+    });
+  });
+
+  /* ================= 找回密码弹窗（forgot_request / forgot_reset） ================= */
+  $("fp-link").addEventListener("click", function (ev) {
+    ev.preventDefault();
+    $("fp-user").value = $("login-user").value.trim();
+    $("fp-email").value = ""; $("fp-code").value = ""; $("fp-newpass").value = ""; $("fp-newpass2").value = "";
+    fpMsg(""); $("fp-cd").textContent = "";
+    openModal("fpModal");
+  });
+  $("fp-close").addEventListener("click", function () { fpStopCd(); closeModal("fpModal"); });
+  $("fp-cancel").addEventListener("click", function () { fpStopCd(); closeModal("fpModal"); });
+  var fpCdOn = false, fpCdTimer = null;
+  function fpStopCd() {
+    if (fpCdTimer) { clearInterval(fpCdTimer); fpCdTimer = null; }
+    fpCdOn = false;
+  }
+  $("fp-send").addEventListener("click", function () {
+    if (fpCdOn) return;
+    var u = $("fp-user").value.trim(), email = $("fp-email").value.trim();
+    if (!u || !email) { fpMsg("请填写用户名与绑定邮箱", true); return; }
+    fpMsg("发送中…");
+    fbApi({ action: "forgot_request", user: u, email: email }).then(function (j) {
+      /* 统一响应防枚举：无论匹配与否均 ok */
+      fpMsg(j.message || "如信息匹配，验证码已发送至绑定邮箱");
+      fpStopCd();
+      fpCdOn = true;
+      var left = 60, cdEl = $("fp-cd");
+      fpCdTimer = setInterval(function () {
+        cdEl.textContent = left > 0 ? left + " 秒后可重发" : "";
+        if (left <= 0) { clearInterval(fpCdTimer); fpCdTimer = null; fpCdOn = false; }
+        left--;
+      }, 1000);
+    });
+  });
+  $("fp-reset").addEventListener("click", function () {
+    var np = $("fp-newpass").value, np2 = $("fp-newpass2").value;
+    if (np.length < 8) { fpMsg("新密码至少 8 个字符", true); return; }
+    if (np !== np2) { fpMsg("两次输入的新密码不一致", true); return; }
+    fbApi({
+      action: "forgot_reset",
+      user: $("fp-user").value.trim(), email: $("fp-email").value.trim(),
+      code: $("fp-code").value.trim(), newpass: np
+    }).then(function (j) {
+      if (j.ok) {
+        fpMsg("密码已重置，请用新密码登录");
+        setTimeout(function () { closeModal("fpModal"); $("fp-user").value = ""; }, 1200);
+      } else {
+        fpMsg(j.message || "重置失败", true);
+      }
+    });
+  });
+
+  /* ================= 会话恢复 + 官网版本号 ================= */
+  (function boot() {
+    fetch("update/latest.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.version) $("site-ver").textContent = "v" + j.version;
+    }).catch(function () {});
+    if (state.user && state.token) {
+      /* token 可能已过期：先探一次 profile，401/网络失败均回登录页（logoutLocal 兜底 loadCaptcha） */
+      fbApi({ action: "profile", user: state.user, token: state.token }).then(function (j) {
+        if (j.ok) { enterAdmin(); }
+        else { logoutLocal(); }
+      });
+    } else {
+      loadCaptcha();
+    }
   })();
 
-  $("btn-logout").addEventListener("click", function () {
-    S.token = ""; S.items = [];
-    if (S.timer) clearInterval(S.timer);
-    $("panel").classList.add("hidden");
-    $("login-card").classList.remove("hidden");
-    loadCaptcha();
-  });
-
-  /* ---------- 列表 ---------- */
-  async function refresh() {
-    msg("panel-msg", "加载中…");
-    var j = await api({ action: "list", user: S.user, token: S.token });
-    if (!j.ok) {
-      msg("panel-msg", j.message || "加载失败", "err");
-      if (r4(j)) logoutLocal();
-      return;
-    }
-    S.items = j.items || [];
-    $("total").textContent = "共 " + (j.total || 0) + " 条";
-    render();
-    msg("panel-msg", "更新于 " + new Date().toLocaleTimeString("zh-CN"), "ok");
-  }
-  function r4(j) { return /过期|未登录/.test(j.message || ""); }
-  function logoutLocal() { $("btn-logout").click(); }
-
-  function esc(s) {
-    var d = document.createElement("div");
-    d.textContent = s == null ? "" : String(s);
-    return d.innerHTML;
-  }
-
-  function render() {
-    var f = $("filter").value;
-    var box = $("list");
-    box.innerHTML = "";
-    var shown = 0;
-    S.items.forEach(function (it) {
-      if (f === "new" && it.status === "replied") return;
-      if (f === "replied" && it.status !== "replied") return;
-      if (f === "public" && !it.public) return;
-      shown++;
-      var el = document.createElement("div");
-      el.className = "item";
-      el.innerHTML =
-        '<div class="meta">' +
-        '<span><b>' + esc(it.id) + '</b></span>' +
-        '<span>' + esc(it.date || "") + '</span>' +
-        '<span class="type">' + esc(it.type || "") + '</span>' +
-        '<span class="contact">' + esc(it.contact || "匿名") + '</span>' +
-        (it.appVersion ? '<span>v' + esc(it.appVersion) + '</span>' : '') +
-        '<span class="badge ' + (it.status === "replied" ? "" : "new") + '">' + (it.status === "replied" ? "已回复" : "未回复") + '</span>' +
-        (it.public ? '<span class="badge pub">公开</span>' : '') +
-        '</div>' +
-        '<div class="content">' + esc(it.content) + '</div>' +
-        (it.reply ? '<div class="reply-text">↩ ' + esc(it.reply) + '</div>' : '') +
-        '<div class="ops">' +
-        '<button class="mini ghost op-reply">回复</button>' +
-        '<button class="mini ghost op-pub">' + (it.public ? "取消公开" : "设为公开") + '</button>' +
-        '<button class="mini ghost op-del">删除</button>' +
-        '</div>' +
-        '<div class="reply-box"><textarea rows="2" placeholder="回复内容（1-2000 字）"></textarea>' +
-        '<button class="mini ok op-send">发送回复</button></div>';
-      var rb = el.querySelector(".reply-box");
-      el.querySelector(".op-reply").addEventListener("click", function () {
-        rb.style.display = rb.style.display === "block" ? "none" : "block";
-        rb.querySelector("textarea").value = it.reply || "";
-      });
-      el.querySelector(".op-send").addEventListener("click", async function () {
-        var t = rb.querySelector("textarea").value.trim();
-        if (!t) { msg("panel-msg", "回复内容为空", "err"); return; }
-        var j = await api({ action: "reply", user: S.user, token: S.token, id: it.id, reply: t });
-        if (j.ok) { msg("panel-msg", "已回复 " + it.id, "ok"); refresh(); }
-        else { msg("panel-msg", j.message || "回复失败", "err"); if (r4(j)) logoutLocal(); }
-      });
-      el.querySelector(".op-pub").addEventListener("click", async function () {
-        var j = await api({ action: "setpublic", user: S.user, token: S.token, id: it.id, public: !it.public });
-        if (j.ok) { refresh(); } else { msg("panel-msg", j.message || "操作失败", "err"); if (r4(j)) logoutLocal(); }
-      });
-      el.querySelector(".op-del").addEventListener("click", async function () {
-        if (!window.confirm("确认删除 " + it.id + "？该操作不可恢复。")) return;
-        var j = await api({ action: "delete", user: S.user, token: S.token, id: it.id });
-        if (j.ok) { msg("panel-msg", "已删除 " + it.id, "ok"); refresh(); }
-        else { msg("panel-msg", j.message || "删除失败", "err"); if (r4(j)) logoutLocal(); }
-      });
-      box.appendChild(el);
-    });
-    if (!shown) box.innerHTML = '<p style="color:var(--mut);">（无匹配条目）</p>';
-  }
-
-  $("btn-refresh").addEventListener("click", refresh);
-  $("filter").addEventListener("change", render);
-
-  /* ---------- 改密 ---------- */
-  $("btn-pwd").addEventListener("click", function () { $("pwd-card").classList.toggle("hidden"); msg("pw-msg", ""); });
-  $("pw-cancel").addEventListener("click", function () { $("pwd-card").classList.add("hidden"); });
-  $("pw-btn").addEventListener("click", async function () {
-    var j = await api({
-      action: "changepwd", user: S.user, token: S.token,
-      curpass: $("pw-cur").value, newuser: $("pw-user").value.trim(), newpass: $("pw-new").value
-    });
-    if (j.ok) {
-      msg("pw-msg", "已修改，请用新凭据重新登录", "ok");
-      setTimeout(function () { $("btn-logout").click(); $("pwd-card").classList.add("hidden"); }, 1200);
-    } else msg("pw-msg", j.message || "修改失败", "err");
+  /* 竞态兜底：boot 时功能 JS（ab/stats/visit/updates-admin.js）尚未加载，
+     activateTab 的 loader 调用会被防御跳过；window load 后按当前激活 tab 幂等补调一次 */
+  window.addEventListener("load", function () {
+    var on = document.querySelector(".admin-tabs button.on");
+    var n = on ? on.getAttribute("data-tab") : "";
+    if (n === "abevents" && window.loadAbevents) window.loadAbevents();
+    else if (n === "stats" && window.loadStatsTab) window.loadStatsTab();
+    else if (n === "visit" && window.loadVisitTab) window.loadVisitTab();
+    else if (n === "updates" && window.loadUpdatesTab) window.loadUpdatesTab();
   });
 })();
 </script>
+<script src="/ab-sensor.js?v=20261208d"></script>
+<script src="/ab-captcha.js?v=20261209a"></script>
+<script src="/ab-pow.worker.js?v=20261208d"></script>
+<script src="ab-admin-events.js?v=20261209d"></script>
+<script src="stats-admin.js?v=20261209a"></script>
+<script src="visit-admin.js?v=20261209a"></script>
+<script src="updates-admin.js?v=20261209a"></script>
 </body>
 </html>

@@ -68,20 +68,22 @@
   ]
 }
 </script>
-<link rel="stylesheet" href="assets/style.css?v=20261209e">
+<link rel="stylesheet" href="assets/style.css?v=20261217">
 <script>(function(){try{var q=location.search,t=localStorage.getItem("jmail-theme");if(q.indexOf("theme=dark")>=0)t="dark";else if(q.indexOf("theme=light")>=0)t="light";if(t==="dark"||(!t&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}})();</script>
 </head>
 <body data-page="index">
 
 <header class="site-header">
+  <script>(function(){try{var p=location.pathname.split("/").pop()||"index.html";var r="";try{if(document.referrer)r=document.referrer;}catch(e){}new Image().src="/api/visit/track.php?p="+encodeURIComponent(p)+"&r="+encodeURIComponent(r)+"&t="+Date.now();}catch(e){}})();</script>
   <div class="header-inner">
     <a class="brand" href="index.html"><img class="logo-img logo-img-light" src="assets/logo-light.png?v=20261208" alt="" width="26" height="26"><img class="logo-img logo-img-dark" src="assets/logo-dark.png?v=20261208" alt="" width="26" height="26"><span class="bw-j">J</span><span class="bw-mail">mail</span></a>
     <nav class="site-nav" aria-label="主导航">
-      <a href="index.html" data-nav="index" data-i18n="nav.home">首页</a>
+      <a href="index.html" data-nav="index" aria-current="page" data-i18n="nav.home">首页</a>
       <a href="download.html" data-nav="download" data-i18n="nav.download">下载</a>
-      <a href="announcement.html" data-nav="announcement" data-i18n="nav.announcement">公告</a>
+      <a href="features.html" data-nav="features" data-i18n="nav.features">特性</a>
+      <a href="changelog.html" data-nav="announcement" data-i18n="nav.announcement">版本更新记录</a>
       <a href="docs.html" data-nav="docs" data-i18n="nav.docs">文档</a>
-      <a href="pro.html" data-nav="pro" data-i18n="nav.pro">Pro</a>
+
       <a href="feedback.html" data-nav="feedback" data-i18n="nav.feedback">反馈</a>
     </nav>
     <button id="lang-toggle" class="theme-btn" type="button" aria-label="切换语言">繁</button>
@@ -89,16 +91,18 @@
   </div>
 </header>
 
+
+
+
 <main>
-  <!-- Hero：品牌区 + 一句话定位 + 版本徽章 -->
+  <!-- Hero：品牌区 + 一句话定位（版本徽章已移除，版本号收敛到「免费下载」按钮，R-20261208-113） -->
   <div class="hero-band">
   <section class="hero container">
     <span class="brand-chip">Jmail · 捷妹儿</span>
-    <div><span class="version-badge"><strong data-i18n="idx.badge">v0.4.0 正式版 · Windows 19.52MB（Stable）</strong></span></div>
     <h1 data-i18n="idx.h1">邮件，快如闪电</h1>
     <p class="sub" data-i18n="idx.sub">多账户聚合 · 本地优先 · 绿色免安装</p>
     <div class="cta">
-      <a class="btn btn-primary" href="download.html" data-i18n="idx.cta.download">免费下载</a>
+      <a class="btn btn-primary" href="download.html"><span data-i18n="idx.cta.download">免费下载</span> <span class="btn-ver" data-latest-ver>v0.4.0</span></a>
       <a class="btn btn-ghost" href="docs.html" data-i18n="idx.cta.docs">使用文档</a>
     </div>
   </section></div>
@@ -118,12 +122,12 @@
     <div class="container">
       <figure class="shot" data-i18n-aria="idx.shot.aria">
         <picture class="shot-light">
-          <source type="image/webp" srcset="assets/app-light.webp?v=20261209 1161w, assets/app-light-2x.webp?v=20261209 2322w" sizes="(max-width: 1040px) 92vw, 980px">
-          <img class="shot-img" src="assets/app-light.png?v=20261209" width="1161" height="778" loading="eager" decoding="async" fetchpriority="high" alt="Jmail 主界面（浅色）：左栏账户与文件夹、中栏邮件列表、右栏阅读窗">
+          <source type="image/webp" srcset="assets/app-light.webp?v=20261210 1145w, assets/app-light-2x.webp?v=20261210 2304w" sizes="(max-width: 1040px) 92vw, 980px">
+          <img class="shot-img" src="assets/app-light.png?v=20261210" width="1145" height="770" loading="eager" decoding="async" fetchpriority="high" alt="Jmail 主界面（浅色）：左栏账户与文件夹、中栏邮件列表、右栏阅读窗">
         </picture>
         <picture class="shot-dark">
-          <source type="image/webp" srcset="assets/app-dark.webp?v=20261209 1161w, assets/app-dark-2x.webp?v=20261209 2322w" sizes="(max-width: 1040px) 92vw, 980px">
-          <img class="shot-img" src="assets/app-dark.png?v=20261209" width="1161" height="778" loading="lazy" decoding="async" alt="Jmail 主界面（暗色）：左栏账户与文件夹、中栏邮件列表、右栏阅读窗">
+          <source type="image/webp" srcset="assets/app-dark.webp?v=20261210 1145w, assets/app-dark-2x.webp?v=20261210 2304w" sizes="(max-width: 1040px) 92vw, 980px">
+          <img class="shot-img" src="assets/app-dark.png?v=20261210" width="1145" height="770" loading="lazy" decoding="async" alt="Jmail 主界面（暗色）：左栏账户与文件夹、中栏邮件列表、右栏阅读窗">
         </picture>
       </figure>
       <p class="muted" style="text-align:center;margin-top:12px;font-size:14px;" data-i18n="idx.shot.caption">Jmail 真实界面示例（Windows 正式版）：左栏账户与文件夹、中栏邮件列表、右栏阅读窗——浅色 / 暗色随主题自动切换。</p>
@@ -159,64 +163,6 @@
         <span class="feat-chip" data-i18n="idx.f4.chip">v0.1.3 起</span>
       </div>
       <div class="card">
-        <div class="icon">🧩</div>
-        <h3 data-i18n="idx.f5.h3">规则引擎</h3>
-        <p data-i18n="idx.f5.p">收件规则自动分拣到文件夹，批量整理不再手工。</p>
-        <span class="feat-chip" data-i18n="idx.f5.chip">v0.1.3 起</span>
-      </div>
-      <div class="card">
-        <div class="icon">⏰</div>
-        <h3 data-i18n="idx.f6.h3">定时发送</h3>
-        <p data-i18n="idx.f6.p">定时 / 稍后发送，写完不急发，到点自动送出。</p>
-        <span class="feat-chip" data-i18n="idx.f6.chip">v0.1.3 起</span>
-      </div>
-      <div class="card">
-        <div class="icon">🖥️</div>
-        <h3 data-i18n="idx.f7.h3">设备绑定</h3>
-        <p data-i18n="idx.f7.p">账户可绑定常用设备，防异地滥用；绑定状态本地校验零漂移。</p>
-        <span class="feat-chip" data-i18n="idx.f7.chip">v0.1.3 起</span>
-      </div>
-      <div class="card">
-        <div class="icon">🔔</div>
-        <h3 data-i18n="idx.f8.h3">智能通知</h3>
-        <p data-i18n="idx.f8.p">按账户 / 会话聚合通知，只打扰值得打扰的时刻。</p>
-        <span class="feat-chip" data-i18n="idx.f8.chip">v0.1.3 起</span>
-      </div>
-      <div class="card">
-        <div class="icon">🕵️</div>
-        <h3 data-i18n="idx.f9.h3">追踪像素防护</h3>
-        <p data-i18n="idx.f9.p">自动检测并拦截邮件中的追踪像素，读信不被暗中上报。</p>
-        <span class="feat-chip" data-i18n="idx.f9.chip">v0.1.3 起</span>
-      </div>
-      <div class="card">
-        <div class="icon">🌐</div>
-        <h3 data-i18n="idx.f10.h3">代理全链</h3>
-        <p data-i18n="idx.f10.p">SOCKS5 + HTTP CONNECT + 系统代理，收发全链路可走代理，死代理错误浮出。</p>
-        <span class="feat-chip new" data-i18n="idx.f10.chip">v0.1.5 新增</span>
-      </div>
-      <div class="card">
-        <div class="icon">📂</div>
-        <h3 data-i18n="idx.f11.h3">子夹离线先行</h3>
-        <p data-i18n="idx.f11.p">深层文件夹操作本地先行 + 同步回放，弱网不卡手；失败原因原文上浮。</p>
-        <span class="feat-chip new" data-i18n="idx.f11.chip">v0.1.5 新增</span>
-      </div>
-      <div class="card">
-        <div class="icon">🔵</div>
-        <h3 data-i18n="idx.f12.h3">未读徽章</h3>
-        <p data-i18n="idx.f12.p">未读数徽章点开即时减少、收取保真、冷启动补载，永远和真实状态一致。</p>
-        <span class="feat-chip new" data-i18n="idx.f12.chip">v0.1.5 新增</span>
-      </div>
-      <div class="card">
-        <div class="icon">🈶</div>
-        <h3 data-i18n="idx.f13.h3">简繁英三语</h3>
-        <p data-i18n="idx.f13.p">简体中文 / 繁體中文 / English 一键切换，客户端与本站同步支持。</p>
-      </div>
-      <div class="card">
-        <div class="icon">🌙</div>
-        <h3 data-i18n="idx.f14.h3">深色模式</h3>
-        <p data-i18n="idx.f14.p">浅 / 深双主题等权对待：跟随系统，也可手动切换并记忆。</p>
-      </div>
-      <div class="card">
         <div class="icon">💼</div>
         <h3 data-i18n="idx.f15.h3">单文件绿色</h3>
         <p data-i18n="idx.f15.p">一个 exe 双击即用，零注册表、零残留，可移动盘自动便携，U 盘带走。</p>
@@ -227,9 +173,8 @@
         <p data-i18n="idx.f16.p">Ed25519 签名 + SHA-256 + Authenticode 三重校验才安装；jmail.old.exe 随时回滚。</p>
       </div>
     </div>
-    <p class="muted" style="margin-top:20px;">
-      <a href="pro.html" data-i18n="nav.pro">Pro</a> ·
-      <a href="download.html" data-i18n="idx.platforms.cta">前往下载</a>
+    <p class="muted" style="margin-top:20px;"> ·
+      <a href="features.html" data-i18n="idx.feat.more">查看全部特性 →</a> · <a href="download.html" data-i18n="idx.platforms.cta">前往下载</a>
     </p>
   </section>
 
@@ -240,8 +185,8 @@
       <p class="lead" data-i18n="idx.platforms.lead">同一核心，三种形态，按你的设备选择。</p>
       <p style="margin-top:12px;">
         <span class="platform-badge ready" data-i18n="idx.badge.win">🪟 Windows · v0.4.0 正式版已发布（单文件绿色 exe · 系统托盘）</span>
-        <span class="platform-badge" data-i18n="idx.badge.android">🤖 Android · 原生应用（公测筹备中）</span>
-        <span class="platform-badge" data-i18n="idx.badge.harmony">🌊 鸿蒙 · HarmonyOS NEXT 原生（公测筹备中）</span>
+        <span class="platform-badge" data-i18n="idx.badge.android">🤖 Android · 原生应用（研发筹备中）</span>
+        <span class="platform-badge" data-i18n="idx.badge.harmony">🌊 鸿蒙 · HarmonyOS NEXT 原生（研发筹备中）</span>
       </p>
       <p style="margin-top:20px;"><a class="btn btn-primary" href="download.html" data-i18n="idx.platforms.cta">前往下载</a></p>
     </div>
@@ -283,7 +228,7 @@
         <p data-i18n="an.v013.add1">大特性批次上线：OpenPGP 端到端加密、规则引擎、定时发送、设备绑定、智能通知、追踪像素防护、自定义主题、生物识别预留</p>
       </div>
     </div>
-    <p style="margin-top:20px;"><a class="btn btn-ghost" href="announcement.html" data-i18n="idx.cl.more">查看完整更新日志 →</a></p>
+    <p style="margin-top:20px;"><a class="btn btn-ghost" href="changelog.html" data-i18n="idx.cl.more">查看完整更新日志 →</a></p>
   </section>
 
   <!-- 品牌故事 -->
@@ -318,7 +263,7 @@
     </details>
     <details class="faq">
       <summary data-i18n="idx.faq5.q">Android / 鸿蒙版什么时候发布？</summary>
-      <p data-i18n="idx.faq5.a">公测筹备中。Android 与鸿蒙（HarmonyOS NEXT）与 Windows 共用同一核心，发布节奏以官网公告与升级公告页为准。</p>
+      <p data-i18n="idx.faq5.a">移动端筹备中。Android 与鸿蒙（HarmonyOS NEXT）与 Windows 共用同一核心，发布节奏以官网公告与升级公告页为准。</p>
     </details>
   </section>
 </main>
@@ -333,9 +278,9 @@
       <h4 data-i18n="footer.col.product">产品</h4>
       <ul>
         <li><a href="download.html" data-i18n="footer.download">下载</a></li>
-        <li><a href="announcement.html" data-i18n="footer.announcement">升级公告</a></li>
-        <li><a href="pro.html" data-i18n="footer.col.pro">Pro 方案</a></li>
-        <li><a href="feedback.html" data-i18n="footer.feedback">反馈与公测报名</a></li>
+        <li><a href="features.html" data-i18n="footer.col.features">核心特性</a></li>
+        <li><a href="changelog.html" data-i18n="footer.announcement">升级公告</a></li>
+        <li><a href="feedback.html" data-i18n="footer.feedback">反馈与建议</a></li>
       </ul>
     </div>
     <div>
@@ -355,7 +300,6 @@
       <ul>
         <li><a href="https://github.com/EasySSHCN/Jmail" target="_blank" rel="noopener" data-i18n="footer.col.github">GitHub 仓库</a></li>
         <li><a href="https://gitee.com/easyssh/Jmail" target="_blank" rel="noopener" data-i18n="footer.col.gitee">Gitee 仓库</a></li>
-        <li><a href="https://github.com/EasySSHCN/Jmail/releases" target="_blank" rel="noopener" data-i18n="footer.col.release">Release 下载</a></li>
         <li><a href="contributing.html" data-i18n="footer.contributing">参与贡献</a></li>
         <li><a href="code-of-conduct.html" data-i18n="footer.coc">行为准则</a></li>
         <li><a href="security.html" data-i18n="footer.security">安全策略</a></li>
@@ -367,10 +311,14 @@
   <div class="footer-bottom">
     <span data-i18n="footer.copyright">© 2026 Jmail · 本页与 update/latest.json 清单同源发布</span>
     <span><!-- ICP备案号占位：待备案后替换 --><span data-i18n="footer.icp">ICP 备案号占位</span></span>
+    <button type="button" class="theme-btn lang-cycle" aria-label="切换语言">🌐 中文繁体</button>
   </div>
 </footer>
 
-<script src="assets/i18n.js?v=20261208"></script>
-<script src="assets/site.js?v=20261208"></script>
+
+
+
+<script src="assets/i18n.js?v=20261217"></script>
+<script src="assets/site.js?v=20261217"></script>
 </body>
 </html>

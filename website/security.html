@@ -34,26 +34,31 @@
   "isPartOf": { "@type": "WebSite", "name": "Jmail", "url": "https://www.jmail.cn/" }
 }
 </script>
-<link rel="stylesheet" href="assets/style.css?v=20261208">
+<link rel="stylesheet" href="assets/style.css?v=20261217">
 <script>(function(){try{var q=location.search,t=localStorage.getItem("jmail-theme");if(q.indexOf("theme=dark")>=0)t="dark";else if(q.indexOf("theme=light")>=0)t="light";if(t==="dark"||(!t&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}})();</script>
 </head>
 <body data-page="security">
 
 <header class="site-header">
+  <script>(function(){try{var p=location.pathname.split("/").pop()||"index.html";var r="";try{if(document.referrer)r=document.referrer;}catch(e){}new Image().src="/api/visit/track.php?p="+encodeURIComponent(p)+"&r="+encodeURIComponent(r)+"&t="+Date.now();}catch(e){}})();</script>
   <div class="header-inner">
     <a class="brand" href="index.html"><img class="logo-img logo-img-light" src="assets/logo-light.png?v=20261208" alt="" width="26" height="26"><img class="logo-img logo-img-dark" src="assets/logo-dark.png?v=20261208" alt="" width="26" height="26"><span class="bw-j">J</span><span class="bw-mail">mail</span></a>
     <nav class="site-nav" aria-label="主导航">
       <a href="index.html" data-nav="index" data-i18n="nav.home">首页</a>
       <a href="download.html" data-nav="download" data-i18n="nav.download">下载</a>
-      <a href="announcement.html" data-nav="announcement" data-i18n="nav.announcement">公告</a>
+      <a href="features.html" data-nav="features" data-i18n="nav.features">特性</a>
+      <a href="changelog.html" data-nav="announcement" data-i18n="nav.announcement">版本更新记录</a>
       <a href="docs.html" data-nav="docs" data-i18n="nav.docs">文档</a>
-      <a href="pro.html" data-nav="pro" data-i18n="nav.pro">Pro</a>
+
       <a href="feedback.html" data-nav="feedback" data-i18n="nav.feedback">反馈</a>
     </nav>
     <button id="lang-toggle" class="theme-btn" type="button" aria-label="切换语言">繁</button>
     <button id="theme-toggle" class="theme-btn" type="button" aria-label="切换深浅主题">🌙 深色</button>
   </div>
 </header>
+
+
+
 
 <main>
   <section class="hero container" style="padding-bottom:32px;">
@@ -76,8 +81,8 @@
       <h2 data-i18n="sc.s2">响应与披露时限</h2>
       <ul>
         <li data-i18n="sc.s2a">确认回执：提交后 <strong>72 小时内</strong>确认收到并给出初步定级（进入需求池复核流程，全链可追溯）。</li>
-        <li data-i18n="sc.s2b">修复节奏：严重（可致数据泄露 / 远程影响）尽快发版；一般缺陷随最近版本发布——公测期发布节奏约以周计。</li>
-        <li data-i18n="sc.s2c">公开披露：补丁发布后在本页与<a href="changelog.html">版本更新记录</a>致谢与说明（披露前与你确认署名方式；不愿具名可不具名）。</li>
+        <li data-i18n="sc.s2b">修复节奏：严重（可致数据泄露 / 远程影响）尽快发版；一般缺陷随最近版本发布——发布节奏约以周计。</li>
+        <li data-i18n-html="sc.s2c">公开披露：补丁发布后在本页与<a href="changelog.html">版本更新记录</a>致谢与说明（披露前与你确认署名方式；不愿具名可不具名）。</li>
       </ul>
     </div>
 
@@ -133,7 +138,7 @@
 
     <div class="doc-sec" id="signing">
       <h2 data-i18n="sc.s5">代码签名路线</h2>
-      <p data-i18n-html="sc.s5.p">公测版暂<strong>未做代码签名</strong>：安装包与自更新校验链已内置 Authenticode 验证逻辑，签名生效后自动启用。<strong>EV 代码签名证书在法务清单推进中（在途口径）</strong>；完成前请以下载页公示的 SHA-256 校验安装包，SmartScreen 提示按<a href="manual.html">操作手册</a>处理。进展将在<a href="changelog.html">版本更新记录</a>公示。</p>
+      <p data-i18n-html="sc.s5.p">安装包暂<strong>未做代码签名</strong>：安装包与自更新校验链已内置 Authenticode 验证逻辑，签名生效后自动启用。<strong>EV 代码签名证书在法务清单推进中（在途口径）</strong>；完成前请以下载页公示的 SHA-256 校验安装包，SmartScreen 提示按<a href="manual.html">操作手册</a>处理。进展将在<a href="changelog.html">版本更新记录</a>公示。</p>
     </div>
   </section>
 </main>
@@ -141,16 +146,16 @@
 <footer class="site-footer">
   <div class="footer-grid">
     <div>
-      <h4><span class="bw-j" style="color:var(--brand-red);">J</span><span class="bw-mail">mail</span></h4>
+      <h4><span class="bw-j" style="color:var(--brand-red);">J</span><span class="bw-mail">mail</span> · <span data-i18n="idx.sub" style="font-weight:400;">多账户聚合 · 本地优先 · 绿色免安装</span></h4>
       <p data-i18n="footer.brand.desc">Jmail（捷妹儿）——多账户聚合、本地优先的邮件客户端。单文件绿色免安装，邮件只存在你自己的设备里。</p>
     </div>
     <div>
       <h4 data-i18n="footer.col.product">产品</h4>
       <ul>
         <li><a href="download.html" data-i18n="footer.download">下载</a></li>
-        <li><a href="announcement.html" data-i18n="footer.announcement">升级公告</a></li>
-        <li><a href="pro.html" data-i18n="footer.col.pro">Pro 方案</a></li>
-        <li><a href="feedback.html" data-i18n="footer.feedback">反馈与公测报名</a></li>
+        <li><a href="features.html" data-i18n="footer.col.features">核心特性</a></li>
+        <li><a href="changelog.html" data-i18n="footer.announcement">升级公告</a></li>
+        <li><a href="feedback.html" data-i18n="footer.feedback">反馈与建议</a></li>
       </ul>
     </div>
     <div>
@@ -170,7 +175,6 @@
       <ul>
         <li><a href="https://github.com/EasySSHCN/Jmail" target="_blank" rel="noopener" data-i18n="footer.col.github">GitHub 仓库</a></li>
         <li><a href="https://gitee.com/easyssh/Jmail" target="_blank" rel="noopener" data-i18n="footer.col.gitee">Gitee 仓库</a></li>
-        <li><a href="https://github.com/EasySSHCN/Jmail/releases" target="_blank" rel="noopener" data-i18n="footer.col.release">Release 下载</a></li>
         <li><a href="contributing.html" data-i18n="footer.contributing">参与贡献</a></li>
         <li><a href="code-of-conduct.html" data-i18n="footer.coc">行为准则</a></li>
         <li><a href="security.html" data-i18n="footer.security">安全策略</a></li>
@@ -182,10 +186,14 @@
   <div class="footer-bottom">
     <span data-i18n="footer.copyright">© 2026 Jmail · 本页与 update/latest.json 清单同源发布</span>
     <span><!-- ICP备案号占位：待备案后替换 --><span data-i18n="footer.icp">ICP 备案号占位</span></span>
+    <button type="button" class="theme-btn lang-cycle" aria-label="切换语言">🌐 中文繁体</button>
   </div>
 </footer>
 
-<script src="assets/i18n.js?v=20261208"></script>
-<script src="assets/site.js?v=20261208"></script>
+
+
+
+<script src="assets/i18n.js?v=20261217"></script>
+<script src="assets/site.js?v=20261217"></script>
 </body>
 </html>
