@@ -8,7 +8,9 @@
         // 本机 SDK oh-uni-package.json apiVersion=26 / platformVersion=26.0.1。
         // 06 文档基线 API 12 为兼容性决策；本机 DevEco 6 仅装 API 26 SDK，骨架以 26 构建验证，
         // 代码只用公共 API（06 §8），CI 出包时按 06 文档口径评估降目标 API。
-        "compatibleSdkVersion": "26.0.0",
+        // W2 模拟器冒烟：DevEco 模拟器 5.1.0.235 = API 19（hvigor 映射 5.1.1→19）；裸 "5.1.0" 被 hvigor 解析成
+        // compatible=26 → 9568297 older sdk version；5.1.0(19) 不匹配（5.1.0=API18），括号式 5.1.1(19) 才对。
+        "compatibleSdkVersion": "5.1.1(19)",
         // W14 显式补齐（hvigor WARN 提示）：target 与 compatible 同基线 26.0.0，
         // 本机 SDK platformVersion=26.0.1 向下兼容；CI 按 06 口径评估降目标 API 时两处同改。
         "targetSdkVersion": "26.0.0",
