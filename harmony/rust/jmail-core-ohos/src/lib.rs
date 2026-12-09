@@ -42,6 +42,20 @@ pub unsafe extern "C" fn napi_register_module_v1(env: napi::napi_env, exports: n
     export_fn(env, exports, "markFolderRead", Some(api::mark_folder_read_impl));
     export_fn(env, exports, "cancelSync", Some(api::cancel_sync_impl));
     export_fn(env, exports, "isSyncing", Some(api::is_syncing_impl));
+    // LB 探针线：NAPI 符号作用域取证（probe.c T0~T4；ROUND2 显式触发入口）
+    export_fn(env, exports, "jprobeRun", Some(api::jprobe_run_impl));
 
     exports
+}
+
+/// LB 探针线：显式 so 导出（dlsym 可见）——触发 ROUND2 探针链（probe.c
+/// napi_jprobe_run_impl，与 ROUND1 constructor 同 T0~T4 逻辑）。
+/// 返回 verdict 代码：0 NOT_MAPPED / 1 LOADED_NOT_GLOBAL / 2 NS_BLOCKED /
+/// 3 GLOBAL_RESTORED(B0 时序)。
+#[no_mangle]
+pub extern "C" fn napi_jprobe_run() -> i32 {
+    unsafe extern "C" {
+        fn napi_jprobe_run_impl() -> i32;
+    }
+    unsafe { napi_jprobe_run_impl() }
 }

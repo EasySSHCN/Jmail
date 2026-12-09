@@ -1,0 +1,161 @@
+﻿12-09 20:39:37.824 27900 27900 I A0c0de/JPROBE: ROUND1 constructor fired (so=libjmail_probe.so)
+12-09 20:39:37.824 27900 27900 I A0c0de/JPROBE: PROBE-ROUND[<private>] begin so=libjmail_probe.so dlsym(OH_LOG_Print)=NULL channels=files-only
+12-09 20:39:37.825 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[libjmail] 7feb24800000-7feb24802000 r--p 00000000 fe:30 265639                     /data/storage/el1/bundle/libs/x86_64/libjmail_probe.so
+12-09 20:39:37.825 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[libjmail] 7feb24802000-7feb24805000 r-xp 00001000 fe:30 265639                     /data/storage/el1/bundle/libs/x86_64/libjmail_probe.so
+12-09 20:39:37.825 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[libjmail] 7feb24805000-7feb24806000 r--p 00003000 fe:30 265639                     /data/storage/el1/bundle/libs/x86_64/libjmail_probe.so
+12-09 20:39:37.825 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[libjmail] 7feb24806000-7feb24807000 rw-p 00003000 fe:30 265639                     /data/storage/el1/bundle/libs/x86_64/libjmail_probe.so
+12-09 20:39:37.825 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26000000-7feb26007000 r--p 00000000 fe:00 4817                       /system/lib64/platformsdk/libcj_environment.z.so
+12-09 20:39:37.825 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26007000-7feb2600f000 r-xp 00006000 fe:00 4817                       /system/lib64/platformsdk/libcj_environment.z.so
+12-09 20:39:37.825 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb2600f000-7feb26010000 r--p 0000d000 fe:00 4817                       /system/lib64/platformsdk/libcj_environment.z.so
+12-09 20:39:37.825 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26010000-7feb26011000 rw-p 0000d000 fe:00 4817                       /system/lib64/platformsdk/libcj_environment.z.so
+12-09 20:39:37.825 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb266c0000-7feb266d2000 r--p 00000000 fe:00 5186                       /system/lib64/platformsdk/libtel_common.z.so
+12-09 20:39:37.827 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb266d2000-7feb266ec000 r-xp 00011000 fe:00 5186                       /system/lib64/platformsdk/libtel_common.z.so
+12-09 20:39:37.827 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb266ec000-7feb266ee000 r--p 0002a000 fe:00 5186                       /system/lib64/platformsdk/libtel_common.z.so
+12-09 20:39:37.827 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb266ee000-7feb266ef000 rw-p 0002b000 fe:00 5186                       /system/lib64/platformsdk/libtel_common.z.so
+12-09 20:39:37.827 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26800000-7feb2680c000 r--p 00000000 fe:00 5147                       /system/lib64/platformsdk/libsensor_utils.z.so
+12-09 20:39:37.827 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb2680c000-7feb26814000 r-xp 0000b000 fe:00 5147                       /system/lib64/platformsdk/libsensor_utils.z.so
+12-09 20:39:37.827 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26814000-7feb26815000 r--p 00012000 fe:00 5147                       /system/lib64/platformsdk/libsensor_utils.z.so
+12-09 20:39:37.827 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26815000-7feb26816000 rw-p 00012000 fe:00 5147                       /system/lib64/platformsdk/libsensor_utils.z.so
+12-09 20:39:37.827 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26840000-7feb26846000 r--p 00000000 fe:00 5146                       /system/lib64/platformsdk/libsensor_ipc.z.so
+12-09 20:39:37.827 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26846000-7feb26849000 r-xp 00005000 fe:00 5146                       /system/lib64/platformsdk/libsensor_ipc.z.so
+12-09 20:39:37.827 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26849000-7feb2684a000 r--p 00007000 fe:00 5146                       /system/lib64/platformsdk/libsensor_ipc.z.so
+12-09 20:39:37.827 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb2684a000-7feb2684b000 rw-p 00007000 fe:00 5146                       /system/lib64/platformsdk/libsensor_ipc.z.so
+12-09 20:39:37.827 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26880000-7feb26896000 r--p 00000000 fe:00 5145                       /system/lib64/platformsdk/libsensor_client.z.so
+12-09 20:39:37.827 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26896000-7feb268ad000 r-xp 00015000 fe:00 5145                       /system/lib64/platformsdk/libsensor_client.z.so
+12-09 20:39:37.827 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb268ad000-7feb268b1000 r--p 0002b000 fe:00 5145                       /system/lib64/platformsdk/libsensor_client.z.so
+12-09 20:39:37.827 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb268b1000-7feb268b2000 rw-p 0002e000 fe:00 5145                       /system/lib64/platformsdk/libsensor_client.z.so
+12-09 20:39:37.827 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26900000-7feb26905000 r--p 00000000 fe:00 5144                       /system/lib64/platformsdk/libsensor_agent.z.so
+12-09 20:39:37.827 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26905000-7feb2690b000 r-xp 00004000 fe:00 5144                       /system/lib64/platformsdk/libsensor_agent.z.so
+12-09 20:39:37.827 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb2690b000-7feb2690d000 r--p 00009000 fe:00 5144                       /system/lib64/platformsdk/libsensor_agent.z.so
+12-09 20:39:37.827 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb2690d000-7feb2690e000 rw-p 0000a000 fe:00 5144                       /system/lib64/platformsdk/libsensor_agent.z.so
+12-09 20:39:37.827 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26a00000-7feb26a19000 r--p 00000000 fe:00 4773                       /system/lib64/platformsdk/libcertificate_framework_core.z.so
+12-09 20:39:37.827 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26a19000-7feb26a39000 r-xp 00018000 fe:00 4773                       /system/lib64/platformsdk/libcertificate_framework_core.z.so
+12-09 20:39:37.827 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26a39000-7feb26a3b000 r--p 00037000 fe:00 4773                       /system/lib64/platformsdk/libcertificate_framework_core.z.so
+12-09 20:39:37.827 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26a3b000-7feb26a3c000 rw-p 00038000 fe:00 4773                       /system/lib64/platformsdk/libcertificate_framework_core.z.so
+12-09 20:39:37.827 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26b40000-7feb26b54000 r--p 00000000 fe:00 5119                       /system/lib64/platformsdk/librequest_native.z.so
+12-09 20:39:37.827 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26b54000-7feb26b74000 r-xp 00013000 fe:00 5119                       /system/lib64/platformsdk/librequest_native.z.so
+12-09 20:39:37.827 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26b74000-7feb26b77000 r--p 00032000 fe:00 5119                       /system/lib64/platformsdk/librequest_native.z.so
+12-09 20:39:37.827 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26b77000-7feb26b78000 rw-p 00034000 fe:00 5119                       /system/lib64/platformsdk/librequest_native.z.so
+12-09 20:39:37.828 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26e40000-7feb26e42000 r--p 00000000 fe:00 5057                       /system/lib64/platformsdk/libnapi_wantagent_common.z.so
+12-09 20:39:37.828 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26e42000-7feb26e44000 r-xp 00001000 fe:00 5057                       /system/lib64/platformsdk/libnapi_wantagent_common.z.so
+12-09 20:39:37.828 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26e44000-7feb26e45000 r--p 00002000 fe:00 5057                       /system/lib64/platformsdk/libnapi_wantagent_common.z.so
+12-09 20:39:37.828 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26e45000-7feb26e46000 rw-p 00002000 fe:00 5057                       /system/lib64/platformsdk/libnapi_wantagent_common.z.so
+12-09 20:39:37.828 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26f80000-7feb26f9d000 r--p 00000000 fe:00 5021                       /system/lib64/platformsdk/libmedia_avplayer.z.so
+12-09 20:39:37.828 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26f9d000-7feb26fdd000 r-xp 0001c000 fe:00 5021                       /system/lib64/platformsdk/libmedia_avplayer.z.so
+12-09 20:39:37.828 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26fdd000-7feb26fe1000 r--p 0005b000 fe:00 5021                       /system/lib64/platformsdk/libmedia_avplayer.z.so
+12-09 20:39:37.828 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26fe1000-7feb26fe2000 rw-p 0005e000 fe:00 5021                       /system/lib64/platformsdk/libmedia_avplayer.z.so
+12-09 20:39:37.828 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb27100000-7feb27107000 r--p 00000000 fe:00 5030                       /system/lib64/platformsdk/libmedia_soundpool.z.so
+12-09 20:39:37.828 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb27107000-7feb27116000 r-xp 00006000 fe:00 5030                       /system/lib64/platformsdk/libmedia_soundpool.z.so
+12-09 20:39:37.828 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb27116000-7feb27117000 r--p 00014000 fe:00 5030                       /system/lib64/platformsdk/libmedia_soundpool.z.so
+12-09 20:39:37.828 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb27117000-7feb27118000 rw-p 00014000 fe:00 5030                       /system/lib64/platformsdk/libmedia_soundpool.z.so
+12-09 20:39:37.828 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb27840000-7feb27851000 r--p 00000000 fe:00 4757                       /system/lib64/platformsdk/libavsession_cast_client.z.so
+12-09 20:39:37.828 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb27851000-7feb2785f000 r-xp 00010000 fe:00 4757                       /system/lib64/platformsdk/libavsession_cast_client.z.so
+12-09 20:39:37.828 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb2785f000-7feb27863000 r--p 0001d000 fe:00 4757                       /system/lib64/platformsdk/libavsession_cast_client.z.so
+12-09 20:39:37.828 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb27863000-7feb27864000 rw-p 00020000 fe:00 4757                       /system/lib64/platformsdk/libavsession_cast_client.z.so
+12-09 20:39:37.828 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb27880000-7feb27890000 r--p 00000000 fe:00 4760                       /system/lib64/platformsdk/libavsession_utils.z.so
+12-09 20:39:37.828 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb27890000-7feb278b3000 r-xp 0000f000 fe:00 4760                       /system/lib64/platformsdk/libavsession_utils.z.so
+12-09 20:39:37.828 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb278b3000-7feb278b5000 r--p 00031000 fe:00 4760                       /system/lib64/platformsdk/libavsession_utils.z.so
+12-09 20:39:37.828 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb278b5000-7feb278b6000 rw-p 00032000 fe:00 4760                       /system/lib64/platformsdk/libavsession_utils.z.so
+12-09 20:39:37.828 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb278c0000-7feb278d6000 r--p 00000000 fe:00 4759                       /system/lib64/platformsdk/libavsession_common.z.so
+12-09 20:39:37.828 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb278d6000-7feb278e7000 r-xp 00015000 fe:00 4759                       /system/lib64/platformsdk/libavsession_common.z.so
+12-09 20:39:37.828 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb278e7000-7feb278e9000 r--p 00025000 fe:00 4759                       /system/lib64/platformsdk/libavsession_common.z.so
+12-09 20:39:37.828 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb278e9000-7feb278ea000 rw-p 00026000 fe:00 4759                       /system/lib64/platformsdk/libavsession_common.z.so
+12-09 20:39:37.828 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb27900000-7feb2793f000 r--p 00000000 fe:00 4758                       /system/lib64/platformsdk/libavsession_client.z.so
+12-09 20:39:37.828 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb2793f000-7feb2797c000 r-xp 0003e000 fe:00 4758                       /system/lib64/platformsdk/libavsession_client.z.so
+12-09 20:39:37.828 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb2797c000-7feb27989000 r--p 0007a000 fe:00 4758                       /system/lib64/platformsdk/libavsession_client.z.so
+12-09 20:39:37.828 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb27989000-7feb2798a000 rw-p 00086000 fe:00 4758                       /system/lib64/platformsdk/libavsession_client.z.so
+12-09 20:39:37.836 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[ace_napi] 7feb3bf40000-7feb3bf81000 r--p 00000000 fe:00 4705                       /system/lib64/platformsdk/libace_napi.z.so
+12-09 20:39:37.836 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[ace_napi] 7feb3bf81000-7feb3bfcd000 r-xp 00040000 fe:00 4705                       /system/lib64/platformsdk/libace_napi.z.so
+12-09 20:39:37.836 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[ace_napi] 7feb3bfcd000-7feb3bfd2000 r--p 0008b000 fe:00 4705                       /system/lib64/platformsdk/libace_napi.z.so
+12-09 20:39:37.836 27900 27900 I A0c0de/JPROBE: T0[<private>] MAPS[ace_napi] 7feb3bfd2000-7feb3bfd3000 rw-p 0008f000 fe:00 4705                       /system/lib64/platformsdk/libace_napi.z.so
+12-09 20:39:37.837 27900 27900 I A0c0de/JPROBE: T0[<private>] maps total=2958 ace_napi=4 libjmail=4 platformsdk=1076(shown60) ace_mapped=1
+12-09 20:39:37.837 27900 27900 I A0c0de/JPROBE: T1[<private>] dlsym(RTLD_DEFAULT,napi_create_promise) FAIL ptr=0x0 err=do_dlsym failed: Symbol not found: napi_create_promise, version: null so=/system/bin/appspawn
+12-09 20:39:37.837 27900 27900 I A0c0de/JPROBE: <private>[<private>] dlsym(RTLD_DEFAULT,napi_create_threadsafe_function) FAIL ptr=0x0 err=do_dlsym failed: Symbol not found: napi_create_threadsafe_function, version: null so=/system/bin/appspawn
+12-09 20:39:37.838 27900 27900 I A0c0de/JPROBE: T2[<private>] dlopen(libace_napi.z.so, RTLD_NOW|RTLD_GLOBAL) handle=0x6016c97cb9fe3305 err=(null)
+12-09 20:39:37.838 27900 27900 I A0c0de/JPROBE: <private>[<private>] dlsym(RTLD_DEFAULT,napi_create_promise) FAIL ptr=0x0 err=do_dlsym failed: Symbol not found: napi_create_promise, version: null so=/system/bin/appspawn
+12-09 20:39:37.838 27900 27900 I A0c0de/JPROBE: <private>[<private>] dlsym(RTLD_DEFAULT,napi_create_threadsafe_function) FAIL ptr=0x0 err=do_dlsym failed: Symbol not found: napi_create_threadsafe_function, version: null so=/system/bin/appspawn
+12-09 20:39:37.838 27900 27900 I A0c0de/JPROBE: T3[<private>] dlsym(handle,napi_create_promise) OK ptr=0x7feb3bfb3a40
+12-09 20:39:37.838 27900 27900 I A0c0de/JPROBE: T3[<private>] dlsym(handle,napi_create_threadsafe_function) OK ptr=0x7feb3bfc53b0
+12-09 20:39:37.838 27900 27900 I A0c0de/JPROBE: T4[<private>][libjmail_probe.so] PROBE_VERDICT: LOADED_NOT_GLOBAL
+12-09 20:39:37.838 27900 27900 I A0c0de/JPROBE: T4[<private>][libjmail_probe.so] PROBE_BRANCH: B2_HALF(handle-resolve-also-fails)
+12-09 20:39:37.838 27900 27900 I A0c0de/JPROBE: PROBE-ROUND[<private>] end
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: PROBE-ROUND[<private>] begin so=libjmail_probe.so dlsym(OH_LOG_Print)=NULL channels=files-only
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb1ddc0000-7feb1ddd2000 r--p 00000000 fe:00 5197                       /system/lib64/platformsdk/libtextureEncoderCL.z.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb1ddd2000-7feb1ddd6000 r-xp 00011000 fe:00 5197                       /system/lib64/platformsdk/libtextureEncoderCL.z.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb1ddd6000-7feb1ddd7000 r--p 00014000 fe:00 5197                       /system/lib64/platformsdk/libtextureEncoderCL.z.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb1ddd7000-7feb1ddd8000 rw-p 00014000 fe:00 5197                       /system/lib64/platformsdk/libtextureEncoderCL.z.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb1de00000-7feb1de29000 r--p 00000000 fe:00 4979                       /system/lib64/platformsdk/libheifimpl.z.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb1de29000-7feb1de60000 r-xp 00028000 fe:00 4979                       /system/lib64/platformsdk/libheifimpl.z.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb1de60000-7feb1de63000 r--p 0005e000 fe:00 4979                       /system/lib64/platformsdk/libheifimpl.z.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb1de63000-7feb1de64000 rw-p 00060000 fe:00 4979                       /system/lib64/platformsdk/libheifimpl.z.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb1dec0000-7feb1df20000 r--p 00000000 fe:00 4956                       /system/lib64/platformsdk/libextplugin.z.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb1df20000-7feb1dfda000 r-xp 0005f000 fe:00 4956                       /system/lib64/platformsdk/libextplugin.z.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb1dfda000-7feb1dfe0000 r--p 00118000 fe:00 4956                       /system/lib64/platformsdk/libextplugin.z.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb1dfe0000-7feb1dfe1000 rw-p 0011d000 fe:00 4956                       /system/lib64/platformsdk/libextplugin.z.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb23140000-7feb23141000 r--p 00000000 fe:00 5183                       /system/lib64/platformsdk/libtask_signal_native.z.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb23141000-7feb23143000 r-xp 00000000 fe:00 5183                       /system/lib64/platformsdk/libtask_signal_native.z.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb23143000-7feb23144000 r--p 00001000 fe:00 5183                       /system/lib64/platformsdk/libtask_signal_native.z.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb23144000-7feb23145000 rw-p 00001000 fe:00 5183                       /system/lib64/platformsdk/libtask_signal_native.z.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb23300000-7feb23304000 r--p 00000000 fe:00 5126                       /system/lib64/platformsdk/librust_file.z.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb23304000-7feb23307000 r-xp 00003000 fe:00 5126                       /system/lib64/platformsdk/librust_file.z.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb23307000-7feb23309000 r--p 00005000 fe:00 5126                       /system/lib64/platformsdk/librust_file.z.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb23309000-7feb2330a000 rw-p 00006000 fe:00 5126                       /system/lib64/platformsdk/librust_file.z.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb23500000-7feb23576000 r--p 00000000 fe:00 5082                       /system/lib64/platformsdk/libnweb_ohos_adapter.z.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb23576000-7feb235fb000 r-xp 00075000 fe:00 5082                       /system/lib64/platformsdk/libnweb_ohos_adapter.z.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb235fb000-7feb23608000 r--p 000f9000 fe:00 5082                       /system/lib64/platformsdk/libnweb_ohos_adapter.z.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb23608000-7feb23609000 rw-p 00105000 fe:00 5082                       /system/lib64/platformsdk/libnweb_ohos_adapter.z.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb23840000-7feb23863000 r--p 00000000 fe:00 5011                       /system/lib64/platformsdk/liblbsservice_common.z.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb23863000-7feb2388a000 r-xp 00022000 fe:00 5011                       /system/lib64/platformsdk/liblbsservice_common.z.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb2388a000-7feb2388e000 r--p 00048000 fe:00 5011                       /system/lib64/platformsdk/liblbsservice_common.z.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb2388e000-7feb2388f000 rw-p 0004b000 fe:00 5011                       /system/lib64/platformsdk/liblbsservice_common.z.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb24580000-7feb24587000 r--p 00000000 fe:00 4968                       /system/lib64/platformsdk/libframe_ui_intf.z.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb24587000-7feb2458c000 r-xp 00006000 fe:00 4968                       /system/lib64/platformsdk/libframe_ui_intf.z.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb2458c000-7feb2458d000 r--p 0000a000 fe:00 4968                       /system/lib64/platformsdk/libframe_ui_intf.z.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb2458d000-7feb2458e000 rw-p 0000a000 fe:00 4968                       /system/lib64/platformsdk/libframe_ui_intf.z.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[libjmail] 7feb24800000-7feb24802000 r--p 00000000 fe:30 265639                     /data/storage/el1/bundle/libs/x86_64/libjmail_probe.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[libjmail] 7feb24802000-7feb24805000 r-xp 00001000 fe:30 265639                     /data/storage/el1/bundle/libs/x86_64/libjmail_probe.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[libjmail] 7feb24805000-7feb24806000 r--p 00003000 fe:30 265639                     /data/storage/el1/bundle/libs/x86_64/libjmail_probe.so
+12-09 20:39:40.840 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[libjmail] 7feb24806000-7feb24807000 rw-p 00003000 fe:30 265639                     /data/storage/el1/bundle/libs/x86_64/libjmail_probe.so
+12-09 20:39:40.841 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26000000-7feb26007000 r--p 00000000 fe:00 4817                       /system/lib64/platformsdk/libcj_environment.z.so
+12-09 20:39:40.841 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26007000-7feb2600f000 r-xp 00006000 fe:00 4817                       /system/lib64/platformsdk/libcj_environment.z.so
+12-09 20:39:40.841 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb2600f000-7feb26010000 r--p 0000d000 fe:00 4817                       /system/lib64/platformsdk/libcj_environment.z.so
+12-09 20:39:40.841 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26010000-7feb26011000 rw-p 0000d000 fe:00 4817                       /system/lib64/platformsdk/libcj_environment.z.so
+12-09 20:39:40.841 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb266c0000-7feb266d2000 r--p 00000000 fe:00 5186                       /system/lib64/platformsdk/libtel_common.z.so
+12-09 20:39:40.841 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb266d2000-7feb266ec000 r-xp 00011000 fe:00 5186                       /system/lib64/platformsdk/libtel_common.z.so
+12-09 20:39:40.841 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb266ec000-7feb266ee000 r--p 0002a000 fe:00 5186                       /system/lib64/platformsdk/libtel_common.z.so
+12-09 20:39:40.841 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb266ee000-7feb266ef000 rw-p 0002b000 fe:00 5186                       /system/lib64/platformsdk/libtel_common.z.so
+12-09 20:39:40.841 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26800000-7feb2680c000 r--p 00000000 fe:00 5147                       /system/lib64/platformsdk/libsensor_utils.z.so
+12-09 20:39:40.841 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb2680c000-7feb26814000 r-xp 0000b000 fe:00 5147                       /system/lib64/platformsdk/libsensor_utils.z.so
+12-09 20:39:40.841 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26814000-7feb26815000 r--p 00012000 fe:00 5147                       /system/lib64/platformsdk/libsensor_utils.z.so
+12-09 20:39:40.841 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26815000-7feb26816000 rw-p 00012000 fe:00 5147                       /system/lib64/platformsdk/libsensor_utils.z.so
+12-09 20:39:40.841 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26840000-7feb26846000 r--p 00000000 fe:00 5146                       /system/lib64/platformsdk/libsensor_ipc.z.so
+12-09 20:39:40.841 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26846000-7feb26849000 r-xp 00005000 fe:00 5146                       /system/lib64/platformsdk/libsensor_ipc.z.so
+12-09 20:39:40.841 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26849000-7feb2684a000 r--p 00007000 fe:00 5146                       /system/lib64/platformsdk/libsensor_ipc.z.so
+12-09 20:39:40.841 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb2684a000-7feb2684b000 rw-p 00007000 fe:00 5146                       /system/lib64/platformsdk/libsensor_ipc.z.so
+12-09 20:39:40.841 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26880000-7feb26896000 r--p 00000000 fe:00 5145                       /system/lib64/platformsdk/libsensor_client.z.so
+12-09 20:39:40.841 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26896000-7feb268ad000 r-xp 00015000 fe:00 5145                       /system/lib64/platformsdk/libsensor_client.z.so
+12-09 20:39:40.841 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb268ad000-7feb268b1000 r--p 0002b000 fe:00 5145                       /system/lib64/platformsdk/libsensor_client.z.so
+12-09 20:39:40.841 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb268b1000-7feb268b2000 rw-p 0002e000 fe:00 5145                       /system/lib64/platformsdk/libsensor_client.z.so
+12-09 20:39:40.841 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26900000-7feb26905000 r--p 00000000 fe:00 5144                       /system/lib64/platformsdk/libsensor_agent.z.so
+12-09 20:39:40.841 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26905000-7feb2690b000 r-xp 00004000 fe:00 5144                       /system/lib64/platformsdk/libsensor_agent.z.so
+12-09 20:39:40.841 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb2690b000-7feb2690d000 r--p 00009000 fe:00 5144                       /system/lib64/platformsdk/libsensor_agent.z.so
+12-09 20:39:40.841 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb2690d000-7feb2690e000 rw-p 0000a000 fe:00 5144                       /system/lib64/platformsdk/libsensor_agent.z.so
+12-09 20:39:40.841 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26a00000-7feb26a19000 r--p 00000000 fe:00 4773                       /system/lib64/platformsdk/libcertificate_framework_core.z.so
+12-09 20:39:40.841 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26a19000-7feb26a39000 r-xp 00018000 fe:00 4773                       /system/lib64/platformsdk/libcertificate_framework_core.z.so
+12-09 20:39:40.841 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26a39000-7feb26a3b000 r--p 00037000 fe:00 4773                       /system/lib64/platformsdk/libcertificate_framework_core.z.so
+12-09 20:39:40.841 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[platformsdk] 7feb26a3b000-7feb26a3c000 rw-p 00038000 fe:00 4773                       /system/lib64/platformsdk/libcertificate_framework_core.z.so
+12-09 20:39:40.844 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[ace_napi] 7feb3bf40000-7feb3bf81000 r--p 00000000 fe:00 4705                       /system/lib64/platformsdk/libace_napi.z.so
+12-09 20:39:40.844 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[ace_napi] 7feb3bf81000-7feb3bfcd000 r-xp 00040000 fe:00 4705                       /system/lib64/platformsdk/libace_napi.z.so
+12-09 20:39:40.844 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[ace_napi] 7feb3bfcd000-7feb3bfd2000 r--p 0008b000 fe:00 4705                       /system/lib64/platformsdk/libace_napi.z.so
+12-09 20:39:40.844 27900  1287 I A0c0de/JPROBE: T0[<private>] MAPS[ace_napi] 7feb3bfd2000-7feb3bfd3000 rw-p 0008f000 fe:00 4705                       /system/lib64/platformsdk/libace_napi.z.so
+12-09 20:39:40.845 27900  1287 I A0c0de/JPROBE: T0[<private>] maps total=3357 ace_napi=4 libjmail=4 platformsdk=1108(shown60) ace_mapped=1
+12-09 20:39:40.846 27900  1287 I A0c0de/JPROBE: T1[<private>] dlsym(RTLD_DEFAULT,napi_create_promise) FAIL ptr=0x0 err=do_dlsym failed: Symbol not found: napi_create_promise, version: null so=/system/bin/appspawn
+12-09 20:39:40.846 27900  1287 I A0c0de/JPROBE: <private>[<private>] dlsym(RTLD_DEFAULT,napi_create_threadsafe_function) FAIL ptr=0x0 err=do_dlsym failed: Symbol not found: napi_create_threadsafe_function, version: null so=/system/bin/appspawn
+12-09 20:39:40.846 27900  1287 I A0c0de/JPROBE: T2[<private>] dlopen(libace_napi.z.so, RTLD_NOW|RTLD_GLOBAL) handle=0x6016c97cb9fe3305 err=(null)
+12-09 20:39:40.846 27900  1287 I A0c0de/JPROBE: <private>[<private>] dlsym(RTLD_DEFAULT,napi_create_promise) FAIL ptr=0x0 err=do_dlsym failed: Symbol not found: napi_create_promise, version: null so=/system/bin/appspawn
+12-09 20:39:40.846 27900  1287 I A0c0de/JPROBE: <private>[<private>] dlsym(RTLD_DEFAULT,napi_create_threadsafe_function) FAIL ptr=0x0 err=do_dlsym failed: Symbol not found: napi_create_threadsafe_function, version: null so=/system/bin/appspawn
+12-09 20:39:40.846 27900  1287 I A0c0de/JPROBE: T3[<private>] dlsym(handle,napi_create_promise) OK ptr=0x7feb3bfb3a40
+12-09 20:39:40.846 27900  1287 I A0c0de/JPROBE: T3[<private>] dlsym(handle,napi_create_threadsafe_function) OK ptr=0x7feb3bfc53b0
+12-09 20:39:40.846 27900  1287 I A0c0de/JPROBE: T4[<private>][libjmail_probe.so] PROBE_VERDICT: LOADED_NOT_GLOBAL
+12-09 20:39:40.846 27900  1287 I A0c0de/JPROBE: T4[<private>][libjmail_probe.so] PROBE_BRANCH: B2_HALF(handle-resolve-also-fails)
+12-09 20:39:40.846 27900  1287 I A0c0de/JPROBE: PROBE-ROUND[<private>] end

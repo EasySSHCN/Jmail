@@ -27,3 +27,5 @@ export const moveMessage: (messageId: number, targetFolderId: number) => Promise
 export const markFolderRead: (folderId: number) => Promise<string>;
 export const cancelSync: (accountId: number) => Promise<boolean>;
 export const isSyncing: (accountId: number) => Promise<boolean>;
+/** LB 探针线：NAPI 符号作用域取证 ROUND2（同步；返回 verdict 代码 0~3，证据全文走 hilog JPROBE）。 */
+export const jprobeRun: () => number;
