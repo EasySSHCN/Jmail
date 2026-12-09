@@ -66,19 +66,27 @@ Invoke-Step '1/4 前端依赖安装' -Body {
     } finally { Pop-Location }
 }
 
-# ---------- 2. tauri build（内嵌前端 dist + core staticlib，单 exe） ----------
-Invoke-Step '2/4 npx tauri build' -Body {
-    Push-Location (Join-Path $windowsDir "src-tauri")
+# ---------- 2/5. 前端构建（tsc && vite build → src\dist）——beforeBuildCommand 为空，必须先显式构建前端（W35 出包链路纪律） ----------
+Invoke-Step '2/5 前端构建（tsc && vite build）' -Body {
+    Push-Location (Join-Path $windowsDir "src")
     try {
-        Push-Location (Join-Path $windowsDir "src-tauri")
-        try {
-        Write-Host "> npx tauri build（bundle.targets=[none] → target\release\Jmail.exe，docs/04 §3.1）"
+        Write-Host "> pnpm run build（工作目录 windows\src，产物 src\dist）"
+        if ($DryRun) { Write-Host "[DryRun] 跳过实际构建。" } else { pnpm run build }
     } finally { Pop-Location }
-        } finally { Pop-Location }
+}
+
+# ---------- 3/5. tauri build（CLI 在 windows\src\node_modules，就近解析；向上发现 src-tauri；frontendDist=../src/dist） ----------
+Invoke-Step '3/5 npx tauri build' -Body {
+    Push-Location (Join-Path $windowsDir "src")
+    try {
+        Write-Host "> npx tauri build（bundle.targets=[none] → src-tauri\target\release\Jmail.exe，docs/04 §3.1）"
+        if ($DryRun) { Write-Host "[DryRun] 跳过实际构建。" } else { npx tauri build }
     } finally { Pop-Location }
+}
+
 # ---------- 3. core 单测 ----------
 if (-not $SkipTests) {
-    Invoke-Step '3/4 core 单测（cargo test --workspace）' -Body {
+    Invoke-Step '4/5 core 单测（cargo test --workspace）' -Body {
         $coreDir = Join-Path $RepoRoot 'core'
         if (-not (Test-Path (Join-Path $coreDir 'Cargo.toml'))) {
             Write-Host "[警告] core\Cargo.toml 缺失，跳过单测（骨架未就绪，不阻断本地冒烟）。" -ForegroundColor Yellow
@@ -96,7 +104,7 @@ if (-not $SkipTests) {
 }
 
 # ---------- 4. 产物收集 + SHA256SUMS ----------
-Invoke-Step '4/4 产物收集 + SHA256SUMS' -Body {
+Invoke-Step '5/5 产物收集 + SHA256SUMS' -Body {
     $exe = Join-Path $RepoRoot 'windows\src-tauri\target\release\Jmail.exe'
     if (-not $DryRun) {
         if (-not (Test-Path $exe)) {
