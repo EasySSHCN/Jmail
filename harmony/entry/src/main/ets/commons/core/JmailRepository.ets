@@ -97,6 +97,14 @@ export class JmailRepository {
       await JmailRepository.initPromise;
     } catch (e) {
       JmailRepository.initPromise = null; // 失败可重试
+      // 真机取证（2026-12-10）：枚举 so 模块导出键——判定注册方（Rust napi_register_module_v1
+      // 挂 init 等 27 个方法 / probe.c 版只挂 jprobeRun）与导出实际形状。
+      try {
+        const keys: string[] = Object.keys(jmailNative as Object);
+        console.info(`jmailNative module keys=${JSON.stringify(keys)}`);
+      } catch (e2) {
+        console.info(`jmailNative keys 枚举失败: ${(e2 as Error).message}`);
+      }
       throw wrapErr(e);
     }
   }

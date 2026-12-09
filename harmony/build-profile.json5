@@ -1,9 +1,24 @@
 {
   "app": {
-    "signingConfigs": [],
+    "signingConfigs": [
+      {
+        "name": "default",
+        "type": "HarmonyOS",
+        "material": {
+          "certpath": "C:\\Users\\ZhenAn\\.ohos\\config\\default_harmony_HzxyaUVgH5-7kYaz1bparreuzTf0L_3F_m20WWVsxsI=.cer",
+          "keyAlias": "debugKey",
+          "keyPassword": "0000001B9AEC3A79EFD64094C4DF4179A179D575F7370F280F583BEB8C3A56C99D901ADE0E89D047891D0C",
+          "profile": "C:\\Users\\ZhenAn\\.ohos\\config\\default_harmony_HzxyaUVgH5-7kYaz1bparreuzTf0L_3F_m20WWVsxsI=.p7b",
+          "signAlg": "SHA256withECDSA",
+          "storeFile": "C:\\Users\\ZhenAn\\.ohos\\config\\default_harmony_HzxyaUVgH5-7kYaz1bparreuzTf0L_3F_m20WWVsxsI=.p12",
+          "storePassword": "0000001B90F66F3BEFCC678C452452CD1868A3D78C26038ECF49EE1642674F2E10DB00EAE2F90E54E8AAD7"
+        }
+      }
+    ],
     "products": [
       {
         "name": "default",
+        "signingConfig": "default",
         // hvigor 6.26.22 格式：API ≥26 用三段式 "26.0.0"（API 10-25 用 "x.y.z(n)" 括号式）。
         // 本机 SDK oh-uni-package.json apiVersion=26 / platformVersion=26.0.1。
         // 06 文档基线 API 12 为兼容性决策；本机 DevEco 6 仅装 API 26 SDK，骨架以 26 构建验证，
@@ -24,8 +39,12 @@
       }
     ],
     "buildModeSet": [
-      { "name": "debug" },
-      { "name": "release" }
+      {
+        "name": "debug"
+      },
+      {
+        "name": "release"
+      }
     ]
   },
   "modules": [
@@ -35,7 +54,9 @@
       "targets": [
         {
           "name": "default",
-          "applyToProducts": ["default"]
+          "applyToProducts": [
+            "default"
+          ]
         }
       ]
     }

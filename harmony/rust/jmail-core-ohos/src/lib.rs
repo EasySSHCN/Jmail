@@ -10,6 +10,14 @@ mod api;
 mod dto;
 mod napi;
 
+/// 强制拉入 napi_module_register.c 的静态库成员（纯 constructor 无被引用
+/// 符号会被链接器丢弃；引用标记符号保证 .init_array 进入产物）。
+extern "C" {
+    fn jmail_module_ctor_marker();
+}
+#[used]
+static CTOR_REF: unsafe extern "C" fn() = jmail_module_ctor_marker;
+
 /// Node-API 模块注册入口（OpenHarmony so 加载器回调）。
 ///
 /// # Safety
