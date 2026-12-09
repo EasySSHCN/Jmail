@@ -157,6 +157,7 @@ jobs:
           retention-days: 90
 
   build-harmony:
+    continue-on-error: true  # M0-3 占位 stub（OHOS SDK 基建未固化），占位期不阻塞发布链——固化后移除
     name: HarmonyOS 构建
     runs-on: ubuntu-latest
     env:
