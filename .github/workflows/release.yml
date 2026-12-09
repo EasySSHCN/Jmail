@@ -22,11 +22,31 @@ jobs:
   build-windows:
     name: Windows 构建 + EV 签名 + latest.json
     runs-on: windows-latest
+    timeout-minutes: 60
     env:
       MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
       MINISIGN_PASSWORD: ${{ secrets.MINISIGN_PASSWORD }}
+      # UPDSIG-20261209：EV（Azure Trusted Signing）凭据未配置时自动跳过 EV 签名与
+      # signtool 自检（Authenticode 客户端侧为宽序，见 DEPLOY-UPDATE §7.2/§7.3）；
+      # secrets 上下文不可直接用于 if，经 job env 中转。
+      AZURE_CONFIGURED: ${{ secrets.AZURE_TENANT_ID != '' }}
     steps:
       - uses: actions/checkout@v4
+
+      # UPDSIG-20261209：经典版 minisign 0.11（Ed25519 legacy）。
+      # ⚠️ 必须 0.11 且签名必须 -l：新版/默认格式（SLH-DSA）客户端 minisign-verify
+      # 全不认——DEPLOY-UPDATE §7.3/§7.4。装完即做「签→验回环」冒烟防版本漂移。
+      - name: 安装经典版 minisign 0.11
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'minisign-0.11-win64.zip'
+          Invoke-WebRequest -Uri 'https://github.com/jedisct1/minisign/releases/download/0.11/minisign-0.11-win64.zip' -OutFile $zip
+          $dst = Join-Path $env:RUNNER_TEMP 'minisign-0.11'
+          Expand-Archive -Path $zip -DestinationPath $dst -Force
+          $exe = Get-ChildItem $dst -Recurse -Filter minisign.exe | Select-Object -First 1
+          if (-not $exe) { throw 'minisign.exe 不在发布包内（资产结构变更？）' }
+          Add-Content $env:GITHUB_PATH (Split-Path $exe.FullName)
+          & $exe.FullName -v
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -42,7 +62,8 @@ jobs:
         shell: pwsh
         run: ./scripts/build-windows.ps1 -RepoRoot ${{ github.workspace }}
 
-      - name: EV 代码签名（Azure Trusted Signing）
+      - name: EV 代码签名（Azure Trusted Signing；AZURE_* Secrets 就绪后自动启用）
+        if: env.AZURE_CONFIGURED == 'true'
         uses: azure/trusted-signing-action@v0
         with:
           azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -55,6 +76,7 @@ jobs:
           timestamp-rfc3161: http://timestamp.digicert.com
 
       - name: 验签自检
+        if: env.AZURE_CONFIGURED == 'true'
         shell: pwsh
         run: |
           $exe = Get-ChildItem dist\windows -Filter *.exe | Select-Object -First 1
@@ -62,6 +84,37 @@ jobs:
             & signtool verify /pa /v $exe.FullName
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
+
+      # UPDSIG-20261209：签→验回环冒烟（生产钥真实签一次 + 内嵌公钥验一次）——
+      # ①验证 MINISIGN_PASSWORD stdin 管道非交互可用（0.11 无 env 支持）；
+      # ②验证 -l legacy 格式与客户端内嵌公钥匹配（公钥漂移此处即炸）。
+      # 放在 push-release 之前：冒烟不过 = 快速失败，绝不带病部署。
+      - name: minisign 签→验回环冒烟
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $inCode = (Select-String -Path windows/src-tauri/src/updater/verify.rs -Pattern 'PRIMARY_PUB_B64: &str = "([^"]+)"').Matches[0].Groups[1].Value
+          $ciPub = 'RWTCTlXOlD7J1t/zJLuDPvBPLQFbyb3yYx093q7zsDjKU34nzwi/xIqH'
+          if ($inCode -ne $ciPub) { throw "客户端内嵌公钥($($inCode.Substring(0,12))…) 与 CI 冒烟公钥($($ciPub.Substring(0,12))…) 漂移——先改本步内嵌公钥" }
+          if ([string]::IsNullOrWhiteSpace($env:MINISIGN_SECRET_KEY)) { throw 'MINISIGN_SECRET_KEY 未配置（仓库 Secrets，见 DEPLOY-UPDATE §7.1）' }
+          if ([string]::IsNullOrWhiteSpace($env:MINISIGN_PASSWORD)) { throw 'MINISIGN_PASSWORD 未配置（仓库 Secrets，见 DEPLOY-UPDATE §7.1）' }
+          $tmp = Join-Path $env:RUNNER_TEMP ('ms-smoke-' + [guid]::NewGuid().ToString('N'))
+          New-Item -ItemType Directory -Force $tmp | Out-Null
+          $canon = Join-Path $tmp 'canonical.txt'
+          $key = Join-Path $tmp 'minisign.key'
+          $pub = Join-Path $tmp 'minisign.pub'
+          [IO.File]::WriteAllText($canon, "ci-sign-verify-loop`n", [Text.UTF8Encoding]::new($false))
+          [IO.File]::WriteAllText($key, $env:MINISIGN_SECRET_KEY, [Text.UTF8Encoding]::new($false))
+          [IO.File]::WriteAllText($pub, "untrusted comment: minisign public key D6C93E94CE554EC2`n$ciPub`n", [Text.UTF8Encoding]::new($false))
+          # 口令经 stdin 管道（0.11 无 MINISIGN_PASSWORD env 支持，实测 prompt 挂起）
+          $env:MINISIGN_PASSWORD | & minisign -S -l -s $key -m $canon -x (Join-Path $tmp 'smoke.minisig') 2>$null
+          if ($LASTEXITCODE -ne 0) { throw "minisign -S -l 冒烟签名失败 exit=$LASTEXITCODE" }
+          # 用客户端同源公钥文件验签（-l legacy 口径）
+          & minisign -V -l -p $pub -m $canon -x (Join-Path $tmp 'smoke.minisig')
+          if ($LASTEXITCODE -ne 0) { throw "minisign -V -l 冒烟验签失败 exit=$LASTEXITCODE" }
+          Write-Host '[OK] 签→验回环通过（生产钥 + 客户端内嵌公钥同源）。'
+          Remove-Item $tmp -Recurse -Force
 
       - name: 推送更新清单与产物
         shell: pwsh

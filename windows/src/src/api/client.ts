@@ -151,9 +151,14 @@ export const api = {
   hideSyncWindow: (): Promise<void> => invoke("hide_sync_window"),
   /** W12 R-024：主窗就绪上报（关 splash + show 主窗） */
   mainWindowReady: (): Promise<void> => invoke("main_window_ready"),
-  /** W12 R-025：检查更新（latest.json 拉取 + 版本比较；无新版 = null） */
-  checkUpdate: (): Promise<{ version: string; notes: string; url: string } | null> =>
-    invoke("check_update"),
+  /** W12 R-025：检查更新（latest.json 拉取 + guard 语义比较；无新版 = null）。
+   * W42 D-08：新增 forced/minVersion——forced=true 低于强更线，升级动线不可关闭。 */
+  checkUpdate: (): Promise<
+    { version: string; notes: string; url: string; forced: boolean; minVersion: string } | null
+  > => invoke("check_update"),
+  /** W42 D-08：完整升级动线（验签→下载→校验→rename-swap→重启）。
+   * 进度/结果走 update-progress / update-result 事件；Promise 拒绝 = "PHASE|message"。 */
+  performUpdate: (): Promise<void> => invoke("perform_update"),
   /** W15 R-W4#3：发件队列总数（outbox 页分页条「共 Z 条」） */
   listOutboxCount: (accountId: number): Promise<number> =>
     invoke("list_outbox_count", { accountId }),
@@ -259,6 +264,27 @@ export function onSyncEvent(cb: (ev: SyncEventDto) => void): Promise<UnlistenFn>
 /** R-022：壳侧导航兜底事件（on_navigation 拦截的外链 → 前端确认框） */
 export function onExternalNavBlocked(cb: (url: string) => void): Promise<UnlistenFn> {
   return listen<string>("external-nav-blocked", (e) => cb(e.payload));
+}
+
+/** W42 D-08：升级进度事件（phase=check/verify_manifest/download/verify_file/swap/done） */
+export interface UpdateProgressPayload {
+  phase: string;
+  percent: number | null;
+  message: string;
+}
+export function onUpdateProgress(cb: (ev: UpdateProgressPayload) => void): Promise<UnlistenFn> {
+  return listen<UpdateProgressPayload>("update-progress", (e) => cb(e.payload));
+}
+
+/** W42 D-08：升级终态事件（manualFallback=true → 前端提供跳浏览器手动下载回退） */
+export interface UpdateResultPayload {
+  ok: boolean;
+  phase: string;
+  message: string;
+  manualFallback: boolean;
+}
+export function onUpdateResult(cb: (ev: UpdateResultPayload) => void): Promise<UnlistenFn> {
+  return listen<UpdateResultPayload>("update-result", (e) => cb(e.payload));
 }
 
 /** 错误规整：Rust 侧 String 错误 → 用户可读文案 + 技术详情 */

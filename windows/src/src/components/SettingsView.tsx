@@ -10,7 +10,7 @@ import React from "react";
 import { useT, type Lang } from "../i18n";
 import { TOOLBAR_POOL } from "../api/types";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { api } from "../api/client";
+import { api, onUpdateProgress, onUpdateResult } from "../api/client";
 import { getDeviceId, useStore, VIP_DEVICE_LIMIT } from "../store";
 import { applyTokensToDom, getCustomPrimary, primaryPalette, setCustomPrimary } from "../tokens";
 import { RulesView } from "./RulesView";
@@ -40,6 +40,9 @@ interface LatestRelease {
   version: string;
   notes: string;
   url: string;
+  /** W42 D-08：低于清单 min_version 强更线 → 稍后/忽略隐藏（升级动线不可关闭） */
+  forced: boolean;
+  minVersion: string;
 }
 
 function move<T>(arr: T[], from: number, to: number): T[] {
@@ -985,6 +988,51 @@ export function SettingsView() {
   const [autoUpdate, setAutoUpdate] = React.useState(
     () => localStorage.getItem("jmail.updater.auto") !== "0",
   );
+  // W42 D-08：升级动线状态（perform_update → update-progress/update-result 事件驱动）
+  const [upgrading, setUpgrading] = React.useState(false);
+  const [updPercent, setUpdPercent] = React.useState<number | null>(null);
+  const [updMsg, setUpdMsg] = React.useState("");
+  const [updFail, setUpdFail] = React.useState<{ manual: boolean; message: string } | null>(null);
+
+  React.useEffect(() => {
+    let unProgress: (() => void) | undefined;
+    let unResult: (() => void) | undefined;
+    void onUpdateProgress((ev) => {
+      setUpdPercent(ev.percent ?? null);
+      setUpdMsg(ev.message);
+    }).then((u) => (unProgress = u));
+    void onUpdateResult((ev) => {
+      if (ev.ok) {
+        setUpdPercent(100);
+        setUpdMsg(ev.message);
+        // ok 分支保持 upgrading=true：壳侧 1.2s 后自动重启交接，不复位按钮
+      } else {
+        setUpgrading(false);
+        setUpdFail({ manual: ev.manualFallback, message: ev.message });
+      }
+    }).then((u) => (unResult = u));
+    return () => {
+      unProgress?.();
+      unResult?.();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const performUpdate = async () => {
+    if (upgrading || !latest) return;
+    setUpgrading(true);
+    setUpdFail(null);
+    setUpdPercent(0);
+    setUpdMsg(t("updater.progressStart"));
+    try {
+      await api.performUpdate();
+    } catch (e) {
+      // Promise 拒绝（"PHASE|message"）仅兜底：终态已由 update-result 事件落 setUpdFail；
+      // 若事件未达（极端时序）也在此复位按钮。
+      void e;
+      setTimeout(() => setUpgrading((u) => (u ? false : u)), 500);
+    }
+  };
   const [sig, setSig] = React.useState(() => localStorage.getItem("jmail.signature") ?? "");
   const tabs: Array<{ key: Tab; label: string }> = [
     { key: "general", label: t("settings.tabGeneral") },
@@ -1031,7 +1079,9 @@ export function SettingsView() {
     try {
       const r = await api.checkUpdate();
       const ignored = localStorage.getItem("jmail.updater.ignored") ?? "";
-      if (r && r.version && r.version !== ignored) {
+      // W42 D-08：forced（低于 min_version 强更线）无视「忽略此版本」记忆——
+      // 升级动线不可关闭（04 §6.2-2）；普通版本仍尊重用户忽略选择。
+      if (r && r.version && (r.forced || r.version !== ignored)) {
         setLatest(r);
         setUpdState("avail");
         setUpdText(t("updater.banner", { v: r.version }));
@@ -1296,28 +1346,98 @@ export function SettingsView() {
                   ))}
                 </div>
               )}
+              {/* W42 D-08：升级动线（perform_update）——立即升级走壳侧
+                  验签→下载→校验→rename-swap→重启；验签/校验失败回退跳浏览器
+                  手动下载（openExternal），「稍后/忽略」保留；forced（低于
+                  min_version 强更线）时稍后/忽略隐藏——升级动线不可关闭。 */}
               {latest && (
                 <div className="rowline">
                   <span className="label" />
                   <button
                     className="primary"
-                    onClick={() => {
-                      s.showToast("updater.started");
-                      void api.openExternal(latest.url);
-                    }}
+                    disabled={upgrading}
+                    onClick={() => void performUpdate()}
                   >
-                    {t("updater.banner", { v: latest.version })}
+                    {upgrading ? t("updater.performing") : t("updater.upgradeNow", { v: latest.version })}
                   </button>
-                  <button onClick={() => setLatest(null)}>{t("updater.later")}</button>
-                  <button
-                    className="ghost"
-                    onClick={() => {
-                      localStorage.setItem("jmail.updater.ignored", latest.version);
-                      setLatest(null);
-                    }}
-                  >
-                    {t("updater.ignore")}
-                  </button>
+                  {!latest.forced && (
+                    <>
+                      <button disabled={upgrading} onClick={() => setLatest(null)}>
+                        {t("updater.later")}
+                      </button>
+                      <button
+                        className="ghost"
+                        disabled={upgrading}
+                        onClick={() => {
+                          localStorage.setItem("jmail.updater.ignored", latest.version);
+                          setLatest(null);
+                        }}
+                      >
+                        {t("updater.ignore")}
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+              {latest && latest.forced && (
+                <div className="rowline">
+                  <span className="label" />
+                  <span className="muted" style={{ color: "var(--c-warning)" }}>
+                    {t("updater.forcedNote", { min: latest.minVersion })}
+                  </span>
+                </div>
+              )}
+              {/* W42 D-08：升级进度条（download 段百分比；其余阶段不定态文案） */}
+              {upgrading && (
+                <div className="rowline">
+                  <span className="label">{t("updater.progressLabel")}</span>
+                  <span style={{ flex: 1, display: "flex", alignItems: "center", gap: 8 }}>
+                    <span
+                      style={{
+                        flex: 1,
+                        height: 6,
+                        borderRadius: 9999,
+                        background: "var(--c-surface-alt)",
+                        overflow: "hidden",
+                        display: "inline-block",
+                      }}
+                    >
+                      <span
+                        style={{
+                          display: "block",
+                          height: "100%",
+                          width: `${Math.max(3, Math.min(100, updPercent ?? 0))}%`,
+                          background: "var(--c-primary)",
+                          transition: "width 240ms ease",
+                        }}
+                      />
+                    </span>
+                    <span className="muted" style={{ fontSize: "var(--fs-sm)", minWidth: 44 }}>
+                      {updPercent !== null ? `${Math.round(updPercent)}%` : "…"}
+                    </span>
+                  </span>
+                </div>
+              )}
+              {(upgrading || updMsg) && (
+                <div className="rowline">
+                  <span className="label">{t("updater.statusLabel")}</span>
+                  <span className="kv" style={{ whiteSpace: "pre-wrap" }}>
+                    {updMsg}
+                  </span>
+                </div>
+              )}
+              {/* W42 D-08：失败态（红）+ 验签失败/校验失败 → 跳浏览器手动下载回退 */}
+              {updFail && (
+                <div className="rowline">
+                  <span className="label" />
+                  <span className="upd-status upd-fail" style={{ flex: 1 }}>
+                    ✕ {updFail.message}
+                  </span>
+                  {updFail.manual && latest && (
+                    <button className="primary" onClick={() => void api.openExternal(latest.url)}>
+                      {t("updater.manualDl")}
+                    </button>
+                  )}
                 </div>
               )}
               {/* R-20261204-103⑧：检查结果状态已入按钮右侧行内三色（原 muted 底部行移除） */}

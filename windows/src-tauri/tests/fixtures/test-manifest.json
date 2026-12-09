@@ -1,0 +1,9 @@
+{
+    "version":  "9.9.9",
+    "pub_date":  "2026-12-09T01:36:00Z",
+    "notes":  "W42 updater test fixture",
+    "min_version":  "1.0.0",
+    "url":  "https://jmail.cn/update/9.9.9/Jmail-9.9.9.exe",
+    "sha256":  "f0e4c2f76c58916ec258f24d851f908af6c2b4b07e2c4a1d5b8f3e7a2c9d4b6f",
+    "signature":  "untrusted comment: signature from minisign secret key\r\nRUQiHj2vPAMxMn+moL8t0Ua21SgS264MZoMwiq0WD67WbiTjePK/7AqKgVmkzR4aLysNy/vrR/FPZ9eQMDamQMMb4f3qmuVb4Q8=\r\ntrusted comment: timestamp:1796780851\tfile:test-canonical.txt\thashed\r\nZA9i8fvHvUAyZsiEblz+HucBUlaluxefVawXiTwwDQGVbI0Bn6pObiZo7Uz++d37eT6ga9i2rJiw88luUuiPDA=="
+}

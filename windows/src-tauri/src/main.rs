@@ -9,6 +9,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+// W42 D-08：自更新六模块（mod 编排 / verify 三重校验 / download 流式 / swap
+// rename-swap / log 升级日志 / guard 语义版本+白名单；契约 docs/04 §6 / D-08）。
+mod updater;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -453,6 +456,28 @@ fn main() {
         })
         .setup(move |app| {
             let handle = app.handle().clone();
+            // W42 D-08：--upgraded 启动回执（swap.rs 分离重启带来的参数）——记录升级
+            // 成功时间线 + 清理 jmail.old.exe 回滚残留（删除失败留待下次，不阻断启动）。
+            {
+                let args: Vec<String> = std::env::args().collect();
+                if let Some(pos) = args.iter().position(|a| a == "--upgraded") {
+                    let ver = args.get(pos + 1).cloned().unwrap_or_default();
+                    let exe_dir = std::env::current_exe()
+                        .ok()
+                        .and_then(|p| p.parent().map(std::path::Path::to_path_buf));
+                    if let Some(dir) = exe_dir {
+                        crate::updater::log::append(
+                            &data_dir,
+                            crate::updater::log::events::UPGRADED_BOOT,
+                            &format!("version={ver} exe_dir={}", dir.display()),
+                        );
+                        let log_fn = |e: &str, d: &str| {
+                            crate::updater::log::append(&data_dir, e, d);
+                        };
+                        crate::updater::swap::cleanup_stale_old(&dir, &log_fn);
+                    }
+                }
+            }
             // ① splash 最先（W15：core 初始化移到其后——冷启动不再挡首视觉）
             let _splash = build_splash(app, &data_dir)?;
             // R-023 v2 兜底：splash_ready 因页面异常未达时 2s 强制显窗
@@ -606,6 +631,8 @@ fn main() {
             commands::cancel_sync_cmd,
             commands::hide_sync_window,
             commands::check_update,
+            // W42 D-08：升级动线命令（进度/结果 update-progress / update-result 事件）
+            commands::perform_update,
             commands::move_message,
             commands::copy_message,
             commands::list_threads,

@@ -85,13 +85,19 @@ if ($Channel -eq 'beta') {
 }
 
 # ---------- minisign 签名（密钥缺失则置空，绝不伪造） ----------
+# UPDSIG-20261209 实测两陷阱（DEPLOY-UPDATE §7.4）：
+#   ① minisign 0.11 默认输出**新格式**签名，客户端 minisign-verify 只认
+#      **legacy Ed25519** → 必须 -l（不带 -l 首签必败）；
+#   ② 0.11 无 MINISIGN_PASSWORD env 支持（实测 prompt 挂起）→ 口令经 stdin
+#      管道喂入（GitHub Secrets 注入 MINISIGN_PASSWORD，日志自动打码）。
 $canonical = ("{0}`n{1}`n{2}`n{3}" -f $url, $sha256, $version, $pubDate)
 $signature = ''
 $minisignExe = Get-Command minisign -ErrorAction SilentlyContinue
 $secretKey = $env:MINISIGN_SECRET_KEY
+$passphrase = $env:MINISIGN_PASSWORD
 
-if ($minisignExe -and $secretKey) {
-    Write-Host "[签名] 检测到 minisign 与 MINISIGN_SECRET_KEY，执行 Ed25519 签名。"
+if ($minisignExe -and $secretKey -and $passphrase) {
+    Write-Host "[签名] 检测到 minisign 与 MINISIGN_SECRET_KEY/MINISIGN_PASSWORD，执行 Ed25519 legacy 签名（-l）。"
     if ($DryRun) {
         Write-Host "[DryRun] 跳过实际签名。"
     } else {
@@ -103,10 +109,10 @@ if ($minisignExe -and $secretKey) {
         try {
             [System.IO.File]::WriteAllText($canonFile, $canonical, (New-Object System.Text.UTF8Encoding $false))
             [System.IO.File]::WriteAllText($keyFile, $secretKey, (New-Object System.Text.UTF8Encoding $false))
-            & minisign -S -s $keyFile -m $canonFile -x $sigFile 2>&1 | Out-Null
+            $passphrase | & minisign -S -l -s $keyFile -m $canonFile -x $sigFile 2>&1 | Out-Null
             if ($LASTEXITCODE -eq 0 -and (Test-Path $sigFile)) {
                 $signature = [System.IO.File]::ReadAllText($sigFile, [System.Text.Encoding]::UTF8).Trim()
-                Write-Host "[签名] latest.json signature 已生成。"
+                Write-Host "[签名] latest.json signature 已生成（legacy 格式）。"
             } else {
                 Write-Host "[警告] minisign 签名失败（exit $LASTEXITCODE）：signature 置空，绝不伪造。" -ForegroundColor Yellow
             }
@@ -115,7 +121,8 @@ if ($minisignExe -and $secretKey) {
         }
     }
 } else {
-    Write-Host "[警告] minisign 命令或 MINISIGN_SECRET_KEY 机密缺失 → signature 置空（需 CI 机密注入，绝不伪造签名，docs/04 §6.2/D-20）。" -ForegroundColor Yellow
+    $missing = @(); if (-not $minisignExe) { $missing += 'minisign 命令' }; if (-not $secretKey) { $missing += 'MINISIGN_SECRET_KEY' }; if (-not $passphrase) { $missing += 'MINISIGN_PASSWORD' }
+    Write-Host "[警告] $($missing -join ' / ') 缺失 → signature 置空（需 CI 机密注入，绝不伪造签名，docs/04 §6.2/D-20）。" -ForegroundColor Yellow
 }
 
 # ---------- latest.json ----------
