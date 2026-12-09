@@ -465,8 +465,13 @@ impl JmailCore {
     /// W12 R-20261204-025：升级清单拉取（https GET latest.json 原文；
     /// 解析与版本比较在壳侧——版本号来源 tauri package_info）。
     pub async fn fetch_latest_update_json(&self, url: &str) -> Result<String, JmailError> {
-        jmail_protocol::https_get(url)
-            .await
+        // Android 无 Rust tokio reactor（UniFFI Kotlin dispatcher 驱动 poll）——
+        // 网络段必须包 rt.spawn（签名零改动；join err → Store 分型，下同）。
+        let url = url.to_string();
+        let rt = self.rt.clone();
+        let fut = rt.spawn(async move { jmail_protocol::https_get(&url).await });
+        fut.await
+            .map_err(|e| JmailError::Store(format!("join: {e}")))?
             .map_err(JmailError::from)
     }
 
@@ -552,86 +557,128 @@ impl JmailCore {
         // R-20261204-103⑪（W35，LB 副本复现 COPY 被拒 `[NONEXISTENT] Folder
         // not exist!`）：目标夹为本地先行新建（ADR v0.2b）远端尚未落地——
         // CREATE 目标夹后重试 COPY 一次（幂等：已存在类拒绝同样重试）。
-        let mut new_uid: i64 = 0;
-        let mut stale_source = false;
-        {
+        let (stale_source, new_uid): (bool, i64) = {
             use jmail_protocol::MailProvider as _;
+            // Android P0（UniFFI Kotlin dispatcher 驱动 poll，无 Rust tokio
+            // reactor）：imap_params（db+解密）闭包外先行，网络段整体包
+            // rt.spawn——裸 .await TcpStream 即 `there is no reactor running`
+            // （panic=abort 进程死）；join err → Store 分型。
             let (icfg, user, secret, is_oauth) = self.imap_params(account_id).await?;
             if is_oauth {
                 return Err(JmailError::Config("OAuth 账户远端操作暂未支持（本轮）".into()));
             }
-            let mut c = ImapClient::new(icfg);
-            c.connect().await?;
-            c.login(&user, &secret).await?;
-            c.select(&source_remote).await?;
-            // R-103⑤⑥：COPYUID 捕获（固有方法，RFC 4315）——成功路径真实
-            // (uidvalidity, uid)；(0,0) = 老服务器无 UIDPLUS → 回退 UIDNEXT-1 推定。
-            let mut copied: Option<(u32, u32)> = None;
-            match c
-                .copy_uid_with_copyuid(&source_remote, uid as u32, &target_remote)
-                .await
-            {
-                Ok(cv) => copied = Some(cv),
-                Err(copy_err) => {
-                    let low = copy_err.to_string().to_ascii_lowercase();
-                    if is_stale_copy_reject(&low) {
-                        // ⑤⑥ 复核（唯一允许的 stale 收敛入口）：源夹按 Message-ID
-                        // 找真实 uid——命中 = 服务端仍有原件（本地 uid 错位），改
-                        // 真实 uid 重试 COPY **一次**；零命中 = 服务端确已清理/
-                        // 过滤 → 本地迁移收敛，零报错
-                        let hits = if message_id_header.is_empty() {
-                            Vec::new()
-                        } else {
-                            c.search_uid_message_id(&source_remote, &message_id_header)
-                                .await
-                                .unwrap_or_default()
-                        };
-                        match decide_stale_recovery(&hits) {
-                            Some(real) => {
-                                eprintln!(
-                                    "Jmail: MOVE 源 UID {uid} COPY 被拒但 Message-ID 复核命中 uid {real}（本地 uid 错位），重试 COPY 一次: {copy_err}"
-                                );
-                                copied = c
-                                    .copy_uid_with_copyuid(&source_remote, real, &target_remote)
+            let rt = self.rt.clone();
+            let fut = rt.spawn(async move {
+                let mut stale_source = false;
+                let mut c = ImapClient::new(icfg);
+                c.connect().await?;
+                c.login(&user, &secret).await?;
+                c.select(&source_remote).await?;
+                // R-103⑤⑥：COPYUID 捕获（固有方法，RFC 4315）——成功路径真实
+                // (uidvalidity, uid)；(0,0) = 老服务器无 UIDPLUS → 回退 UIDNEXT-1 推定。
+                let mut copied: Option<(u32, u32)> = None;
+                match c
+                    .copy_uid_with_copyuid(&source_remote, uid as u32, &target_remote)
+                    .await
+                {
+                    Ok(cv) => copied = Some(cv),
+                    Err(copy_err) => {
+                        let low = copy_err.to_string().to_ascii_lowercase();
+                        if is_stale_copy_reject(&low) {
+                            // ⑤⑥ 复核（唯一允许的 stale 收敛入口）：源夹按 Message-ID
+                            // 找真实 uid——命中 = 服务端仍有原件（本地 uid 错位），改
+                            // 真实 uid 重试 COPY **一次**；零命中 = 服务端确已清理/
+                            // 过滤 → 本地迁移收敛，零报错
+                            let hits = if message_id_header.is_empty() {
+                                Vec::new()
+                            } else {
+                                c.search_uid_message_id(&source_remote, &message_id_header)
                                     .await
-                                    .ok();
-                                if copied.is_none() {
-                                    eprintln!("Jmail: MOVE 真实 uid {real} 重试 COPY 仍被拒，转本地迁移收敛");
+                                    .unwrap_or_default()
+                            };
+                            match decide_stale_recovery(&hits) {
+                                Some(real) => {
+                                    eprintln!(
+                                        "Jmail: MOVE 源 UID {uid} COPY 被拒但 Message-ID 复核命中 uid {real}（本地 uid 错位），重试 COPY 一次: {copy_err}"
+                                    );
+                                    copied = c
+                                        .copy_uid_with_copyuid(&source_remote, real, &target_remote)
+                                        .await
+                                        .ok();
+                                    if copied.is_none() {
+                                        eprintln!("Jmail: MOVE 真实 uid {real} 重试 COPY 仍被拒，转本地迁移收敛");
+                                        stale_source = true;
+                                    }
+                                }
+                                None => {
+                                    eprintln!(
+                                        "Jmail: MOVE 源 UID {uid} 已被服务端清理（复核零命中），本地迁移收敛: {copy_err}"
+                                    );
                                     stale_source = true;
                                 }
                             }
-                            None => {
-                                eprintln!(
-                                    "Jmail: MOVE 源 UID {uid} 已被服务端清理（复核零命中），本地迁移收敛: {copy_err}"
-                                );
-                                stale_source = true;
-                            }
-                        }
-                    } else if low.contains("nonexistent") || low.contains("not exist") {
-                        // ⑪：目标夹远端不存在（本地先行夹）→ CREATE 后重试 COPY
-                        match c.create_folder(&target_remote).await {
-                            Ok(()) => {}
-                            Err(ce) => {
-                                let cl = ce.to_string().to_ascii_lowercase();
-                                if !(cl.contains("already") || cl.contains("exist")) {
-                                    let _ = c.logout().await;
-                                    return Err(copy_err.into());
+                        } else if low.contains("nonexistent") || low.contains("not exist") {
+                            // ⑪：目标夹远端不存在（本地先行夹）→ CREATE 后重试 COPY
+                            match c.create_folder(&target_remote).await {
+                                Ok(()) => {}
+                                Err(ce) => {
+                                    let cl = ce.to_string().to_ascii_lowercase();
+                                    if !(cl.contains("already") || cl.contains("exist")) {
+                                        let _ = c.logout().await;
+                                        return Err(copy_err.into());
+                                    }
+                                    eprintln!("Jmail: MOVE 目标夹 CREATE 提示已存在（幂等重试 COPY）: {ce}");
                                 }
-                                eprintln!("Jmail: MOVE 目标夹 CREATE 提示已存在（幂等重试 COPY）: {ce}");
                             }
+                            copied = Some(
+                                c.copy_uid_with_copyuid(&source_remote, uid as u32, &target_remote)
+                                    .await?,
+                            );
+                        } else {
+                            let _ = c.logout().await;
+                            return Err(copy_err.into());
                         }
-                        copied = Some(
-                            c.copy_uid_with_copyuid(&source_remote, uid as u32, &target_remote)
-                                .await?,
-                        );
-                    } else {
-                        let _ = c.logout().await;
-                        return Err(copy_err.into());
                     }
                 }
-            }
-            if stale_source {
+                if stale_source {
+                    let _ = c.logout().await;
+                    // 本地迁移在 spawn 外补做（db_call 安全；此处只回报收敛标志）
+                    return Ok((true, 0i64));
+                }
+                // ⑥：COPYUID 真实新 uid 优先（cv = 目标夹 uidvalidity 本轮不落库：
+                // 行投影沿用源值，一致性由同步收敛）；缺失（cu=0）才回退推定
+                let mut new_uid: i64 = 0;
+                if let Some((_, cu)) = copied {
+                    if cu > 0 {
+                        new_uid = cu as i64;
+                    }
+                }
+                if new_uid == 0 {
+                    // 目标夹 UIDNEXT → 新 UID 推定（老服务器回退路径；失败不影响转移结果）
+                    match c.select(&target_remote).await {
+                        Ok(sel) if sel.uidnext > 1 => new_uid = sel.uidnext as i64 - 1,
+                        Ok(_) => {}
+                        Err(e) => eprintln!("Jmail: MOVE 后目标夹 UIDNEXT 探测失败（跳过 uid 回写）: {e}"),
+                    }
+                }
+                // 清理步骤（源夹删旧副本）：尽力而为——失败不反转转移结果
+                if let Err(e) = c
+                    .store_flags(&source_remote, &uid.to_string(), "+FLAGS.SILENT (\\Deleted)")
+                    .await
+                {
+                    eprintln!("Jmail: MOVE 后源夹 \\Deleted 标记失败（转移已生效，忽略）: {e}");
+                }
+                if let Err(e) = c.expunge_folder(&source_remote).await {
+                    eprintln!("Jmail: MOVE 后源夹 EXPUNGE 失败（转移已生效，忽略）: {e}");
+                }
                 let _ = c.logout().await;
+                // 显式锁定闭包 Output（From<ProtocolError> 多 impl 候选，防 E0283 歧义）
+                Ok::<_, JmailError>((false, new_uid))
+            });
+            let (stale, uid_out) = fut
+                .await
+                .map_err(|e| JmailError::Store(format!("join: {e}")))??;
+            if stale {
                 // 本地迁移（无远端动作 → 无 UID 回写；sync 收敛孤儿化）
                 if let Err(e) = self
                     .db_call(move |s| s.move_message_to_folder(message_id, target_folder_id))
@@ -639,34 +686,11 @@ impl JmailCore {
                 {
                     eprintln!("Jmail: MOVE 本地迁移失败（stale 源）: {e}");
                 }
-                return Ok(());
             }
-            // ⑥：COPYUID 真实新 uid 优先（cv = 目标夹 uidvalidity 本轮不落库：
-            // 行投影沿用源值，一致性由同步收敛）；缺失（cu=0）才回退推定
-            if let Some((_, cu)) = copied {
-                if cu > 0 {
-                    new_uid = cu as i64;
-                }
-            }
-            if new_uid == 0 {
-                // 目标夹 UIDNEXT → 新 UID 推定（老服务器回退路径；失败不影响转移结果）
-                match c.select(&target_remote).await {
-                    Ok(sel) if sel.uidnext > 1 => new_uid = sel.uidnext as i64 - 1,
-                    Ok(_) => {}
-                    Err(e) => eprintln!("Jmail: MOVE 后目标夹 UIDNEXT 探测失败（跳过 uid 回写）: {e}"),
-                }
-            }
-            // 清理步骤（源夹删旧副本）：尽力而为——失败不反转转移结果
-            if let Err(e) = c
-                .store_flags(&source_remote, &uid.to_string(), "+FLAGS.SILENT (\\Deleted)")
-                .await
-            {
-                eprintln!("Jmail: MOVE 后源夹 \\Deleted 标记失败（转移已生效，忽略）: {e}");
-            }
-            if let Err(e) = c.expunge_folder(&source_remote).await {
-                eprintln!("Jmail: MOVE 后源夹 EXPUNGE 失败（转移已生效，忽略）: {e}");
-            }
-            let _ = c.logout().await;
+            (stale, uid_out)
+        };
+        if stale_source {
+            return Ok(());
         }
         // 本地迁移 + sync_op（回放幂等；STORE 回放 W15 已上线）——
         // R-20261204-100⑦：远端已转移成功时本地失败仅记录，不弹错
@@ -770,47 +794,56 @@ impl JmailCore {
             .await?;
             return Ok(());
         }
-        let mut stale_source = false;
-        {
+        let stale_source: bool = {
             use jmail_protocol::MailProvider as _;
+            // Android P0：imap_params（db+解密）闭包外先行，网络段包 rt.spawn
+            //（无 Rust tokio reactor 场景裸 .await 即 panic）；join err → Store。
             let (icfg, user, secret, is_oauth) = self.imap_params(account_id).await?;
             if is_oauth {
                 return Err(JmailError::Config("OAuth 账户远端操作暂未支持（本轮）".into()));
             }
-            let mut c = ImapClient::new(icfg);
-            c.connect().await?;
-            c.login(&user, &secret).await?;
-            c.select(&source_remote).await?;
-            // R-103⑤⑥：固有 copy_uid_with_copyuid（解析 COPYUID；本地副本行
-            // uid 仍走 R-081 的 max+1 口径，COPYUID 不落库）
-            if let Err(copy_err) = c
-                .copy_uid_with_copyuid(&source_remote, uid as u32, &target_remote)
-                .await
-            {
-                let low = copy_err.to_string().to_ascii_lowercase();
-                if is_stale_copy_reject(&low) {
-                    eprintln!("Jmail: COPY 源 UID {uid} 已被服务端清理，本地副本收敛: {copy_err}");
-                    stale_source = true;
-                } else if low.contains("nonexistent") || low.contains("not exist") {
-                    match c.create_folder(&target_remote).await {
-                        Ok(()) => {}
-                        Err(ce) => {
-                            let cl = ce.to_string().to_ascii_lowercase();
-                            if !(cl.contains("already") || cl.contains("exist")) {
-                                let _ = c.logout().await;
-                                return Err(copy_err.into());
+            let rt = self.rt.clone();
+            let fut = rt.spawn(async move {
+                let mut stale_source = false;
+                let mut c = ImapClient::new(icfg);
+                c.connect().await?;
+                c.login(&user, &secret).await?;
+                c.select(&source_remote).await?;
+                // R-103⑤⑥：固有 copy_uid_with_copyuid（解析 COPYUID；本地副本行
+                // uid 仍走 R-081 的 max+1 口径，COPYUID 不落库）
+                if let Err(copy_err) = c
+                    .copy_uid_with_copyuid(&source_remote, uid as u32, &target_remote)
+                    .await
+                {
+                    let low = copy_err.to_string().to_ascii_lowercase();
+                    if is_stale_copy_reject(&low) {
+                        eprintln!("Jmail: COPY 源 UID {uid} 已被服务端清理，本地副本收敛: {copy_err}");
+                        stale_source = true;
+                    } else if low.contains("nonexistent") || low.contains("not exist") {
+                        match c.create_folder(&target_remote).await {
+                            Ok(()) => {}
+                            Err(ce) => {
+                                let cl = ce.to_string().to_ascii_lowercase();
+                                if !(cl.contains("already") || cl.contains("exist")) {
+                                    let _ = c.logout().await;
+                                    return Err(copy_err.into());
+                                }
+                                eprintln!("Jmail: COPY 目标夹 CREATE 提示已存在（幂等重试 COPY）: {ce}");
                             }
-                            eprintln!("Jmail: COPY 目标夹 CREATE 提示已存在（幂等重试 COPY）: {ce}");
                         }
+                        c.copy_uid_with_copyuid(&source_remote, uid as u32, &target_remote).await?;
+                    } else {
+                        let _ = c.logout().await;
+                        return Err(copy_err.into());
                     }
-                    c.copy_uid_with_copyuid(&source_remote, uid as u32, &target_remote).await?;
-                } else {
-                    let _ = c.logout().await;
-                    return Err(copy_err.into());
                 }
-            }
-            let _ = c.logout().await;
-        }
+                let _ = c.logout().await;
+                Ok::<_, JmailError>(stale_source)
+            });
+            fut
+                .await
+                .map_err(|e| JmailError::Store(format!("join: {e}")))??
+        };
         if stale_source {
             // ⑤⑥ 同口径：源件服务端已无 → 本地插入副本（内容本地已存）
             let new_uid = self
@@ -1342,18 +1375,25 @@ pub async fn add_account(&self, cfg: AccountConfig, secret: String) -> Result<i6
             None => display_name.to_string(),
         };
         // 远端 CREATE 尽力而为（失败不阻断——ADR v0.1o；成功 = 原远端先行语义）
+        // Android P0：网络段包 rt.spawn（无 Rust tokio reactor 裸 .await 即 panic）；
+        // JoinError 与远端失败同归 remote_pending（原 attempt.is_err() 语义等价）。
         let mut remote_pending = false;
         match self.imap_params(account_id).await {
             Ok((icfg, email, secret, false)) => {
-                let mut c = ImapClient::new(icfg);
-                let attempt = async {
+                let rn_remote = remote_name.clone();
+                let rt = self.rt.clone();
+                let fut = rt.spawn(async move {
+                    let mut c = ImapClient::new(icfg);
                     c.connect().await?;
                     c.login(&email, &secret).await?;
-                    c.create_folder(&remote_name).await?;
+                    c.create_folder(&rn_remote).await?;
                     let _ = c.logout().await;
                     Ok::<(), JmailError>(())
-                }
-                .await;
+                });
+                let attempt = match fut.await {
+                    Ok(inner) => inner,
+                    Err(e) => Err(JmailError::Store(format!("join: {e}"))),
+                };
                 if attempt.is_err() {
                     remote_pending = true;
                 }
@@ -1423,15 +1463,25 @@ pub async fn add_account(&self, cfg: AccountConfig, secret: String) -> Result<i6
             Some(new_remote)
         };
         if let Some(rn) = &remote_change {
+            // Android P0：网络段包 rt.spawn（无 Rust tokio reactor 裸 .await 即
+            // panic）；远端失败保持原语义直接上抛，join err → Store 分型。
             let (icfg, email, secret, is_oauth) = self.imap_params(f.account_id).await?;
             if is_oauth {
                 return Err(JmailError::Config("OAuth 账户文件夹远端操作暂未支持（本轮）".into()));
             }
-            let mut c = ImapClient::new(icfg);
-            c.connect().await?;
-            c.login(&email, &secret).await?;
-            c.rename_folder(&f.remote_name, rn).await?;
-            let _ = c.logout().await;
+            let old_remote = f.remote_name.clone();
+            let rn_owned = rn.clone();
+            let rt = self.rt.clone();
+            let fut = rt.spawn(async move {
+                let mut c = ImapClient::new(icfg);
+                c.connect().await?;
+                c.login(&email, &secret).await?;
+                c.rename_folder(&old_remote, &rn_owned).await?;
+                let _ = c.logout().await;
+                Ok::<_, JmailError>(())
+            });
+            fut.await
+                .map_err(|e| JmailError::Store(format!("join: {e}")))??;
         }
         let dn = display_name.to_string();
         self.db_call(move |s| s.rename_folder(folder_id, &dn, remote_change.as_deref()))
@@ -2339,8 +2389,18 @@ pub async fn add_account(&self, cfg: AccountConfig, secret: String) -> Result<i6
         if !(u.starts_with("http://") || u.starts_with("https://")) {
             return Err(JmailError::Config("图片代理仅支持 http/https 地址".into()));
         }
-        jmail_protocol::https_get_bytes(&u, jmail_protocol::IMAGE_MAX_BYTES, jmail_protocol::IMAGE_TIMEOUT)
+        // Android P0：网络段包 rt.spawn（无 Rust tokio reactor 裸 .await 即 panic）
+        let rt = self.rt.clone();
+        let fut = rt.spawn(async move {
+            jmail_protocol::https_get_bytes(
+                &u,
+                jmail_protocol::IMAGE_MAX_BYTES,
+                jmail_protocol::IMAGE_TIMEOUT,
+            )
             .await
+        });
+        fut.await
+            .map_err(|e| JmailError::Store(format!("join: {e}")))?
             .map_err(JmailError::from)
     }
 
