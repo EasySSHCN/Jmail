@@ -4,6 +4,7 @@
   "modelVersion": "5.0.0",
   "description": "Jmail HAP 入口：EntryAbility + 三栏自适应壳（sm/md/lg，06 §3）。",
   "main": "",
+  "types": "src/main/ets/commons/core/libjmail_core_ohos.d.ts",
   "author": "jmail",
   "license": "UNLICENSED",
   "dependencies": {}
