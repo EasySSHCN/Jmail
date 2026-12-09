@@ -43,6 +43,13 @@ export default class EntryAbility extends UIAbility {
     }).catch((e: ESObject) => {
       hilog.error(DOMAIN, TAG, 'probe so dynamic import failed: %{public}s', JSON.stringify(e));
     });
+    // LB 最小纯 C NAPI 复现（libmini_napi.so：硬 UND napi_create_promise + NEEDED 仅 libc.so，
+    // NDK clang 直编未链接 NAPI 库——预期模拟器重定位失败、真机 API26 通过，排除 Rust 工具链变量）：
+    import('libmini_napi.so').then((m: ESObject) => {
+      hilog.info(DOMAIN, TAG, 'mini so dynamic import ok（若出现则纯 C 形态反而通过，工单方向需改写）');
+    }).catch((e: ESObject) => {
+      hilog.error(DOMAIN, TAG, 'mini so dynamic import failed: %{public}s', JSON.stringify(e));
+    });
     windowStage.loadContent('pages/Index', (err) => {
       if (err.code) {
         hilog.error(DOMAIN, TAG, 'loadContent failed: %{public}s', JSON.stringify(err));
