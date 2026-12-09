@@ -231,13 +231,19 @@ jobs:
 
       - name: 发布结果出口检查（latest.json signature 非空才允许上线 stable）
         shell: pwsh
+        env:
+          CHANNEL: ${{ inputs.channel || 'stable' }}   # 通道感知：beta 冒烟检 update/beta/，stable/tag 检 update/
         run: |
-          $lj = "website/update/latest.json"
-          if (-not (Test-Path $lj)) { Write-Host "::warning::latest.json 不存在（Windows job 未产出？）"; exit 1 }
+          # 清单在 Windows job 的 artifact 里（website/update/<channel>/latest.json），
+          # 不是仓库 checkout 里的旧文件——UPDSIG-20261209 修正
+          $lj = (Get-ChildItem artifacts/windows-x64 -Recurse -Filter latest.json |
+                 Where-Object { $_.FullName -match [regex]::Escape("update/$env:CHANNEL") } |
+                 Select-Object -First 1).FullName
+          if (-not $lj) { Write-Host "::error::artifact 内未找到 website/update/$env:CHANNEL/latest.json"; exit 1 }
           $j = Get-Content $lj -Raw -Encoding UTF8 | ConvertFrom-Json
           if ([string]::IsNullOrWhiteSpace([string]$j.signature)) {
             Write-Host "::error::latest.json signature 为空：MINISIGN_SECRET_KEY 机密缺失，stable 通道禁止上线（D-08 三重校验会拒绝）"
             exit 1
           }
-          Write-Host "[OK] latest.json 已带 minisign 签名。"
+          Write-Host "[OK] $lj 已带 minisign 签名（$(($j.signature | Measure-Object -Character).Characters) 字符）。"
         # 注：signature 为空时 push-release 已留警告日志；此处为发布面硬出口校验
