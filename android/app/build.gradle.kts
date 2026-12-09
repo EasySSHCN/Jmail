@@ -1,10 +1,20 @@
 // Jmail Android — app/build.gradle.kts（M4 工程骨架）
 // 对齐 docs/05-android.md：D-09（Kotlin+Compose+UniFFI）、D-10（后台收信权限）、
 // §7.1 双 flavor 构建矩阵、§2 minSdk 29 / targetSdk 35。
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)   // AGP 9.4：内置 Kotlin 支持，无需 org.jetbrains.kotlin.android
     alias(libs.plugins.kotlin.compose)        // Compose 编译器插件（Kotlin 2.x 随发行提供）
 }
+
+// ===== D-20 签名就绪检测（android/keystore/ 离线保管，不入 git）=====
+val keystorePropsFile = rootProject.file("keystore/keystore.properties")
+val keystoreProps = Properties().apply {
+    if (keystorePropsFile.exists()) keystorePropsFile.inputStream().use { load(it) }
+}
+val releaseSigningReady = keystorePropsFile.exists() &&
+    rootProject.file("keystore/jmail-release.jks").exists()
 
 android {
     namespace = "com.jmail.app"
@@ -19,21 +29,24 @@ android {
         applicationId = "com.jmail.app"
         minSdk = 29        // Android 10（05 §2：与 08 §5.2 兼容矩阵 10/12/14/15 对齐）
         targetSdk = 35     // 05 §2：随当期 Play 要求（API 35）
-        versionCode = 1    // AGENTS.md 红线 5：与 tauri.conf.json/Cargo.toml/app.json5 四处一致
-        versionName = "0.4.0"
+        versionCode = 50000    // AGENTS.md 红线 5：与 tauri.conf.json/Cargo.toml/app.json5 四处一致
+        versionName = "0.5.0"
         // 05 §7.1：versionCode = (major*1_000_000 + minor*1_000 + patch)*10 + channelIdx（M2 打包时启用）
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    // ===== 签名（D-20）：占位走环境变量，未配置时不注入，不阻塞 debug 构建 =====
+    // ===== 签名（D-20）：正式 keystore 离线保管于 android/keystore/（目录整体不入 git）=====
+    // keystore/keystore.properties 三行（storePassword/keyPassword/keyAlias）+ jmail-release.jks；
+    // 两文件任一缺失时 release 回退 debug 签名，保证无密钥环境（CI/公开克隆）构建不炸。
     signingConfigs {
-        // TODO(M1.5)：正式 keystore 离线保管（05 §7.2）；CI 用托管机密注入以下变量
-        // create("release") {
-        //     storeFile = file(System.getenv("JMAIL_SIGN_STORE") ?: "keystore.jmail")
-        //     storePassword = System.getenv("JMAIL_SIGN_STORE_PASS")
-        //     keyAlias = System.getenv("JMAIL_SIGN_KEY_ALIAS")
-        //     keyPassword = System.getenv("JMAIL_SIGN_KEY_PASS")
-        // }
+        if (releaseSigningReady) {
+            create("release") {
+                storeFile = rootProject.file("keystore/jmail-release.jks")
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
@@ -41,7 +54,9 @@ android {
             isMinifyEnabled = true         // R8 fullMode（05 §7.1）
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // TODO(M1.5)：正式签名就绪后启用 signingConfig = signingConfigs.getByName("release")
+            // D-20：正式 keystore 在位即正式签名；缺失回退 debug 签名不炸构建
+            signingConfig = if (releaseSigningReady) signingConfigs.getByName("release")
+                else signingConfigs.getByName("debug")
         }
         debug {
             applicationIdSuffix = ".debug" // 避免与正式包共存冲突
@@ -79,6 +94,17 @@ android {
     //     }
     // }
 
+    // ===== UniFFI 绑定源集挂载（05 §3.1：生成代码提交仓库，勿改绑定文件本身）=====
+    // srcDir 指向 core/bindings/android 后 uniffi.jmail_api / uniffi.jmail_model 两包随工程编译；
+    // so 已在 app/src/main/jniLibs/<abi>/（默认 jniLibs 目录，无需额外配置）。
+    // AGP 9 内置 Kotlin：Kotlin 编译任务只消费 kotlin 源集（java.srcDirs 不再传递），双挂载保险。
+    sourceSets {
+        getByName("main") {
+            java.srcDirs("../../core/bindings/android")
+            kotlin.srcDirs("../../core/bindings/android")
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -107,7 +133,19 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.window)   // 三栏断点 WindowSizeClass（05 §3 折叠屏/平板）
+    // M2 W1-2 导航骨架（docs/10 §10）：NavHost 推栈 + material3 原生组件同语义骨架
+    // （material3-adaptive 库 W5 medium 波再锁版引入，本波用 NavigationBar+ModalNavigationDrawer+NavHost）
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.compose.material.icons.extended)   // 随 Compose BOM 管理版本
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    // ===== M2 W3-W4 数据接线（05 §3.1/§3.2）=====
+    // UniFFI Kotlin 绑定走 JNA（com.sun.jna）；Android 端必须取 @aar 变体
+    // （jar 变体不含 android-<abi>/libjnidispatch.so，真机报 "Native library
+    // com/sun/jna/android-aarch64/libjnidispatch.so not found"，首装实证）。
+    implementation("net.java.dev.jna:jna:5.14.0@aar")
+    // uniffi 生成代码 async 导出 suspend（内部 GlobalScope.launch/suspendCancellableCoroutine）。
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
     // ===== UniFFI 生成物接入（D-09；未生成前禁引用，防编译报错） =====
     // TODO(M0-2/M2 W1-2)：core/bindings 产物生成后启用以下配置（05 §3.1 绑定流水线）：
