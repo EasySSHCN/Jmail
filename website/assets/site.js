@@ -72,7 +72,7 @@
   }
 
   function bindPlaceholderActions() {
-    // 下载按钮（v0.4.0 正式版上线）：Windows=官网自营直链；APK/HAP 保持公测占位
+    // 下载按钮（v0.4.0 正式版上线）：Windows=官网自营直链；APK/HAP 保持筹备占位
     var WIN_DL = "https://jmail.cn/downloads/Jmail-0.4.0.exe";
     var WIN_SHA = "ebaf04aa18b3aca0e63c25465585a94ad484a30a40b246937e32a9872419d15e";
     var dl = document.querySelectorAll("a[data-download]");
@@ -90,17 +90,17 @@
         } else {
           a.addEventListener("click", function (ev) {
             ev.preventDefault();
-            showToast(JM("msg.downloadSoon", "该平台安装包仍在筹备——欢迎到「反馈」页报名移动端公测。"));
+            showToast(JM("msg.downloadSoon", "该平台安装包仍在筹备——欢迎到「反馈」页留下移动端期望。"));
           });
         }
       })(dl[i]);
     }
-    // 购买按钮：占位「公测后开放」
+    // 购买按钮：占位「即将开放」
     var buy = document.querySelectorAll("[data-coming-soon]");
     for (var j = 0; j < buy.length; j++) {
       buy[j].addEventListener("click", function (ev) {
         if (buy[j].tagName === "A" && buy[j].getAttribute("href") === "#") ev.preventDefault();
-        showToast(JM("msg.comingSoon", "购买功能将在公测后开放，敬请期待。"));
+        showToast(JM("msg.comingSoon", "购买功能即将开放，敬请期待。"));
       });
     }
   }
@@ -223,10 +223,25 @@
     });
   }
 
+  /* ---------- ⑤ 最新版本号回填（data-latest-ver ← update/latest.json；file:// 或异常时保留静态值） ---------- */
+  function fillLatestVer() {
+    var els = document.querySelectorAll("[data-latest-ver]");
+    if (!els.length) return;
+    fetch("update/latest.json", { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (j) {
+        if (j && j.version) {
+          for (var i = 0; i < els.length; i++) els[i].textContent = "v" + j.version;
+        }
+      })
+      .catch(function () { /* 静态兜底：HTML 内置版本号 */ });
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     bindThemeBtn();
     highlightNav();
     bindPlaceholderActions();
     bindFeedbackForm();
+    fillLatestVer();
   });
 })();

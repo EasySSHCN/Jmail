@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<meta name="description" content="下载 Jmail：Windows 单文件绿色 exe（v0.4.0 正式版 Stable，19.52MB，双击即用），官网自营直链 + GitHub / Gitee Release 备选；Android APK 与鸿蒙 HAP 公测筹备中。每个版本公示 SHA-256 校验值。">
+<meta name="description" content="下载 Jmail：Windows 单文件绿色 exe（v0.4.0 正式版 Stable，19.52MB，双击即用），官网自营直链 + GitHub / Gitee Release 备选；Android APK 与鸿蒙 HAP 筹备中。每个版本公示 SHA-256 校验值。">
 <meta name="keywords" content="Jmail下载,绿色邮件客户端下载,U盘邮件软件,Windows邮件客户端下载,Android邮件APK,鸿蒙邮件HAP,邮件客户端SHA256校验">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Jmail">
@@ -41,26 +41,31 @@
   "sameAs": ["https://github.com/EasySSHCN/Jmail", "https://gitee.com/easyssh/Jmail"]
 }
 </script>
-<link rel="stylesheet" href="assets/style.css?v=20261208">
+<link rel="stylesheet" href="assets/style.css?v=20261217">
 <script>(function(){try{var q=location.search,t=localStorage.getItem("jmail-theme");if(q.indexOf("theme=dark")>=0)t="dark";else if(q.indexOf("theme=light")>=0)t="light";if(t==="dark"||(!t&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}})();</script>
 </head>
 <body data-page="download">
 
 <header class="site-header">
+  <script>(function(){try{var p=location.pathname.split("/").pop()||"index.html";var r="";try{if(document.referrer)r=document.referrer;}catch(e){}new Image().src="/api/visit/track.php?p="+encodeURIComponent(p)+"&r="+encodeURIComponent(r)+"&t="+Date.now();}catch(e){}})();</script>
   <div class="header-inner">
     <a class="brand" href="index.html"><img class="logo-img logo-img-light" src="assets/logo-light.png?v=20261208" alt="" width="26" height="26"><img class="logo-img logo-img-dark" src="assets/logo-dark.png?v=20261208" alt="" width="26" height="26"><span class="bw-j">J</span><span class="bw-mail">mail</span></a>
     <nav class="site-nav" aria-label="主导航">
       <a href="index.html" data-nav="index" data-i18n="nav.home">首页</a>
-      <a href="download.html" data-nav="download" data-i18n="nav.download">下载</a>
-      <a href="announcement.html" data-nav="announcement" data-i18n="nav.announcement">公告</a>
+      <a href="download.html" data-nav="download" aria-current="page" data-i18n="nav.download">下载</a>
+      <a href="features.html" data-nav="features" data-i18n="nav.features">特性</a>
+      <a href="changelog.html" data-nav="announcement" data-i18n="nav.announcement">版本更新记录</a>
       <a href="docs.html" data-nav="docs" data-i18n="nav.docs">文档</a>
-      <a href="pro.html" data-nav="pro" data-i18n="nav.pro">Pro</a>
+
       <a href="feedback.html" data-nav="feedback" data-i18n="nav.feedback">反馈</a>
     </nav>
     <button id="lang-toggle" class="theme-btn" type="button" aria-label="切换语言">繁</button>
     <button id="theme-toggle" class="theme-btn" type="button" aria-label="切换深浅主题">🌙 深色</button>
   </div>
 </header>
+
+
+
 
 <main>
   <section class="hero container" style="padding-bottom:32px;">
@@ -91,24 +96,24 @@
         <div class="icon">🤖</div>
         <h3>Android</h3>
         <p class="muted" style="margin-bottom:10px;" data-i18n="dl.android.desc">原生应用 · 国内五大商店与 Google Play 上架后商店为主，官网 APK 直下兜底</p>
-        <p style="margin:6px 0;"><span data-i18n="dl.ver">版本：</span><strong data-i18n="dl.mobile.ver">公测筹备中</strong></p>
+        <p style="margin:6px 0;"><span data-i18n="dl.ver">版本：</span><strong data-i18n="dl.mobile.ver">筹备中</strong></p>
         <p style="margin:6px 0;"><span data-i18n="dl.sha">SHA-256：</span><code class="inline" data-i18n="dl.shapend">发布后公示</code></p>
         <p style="margin:14px 0 0;">
           <a class="btn btn-primary disabled" href="#" data-download="android" aria-disabled="true" data-i18n="dl.android.btn">下载 APK</a>
         </p>
-        <p class="form-note" data-i18n="dl.note">移动端公测筹备中 · 欢迎到「反馈」页报名</p>
+        <p class="form-note" data-i18n="dl.note">移动端筹备中 · 欢迎到「反馈」页留下期望与建议</p>
       </div>
       <!-- 鸿蒙 -->
       <div class="card">
         <div class="icon">🌊</div>
         <h3 data-i18n="dl.harmony.h3">鸿蒙 HarmonyOS</h3>
         <p class="muted" style="margin-bottom:10px;" data-i18n="dl.harmony.desc">HarmonyOS NEXT 走 AGC 市场；OpenHarmony 提供 HAP sideload 包</p>
-        <p style="margin:6px 0;"><span data-i18n="dl.ver">版本：</span><strong data-i18n="dl.mobile.ver">公测筹备中</strong></p>
+        <p style="margin:6px 0;"><span data-i18n="dl.ver">版本：</span><strong data-i18n="dl.mobile.ver">筹备中</strong></p>
         <p style="margin:6px 0;"><span data-i18n="dl.sha">SHA-256：</span><code class="inline" data-i18n="dl.shapend">发布后公示</code></p>
         <p style="margin:14px 0 0;">
           <a class="btn btn-primary disabled" href="#" data-download="harmony" aria-disabled="true" data-i18n="dl.harmony.btn">下载 HAP</a>
         </p>
-        <p class="form-note" data-i18n="dl.note">移动端公测筹备中 · 欢迎到「反馈」页报名</p>
+        <p class="form-note" data-i18n="dl.note">移动端筹备中 · 欢迎到「反馈」页留下期望与建议</p>
       </div>
     </div>
     <p class="muted" style="margin-top:20px;" data-i18n-html="dl.antifake.html">🔒 防假冒提示：请只从 <strong>jmail.cn</strong> 下载 Jmail。每个安装包在下载页公示 SHA-256；发现捆绑/假冒包请在<a href="feedback.html">反馈页</a>举报。</p>
@@ -123,7 +128,7 @@
       <pre class="code">certutil -hashfile Jmail-0.4.0.exe SHA256</pre>
       <h3 data-i18n="dl.sha.unix.h3">macOS / Linux / 通用</h3>
       <pre class="code">shasum -a 256 Jmail-0.4.0.exe</pre>
-      <p class="muted" data-i18n-html="dl.sha.example">示例格式：<code class="inline">ab12cd34…（64 位小写 hex）</code>。每个版本的 SHA-256 与签名证书指纹将随发布在下载页与历史版本归档同步公示。</p>
+      <p class="muted" data-i18n-html="dl.sha.example">示例格式：<code class="inline">ab12cd34…（64 位小写 hex）</code>。每个版本的 SHA-256 与签名证书指纹将随发布在下载页同步公示。</p>
     </div>
   </section>
 
@@ -144,7 +149,7 @@
           </tr>
           <tr>
             <td><strong data-i18n="dl.ch.beta">beta 内测</strong></td>
-            <td><a href="feedback.html" data-i18n="dl.ch.beta.where">公测报名获取</a></td>
+            <td><a href="feedback.html" data-i18n="dl.ch.beta.where">内测报名获取</a></td>
             <td><code class="inline">/update/beta/latest.json</code></td>
             <td data-i18n-html="dl.ch.beta.note">版本号后缀 <code class="inline">-beta.N</code>；内测数据目录与正式版隔离（<code class="inline">--data-dir</code> 区分）</td>
           </tr>
@@ -172,97 +177,24 @@
         <p data-i18n-html="dl.auto3.p">升级采用「重命名替换」：旧版保留为 <code class="inline">jmail.old.exe</code>，新版启动异常可自动还原；也可在「设置 → 常用」手动「回滚到上一版」。低于 <code class="inline">min_version</code> 的安全版本会被强制更新（不可跳过）。</p>
       </div>
     </div>
-    <p class="muted" style="margin-top:14px;" data-i18n-html="dl.auto.note.html">不想自动检查？设置页可关闭自动检查（改为仅手动）或选择「仅检查不下载」；内网环境同样只影响本机行为，检查请求仍不含任何标识。每个版本的新增与修复内容见<a href="announcement.html">升级公告</a>。</p>
+    <p class="muted" style="margin-top:14px;" data-i18n-html="dl.auto.note.html">不想自动检查？设置页可关闭自动检查（改为仅手动）或选择「仅检查不下载」；内网环境同样只影响本机行为，检查请求仍不含任何标识。每个版本的新增与修复内容见<a href="changelog.html">升级公告</a>。</p>
   </section>
 
-  <!-- 历史版本归档（releases/ 同源实表） -->
-  <section class="section alt">
-    <div class="container">
-      <h2 data-i18n="dl.history.h2">历史版本归档</h2>
-      <p class="lead" data-i18n="dl.history.lead">stable 全量保留；公测期保留最近 10 个版本，与 CI 发布产物同源同哈希（禁止二次打包）。SHA-256 与 releases/ 归档一致。</p>
-      <div class="table-wrap" style="margin-top:16px;">
-        <table class="compare">
-          <thead>
-            <tr><th data-i18n="dl.history.th1">版本</th><th data-i18n="dl.history.th2">发布日期</th><th data-i18n="dl.history.th3">体积</th><th data-i18n="dl.history.th4">SHA-256</th><th data-i18n="dl.history.th5">说明</th></tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>v0.4.0</strong></td>
-              <td>2026-12-08</td>
-              <td>19.52MB</td>
-              <td><code class="inline">ebaf04aa18b3aca0…19d15e</code></td>
-              <td data-i18n="an.v040.note">托盘菜单三语 + 托盘失败气泡通知 + exe 构建脱敏（openssl 重编净收益，包体反减 0.9MB）。</td>
-            </tr>
-            <tr>
-              <td><strong>v0.3.0</strong></td>
-              <td>2026-12-08</td>
-              <td>20.45MB</td>
-              <td><code class="inline">62132884a57e18ce…a88aab</code></td>
-              <td data-i18n="an.v030.note">系统托盘上线（对标 Foxmail）：托盘菜单 + 左键 toggle 主窗；主窗 ✕ 改为隐藏到托盘，托盘退出才是真退出。</td>
-            </tr>
-            <tr>
-              <td><strong>v0.2.0</strong></td>
-              <td>2026-12-08</td>
-              <td>20.30MB</td>
-              <td><code class="inline">724ce0e53783b162…de8ebe</code></td>
-              <td data-i18n="an.v020.note">公测两轮收官转 Stable：公测反馈闭环落地 + 官网全站改版 + 动画大图重制，首个正式版（Stable）发布。</td>
-            </tr>
-            <tr>
-              <td><strong>v0.1.5</strong></td>
-              <td>2026-12-07</td>
-              <td>20.30MB</td>
-              <td><code class="inline">6f5b8d2e9a6fce46…59d05</code></td>
-              <td data-i18n="an.v015.add2">未读徽章：点开即时减少 + 收取保真 + 冷启动补载</td>
-            </tr>
-            <tr>
-              <td><strong>v0.1.4</strong></td>
-              <td>2026-12-07</td>
-              <td>20.18MB</td>
-              <td><code class="inline">7a4398671ca7c384…039260</code></td>
-              <td data-i18n="an.v014.note">全面回修 20 项台账（R-058/068/079/083/085~098 + LB 追加 17~20）：分隔线拖拽校准、摘要关闭列头联动、已读状态重启持久化（P0 根因落库）、双击适配等行为实测逐一收口。</td>
-            </tr>
-            <tr>
-              <td><strong>v0.1.3</strong></td>
-              <td>2026-12-06</td>
-              <td>20.00MB</td>
-              <td><code class="inline">8e1834adad7f52b2…c2bba0</code></td>
-              <td data-i18n="an.v013.add1">大特性批次上线：OpenPGP 端到端加密、规则引擎、定时发送、设备绑定、智能通知、追踪像素防护、自定义主题、生物识别预留</td>
-            </tr>
-            <tr>
-              <td><strong>v0.1.2</strong></td>
-              <td>2026-12-06</td>
-              <td>17.57MB</td>
-              <td><code class="inline">8cdb1354a79f1d9a…e4a687</code></td>
-              <td data-i18n="an.v012.note">自动化自测发布门禁 v4 全 PASS；自测 FAIL 修复（R-075：P0×3 + P1×3 + 附带×3）；复测八任务修复（R-077~084）与列式表格。</td>
-            </tr>
-            <tr>
-              <td><strong>v0.1.1</strong></td>
-              <td>2026-12-05</td>
-              <td>17.53MB</td>
-              <td><code class="inline">610d6e82ec9e3f13…f9b28b</code></td>
-              <td data-i18n="an.v011.note">首个公开发布归档版本：三栏工作台、多账户聚合、FTS5 毫秒搜索、DPAPI 凭据、净化渲染、自更新三件套、文件夹体系、布局三模式、列表分页、outbox 独立页、jmail-img:// 图片代理、便携主密码、splash ≤3s。</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p class="muted" style="margin-top:14px;" data-i18n="dl.history.note">历史版本安装包不设官网直链（避免旧版滞留）；需要旧版请通过 GitHub / Gitee Release 归档获取，并以对应 SHA256SUMS 核对。</p>
-    </div>
-  </section>
 </main>
 
 <footer class="site-footer">
   <div class="footer-grid">
     <div>
-      <h4><span class="bw-j" style="color:var(--brand-red);">J</span><span class="bw-mail">mail</span></h4>
+      <h4><span class="bw-j" style="color:var(--brand-red);">J</span><span class="bw-mail">mail</span> · <span data-i18n="idx.sub" style="font-weight:400;">多账户聚合 · 本地优先 · 绿色免安装</span></h4>
       <p data-i18n="footer.brand.desc">Jmail（捷妹儿）——多账户聚合、本地优先的邮件客户端。单文件绿色免安装，邮件只存在你自己的设备里。</p>
     </div>
     <div>
       <h4 data-i18n="footer.col.product">产品</h4>
       <ul>
         <li><a href="download.html" data-i18n="footer.download">下载</a></li>
-        <li><a href="announcement.html" data-i18n="footer.announcement">升级公告</a></li>
-        <li><a href="pro.html" data-i18n="footer.col.pro">Pro 方案</a></li>
-        <li><a href="feedback.html" data-i18n="footer.feedback">反馈与公测报名</a></li>
+        <li><a href="features.html" data-i18n="footer.col.features">核心特性</a></li>
+        <li><a href="changelog.html" data-i18n="footer.announcement">升级公告</a></li>
+        <li><a href="feedback.html" data-i18n="footer.feedback">反馈与建议</a></li>
       </ul>
     </div>
     <div>
@@ -282,7 +214,6 @@
       <ul>
         <li><a href="https://github.com/EasySSHCN/Jmail" target="_blank" rel="noopener" data-i18n="footer.col.github">GitHub 仓库</a></li>
         <li><a href="https://gitee.com/easyssh/Jmail" target="_blank" rel="noopener" data-i18n="footer.col.gitee">Gitee 仓库</a></li>
-        <li><a href="https://github.com/EasySSHCN/Jmail/releases" target="_blank" rel="noopener" data-i18n="footer.col.release">Release 下载</a></li>
         <li><a href="contributing.html" data-i18n="footer.contributing">参与贡献</a></li>
         <li><a href="code-of-conduct.html" data-i18n="footer.coc">行为准则</a></li>
         <li><a href="security.html" data-i18n="footer.security">安全策略</a></li>
@@ -294,10 +225,14 @@
   <div class="footer-bottom">
     <span data-i18n="footer.copyright">© 2026 Jmail · 本页与 update/latest.json 清单同源发布</span>
     <span><!-- ICP备案号占位：待备案后替换 --><span data-i18n="footer.icp">ICP 备案号占位</span></span>
+    <button type="button" class="theme-btn lang-cycle" aria-label="切换语言">🌐 中文繁体</button>
   </div>
 </footer>
 
-<script src="assets/i18n.js?v=20261208"></script>
-<script src="assets/site.js?v=20261208"></script>
+
+
+
+<script src="assets/i18n.js?v=20261217"></script>
+<script src="assets/site.js?v=20261217"></script>
 </body>
 </html>

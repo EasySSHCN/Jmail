@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <meta name="description" content="Jmail 版本更新记录：v0.1.1 → v0.4.0 八个已发布版本的完整日志，新增 / 修复 / 工程三类逐条陈列，每版公示 SHA-256（取自 releases/ 归档实发值）。当前版本 v0.4.0 正式版（Stable）。">
-<meta name="keywords" content="Jmail版本更新记录,Jmail changelog,版本历史,SHA256公示,公测版更新">
+<meta name="keywords" content="Jmail版本更新记录,Jmail changelog,版本历史,SHA256公示,正式版更新">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Jmail">
 <meta property="og:title" content="Jmail 版本更新记录">
@@ -48,26 +48,31 @@
   ]
 }
 </script>
-<link rel="stylesheet" href="assets/style.css?v=20261208">
+<link rel="stylesheet" href="assets/style.css?v=20261217">
 <script>(function(){try{var q=location.search,t=localStorage.getItem("jmail-theme");if(q.indexOf("theme=dark")>=0)t="dark";else if(q.indexOf("theme=light")>=0)t="light";if(t==="dark"||(!t&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}})();</script>
 </head>
 <body data-page="announcement">
 
 <header class="site-header">
+  <script>(function(){try{var p=location.pathname.split("/").pop()||"index.html";var r="";try{if(document.referrer)r=document.referrer;}catch(e){}new Image().src="/api/visit/track.php?p="+encodeURIComponent(p)+"&r="+encodeURIComponent(r)+"&t="+Date.now();}catch(e){}})();</script>
   <div class="header-inner">
     <a class="brand" href="index.html"><img class="logo-img logo-img-light" src="assets/logo-light.png?v=20261208" alt="" width="26" height="26"><img class="logo-img logo-img-dark" src="assets/logo-dark.png?v=20261208" alt="" width="26" height="26"><span class="bw-j">J</span><span class="bw-mail">mail</span></a>
     <nav class="site-nav" aria-label="主导航">
       <a href="index.html" data-nav="index" data-i18n="nav.home">首页</a>
       <a href="download.html" data-nav="download" data-i18n="nav.download">下载</a>
-      <a href="announcement.html" data-nav="announcement" data-i18n="nav.announcement">公告</a>
+      <a href="features.html" data-nav="features" data-i18n="nav.features">特性</a>
+      <a href="changelog.html" data-nav="announcement" aria-current="page" data-i18n="nav.announcement">版本更新记录</a>
       <a href="docs.html" data-nav="docs" data-i18n="nav.docs">文档</a>
-      <a href="pro.html" data-nav="pro" data-i18n="nav.pro">Pro</a>
+
       <a href="feedback.html" data-nav="feedback" data-i18n="nav.feedback">反馈</a>
     </nav>
     <button id="lang-toggle" class="theme-btn" type="button" aria-label="切换语言">繁</button>
     <button id="theme-toggle" class="theme-btn" type="button" aria-label="切换深浅主题">🌙 深色</button>
   </div>
 </header>
+
+
+
 
 <main>
   <section class="hero container" style="padding-bottom:36px;">
@@ -252,6 +257,10 @@
       </ul>
       <div class="cl-sha">SHA-256：<code class="inline">610d6e82ec9e3f1346b3a757209efcc96271930072d35fcd4568720a06f9b28b</code></div>
     </div>
+
+    <!-- 完整分页（每页默认 10 条，R-20261208-113）：由页尾内联脚本渲染 -->
+    <nav class="pager" id="chg-pager" aria-label="更新日志分页"></nav>
+  <p class="muted" style="text-align:center;font-size:13px;margin-top:10px;" data-i18n="dl.history.note">历史版本安装包不设官网直链（避免旧版滞留）；需要旧版请通过 GitHub / Gitee Release 归档获取，并以对应 SHA256SUMS 核对。</p>
   </section>
 
   <!-- 更早版本 -->
@@ -259,7 +268,7 @@
     <div class="container">
       <h2 data-i18n="an.history.h2">更早版本</h2>
       <p class="muted" data-i18n="an.history.p">v0.1.0 及更早为内部里程碑版本，未公开发布。后续每个 stable / beta 版本将在此按倒序追加同构日志块，与 update/latest.json 清单同源。</p>
-      <p class="muted" style="margin-top:8px;" data-i18n-html="cl.more.html">版本校验与下载说明见<a href="download.html">下载页</a>；逐版摘要视图见<a href="announcement.html">升级公告</a>。</p>
+      <p class="muted" style="margin-top:8px;" data-i18n-html="cl.more.html">版本校验与下载说明见<a href="download.html">下载页</a>。</p>
     </div>
   </section>
 </main>
@@ -267,16 +276,16 @@
 <footer class="site-footer">
   <div class="footer-grid">
     <div>
-      <h4><span class="bw-j" style="color:var(--brand-red);">J</span><span class="bw-mail">mail</span></h4>
+      <h4><span class="bw-j" style="color:var(--brand-red);">J</span><span class="bw-mail">mail</span> · <span data-i18n="idx.sub" style="font-weight:400;">多账户聚合 · 本地优先 · 绿色免安装</span></h4>
       <p data-i18n="footer.brand.desc">Jmail（捷妹儿）——多账户聚合、本地优先的邮件客户端。单文件绿色免安装，邮件只存在你自己的设备里。</p>
     </div>
     <div>
       <h4 data-i18n="footer.col.product">产品</h4>
       <ul>
         <li><a href="download.html" data-i18n="footer.download">下载</a></li>
-        <li><a href="announcement.html" data-i18n="footer.announcement">升级公告</a></li>
-        <li><a href="pro.html" data-i18n="footer.col.pro">Pro 方案</a></li>
-        <li><a href="feedback.html" data-i18n="footer.feedback">反馈与公测报名</a></li>
+        <li><a href="features.html" data-i18n="footer.col.features">核心特性</a></li>
+        <li><a href="changelog.html" data-i18n="footer.announcement">升级公告</a></li>
+        <li><a href="feedback.html" data-i18n="footer.feedback">反馈与建议</a></li>
       </ul>
     </div>
     <div>
@@ -296,7 +305,6 @@
       <ul>
         <li><a href="https://github.com/EasySSHCN/Jmail" target="_blank" rel="noopener" data-i18n="footer.col.github">GitHub 仓库</a></li>
         <li><a href="https://gitee.com/easyssh/Jmail" target="_blank" rel="noopener" data-i18n="footer.col.gitee">Gitee 仓库</a></li>
-        <li><a href="https://github.com/EasySSHCN/Jmail/releases" target="_blank" rel="noopener" data-i18n="footer.col.release">Release 下载</a></li>
         <li><a href="contributing.html" data-i18n="footer.contributing">参与贡献</a></li>
         <li><a href="code-of-conduct.html" data-i18n="footer.coc">行为准则</a></li>
         <li><a href="security.html" data-i18n="footer.security">安全策略</a></li>
@@ -308,10 +316,120 @@
   <div class="footer-bottom">
     <span data-i18n="footer.copyright">© 2026 Jmail · 本页与 update/latest.json 清单同源发布</span>
     <span><!-- ICP备案号占位：待备案后替换 --><span data-i18n="footer.icp">ICP 备案号占位</span></span>
+    <button type="button" class="theme-btn lang-cycle" aria-label="切换语言">🌐 中文繁体</button>
   </div>
 </footer>
 
-<script src="assets/i18n.js?v=20261208"></script>
-<script src="assets/site.js?v=20261208"></script>
+
+
+
+<script src="assets/i18n.js?v=20261217"></script>
+<script src="assets/site.js?v=20261217"></script>
+<script>
+/* 更新日志页：版本卡片折叠（最新版默认展开、其余收起、整卡点击缩放）+ 完整分页（每页默认 10 条）——R-20261208-113 */
+(function () {
+  "use strict";
+  var PAGE_DEFAULT = 10, PAGE_MAX = 100;
+  var list = Array.prototype.slice.call(document.querySelectorAll("main section .cl-entry"));
+  var pager = document.getElementById("chg-pager");
+  var pageSize = PAGE_DEFAULT, cur = 1;
+
+  function t(k, fb) {
+    try { if (typeof window.JM_T === "function") { var v = window.JM_T(k); if (v != null && v !== "") return v; } } catch (e) {}
+    return fb;
+  }
+
+  for (var i = 0; i < list.length; i++) {
+    var ent = list[i];
+    ent.classList.add("an-collapsible");
+    if (i > 0) ent.classList.add("collapsed");
+    (function (card) {
+      card.addEventListener("click", function (ev) {
+        var tg = ev.target;
+        if (tg.closest && tg.closest("a, code, select, button")) return;
+        card.classList.toggle("collapsed");
+      });
+    })(ent);
+  }
+
+  function pages() { return Math.max(1, Math.ceil(list.length / pageSize)); }
+
+  function render() {
+    if (!pager) return;
+    var total = list.length, tp = pages();
+    if (cur > tp) cur = tp;
+    for (var i = 0; i < total; i++) {
+      list[i].style.display = (i >= (cur - 1) * pageSize && i < cur * pageSize) ? "" : "none";
+    }
+    var a = total === 0 ? 0 : (cur - 1) * pageSize + 1;
+    var b = Math.min(cur * pageSize, total);
+    function btn(label, act, dis, curFlag) {
+      return '<button type="button" class="theme-btn pg-btn" data-act="' + act + '"' +
+        (dis ? " disabled aria-disabled=\"true\"" : "") + (curFlag ? ' aria-current="true"' : "") +
+        ">" + label + "</button>";
+    }
+    var h = [btn(t("an.pg.first", "首页"), "first", cur === 1),
+             btn(t("an.pg.prev", "上一页"), "prev", cur === 1)];
+    for (var p = 1; p <= tp; p++) h.push(btn(String(p), "p" + p, false, p === cur));
+    h.push(btn(t("an.pg.next", "下一页"), "next", cur === tp));
+    h.push(btn(t("an.pg.last", "末页"), "last", cur === tp));
+    h.push("<span>" + t("an.pg.per", "每页") + "</span>");
+    h.push('<input type="number" id="chg-size" min="1" max="' + PAGE_MAX + '" step="1" value="' + pageSize + '" aria-label="每页条数" style="width:64px;padding:4px 8px;font-size:13px;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-md);font-family:inherit;text-align:center;">');
+    var unit = t("an.pg.unit", "条");
+    if (unit) h.push("<span>" + unit + "</span>");
+    h.push('<span class="pg-summary">' +
+      t("an.pg.summary", "第 {a}-{b} 条 · 共 {n} 条").replace("{a}", a).replace("{b}", b).replace("{n}", total) +
+      "</span>");
+    pager.innerHTML = h.join("");
+  }
+
+  pager.addEventListener("click", function (ev) {
+    var b = ev.target.closest ? ev.target.closest(".pg-btn") : null;
+    if (!b || b.disabled || b.getAttribute("aria-disabled") === "true") return;
+    var act = b.getAttribute("data-act") || "";
+    if (act === "first") cur = 1;
+    else if (act === "prev") cur = Math.max(1, cur - 1);
+    else if (act === "next") cur = Math.min(pages(), cur + 1);
+    else if (act === "last") cur = pages();
+    else if (act.charAt(0) === "p") cur = parseInt(act.slice(1), 10) || 1;
+    render();
+  });
+  pager.addEventListener("input", function (ev) {
+    if (!ev.target || ev.target.id !== "chg-size") return;
+    var v = parseInt(ev.target.value, 10);
+    if (isNaN(v) || v < 1) return;            /* 打字中间态不动作，change 时归一 */
+    if (v > PAGE_MAX) v = PAGE_MAX;
+    pageSize = v;
+    cur = 1;
+    var inp = ev.target;
+    var wasFocused = (document.activeElement === inp);
+    render();                                  /* 重建 pager（含归一后的 value） */
+    var ni = pager.querySelector("#chg-size");
+    if (ni && wasFocused) {
+      ni.focus();
+      try { ni.setSelectionRange(ni.value.length, ni.value.length); } catch (e) {}
+    }
+  });
+  pager.addEventListener("change", function (ev) {
+    if (ev.target && ev.target.id === "chg-size") {
+      var v = parseInt(ev.target.value, 10);
+      if (isNaN(v) || v < 1) v = PAGE_DEFAULT;
+      if (v > PAGE_MAX) v = PAGE_MAX;
+      pageSize = v;
+      cur = 1;
+      render();
+    }
+  });
+  render();
+
+  document.addEventListener("DOMContentLoaded", function () {
+    var prev = window.JM_ONLANGCHANGE;
+    window.JM_ONLANGCHANGE = function () {
+      if (prev) { try { prev(); } catch (e) {} }
+      render();
+    };
+  });
+})();
+</script>
 </body>
 </html>

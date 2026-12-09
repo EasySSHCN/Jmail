@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-i18n-doc="ft.title">核心特性 · Jmail（捷妹儿）全部功能清单</title>
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<meta name="description" content="Jmail（捷妹儿）全部核心特性清单：多账户聚合、分级加密、毫秒级搜索、OpenPGP、规则引擎、定时发送、智能通知、追踪像素防护、代理全链等 16 项，每页 9 个翻阅。">
+<meta name="keywords" content="Jmail核心特性,Jmail功能清单,邮件客户端功能,多账户聚合,OpenPGP,本地搜索">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Jmail">
+<meta property="og:title" content="Jmail 核心特性">
+<meta property="og:description" content="16 个真实特性全量清单，与版本发布同步增长。">
+<meta property="og:url" content="https://www.jmail.cn/features.html">
+<meta property="og:image" content="https://jmail.cn/assets/og-brand.png">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Jmail 核心特性">
+<meta name="twitter:description" content="16 个真实特性全量清单，与版本发布同步增长。">
+<meta name="twitter:image" content="https://jmail.cn/assets/og-brand.png">
+<link rel="canonical" href="https://www.jmail.cn/features.html">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "name": "Jmail 核心特性",
+  "url": "https://www.jmail.cn/features.html",
+  "inLanguage": "zh-CN",
+  "isPartOf": { "@type": "WebSite", "name": "Jmail", "url": "https://www.jmail.cn/" }
+}
+</script>
+<link rel="stylesheet" href="assets/style.css?v=20261216">
+<script>(function(){try{var q=location.search,t=localStorage.getItem("jmail-theme");if(q.indexOf("theme=dark")>=0)t="dark";else if(q.indexOf("theme=light")>=0)t="light";if(t==="dark"||(!t&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}})();</script>
+</head>
+<body data-page="features">
+
+<header class="site-header">
+  <script>(function(){try{var p=location.pathname.split("/").pop()||"index.html";var r="";try{if(document.referrer)r=document.referrer;}catch(e){}new Image().src="/api/visit/track.php?p="+encodeURIComponent(p)+"&r="+encodeURIComponent(r)+"&t="+Date.now();}catch(e){}})();</script>
+  <div class="header-inner">
+    <a class="brand" href="index.html"><img class="logo-img logo-img-light" src="assets/logo-light.png?v=20261208" alt="" width="26" height="26"><img class="logo-img logo-img-dark" src="assets/logo-dark.png?v=20261208" alt="" width="26" height="26"><span class="bw-j">J</span><span class="bw-mail">mail</span></a>
+    <nav class="site-nav" aria-label="主导航">
+      <a href="index.html" data-nav="index" data-i18n="nav.home">首页</a>
+      <a href="download.html" data-nav="download" data-i18n="nav.download">下载</a>
+      <a href="features.html" data-nav="features" aria-current="page" data-i18n="nav.features">特性</a>
+      <a href="changelog.html" data-nav="announcement" data-i18n="nav.announcement">版本更新记录</a>
+      <a href="docs.html" data-nav="docs" data-i18n="nav.docs">文档</a>
+
+      <a href="feedback.html" data-nav="feedback" data-i18n="nav.feedback">反馈</a>
+    </nav>
+    <button id="lang-toggle" class="theme-btn" type="button" aria-label="切换语言">繁</button>
+    <button id="theme-toggle" class="theme-btn" type="button" aria-label="切换深浅主题">🌙 深色</button>
+  </div>
+</header>
+
+
+
+
+<main>
+  <section class="hero container" style="padding-bottom:36px;">
+    <h1 data-i18n="ft.h1">核心特性</h1>
+    <p class="sub" data-i18n="ft.sub">16 个真实特性全量清单 · 每页 9 个翻阅 · 与版本发布同步增长</p>
+    <p><span class="status-badge ok" data-i18n="ft.badge">📌 全部特性已在 v0.4.0 正式版（Stable）中可用</span></p>
+  </section>
+
+  <section class="section container" style="padding-top:0;max-width:1080px;">
+    <div class="cards" id="feat-cards" style="margin-top:0;">
+      <div class="card">
+        <div class="icon">📁</div>
+        <h3 data-i18n="idx.f1.h3">多账户聚合</h3>
+        <p data-i18n="idx.f1.p">QQ / 163 / 126 授权码向导、Gmail / Outlook OAuth、企业自建 IMAP，聚合收件箱 + 会话视图统一管理。</p>
+        <span class="feat-chip" data-i18n="idx.f1.chip">免费版支持多账户</span>
+      </div>
+      <div class="card">
+        <div class="icon">🔐</div>
+        <h3 data-i18n="idx.f2.h3">分级加密存储</h3>
+        <p data-i18n="idx.f2.p">SQLCipher 数据库分级加密 + 附件逐文件加密落盘；凭据由 DPAPI / Keystore / Asset Store 系统级保护。</p>
+        <span class="feat-chip" data-i18n="idx.f2.chip">安全基线永久免费</span>
+      </div>
+      <div class="card">
+        <div class="icon">⚡</div>
+        <h3 data-i18n="idx.f3.h3">毫秒级本地搜索</h3>
+        <p data-i18n="idx.f3.p">FTS5 全文索引：10 万封邮件搜索 P95 ≤ 100ms，完整离线可用，找旧邮件像想起它一样快。</p>
+      </div>
+      <div class="card">
+        <div class="icon">🛡️</div>
+        <h3 data-i18n="idx.f4.h3">OpenPGP 端到端</h3>
+        <p data-i18n="idx.f4.p">邮件端到端加解密，密钥本地生成与管理，服务商也看不到明文。</p>
+        <span class="feat-chip" data-i18n="idx.f4.chip">v0.1.3 起</span>
+      </div>
+      <div class="card">
+        <div class="icon">🧩</div>
+        <h3 data-i18n="idx.f5.h3">规则引擎</h3>
+        <p data-i18n="idx.f5.p">收件规则自动分拣到文件夹，批量整理不再手工。</p>
+        <span class="feat-chip" data-i18n="idx.f5.chip">v0.1.3 起</span>
+      </div>
+      <div class="card">
+        <div class="icon">⏰</div>
+        <h3 data-i18n="idx.f6.h3">定时发送</h3>
+        <p data-i18n="idx.f6.p">定时 / 稍后发送，写完不急发，到点自动送出。</p>
+        <span class="feat-chip" data-i18n="idx.f6.chip">v0.1.3 起</span>
+      </div>
+      <div class="card">
+        <div class="icon">🖥️</div>
+        <h3 data-i18n="idx.f7.h3">设备绑定</h3>
+        <p data-i18n="idx.f7.p">账户可绑定常用设备，防异地滥用；绑定状态本地校验零漂移。</p>
+        <span class="feat-chip" data-i18n="idx.f7.chip">v0.1.3 起</span>
+      </div>
+      <div class="card">
+        <div class="icon">🔔</div>
+        <h3 data-i18n="idx.f8.h3">智能通知</h3>
+        <p data-i18n="idx.f8.p">按账户 / 会话聚合通知，只打扰值得打扰的时刻。</p>
+        <span class="feat-chip" data-i18n="idx.f8.chip">v0.1.3 起</span>
+      </div>
+      <div class="card">
+        <div class="icon">🕵️</div>
+        <h3 data-i18n="idx.f9.h3">追踪像素防护</h3>
+        <p data-i18n="idx.f9.p">自动检测并拦截邮件中的追踪像素，读信不被暗中上报。</p>
+        <span class="feat-chip" data-i18n="idx.f9.chip">v0.1.3 起</span>
+      </div>
+      <div class="card">
+        <div class="icon">🌐</div>
+        <h3 data-i18n="idx.f10.h3">代理全链</h3>
+        <p data-i18n="idx.f10.p">SOCKS5 + HTTP CONNECT + 系统代理，收发全链路可走代理，死代理错误浮出。</p>
+        <span class="feat-chip new" data-i18n="idx.f10.chip">v0.1.5 新增</span>
+      </div>
+      <div class="card">
+        <div class="icon">📂</div>
+        <h3 data-i18n="idx.f11.h3">子夹离线先行</h3>
+        <p data-i18n="idx.f11.p">深层文件夹操作本地先行 + 同步回放，弱网不卡手；失败原因原文上浮。</p>
+        <span class="feat-chip new" data-i18n="idx.f11.chip">v0.1.5 新增</span>
+      </div>
+      <div class="card">
+        <div class="icon">🔵</div>
+        <h3 data-i18n="idx.f12.h3">未读徽章</h3>
+        <p data-i18n="idx.f12.p">未读数徽章点开即时减少、收取保真、冷启动补载，永远和真实状态一致。</p>
+        <span class="feat-chip new" data-i18n="idx.f12.chip">v0.1.5 新增</span>
+      </div>
+      <div class="card">
+        <div class="icon">🈶</div>
+        <h3 data-i18n="idx.f13.h3">简繁英三语</h3>
+        <p data-i18n="idx.f13.p">简体中文 / 繁體中文 / English 一键切换，客户端与本站同步支持。</p>
+      </div>
+      <div class="card">
+        <div class="icon">🌙</div>
+        <h3 data-i18n="idx.f14.h3">深色模式</h3>
+        <p data-i18n="idx.f14.p">浅 / 深双主题等权对待：跟随系统，也可手动切换并记忆。</p>
+      </div>
+      <div class="card">
+        <div class="icon">💼</div>
+        <h3 data-i18n="idx.f15.h3">单文件绿色</h3>
+        <p data-i18n="idx.f15.p">一个 exe 双击即用，零注册表、零残留，可移动盘自动便携，U 盘带走。</p>
+      </div>
+      <div class="card">
+        <div class="icon">🔁</div>
+        <h3 data-i18n="idx.f16.h3">自动更新三重校验</h3>
+        <p data-i18n="idx.f16.p">Ed25519 签名 + SHA-256 + Authenticode 三重校验才安装；jmail.old.exe 随时回滚。</p>
+      </div>
+    </div>
+
+    <!-- 分页（每页默认 9 个，R-20261208-118）：由页尾内联脚本渲染 -->
+    <nav class="pager" id="feat-pager" aria-label="特性分页"></nav>
+  </section>
+
+  <section class="section alt" style="padding-bottom:112px;">
+    <div class="container">
+      <h2 data-i18n="ft.more.h2">下载体验</h2>
+      <p class="muted" data-i18n-html="ft.more.p">全部特性开箱即用——单文件绿色免安装，前往<a href="download.html">下载页</a>获取当前版本；每个版本的增改记录见<a href="changelog.html">版本更新记录</a>。</p>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-grid">
+    <div>
+      <h4><span class="bw-j" style="color:var(--brand-red);">J</span><span class="bw-mail">mail</span> · <span data-i18n="idx.sub" style="font-weight:400;">多账户聚合 · 本地优先 · 绿色免安装</span></h4>
+      <p data-i18n="footer.brand.desc">Jmail（捷妹儿）——多账户聚合、本地优先的邮件客户端。单文件绿色免安装，邮件只存在你自己的设备里。</p>
+    </div>
+    <div>
+      <h4 data-i18n="footer.col.product">产品</h4>
+      <ul>
+        <li><a href="download.html" data-i18n="footer.download">下载</a></li>
+        <li><a href="features.html" data-i18n="footer.col.features">核心特性</a></li>
+        <li><a href="changelog.html" data-i18n="footer.announcement">升级公告</a></li>
+        <li><a href="feedback.html" data-i18n="footer.feedback">反馈与建议</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4 data-i18n="footer.col.resources">资源</h4>
+      <ul>
+        <li><a href="docs.html" data-i18n="footer.col.docs">文档中心</a></li>
+        <li><a href="index.html#faq" data-i18n="footer.col.faq">常见问题</a></li>
+        <li><a href="changelog.html" data-i18n="footer.changelog">版本更新记录</a></li>
+        <li><a href="manual.html" data-i18n="footer.manual">操作手册</a></li>
+        <li><a href="migration.html" data-i18n="footer.migration">迁移指南</a></li>
+        <li><a href="compare.html" data-i18n="footer.compare">产品对比</a></li>
+        <li><a href="privacy.html" data-i18n="footer.privacy">隐私政策</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4 data-i18n="footer.col.community">社区</h4>
+      <ul>
+        <li><a href="https://github.com/EasySSHCN/Jmail" target="_blank" rel="noopener" data-i18n="footer.col.github">GitHub 仓库</a></li>
+        <li><a href="https://gitee.com/easyssh/Jmail" target="_blank" rel="noopener" data-i18n="footer.col.gitee">Gitee 仓库</a></li>
+        <li><a href="contributing.html" data-i18n="footer.contributing">参与贡献</a></li>
+        <li><a href="code-of-conduct.html" data-i18n="footer.coc">行为准则</a></li>
+        <li><a href="security.html" data-i18n="footer.security">安全策略</a></li>
+        <li><a href="agreement.html" data-i18n="footer.agreement">用户协议</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="friend-links"><span data-i18n="footer.friends">友情链接</span>：<a href="https://easyssh.cn/" target="_blank" rel="noopener">EasySSH官网</a> · <a href="https://easyrdp.cn/" target="_blank" rel="noopener">EasyRDP官网</a> · <a href="https://xdownload.cn/" target="_blank" rel="noopener">XDownload官网</a></div>
+  <div class="footer-bottom">
+    <span data-i18n="footer.copyright">© 2026 Jmail · 本页与 update/latest.json 清单同源发布</span>
+    <span><!-- ICP备案号占位：待备案后替换 --><span data-i18n="footer.icp">ICP 备案号占位</span></span>
+    <button type="button" class="theme-btn lang-cycle" aria-label="切换语言">🌐 中文繁体</button>
+  </div>
+</footer>
+
+
+
+
+<script src="assets/i18n.js?v=20261217"></script>
+<script src="assets/site.js?v=20261217"></script>
+<script>
+/* 特性页：16 卡分页（每页默认 9 个，R-20261208-118） */
+(function () {
+  "use strict";
+  var PAGE_DEFAULT = 9, PAGE_MAX = 50;
+  var list = Array.prototype.slice.call(document.querySelectorAll("#feat-cards .card"));
+  var pager = document.getElementById("feat-pager");
+  var pageSize = PAGE_DEFAULT, cur = 1;
+
+  function t(k, fb) {
+    try { if (typeof window.JM_T === "function") { var v = window.JM_T(k); if (v != null && v !== "") return v; } } catch (e) {}
+    return fb;
+  }
+  function pages() { return Math.max(1, Math.ceil(list.length / pageSize)); }
+
+  function applyPage() {
+    var tp = pages();
+    if (cur > tp) cur = tp;
+    for (var i = 0; i < list.length; i++) {
+      list[i].style.display = (i >= (cur - 1) * pageSize && i < cur * pageSize) ? "" : "none";
+    }
+  }
+  function buildPager() {
+    var tp = pages();
+    var a = list.length === 0 ? 0 : (cur - 1) * pageSize + 1;
+    var b = Math.min(cur * pageSize, list.length);
+    function btn(label, act, dis, curFlag) {
+      return '<button type="button" class="theme-btn pg-btn" data-act="' + act + '"' +
+        (dis ? " disabled aria-disabled=\"true\"" : "") + (curFlag ? ' aria-current="true"' : "") +
+        ">" + label + "</button>";
+    }
+    var h = [btn(t("an.pg.first", "首页"), "first", cur === 1),
+             btn(t("an.pg.prev", "上一页"), "prev", cur === 1)];
+    for (var p = 1; p <= tp; p++) h.push(btn(String(p), "p" + p, false, p === cur));
+    h.push(btn(t("an.pg.next", "下一页"), "next", cur === tp));
+    h.push(btn(t("an.pg.last", "末页"), "last", cur === tp));
+    h.push("<span>" + t("an.pg.per", "每页") + "</span>");
+    h.push('<input type="number" id="feat-size" min="1" max="' + PAGE_MAX + '" step="1" value="' + pageSize + '" aria-label="每页卡片数" style="width:64px;padding:4px 8px;font-size:13px;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-md);font-family:inherit;text-align:center;">');
+    h.push("<span>" + t("an.pg.unit", "个") + "</span>");
+    h.push('<span class="pg-summary">' +
+      t("an.pg.summary", "第 {a}-{b} 条 · 共 {n} 条").replace("{a}", a).replace("{b}", b).replace("{n}", list.length) +
+      "</span>");
+    pager.innerHTML = h.join("");
+  }
+  function render() { applyPage(); buildPager(); }
+
+  pager.addEventListener("click", function (ev) {
+    var b = ev.target.closest ? ev.target.closest(".pg-btn") : null;
+    if (!b || b.disabled || b.getAttribute("aria-disabled") === "true") return;
+    var act = b.getAttribute("data-act") || "";
+    if (act === "first") cur = 1;
+    else if (act === "prev") cur = Math.max(1, cur - 1);
+    else if (act === "next") cur = Math.min(pages(), cur + 1);
+    else if (act === "last") cur = pages();
+    else if (act.charAt(0) === "p") cur = parseInt(act.slice(1), 10) || 1;
+    render();
+  });
+  pager.addEventListener("input", function (ev) {
+    if (!ev.target || ev.target.id !== "feat-size") return;
+    var v = parseInt(ev.target.value, 10);
+    if (isNaN(v) || v < 1) return;            /* 打字中间态不动作，change 时归一 */
+    if (v > PAGE_MAX) v = PAGE_MAX;
+    pageSize = v;
+    cur = 1;
+    var inp = ev.target;
+    var wasFocused = (document.activeElement === inp);
+    buildPager();
+    var ni = pager.querySelector("#feat-size");
+    if (ni && wasFocused) {
+      ni.focus();
+      try { ni.setSelectionRange(ni.value.length, ni.value.length); } catch (e) {}
+    }
+  });
+  pager.addEventListener("change", function (ev) {
+    if (ev.target && ev.target.id === "feat-size") {
+      var v = parseInt(ev.target.value, 10);
+      if (isNaN(v) || v < 1) v = PAGE_DEFAULT;
+      if (v > PAGE_MAX) v = PAGE_MAX;
+      pageSize = v;
+      cur = 1;
+      render();
+    }
+  });
+  render();
+
+  document.addEventListener("DOMContentLoaded", function () {
+    var prev = window.JM_ONLANGCHANGE;
+    window.JM_ONLANGCHANGE = function () {
+      if (prev) { try { prev(); } catch (e) {} }
+      buildPager();
+    };
+  });
+})();
+</script>
+</body>
+</html>
