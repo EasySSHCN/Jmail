@@ -189,8 +189,8 @@
       '    <label style="display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--text-secondary);cursor:pointer;">看板自动刷新' +
       '      <input type="number" id="st-full-refresh-sec" class="st-inline-input" min="0" max="86400" step="1" title="看板数据自动异步刷新间隔秒数，0 表示关闭" /> 秒（0=关闭）' +
       '    </label>' +
-      '    <button type="button" id="st-refresh">刷新</button>' +
-      '    <button type="button" class="danger" id="st-purge">清空统计数据</button>' +
+      '    <button type="button" class="adm-btn" id="st-refresh">刷新</button>' +
+      '    <button type="button" class="adm-btn danger" id="st-purge">清空统计数据</button>' +
       '  </div>' +
       '</div>' +
       '<div id="st-list"></div>' +
@@ -600,7 +600,7 @@
       bar.className = "fb-toolbar";
       bar.innerHTML = '<label style="display:inline-flex;gap:6px;align-items:center;cursor:pointer;font-size:13px;color:var(--text-secondary);">' +
         '<input type="checkbox" id="st-rec-sel-all" /> 全选本页</label>' +
-        '<button type="button" class="danger" id="st-rec-batch-del" disabled>删除选中（0）</button>';
+        '<button type="button" class="adm-btn danger" id="st-rec-batch-del" disabled>删除选中（0）</button>';
       panel.insertBefore(bar, m.querySelector(".st-modal-body"));
     }
     recState.mode = cfg.mode;
@@ -642,7 +642,7 @@
   }
 
   /* ================= 顶部统计卡片明细弹窗 ================= */
-  var topState = { window: "all", title: "", page: 1, pageSize: 10 };
+  var topState = { window: "all", title: "", page: 1, pageSize: Math.max(1, parseInt(localStorage.getItem("top_page_size") || "10", 10) || 10) };
   function topLoad() {
     var m = ensureModal("stTopModal");
     m.classList.add("on");
@@ -952,6 +952,7 @@
       if (el.hasAttribute && el.hasAttribute("data-toppagesize")) {
         topState.pageSize = clampInt(el.value, topState.pageSize, 1, 100);
         topState.page = 1;
+        try { localStorage.setItem("top_page_size", String(topState.pageSize)); } catch (err) {}
         topLoad();
         return;
       }

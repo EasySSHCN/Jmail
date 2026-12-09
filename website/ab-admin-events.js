@@ -27,7 +27,15 @@
   var DEFAULT_PAGE_SIZE = 20;
   var MAX_PAGE_SIZE = 100;
 
-  var st = { events: [], page: 1, pageSize: DEFAULT_PAGE_SIZE, sortKey: 'ts', sortDir: 'desc', sel: {} };
+  function readPerPref(def) {
+    try {
+      var n = parseInt(localStorage.getItem('abev_page_size') || '', 10);
+      if (isFinite(n) && n >= 1 && n <= MAX_PAGE_SIZE) return n;
+    } catch (e) {}
+    return def;
+  }
+
+  var st = { events: [], page: 1, pageSize: readPerPref(DEFAULT_PAGE_SIZE), sortKey: 'ts', sortDir: 'desc', sel: {} };
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -324,11 +332,13 @@
         if (isNaN(v) || v < 1 || v > MAX_PAGE_SIZE) return; /* 中间态不生效（焦点天然保持） */
         if (v === st.pageSize) return;
         st.pageSize = v; st.page = 1;
+        try { localStorage.setItem('abev_page_size', String(v)); } catch (e) {}
         rerenderFocus();
       });
       per.addEventListener('change', function () {
         var v = normalizePageSize(this.value);
         if (v !== st.pageSize) { st.pageSize = v; st.page = 1; }
+        try { localStorage.setItem('abev_page_size', String(st.pageSize)); } catch (e) {}
         rerenderFocus();
       });
     }
