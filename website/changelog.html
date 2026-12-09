@@ -3,24 +3,24 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title data-i18n-doc="cl.title">版本更新记录 · Jmail（v0.1.1 → v0.4.0 完整日志）</title>
+<title data-i18n-doc="cl.title">版本更新记录 · Jmail（v0.1.1 → v0.5.0 完整日志）</title>
 <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<meta name="description" content="Jmail 版本更新记录：v0.1.1 → v0.4.0 八个已发布版本的完整日志，新增 / 修复 / 工程三类逐条陈列，每版公示 SHA-256（取自 releases/ 归档实发值）。当前版本 v0.4.0 正式版（Stable）。">
+<meta name="description" content="Jmail 版本更新记录：v0.1.1 → v0.5.0 九个已发布版本的完整日志，新增 / 修复 / 工程三类逐条陈列，每版公示 SHA-256（取自 releases/ 归档实发值）。当前版本 v0.5.0 正式版（Stable）。">
 <meta name="keywords" content="Jmail版本更新记录,Jmail changelog,版本历史,SHA256公示,正式版更新">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Jmail">
 <meta property="og:title" content="Jmail 版本更新记录">
-<meta property="og:description" content="v0.1.1 → v0.4.0 八版完整日志：新增 / 修复 / 工程逐条陈列，SHA-256 逐版公示。">
+<meta property="og:description" content="v0.1.1 → v0.5.0 九版完整日志：新增 / 修复 / 工程逐条陈列，SHA-256 逐版公示。">
 <meta property="og:url" content="https://www.jmail.cn/changelog.html">
 <meta property="og:image" content="https://jmail.cn/assets/og-brand.png">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Jmail 版本更新记录">
-<meta name="twitter:description" content="v0.1.1 → v0.4.0 八版完整日志：新增 / 修复 / 工程逐条陈列，SHA-256 逐版公示。">
+<meta name="twitter:description" content="v0.1.1 → v0.5.0 九版完整日志：新增 / 修复 / 工程逐条陈列，SHA-256 逐版公示。">
 <meta name="twitter:image" content="https://jmail.cn/assets/og-brand.png">
 <link rel="canonical" href="https://www.jmail.cn/changelog.html">
 <script type="application/ld+json">
@@ -36,14 +36,14 @@
     },
     {
       "@type": "SoftwareRelease",
-      "name": "Jmail v0.4.0（Stable）",
-      "softwareVersion": "0.4.0",
-      "datePublished": "2026-12-08",
-      "operatingSystem": "Windows 10/11 (x64)",
-      "fileSize": "19.52MB",
-      "downloadUrl": "https://jmail.cn/downloads/Jmail-0.4.0.exe",
-      "releaseNotes": "托盘菜单 i18n 三语（简/繁/EN 跟随软件语言）、托盘失败气泡通知（主窗隐藏态收取失败弹 Windows 系统通知含错误原文摘要）、exe 构建脱敏（--remap-path-prefix + 产物层等长替换双保险，零本机路径残留）。",
-      "softwareRequirements": "Windows 10/11，WebView2 运行时"
+      "name": "Jmail v0.5.0（Stable）",
+      "softwareVersion": "0.5.0",
+      "datePublished": "2026-12-09",
+      "operatingSystem": "Windows 10/11 (x64); Android 10+ / HarmonyOS 4.2+",
+      "fileSize": "20.7MB",
+      "downloadUrl": "https://jmail.cn/downloads/Jmail-0.5.0.exe",
+      "releaseNotes": "移动端首发：Android 版上线（Kotlin + Compose + 共享 Rust 核心，多账户聚合收发/会话视图/全文搜索/离线先行）+ 移动端四形态自适应（手机/折叠屏/平板/桌面窗口键鼠）+ 手势批量与撤销回退 + core Tokio runtime P0 修复（Android 原生崩溃根除，桌面行为零变化）。",
+      "softwareRequirements": "Windows 10/11（WebView2 运行时）；Android 10+ / 鸿蒙 4.2+"
     }
   ]
 }
@@ -77,18 +77,39 @@
 <main>
   <section class="hero container" style="padding-bottom:36px;">
     <h1 data-i18n="cl.h1">版本更新记录</h1>
-    <p class="sub" data-i18n="cl.sub">v0.1.1 → v0.4.0 八版完整日志 · 新增 / 修复 / 工程逐条陈列</p>
-    <p><span class="status-badge ok" data-i18n="cl.badge">📌 当前版本：v0.4.0 正式版（Stable）· 2026-12-08 发布 · 19.52MB</span></p>
+    <p class="sub" data-i18n="cl.sub">v0.1.1 → v0.5.0 九版完整日志 · 新增 / 修复 / 工程逐条陈列</p>
+    <p><span class="status-badge ok" data-i18n="cl.badge">📌 当前版本：v0.5.0 正式版（Stable）· 2026-12-09 发布 · Windows 20.7MB / Android 57.1MB</span></p>
     <p class="muted" style="max-width:820px;margin:0 auto;" data-i18n-html="cl.note.html">本页为完整更新记录；已安装用户由客户端自动升级（见<a href="download.html">自动更新说明</a>）。所有 SHA-256 一律取自 <code class="inline">releases/</code> 归档实发值（SHA256SUMS）；与波次报告口径不一致时以归档为准。</p>
   </section>
 
   <section class="section container" style="padding-top:0;max-width:880px;">
+    <!-- ============ v0.5.0 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.5.0</span>
+        <span class="cl-tag stable" data-i18n="an.tag.stable">正式版</span>
+        <span class="cl-tag latest" data-i18n="an.tag.latest">最新</span>
+        <span class="cl-meta">2026-12-09 · Windows 20.7MB / Android 57.1MB · Stable</span>
+      </div>
+      <h4 data-i18n="an.added">✨ 新增 / 优化</h4>
+      <ul>
+        <li data-i18n="cl.v050.add1">Android 版首发（cn APK 官网直下）：Kotlin + Compose + 共享 Rust 核心（UniFFI/JNA），多账户聚合收发 / 会话视图 / 全文搜索 / 离线先行，与 Windows 端同一核心同一库</li>
+        <li data-i18n="cl.v050.add2">移动端 UI 适应性设计全量落地：四形态断点（手机单栏 / 折叠屏平板双栏 / 平板横屏三栏 / 桌面窗口键鼠形态）· 底部三 Tab + 账户抽屉 · 手势四件套（下拉刷新 / 左滑归档 / 右滑删除 / 长按多选）· 批量操作条 · 撤销提示条（5 秒内可撤销归档 / 删除 / 移动）· 阅读页堆叠与上下封切换 · 全屏撰写（定时发送）· 离线态横幅 · 深浅双主题三语</li>
+        <li data-i18n="cl.v050.add3">桌面窗口键鼠形态：物理键盘接入自动恢复快捷键四套预设（C 撰写 / E 归档 / # 删除 / S 星标 / R 回复 / J·K 导航 / F5 同步）与 Ctrl+K 命令面板</li>
+      </ul>
+      <h4 data-i18n="an.sec">🔒 安全 / 工程</h4>
+      <ul>
+        <li data-i18n="cl.v050.sec1">core Tokio runtime P0 修复：移动端 FFI 线程模型下 6 处裸跑网络函数包入 runtime——Android 原生崩溃根除，17 触点全量审计，桌面行为零变化（core 311 测试持平）</li>
+        <li data-i18n="cl.v050.sec2">Android 自建发布签名（商店正式签名随商店上架切换）；鸿蒙 HAP 已构建，AGC 签名接入后随应用市场上架；Windows 端继承托盘全量能力并随版本同步升级</li>
+      </ul>
+      <div class="cl-sha">SHA-256（Windows exe）：<code class="inline">b482d42ff8baddebe22a57c1652551887768dd79bed1ab95891d7fe4f667ef97</code><br>SHA-256（Android APK）：<code class="inline">48f60b9df83014b36889228abdc223f6cfb2b5974b2a170ea9884d720ee54e79</code>　·　<a href="download.html" data-i18n="nav.download">下载</a></div>
+    </div>
+
     <!-- ============ v0.4.0 ============ -->
     <div class="cl-entry">
       <div class="cl-head">
         <span class="cl-ver">v0.4.0</span>
         <span class="cl-tag stable" data-i18n="an.tag.stable">正式版</span>
-        <span class="cl-tag latest" data-i18n="an.tag.latest">最新</span>
         <span class="cl-meta">2026-12-08 · 19.52MB · Stable</span>
       </div>
       <h4 data-i18n="an.added">✨ 新增 / 优化</h4>
@@ -323,8 +344,8 @@
 
 
 
-<script src="assets/i18n.js?v=20261217"></script>
-<script src="assets/site.js?v=20261217"></script>
+<script src="assets/i18n.js?v=20261218"></script>
+<script src="assets/site.js?v=20261218"></script>
 <script>
 /* 更新日志页：版本卡片折叠（最新版默认展开、其余收起、整卡点击缩放）+ 完整分页（每页默认 10 条）——R-20261208-113 */
 (function () {
