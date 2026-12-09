@@ -77,10 +77,10 @@ Invoke-Step '2/5 前端构建（tsc && vite build）' -Body {
 
 # ---------- 3/5. tauri build（CLI 在 windows\src\node_modules，就近解析；向上发现 src-tauri；frontendDist=../src/dist） ----------
 Invoke-Step '3/5 npx tauri build' -Body {
-    Push-Location (Join-Path $windowsDir "src")
+    Push-Location (Join-Path $windowsDir "src-tauri")
     try {
-        Write-Host "> npx tauri build（bundle.targets=[none] → src-tauri\target\release\Jmail.exe，docs/04 §3.1）"
-        if ($DryRun) { Write-Host "[DryRun] 跳过实际构建。" } else { npx tauri build }
+        Write-Host "> tauri.cmd build（从 src-tauri 跑 + CLI 绝对路径指向 src\node_modules——CLI 不向上搜父目录，两陷阱都绕开）"
+        if ($DryRun) { Write-Host "[DryRun] 跳过实际构建。" } else { & (Join-Path $windowsDir "src\node_modules\.bin\tauri.cmd") build }
     } finally { Pop-Location }
 }
 
