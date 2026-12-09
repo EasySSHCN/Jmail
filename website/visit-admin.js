@@ -71,7 +71,7 @@
   var vProdPageSize = intPref('vprod_page_size', 10);
   var vRows = [];      /* 最近一次「最近访客」页行（供「来自xxx」链接回显详情） */
   var vProdRows = [];  /* 当前「已产生设备」页行 */
-  var vDetail = { type: 'visits', scope: 'today', title: '', filter: null, page: 1, pageSize: 10 };
+  var vDetail = { type: 'visits', scope: 'today', title: '', filter: null, page: 1, pageSize: intPref('vdetail_page_size', 10) };
   var vFullTimer = null;
 
   /* ---------- 样式（幂等注入；全 CSS 变量，零新色值） ---------- */
@@ -103,6 +103,10 @@
       '#tab-visit .vst-num-input:focus,.modal-box .vst-num-input:focus{border-color:var(--brand-red);}' +
       '#tab-visit .vst-pginfo{color:var(--text-secondary);font-size:13px;}' +
       '#tab-visit #v-msg.fb-msg{font-size:13px;}' +
+      /* TOP5 四卡一排四列（≤1100px 两列、≤720px 单列，对齐页面 720px 断点体系） */
+      '#tab-visit #v-tops{grid-template-columns:repeat(4,1fr);}' +
+      '@media (max-width:1100px){#tab-visit #v-tops{grid-template-columns:repeat(2,1fr);}}' +
+      '@media (max-width:720px){#tab-visit #v-tops{grid-template-columns:1fr;}}' +
       '.modal-box .vst-meta{color:var(--text-secondary);font-size:13px;margin-top:6px;word-break:break-all;overflow-wrap:anywhere;}' +
       '.modal-box .vst-meta b{color:var(--text);}' +
       '.modal-box .vst-wide{width:860px;max-width:92vw;}';
@@ -176,7 +180,7 @@
           '<label class="vst-muted" style="display:inline-flex;gap:6px;align-items:center;cursor:pointer;">自动刷新' +
             '<input type="number" class="vst-num-input" id="v-full-refresh-sec" min="0" max="86400" step="1" title="访客统计页数据自动异步刷新间隔秒数，0 表示关闭"> 秒（0=关闭）' +
           '</label>' +
-          '<button type="button" id="v-prod-refresh">刷新</button>' +
+          '<button type="button" class="adm-btn" id="v-prod-refresh">刷新</button>' +
         '</div>' +
       '</div>' +
       '<div id="v-produced" class="dist-card" style="margin-top:12px;padding:12px 16px;"></div>' +
@@ -185,7 +189,7 @@
       '<div class="stats-toolbar">' +
         '<h2><span class="vst-distlink" data-vfull="1" title="点击查看全部访客记录（标准分页）">最近访客 ›</span> <span class="vst-muted">（完整 IP 记录 / UV 为按日轮换单向哈希，保留最新 1000 条）</span></h2>' +
         '<div>' +
-          '<button type="button" id="v-refresh">刷新</button>' +
+          '<button type="button" class="adm-btn" id="v-refresh">刷新</button>' +
           '<button type="button" class="adm-btn danger" id="v-purge">清空访客统计</button>' +
         '</div>' +
       '</div>' +
@@ -386,7 +390,9 @@
       if (!isFinite(n)) n = 10;
       if (n < 1) n = 1;
       if (n > 100) n = 100;
-      vDetail.pageSize = n; vDetail.page = 1; vDetailLoad();
+      vDetail.pageSize = n; vDetail.page = 1;
+      try { localStorage.setItem('vdetail_page_size', String(n)); } catch (err) {}
+      vDetailLoad();
     });
   }
 
