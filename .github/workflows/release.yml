@@ -4,6 +4,10 @@
 name: release
 
 on:
+
+permissions:
+  contents: write   # 归档 job 建 Release 需写权限（默认只读致 403 Resource not accessible by integration）
+  actions: read
   push:
     tags:
       - 'v*'
