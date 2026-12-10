@@ -1,9 +1,36 @@
 {
-  "current": "0.6.0",
+  "current": "0.7.0",
   "scheme": "语义化版本 vX.Y.Z：重大变更.功能.修复；同日 hotfix 并入当日版本卡，versions 最新在前",
   "updatedAt": "2026-12-10",
-  "total": 49,
+  "total": 54,
   "versions": [
+    {
+      "ver": "0.7.0",
+      "date": "2026-12-10",
+      "summary": "需求池全量收口（165 条清零：149 完成发布 / 16 已关闭）· jmail.vip 按钮样式统一 · 新增池回写工具 · Windows 端同步升级",
+      "items": [
+        {
+          "title": "需求池全量收口清零",
+          "detail": "需求池 165 条闭环——149 条完成发布 / 16 条已关闭 / 非终态 0；12 条终局处置：在线升级（R-012）、updater（R-004）、鸿蒙 NAPI（R-017）完成发布回写，R-104 / R-105 / R-107 关闭，8 条历史记录收口"
+        },
+        {
+          "title": "jmail.vip .theme-btn 样式统一",
+          "detail": "主题切换与语言切换按钮的圆角、配色、悬停态与主站规范对齐，浅色 / 深色双皮肤一致"
+        },
+        {
+          "title": "jmail.vip 按钮实修（R-073）",
+          "detail": "跳转行为修正，返回上级 / 主站不再丢上下文"
+        },
+        {
+          "title": "新增需求池回写工具",
+          "detail": "pool-status-update.ps1：状态 / releaseVersion / 历史留痕三写一体批量回写，替代人工逐条改动，降低回写失真"
+        },
+        {
+          "title": "发布工程与三渠道口径",
+          "detail": "SHA-256 三产物取 releases/v0.7.0/ 归档实发值（exe c83328b1… / apk 79148177… / hap ddd86de8…）；latest.json 同步 0.7.0 实值，Windows 客户端自动升级直接送达；Windows 端随版本同步升级（无新特性）"
+        }
+      ]
+    },
     {
       "ver": "0.6.0",
       "date": "2026-12-10",

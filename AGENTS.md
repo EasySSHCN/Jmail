@@ -222,3 +222,49 @@ Jmail/
 | 2026-12-09 | v3.18 | **admin.html 全站按钮体系统一 + 弹窗翻倍 + stats 弹窗交互悬空修复上线（R-20261209-018）**：LB 截图指认访客记录详情弹窗「返回列表」浏览器默认样式 + 弹窗太窄至少翻倍——①主改动四文件（admin.html/ab/stats/visit-admin.js，戳 ab g→h/stats h→i/visit i→j）：返回列表裸 button 补 adm-btn；**vst-wide 后代选择器 bug 实锤**（.modal-box .vst-wide 与 modal-box 同元素永不命中=LB 截图弹窗实际 420px 实况）→复合选择器+1000px；abev-btn/abev-danger 第二套按钮体系整删（danger 双钮 adm-btn danger+分页 pg-btn/on/pg-gap+CSS 9 条删）；stats fullPager 裸分页→pg-btn+on/pg-dots→pg-gap、设备卡 esave/ecancel/edit/del→adm-btn 系、第三套局部按钮 CSS 全删、.modal-box 420→860/st-modal-panel 680→1360；②simplify-review 三视角并行（reuse/quality/perf）12 发现→修 9 挂账 3：**A1 本轮引入回归**（sel-all 补 sel-item 后 recSelectedIds 混入 null id→POST [null]，三查询加 [data-id] 守卫）、**A4 既有实锤**（编辑表单 display "" 回落 .fb-item .edit-form{display:none} 永展不开→block/none 显式切换）、**系统性交互悬空**（rev-perf：六组分页按钮挂 change 的 BUTTON 分支永不触发 + 弹窗挂 body 下 box 级委托不可达 → stats 弹窗内分页/全选/复选/批量删除（恒 disabled）/编辑/删除/保存全死）——ensureModal 重建弹窗级 click+change 委托（modalDelegateClick/Change/modalReload，删改后按宿主弹窗刷新）+主列表分页移入 click+st-jump 死分支与 document 级监听退役、B6 stats 读侧 8 处裸 localStorage 统一 readIntLS、ab 复选框/分页容器/每页条数与 visit/stats 输入全面归一全局 sel-item/fb-pager/pg-size/pg-jump（56/64px→70px 统一）；挂账：五套分页器函数合一/st-modal 并入全局 modal 体系/updates 第三套收敛；③验证：node --check 4/4+静态断言 32/32+Edge headless fixture（admin.html 变体注入 fetch 桩+预种登录态自驱动 6 状态）**行为级 44 项断言浅/暗双皮肤全 PASS**（cpModal 860/visitModal 1000+返回列表 computed style radius/border/padding 与 adm-btn 基准全等/stTopModal 1360+弹窗内 pg-btn 分页/ab 页 adm-btn danger+fb-pager 分页/stats 主列表分页点击 page2 .on+2 行重渲染=死点击复活/rec 弹窗全选→删除选中（3）精确无 null 膨胀+batch 解禁+编辑 block 展开+esave 已保存链路）+HTTPS 线上漂移校验零漂移（live=改前基线全旧标记命中）；④**fleet 四步部署上线**（fleet-master 密钥=LB 指点 P:\Program Files (x86)\EasySSH\keys\fleet-master-id_rsa；部署脚本首版 PS5.1 splatting 异常作废改内联逐步执行）：备份 /root/bak-jmail-admbtn-20261209195652→scp /tmp 原子 mv→chown www:www+644→双端 sha256 四文件逐一全等（admin 2e26e5e5…89ef9f7/ab aa324919…d8d536f/st 7117afcd…6777fd0/vi c5f807d6…6d2a79c）+**线上公网终验 18/18 全绿**（三新戳可达/弹宽 860/1000/1360/返回列表 adm-btn/abev 与 pg-cur 实码零残留，两初报 FAIL 为注释文本误报去注释复核归零）；池 163 条（R-018 完成发布，017 为并行鸿蒙线占用）；**website 改动未提交（待 LB 指示入库）** | lead |
 | 2026-12-09 | v3.16 | **本会话三批改动入库双仓推送成功（LB 指令「入库」）**：commit **0d3187f**（5 文件，+37/−12）——R-20261209-013 访客统计 TOP5 四卡一排+两按钮统一 / R-014 客户端统计三按钮统一 / R-015 全部 11 处分页器每页条数记忆补齐（website/admin.html+ab/stats/visit 三 JS 三戳齐升 g/h/i）+ §4 LB 称呼锚定行 + §6/§7 R-013~015 台账（v3.13~v3.15）。推送：GitHub EasySSHCN/Jmail f5f4b46..0d3187f main（首次 443 超时为瞬时抖动，直连恢复重推成功；7890 本地代理未运行已核实绕行）+ Gitee easyssh/Jmail 54cb865..0d3187f main 双仓同步；复核：GitHub contents API 404（私有仓未认证标准表现非推送失败）/Gitee raw admin.html 触发内容审查误判——均改 **git ls-remote 协议权威复核**：本地/origin/gitee 三线 HEAD 全等 0d3187f3…，git 内容寻址即证五文件 blob（AGENTS 00bd08dc…/admin 8de6ac91→8deac691…/ab 11b4f28c…/stats 91c4bf32…/visit 92689e11…）双仓逐字节一致。工作树余量为其他会话改动（android/harmony/core 移动端线等），零触碰 | lead |
 | 2026-12-10 | v3.19 | **M2-W3 移动端四语言 + 品牌区双态对齐 · v0.6.0 全渠道发布（LB 指令两需求，goal 自主闭环）**：①四语言——Android values-ko 157 键×4+AppLanguage 枚举+wrapLocale+设置页语言行；鸿蒙 ko_KR 63 键×4+AppScope+LocalePrefs+setAppPreferredLanguage+半模态；英韩文长度适配双端修补；②品牌区对齐 Windows——logo_plate 双态切图（drawable-night/dark·media）+Jmail 拆字四色，鸿蒙空态「已同步」绿点修正（LB 反馈①②）；③simplify-review 三视角 11 项修 10+GLM-5.4 终审 3 必改全落地；④双真机内测 17 项全 PASS（通道监管 v3 合规+真 lead 批复追认）；⑤v0.6.0 发布——四处 bump PASS/合规自检/三产物 exe 20.66MB bbd763f9…680b9（脱敏 Latin1 patch 12 处+冒烟）/apk 59.85MB/hap 38.05MB/latest.json/官网部署/GitHub+Gitee Release/tag；池收口 R-20261210-001/002（165 条）；⑥DSH 自动化补齐——新建「Jmail 需求池巡检」10:20（schedule-0296c12d）+「Jmail 版本发布」14:00（schedule-d525082f）对标 EasySSH/EasyRDP；报告 docs/m2w-v060-report.md；**教训四枚**：PE patch 禁 ASCII 有损编码须 Latin1/cargo hardlink 双名陷阱（写坏一个名=双损，须双删+清 fingerprint 强制真链接）/fat LTO 单线程 15-40 分钟勿误杀/PS5.1 管道调 ps1 stderr 假绿改 -File+日志重定向 | lead |
+| 2026-12-10 | v3.20 | **v0.7.0 需求池全量收口版（LB 17:00 指令全自主闭环）**：①池 165 条全量终态（148 完成发布/17 已关闭/非终态 0）——15 条处置（R-012 在线升级/R-004 updater/R-017 鸿蒙NAPI→完成发布回写 v0.6.0；R-073 jmail.vip 按钮实修；R-104 ADR v0.2c/R-105 口径维持/R-107 哈希核对→关闭；8 历史记录收口；R-100 复审归一）；②jmail.vip .theme-btn 样式——首修选择器 .site-nav .theme-btn 空转经独立复审抓出→二修 .header-inner .theme-btn+四页戳 20261210b 线上生效；③新增受控回写工具 scripts/pool-status-update.ps1（备份/幂等/白名单/早退/读回校验；踩坑沉淀：PS 变量名大小写不敏感致 \/\ 覆盖、PS5.1 无三元）；④复审：v070-audit 独立子代理 6 P0 全返工闭环（含安全语义写反纠正/README 12→15 条/池 status-history 断裂归一）；⑤v0.7.0 三产物 exe 20,663,296B c83328b1…、apk 59,849,110B 79148177…、hap 38,045,107B ddd86de8…；官网本地 20 文件就绪（网站线 v070-website，缓存戳统一 20261218） | lead |
+
+## 真机测试执行安排（LB 2026-12-10 14:15 授权，lead 落账）
+
+1. **已批准**：Jmail 移动端真机测试窗口已获 LB 授权，无需重复申请审批。
+2. **窗口**：CH-A（Mate40 Pro 安卓侧）等 EasyRDP 的 CH-A 释放后 ≤1h 接续；CH-B（Mate60 Pro 鸿蒙侧）等 EasyRDP 的 CH-B 释放后 ≤1h 接续。开工前先读《工作区根/真机通道监管.md》占用表确认上一棒已释放（有释放行再开）。
+3. **通道命令**：CH-A `adb -s 192.168.200.161:5555`；CH-B `hdc tconn 192.168.200.218:38735`（端口已更新，旧 38847 作废）。
+4. **执行内容**：按本项目移动端测试文档跑真机冒烟（install→am start/aa start→四语言切换/品牌区/空态截图→logcat/hilog），完成后把结果写进监管台账申请区，并**立即追加 `[Jmail移动端线+HH:mm] 释放 CH-x` 行**（单通道先完成先释放）。
+5. **红线**（LB 指令）：禁止手机端 APP 连接本机桌面 192.168.200.25；RDP 类测试只许连 192.168.200.26:3389；出现 .25 连接尝试即违规裁撤上报。
+
+## 测试收尾规范（LB 永久规定，2026-12-10 14:26，每次真机测试结束必须执行）
+
+1. **退出测试 APP 返回桌面**：Android —— `adb -s 192.168.200.161:5555 shell am force-stop <包名>`，再 `adb ... shell input keyevent KEYCODE_HOME`；鸿蒙 —— `hdc tconn 192.168.200.218:38735` 后 `hdc shell aa force-stop <bundleName>`，回桌面。
+2. **清除测试数据**：Android —— `adb ... shell pm clear <包名>`；鸿蒙 —— `hdc ... shell bm clean -n <bundleName>`。
+3. **保留干净的 APP 在真机上供 LB 使用**——不得卸载，只清数据；LB 打开即为首次运行状态。
+4. 缺任何一步视为违规，lead 巡检发现可裁撤占用并要求补做收尾。
+
+## 构建产物保护红线（lead 2026-12-10 15:25 排查结论，立即生效）
+
+**背景**：Jmail 
+eleases/、	arget/、uild/ 均在 .gitignore 忽略列表（git check-ignore 确认）。任何在此工作树执行 git clean -fdx（或 -fdX）都会**整体删除** releases 归档与全部构建输出——这正是 2026-12-10 15:16 前后 v0.6.0 三产物丢失的最可能机制（releases/v0.6.0 的 exe/apk/hap 文件 mtime 15:17–15:19 为事后从官网重下恢复）。
+
+**红线**：
+1. **禁止在本仓库执行 git clean -x / git clean -X / git clean -fdx / git clean -fdX**——会删除不可恢复的发布归档。等价清理需求用 git clean -fd（只删未跟踪非忽略文件）或明确列出目标路径逐个删除。
+2. 
+eleases/ 是发布归档（官网下载源），**任何情况下不得删除/清空**；如需清理旧版本，先在 
+eleases-backup/（或云归档）留副本。
+3. 构建脚本清理后重建时，输出目录必须用 -ErrorAction SilentlyContinue + 先备份再清，禁止裸 Remove-Item -Recurse 指向 releases。
+4. 发现产物缺失：先从 jmail.cn 官网下载恢复 + SHA256SUMS 校验，再报告 lead 记录，不要静默重建。
+5. 违规删除 releases/ 或构建输出 → lead 记违规并上报 LB。
+
+## 通道申请与批复的 Pull 兜底约定（lead 2026-12-10 18:20，应对会话繁忙时通知排队）
+
+1. **开工前必查**：每次准备真机测试前，先执行 coord_status 查看自己申请的实时状态（active=已批可直接开工；pending=排队中；released=已结束），并读《真机通道监管.md》申请区自己行的批复列。
+2. **不依赖提醒**：lead 的直投通知可能因你会话繁忙而排队延迟——**coord 队列与台账批复列才是权威**，看到 active 即视为已批，按批复约束开工，无需等提醒。
+3. **主动释放**：完成/放弃窗口时立即 coord_release + 台账追加释放行，让下一顺位会话能及时看到。
+4. **回报**：进度与阻塞写台账申请区（一行摘要），lead 每 10 分钟巡检读取。
+
+## 申请后必须发提醒（LB 2026-12-10 18:26 批准）
+
+提交通道申请（coord_apply 或台账登记）后，**立即**用 schedule_create 给 lead 发一条提醒（target="session:session-c9c73972-aa41-4a2c-9509-f4d4dce860fc"，一次性 rrule，现在+1分钟），内容模板：
+`
+【通道申请提醒】lead 请批：req-<id> / 台账行 [项目+HH:mm] / 通道 CH-x / 用途 / 预计时长 / 产物版本+SHA
+`
+- 提醒即时到达 lead（不等 10 分钟巡检），**不发则最长等 10 分钟**；
+- lead 批复后会直投通知你（若你正忙可能在队列中——同时以 coord 状态 + 台账批复为准，见上节 Pull 兜底）。
