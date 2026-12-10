@@ -2,6 +2,7 @@ import { AbilityConstant, UIAbility, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
 import { JmailRepository } from '../commons/core/JmailRepository';
+import { LocalePrefs } from '../commons/LocalePrefs';
 
 const DOMAIN: number = 0x0000;
 const TAG: string = 'EntryAbility';
@@ -13,6 +14,12 @@ const TAG: string = 'EntryAbility';
 export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     hilog.info(DOMAIN, TAG, 'onCreate');
+    // 应用语言（M3 W2+ 四语言）：loadContent 之前按偏好应用，保证首帧即目标语言。
+    // 'system' 档 → setAppPreferredLanguage('default') 恢复跟随系统；失败降级为系统默认语言，
+    // 偏好仍保留（设置页与冷启均可重放）。
+    const lang = LocalePrefs.getSync(this.context);
+    LocalePrefs.applyToSystem(lang);
+    hilog.info(DOMAIN, TAG, 'app preferred language = %{public}s', lang);
     // 核心初始化（M3 W1~W2）：libjmail_core_ohos.so 加载 + JmailCore::new（06 §4.3/§4.4）。
     // dataDir = filesDir/jmail；masterPassword 不传 → 门面内存档口径（v0.1 开发降级，
     // 便携主密码 UI 通道随 W3+ 波次）。init 异步自愈：失败时 Index 侧可重试并展示错误。

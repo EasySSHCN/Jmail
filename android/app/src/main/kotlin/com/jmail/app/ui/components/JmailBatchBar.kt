@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jmail.app.R
 import com.jmail.app.ui.theme.JmailTokens
@@ -90,6 +91,8 @@ fun JmailBatchBar(
                     text = stringResource(R.string.batch_selected_count, count),
                     style = MaterialTheme.typography.labelMedium, // xs
                     color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1, // 英/韩文计数文案长于中文：单行省略（行内 horizontalScroll 兜底之外的双保险）
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(start = JmailTokens.spacingSm),
                 )
                 IconButton(onClick = onSelectAllPage) {

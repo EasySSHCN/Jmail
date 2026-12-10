@@ -30,11 +30,20 @@
     <string name="settings_group_about">About</string>
     <string name="settings_row_notifications">Notifications</string>
     <string name="settings_row_appearance">Appearance</string>
+    <string name="settings_row_language">Language</string>
     <string name="settings_row_gestures">List gestures</string>
     <string name="settings_row_accounts">Account management</string>
     <string name="settings_row_outbox">Outbox</string>
     <string name="settings_row_about">About</string>
     <string name="settings_row_diagnostics">Diagnostics export</string>
+
+    <!-- Language selection (settings language row + dialog; language names are self-named, never translated) -->
+    <string name="language_dialog_title">Select language</string>
+    <string name="language_system">System default</string>
+    <string name="language_zh_hans">简体中文</string>
+    <string name="language_zh_hant">繁體中文</string>
+    <string name="language_en">English</string>
+    <string name="language_ko">한국어</string>
 
     <!-- Read screen placeholder (docs/10 §5.3 skeleton) -->
     <string name="read_thread_placeholder">Thread · placeholder</string>
@@ -95,6 +104,7 @@
 
     <string name="read_loading">Loading…</string>
     <string name="read_no_messages">Empty thread</string>
+    <string name="read_no_subject">(no subject)</string>
     <string name="read_confirm_delete_title">Delete message</string>
     <string name="read_confirm_delete_body">Moves to trash (deleted flag is replayed to the server on sync)</string>
     <string name="dialog_cancel">Cancel</string>

@@ -188,16 +188,16 @@
   .pg-btn:disabled { opacity: .35; cursor: not-allowed; }
   .pg-gap { color: var(--text-secondary); padding: 0 2px; }
   .pg-size { display: flex; gap: 8px; align-items: center; color: var(--text-secondary); }
-  .pg-size input {
+  .pg-size input, .pg-jump input {
     width: 70px; padding: 4px 8px; font: inherit; text-align: center; color: var(--text);
     background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); outline: none;
   }
-  .pg-size input:focus { border-color: var(--brand-red); box-shadow: 0 0 0 3px rgba(239,83,80,.18); }
+  .pg-size input:focus, .pg-jump input:focus { border-color: var(--brand-red); box-shadow: 0 0 0 3px rgba(239,83,80,.18); }
 
   /* ---- 弹窗（modal-box 同构 EasySSH dist-panel） ---- */
   .modal-mask { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 210; display: none; align-items: center; justify-content: center; }
   .modal-box {
-    width: 420px; max-width: 92vw; max-height: 88vh; overflow-y: auto;
+    width: 860px; max-width: 92vw; max-height: 88vh; overflow-y: auto;
     background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--brand-red);
     border-radius: var(--radius-lg); padding: 24px 26px; position: relative;
   }
@@ -1121,9 +1121,9 @@
 <script src="/ab-sensor.js?v=20261208d"></script>
 <script src="/ab-captcha.js?v=20261209a"></script>
 <script src="/ab-pow.worker.js?v=20261208d"></script>
-<script src="ab-admin-events.js?v=20261209g"></script>
-<script src="stats-admin.js?v=20261209h"></script>
-<script src="visit-admin.js?v=20261209i"></script>
+<script src="ab-admin-events.js?v=20261209h"></script>
+<script src="stats-admin.js?v=20261209i"></script>
+<script src="visit-admin.js?v=20261209j"></script>
 <script src="updates-admin.js?v=20261209a"></script>
 </body>
 </html>

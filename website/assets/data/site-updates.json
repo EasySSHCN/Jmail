@@ -1,9 +1,36 @@
 {
-  "current": "0.5.0",
+  "current": "0.6.0",
   "scheme": "语义化版本 vX.Y.Z：重大变更.功能.修复；同日 hotfix 并入当日版本卡，versions 最新在前",
-  "updatedAt": "2026-12-09",
-  "total": 44,
+  "updatedAt": "2026-12-10",
+  "total": 49,
   "versions": [
+    {
+      "ver": "0.6.0",
+      "date": "2026-12-10",
+      "summary": "移动端四语言（简繁英韩，切换重启保持）· 品牌区与 Windows 端对齐 · 鸿蒙空态修正 · 评审闭环 11+3 项",
+      "items": [
+        {
+          "title": "移动端四语言上线",
+          "detail": "简体中文 / 繁體中文 / English / 한국어——应用内设置切换、重启保持；英韩文界面长度逐槽适配，不再截断溢出"
+        },
+        {
+          "title": "移动端品牌区与 Windows 端对齐",
+          "detail": "logo-plate 双态切图（浅 / 深随主题切换）+ 「Jmail」拆字双皮肤（浅色 J 红.mail 正文色 / 深色 J 白.mail 红），与 Windows 端品牌区规范一致"
+        },
+        {
+          "title": "鸿蒙无账户空态修正",
+          "detail": "未登录账户时空态不再误标「已同步」（状态灯与文案修正）"
+        },
+        {
+          "title": "评审闭环 11+3 项",
+          "detail": "simplify-review 三视角 11 项裁决 + GLM-5.4 独立终审 3 项必改全部落地，零回归"
+        },
+        {
+          "title": "发布工程与三渠道口径",
+          "detail": "SHA-256 三产物取 releases/v0.6.0/ 归档实发值（exe bbd763f9… / apk 0bdd653c… / hap 9aab0833…）；latest.json 同步 0.6.0 实值，Windows 客户端自动升级直接送达；鸿蒙 signed HAP sideload 包官网直下（NEXT 市场上架筹备中）；Windows 端随版本同步升级（无新特性）"
+        }
+      ]
+    },
     {
       "ver": "0.5.0",
       "date": "2026-12-09",

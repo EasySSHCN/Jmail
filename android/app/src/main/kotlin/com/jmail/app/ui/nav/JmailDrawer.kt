@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import com.jmail.app.R
 import com.jmail.app.data.MailRepository
 import com.jmail.app.ui.components.JmailBrandRow
@@ -101,6 +102,8 @@ fun JmailDrawerTree(
                     text = name,
                     style = MaterialTheme.typography.titleMedium, // base 14 + 600
                     color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1, // displayName/email 长于行宽时单行省略（英文邮箱地址 1.5~2.5 倍宽）
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onSelectFolder(null) } // 账户头点击回聚合收件箱（内测简化）

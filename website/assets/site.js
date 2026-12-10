@@ -72,27 +72,34 @@
   }
 
   function bindPlaceholderActions() {
-    // 下载按钮（v0.5.0 正式版上线）：Windows=官网自营直链；Android=cn APK 官网直下；鸿蒙保持上架筹备占位
-    var WIN_DL = "https://jmail.cn/downloads/Jmail-0.5.0.exe";
-    var WIN_SHA = "b482d42ff8baddebe22a57c1652551887768dd79bed1ab95891d7fe4f667ef97";
-    var APK_DL = "https://jmail.cn/downloads/Jmail-0.5.0-cn.apk";
+    // 下载按钮（v0.6.0 正式版上线）：Windows=官网自营直链；Android=cn APK 官网直下；鸿蒙=signed HAP sideload 官网直下
+    var WIN_DL = "https://jmail.cn/downloads/Jmail-0.6.0.exe";
+    var WIN_SHA = "bbd763f9983710959f1c85d9f5a41a869f6b511a4a373ed5e59cd84db89680b9";
+    var APK_DL = "https://jmail.cn/downloads/Jmail-0.6.0-cn.apk";
+    var HAP_DL = "https://jmail.cn/downloads/Jmail-0.6.0-harmony-signed.hap";
     var dl = document.querySelectorAll("a[data-download]");
     for (var i = 0; i < dl.length; i++) {
       (function (a) {
         var plat = a.getAttribute("data-download");
         if (plat === "win") {
           a.setAttribute("href", WIN_DL);
-          a.setAttribute("download", "Jmail-0.5.0.exe");
+          a.setAttribute("download", "Jmail-0.6.0.exe");
           var badge = a.parentElement.querySelector(".dl-sha");
-          if (badge) badge.textContent = "v0.5.0 正式版 · 20.7MB · SHA256 " + WIN_SHA.slice(0, 16) + "…";
+          if (badge) badge.textContent = "v0.6.0 正式版 · 20.7MB · SHA256 " + WIN_SHA.slice(0, 16) + "…";
           a.addEventListener("click", function () {
-            showToast(JM("msg.dlStarted", "下载已开始：Jmail-0.5.0.exe（正式版）。首次运行 SmartScreen 提示选「仍要运行」。"));
+            showToast(JM("msg.dlStarted", "下载已开始：Jmail-0.6.0.exe（正式版）。首次运行 SmartScreen 提示选「仍要运行」。"));
           });
         } else if (plat === "android") {
           a.setAttribute("href", APK_DL);
-          a.setAttribute("download", "Jmail-0.5.0-cn.apk");
+          a.setAttribute("download", "Jmail-0.6.0-cn.apk");
           a.addEventListener("click", function () {
-            showToast(JM("msg.dlStartedApk", "下载已开始：Jmail-0.5.0-cn.apk（正式版 cn 包）。安装时需允许「安装未知来源应用」。"));
+            showToast(JM("msg.dlStartedApk", "下载已开始：Jmail-0.6.0-cn.apk（正式版 cn 包）。安装时需允许「安装未知来源应用」。"));
+          });
+        } else if (plat === "harmony") {
+          a.setAttribute("href", HAP_DL);
+          a.setAttribute("download", "Jmail-0.6.0-harmony-signed.hap");
+          a.addEventListener("click", function () {
+            showToast(JM("msg.dlStartedHap", "下载已开始：Jmail-0.6.0-harmony-signed.hap（signed HAP sideload 包）。安装需设备开启开发者模式。"));
           });
         } else {
           a.addEventListener("click", function (ev) {

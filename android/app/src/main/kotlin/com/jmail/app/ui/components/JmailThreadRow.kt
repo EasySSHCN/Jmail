@@ -21,10 +21,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.jmail.app.R
 import com.jmail.app.ui.mail.avatarColor
 import com.jmail.app.ui.theme.JmailTokens
 import com.jmail.app.ui.theme.UnreadSenderTextStyle
@@ -106,7 +108,7 @@ fun JmailThreadRow(
                 )
             }
             Text(
-                text = thread.subject ?: "(无主题)",
+                text = thread.subject ?: stringResource(R.string.read_no_subject),
                 style = TextStyle(
                     fontSize = JmailTokens.fontSizeSm,
                     fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Normal, // 未读主题 600

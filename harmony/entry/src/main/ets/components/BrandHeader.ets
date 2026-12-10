@@ -5,17 +5,18 @@
  *   浅色：logo-light + 「J」#EF5350 红 + 「mail」正文色；
  *   暗色：logo-dark  + 「J」#FFFFFF 白 + 「mail」#EF5350 红。
  * （resources/base/element/color.json: brand_j / brand_mail ↔ resources/dark/element/color.json 同键覆盖）
- * LOGO 图标用 W13 定稿红渐变 J 图标资产（app.media.icon，深浅底通用单资产）。
+ * LOGO 图标用双态切图（app.media.logo_plate，base/dark media 限定符自动切换，与 color.json 同机制）：
+ * 资产 = Windows TopBar logo-plate-light/dark 同源 LOGO1/LOGO2 64px 板式（LB 2026-12-10 对齐指令）。
  */
 
 @ComponentV2
 export struct BrandHeader {
   build() {
     Row({ space: 6 }) {
-      Image($r('app.media.icon'))
+      Image($r('app.media.logo_plate'))
         .width(28)
         .height(28)
-        .alt($r('app.media.icon'))
+        .alt($r('app.media.logo_plate'))
       Text('J')
         .fontSize(18)
         .fontWeight(600)

@@ -7,10 +7,12 @@
  */
 
 import { JmailRepository } from '../commons/core/JmailRepository';
+import { LocalePrefs } from '../commons/LocalePrefs';
 import { ThreadDto } from '../commons/core/JmailDtos';
 
 const SETTING_ROW_ICON_W: number = 44;
 const DEBOUNCE_MS: number = 300;
+const SETTINGS_TAB_INDEX: number = 2; // 底部三 Tab：邮箱 0 / 搜索 1 / 设置 2
 
 @ComponentV2
 export struct SearchPane {
@@ -63,7 +65,7 @@ export struct SearchPane {
         .height($r('app.float.mobile_avatar_size'))
         .borderRadius('50%')
         .backgroundColor($r('app.color.c_primary'))
-        .fontColor(Color.White)
+        .fontColor($r('app.color.c_on_brand'))
         .fontSize(16)
         .fontWeight(600)
         .textAlign(TextAlign.Center)
@@ -221,7 +223,7 @@ export struct SearchPane {
       Button() {
         Text('✎')
           .fontSize(24)
-          .fontColor(Color.White)
+          .fontColor($r('app.color.c_on_brand'))
       }
       .type(ButtonType.Circle)
       .width($r('app.float.mobile_fab_size'))
@@ -256,6 +258,78 @@ function formatTime(epochMs: number): string {
 
 @ComponentV2
 export struct SettingsPane {
+  @Local langSheetVisible: boolean = false;
+  @Local currentLang: string = LocalePrefs.SYSTEM;
+
+  aboutToAppear(): void {
+    const ctx = this.getUIContext().getHostContext();
+    if (ctx !== undefined) {
+      this.currentLang = LocalePrefs.getSync(ctx);
+    }
+  }
+
+  /** 语言选择半模态（五档自名；当前档 primary 色 + ✓ 徽标，全 token 引用）。 */
+  @Builder
+  langSheet() {
+    Column({ space: 2 }) {
+      Text($r('app.string.language_dialog_title'))
+        .fontSize(16)
+        .fontWeight(600)
+        .fontColor($r('app.color.c_text'))
+        .width('100%')
+        .padding({ left: 16, right: 16, top: 16, bottom: 8 })
+      ForEach(LOCALE_OPTIONS, (it: LocaleOption) => {
+        Row({ space: 8 }) {
+          Text(it.label)
+            .fontSize(15)
+            .fontColor(this.currentLang === it.tag ? $r('app.color.c_primary') : $r('app.color.c_text'))
+            .layoutWeight(1)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+          if (this.currentLang === it.tag) {
+            Text('✓')
+              .fontSize(16)
+              .fontWeight(700)
+              .fontColor($r('app.color.c_primary'))
+          }
+        }
+        .width('100%')
+        .height($r('app.float.mobile_touch_target_min'))
+        .padding({ left: 16, right: 16 })
+        .borderRadius(10)
+        .backgroundColor(this.currentLang === it.tag ? $r('app.color.c_surface_alt') : Color.Transparent)
+        .onClick(() => {
+          this.langSheetVisible = false;
+          this.applyLanguage(it.tag);
+        })
+      }, (it: LocaleOption) => it.tag)
+    }
+    .width('100%')
+    .padding({ bottom: 16 })
+    .backgroundColor($r('app.color.c_surface'))
+  }
+
+  /** 应用语言三步：写偏好 → setAppPreferredLanguage → replaceUrl 重建页面（$r 全量重解析）。
+   *  首行判重（对齐 Android A3）：选当前档直接收起弹层返回，不做无谓重建。 */
+  private applyLanguage(tag: string): void {
+    if (tag === this.currentLang) {
+      this.langSheetVisible = false;
+      return;
+    }
+    const ctx = this.getUIContext().getHostContext();
+    if (ctx !== undefined) {
+      LocalePrefs.setSync(ctx, tag);
+    }
+    LocalePrefs.applyToSystem(tag);
+    // 语言切换消费信号：replaceUrl 重建 pages/Index 前，携带「重建后停留的目标 Tab」。
+    // 语言选择弹层只在设置页（SETTINGS_TAB_INDEX）出现，故写入该常量；Index.aboutToAppear
+    // 读取后立即复位为 0（一次性信号），防止残留值在下次冷启误落非邮箱页。
+    AppStorage.setOrCreate('jmailInitialTab', SETTINGS_TAB_INDEX);
+    this.getUIContext().getRouter().replaceUrl({ url: 'pages/Index' }).catch((e: Error) => {
+      // replaceUrl 失败（页面栈异常）：语言与偏好已生效，冷启后必然呈现目标语言
+    });
+  }
+
   build() {
     Column() {
       Row() {
@@ -284,6 +358,14 @@ export struct SettingsPane {
 
           SettingsRow({ icon: '👥', label: $r('app.string.settings_row_account') })
           SettingsRow({ icon: '🎨', label: $r('app.string.settings_row_appearance') })
+          SettingsRow({
+            icon: '🌐',
+            label: $r('app.string.settings_row_language'),
+            summary: localeLabel(this.currentLang), // 当前档自名（system 档=「跟随系统」文案，对齐 Android）
+            onSelectRow: (): void => {
+              this.langSheetVisible = true;
+            }
+          })
           SettingsRow({ icon: '📤', label: $r('app.string.settings_row_outbox') })
           SettingsRow({ icon: 'ℹ', label: $r('app.string.settings_row_about') })
 
@@ -308,14 +390,59 @@ export struct SettingsPane {
     .height('100%')
     .backgroundColor($r('app.color.c_bg'))
     .alignItems(HorizontalAlign.Start)
+    .bindSheet(this.langSheetVisible, this.langSheet(), {
+      height: $r('app.float.mobile_lang_sheet_height'),
+      dragBar: true,
+      showClose: true,
+      backgroundColor: $r('app.color.c_surface')
+    })
   }
 }
 
-/** 设置分组行：行高 56vp（mobile.setting_row_height），触控目标满足 ≥44（UC-3）。 */
+/** 语言档位（tag = 偏好存储值；label = 弹层自名文案资源）。 */
+class LocaleOption {
+  tag: string = '';
+  label: ResourceStr = '';
+
+  constructor(tag: string, label: ResourceStr) {
+    this.tag = tag;
+    this.label = label;
+  }
+}
+
+/** tag → 弹层自名文案资源（module 级 $r 与 Index.ets AVATAR_COLORS 同先例）。 */
+function localeLabel(tag: string): ResourceStr {
+  if (tag === LocalePrefs.ZH_HANS) {
+    return $r('app.string.language_zh_hans');
+  }
+  if (tag === LocalePrefs.ZH_HANT) {
+    return $r('app.string.language_zh_hant');
+  }
+  if (tag === LocalePrefs.EN) {
+    return $r('app.string.language_en');
+  }
+  if (tag === LocalePrefs.KO) {
+    return $r('app.string.language_ko');
+  }
+  return $r('app.string.language_system'); // SYSTEM 及未知档兜底
+}
+
+/** 五档语言选项：按 LocalePrefs.ALL 单一事实源组装（档位增删只改 LocalePrefs，UI 自动跟随，
+ *  消除五常量在 UI 侧的平行重复）。 */
+const LOCALE_OPTIONS: LocaleOption[] = LocalePrefs.ALL.map((tag: string): LocaleOption => new LocaleOption(tag, localeLabel(tag)));
+
+/** 设置分组行：行高 56vp（mobile.setting_row_height），触控目标满足 ≥44（UC-3）。
+ *  onSelectRow 缺省为空函数：未传的行保持既有静态展示；传入即整行可点（语言行等真实动线）。
+ *  summary 缺省空串不渲染（其他行零影响）；渲染时行内 xs 灰摘要（fontSize 12 + c_text_secondary，
+ *  maxLines(1)+Ellipsis），flexShrink(0) 保证不被长标签挤压（Android settings summary 同位）。
+ *  （命名避开组件基类 onClick 方法，防 @Param 覆盖冲突。） */
 @ComponentV2
 struct SettingsRow {
   @Param icon: string = '';
   @Param label: ResourceStr = '';
+  @Param summary: ResourceStr | string = '';
+  @Param onSelectRow: () => void = () => {
+  };
 
   build() {
     Row({ space: 12 }) {
@@ -329,6 +456,16 @@ struct SettingsRow {
         .fontSize(14)
         .fontColor($r('app.color.c_text'))
         .layoutWeight(1)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+      if (this.summary !== '') {
+        Text(this.summary)
+          .fontSize(12)
+          .fontColor($r('app.color.c_text_secondary'))
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .flexShrink(0)
+      }
       Text('›')
         .fontSize(16)
         .fontColor($r('app.color.c_text_secondary'))
@@ -337,5 +474,6 @@ struct SettingsRow {
     .height($r('app.float.mobile_setting_row_height'))
     .padding({ left: 4, right: 16 })
     .backgroundColor($r('app.color.c_surface'))
+    .onClick(() => this.onSelectRow())
   }
 }

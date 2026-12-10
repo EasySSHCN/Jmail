@@ -5,6 +5,7 @@ import com.jmail.app.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -40,6 +41,15 @@ import uniffi.jmail_model.SpecialUse
 class MailRepository(
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) {
+
+    /**
+     * 终结本实例全部协程（四语波评审 E2）：Activity 重建（recreate 切语/旋屏）时
+     * 旧实例经 onDestroy → dispose 取消进行中的同步等后台任务，防孤儿协程白跑；
+     * 新实例随新 Activity onCreate 重建，UiState 由 bootstrap 重新拉取。
+     */
+    fun dispose() {
+        scope.cancel()
+    }
 
     companion object {
         const val PAGE_SIZE = 30

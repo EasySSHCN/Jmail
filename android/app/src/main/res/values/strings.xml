@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 默认资源 = 简体中文（05 §2 i18n：交付简中/繁中/英三语） -->
+<!-- 默认资源 = 简体中文（05 §2 i18n：交付简中/繁中/英/韩四语（2026-12-10 四语波）） -->
 <resources>
     <string name="app_name">Jmail 捷妹儿</string>
     <string name="tagline">本地优先的多账户邮件客户端</string>
@@ -30,11 +30,20 @@
     <string name="settings_group_about">关于</string>
     <string name="settings_row_notifications">通知</string>
     <string name="settings_row_appearance">外观</string>
+    <string name="settings_row_language">语言</string>
     <string name="settings_row_gestures">列表手势</string>
     <string name="settings_row_accounts">账户管理</string>
     <string name="settings_row_outbox">发件箱</string>
     <string name="settings_row_about">关于</string>
     <string name="settings_row_diagnostics">诊断导出</string>
+
+    <!-- 语言选择（设置语言行 + 对话框；语言名四文件同值自名，不翻译） -->
+    <string name="language_dialog_title">选择语言</string>
+    <string name="language_system">跟随系统</string>
+    <string name="language_zh_hans">简体中文</string>
+    <string name="language_zh_hant">繁體中文</string>
+    <string name="language_en">English</string>
+    <string name="language_ko">한국어</string>
 
     <!-- 阅读页占位（docs/10 §5.3 骨架） -->
     <string name="read_thread_placeholder">会话线程 · 占位</string>
@@ -100,6 +109,7 @@
     <!-- 阅读页（真数据 + 动作） -->
     <string name="read_loading">加载中…</string>
     <string name="read_no_messages">会话为空</string>
+    <string name="read_no_subject">（无主题）</string>
     <string name="read_confirm_delete_title">删除邮件</string>
     <string name="read_confirm_delete_body">将移入垃圾箱（已删除标记随同步上推服务端）</string>
     <string name="dialog_cancel">取消</string>

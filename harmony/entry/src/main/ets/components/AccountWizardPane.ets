@@ -4,20 +4,25 @@
  * → addAccount → syncAccount（进度实时经 threadsafe function 芯片）→ 完成回调。
  * 表单页恒 L3 全屏（docs/10 §6 判定：文本输入+多步骤）。
  * token 全核销（$r 资源，零魔法色值；品牌区外零新色值红线）。
+ * i18n（终审 P1 必改）：全部文案走 string.json 四语（术语对齐 Android wizard_* 同语义键）；
+ * 字段路由按 field 键名（绝不能按 label 文案路由——国际化即断，评审已点名）。
  */
 
 import { JmailRepository } from '../commons/core/JmailRepository';
 import { AccountConfigInput, ConnectionTestDto } from '../commons/core/JmailDtos';
 
-/** 快捷预设（公开服务商内置预设——Foxmail/Outlook 同类惯例，公开协议端口；无任何凭据。私有服务器走手填）。 */
+/** 快捷预设（公开服务商内置预设——Foxmail/Outlook 同类惯例，公开协议端口；无任何凭据。私有服务器走手填）。
+ *  id 为稳定 ForEach key；label 为四语资源。 */
 class PresetItem {
-  label: string = '';
+  id: string = '';
+  label: ResourceStr = '';
   imapHost: string = '';
   imapPort: number = 993;
   smtpHost: string = '';
   smtpPort: number = 465;
 
-  constructor(label: string, imapHost: string, imapPort: number, smtpHost: string, smtpPort: number) {
+  constructor(id: string, label: ResourceStr, imapHost: string, imapPort: number, smtpHost: string, smtpPort: number) {
+    this.id = id;
     this.label = label;
     this.imapHost = imapHost;
     this.imapPort = imapPort;
@@ -27,12 +32,21 @@ class PresetItem {
 }
 
 const PRESETS: PresetItem[] = [
-  new PresetItem('QQ 邮箱', 'imap.qq.com', 993, 'smtp.qq.com', 465),
-  new PresetItem('163 邮箱', 'imap.163.com', 993, 'smtp.163.com', 465),
-  new PresetItem('其他 IMAP', '', 993, '', 465)
+  new PresetItem('qq', $r('app.string.wizard_preset_qq'), 'imap.qq.com', 993, 'smtp.qq.com', 465),
+  new PresetItem('163', $r('app.string.wizard_preset_163'), 'imap.163.com', 993, 'smtp.163.com', 465),
+  new PresetItem('other', $r('app.string.wizard_preset_other'), '', 993, '', 465)
 ];
 
 const LABEL_SIZE: number = 13;
+const LABEL_MIN_WIDTH: number = 76; // 短标签对齐下限；长标签（EN/韩）弹性加宽，单行不折行
+
+/** 字段路由键名（onChange 按 key 归位——label 文案随语言变化，绝不可作为路由依据）。 */
+const FIELD_EMAIL: string = 'email';
+const FIELD_SECRET: string = 'secret';
+const FIELD_IMAP_HOST: string = 'imapHost';
+const FIELD_IMAP_PORT: string = 'imapPort';
+const FIELD_SMTP_HOST: string = 'smtpHost';
+const FIELD_SMTP_PORT: string = 'smtpPort';
 
 @ComponentV2
 export struct AccountWizardPane {
@@ -52,6 +66,15 @@ export struct AccountWizardPane {
   @Local adding: boolean = false;
   @Local syncProgress: string = '';
   @Local errorText: string = '';
+
+  /** 资源字符串解析（支持 %1$s 等格式化占位符，args 顺序传参）。 */
+  private resStr(res: Resource, ...args: string[]): string {
+    const ctx = this.getUIContext().getHostContext();
+    if (ctx === undefined) {
+      return '';
+    }
+    return ctx.resourceManager.getStringSync(res.id, ...args);
+  }
 
   private applyPreset(idx: number): void {
     this.presetIdx = idx;
@@ -93,7 +116,12 @@ export struct AccountWizardPane {
     try {
       const r: ConnectionTestDto = await JmailRepository.testConnection(this.buildConfig(), this.secret);
       this.testOk = r.imapOk && r.smtpOk;
-      this.testResult = `IMAP ${r.imapOk ? '✓' : '✗'}：${r.imapDetail}；SMTP ${r.smtpOk ? '✓' : '✗'}：${r.smtpDetail}`;
+      // 结果行资源化（术语对齐 Android wizard_test_imap_ok/fail、wizard_test_smtp_ok/fail）：
+      // 标签走四语资源；detail 原文直出；detail 为空时不追加冒号段
+      const imapLabel = this.resStr(r.imapOk ? $r('app.string.wizard_test_imap_ok') : $r('app.string.wizard_test_imap_fail'));
+      const smtpLabel = this.resStr(r.smtpOk ? $r('app.string.wizard_test_smtp_ok') : $r('app.string.wizard_test_smtp_fail'));
+      const seg = (label: string, d: string): string => d !== '' ? `${label}: ${d}` : label;
+      this.testResult = `${seg(imapLabel, r.imapDetail)}; ${seg(smtpLabel, r.smtpDetail)}`;
     } catch (e) {
       this.testOk = false;
       this.errorText = (e as Error).message;
@@ -107,11 +135,12 @@ export struct AccountWizardPane {
     this.syncProgress = '';
     try {
       const accountId = await JmailRepository.addAccount(this.buildConfig(), this.secret);
-      this.syncProgress = '首同步中…';
+      this.syncProgress = this.resStr($r('app.string.wizard_sync_progress'));
       const report = await JmailRepository.syncAccount(accountId, (ev): void => {
         this.syncProgress = `${ev.kind} ${ev.folder ?? ''} ${ev.detail}`;
       });
-      this.syncProgress = `完成：新邮件 ${report.pulledNew} · 标志 ${report.flagsUpdated}`;
+      this.syncProgress = this.resStr($r('app.string.wizard_sync_done'),
+        String(report.pulledNew), String(report.flagsUpdated));
       this.adding = false;
       this.onFinished();
     } catch (e) {
@@ -120,14 +149,39 @@ export struct AccountWizardPane {
     }
   }
 
+  /** 按 field 键名取当前字段值（TextInput 受控显示值）。 */
+  private fieldValue(field: string): string {
+    if (field === FIELD_EMAIL) {
+      return this.email;
+    }
+    if (field === FIELD_SECRET) {
+      return this.secret;
+    }
+    if (field === FIELD_IMAP_HOST) {
+      return this.imapHost;
+    }
+    if (field === FIELD_IMAP_PORT) {
+      return this.imapPort;
+    }
+    if (field === FIELD_SMTP_HOST) {
+      return this.smtpHost;
+    }
+    return this.smtpPort; // FIELD_SMTP_PORT
+  }
+
+  /** 字段行：label 走四语资源；onChange 严格按 field 键名路由（label 是随语言变化的文案，
+   *  按文案路由在 EN/KO 下必然失灵——终审 P1 点名项）。标签 minWidth 76 对齐下限 + 弹性加宽
+   *  （EN "Email address"/韩文最长标签单行不折行不裁切，TextInput layoutWeight(1) 吸收余宽）。 */
   @Builder
-  fieldRow(label: string, placeholder: string, bound: string, isNumber: boolean) {
+  fieldRow(label: ResourceStr, placeholder: ResourceStr, field: string, isNumber: boolean) {
     Row({ space: 10 }) {
       Text(label)
         .fontSize(LABEL_SIZE)
-        .width(76)
+        .constraintSize({ minWidth: LABEL_MIN_WIDTH })
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
         .fontColor($r('app.color.c_text'))
-      TextInput({ text: bound, placeholder: placeholder })
+      TextInput({ text: this.fieldValue(field), placeholder: placeholder })
         .fontSize(14)
         .height($r('app.float.mobile_touch_target_min'))
         .layoutWeight(1)
@@ -135,17 +189,17 @@ export struct AccountWizardPane {
         .borderRadius(10)
         .type(isNumber ? InputType.NUMBER_DECIMAL : InputType.Normal)
         .onChange((v: string) => {
-          if (label === '邮箱') {
+          if (field === FIELD_EMAIL) {
             this.email = v;
-          } else if (label === '授权码') {
+          } else if (field === FIELD_SECRET) {
             this.secret = v;
-          } else if (label === 'IMAP 主机') {
+          } else if (field === FIELD_IMAP_HOST) {
             this.imapHost = v;
-          } else if (label === 'IMAP 端口') {
+          } else if (field === FIELD_IMAP_PORT) {
             this.imapPort = v;
-          } else if (label === 'SMTP 主机') {
+          } else if (field === FIELD_SMTP_HOST) {
             this.smtpHost = v;
-          } else if (label === 'SMTP 端口') {
+          } else if (field === FIELD_SMTP_PORT) {
             this.smtpPort = v;
           }
         })
@@ -174,27 +228,27 @@ export struct AccountWizardPane {
 
       Scroll() {
         Column({ space: 12 }) {
-          // 快捷预设 chips
+          // 快捷预设 chips（label 四语资源；key 用稳定 id）
           Row({ space: 8 }) {
             ForEach(PRESETS, (p: PresetItem, idx: number) => {
               Text(p.label)
                 .fontSize(13)
-                .fontColor(this.presetIdx === idx ? Color.White : $r('app.color.c_text'))
+                .fontColor(this.presetIdx === idx ? $r('app.color.c_on_brand') : $r('app.color.c_text'))
                 .backgroundColor(this.presetIdx === idx ? $r('app.color.c_primary') : $r('app.color.c_surface_alt'))
                 .borderRadius(14)
                 .height(28)
                 .padding({ left: 12, right: 12 })
                 .onClick(() => this.applyPreset(idx))
-            }, (p: PresetItem) => p.label)
+            }, (p: PresetItem) => p.id)
           }
           .width('100%')
 
-          this.fieldRow('邮箱', 'user@example.com', this.email, false)
-          this.fieldRow('授权码', '服务端生成的授权码', this.secret, false)
-          this.fieldRow('IMAP 主机', 'imap.example.com', this.imapHost, false)
-          this.fieldRow('IMAP 端口', '993', this.imapPort, true)
-          this.fieldRow('SMTP 主机', 'smtp.example.com', this.smtpHost, false)
-          this.fieldRow('SMTP 端口', '465', this.smtpPort, true)
+          this.fieldRow($r('app.string.wizard_email'), 'user@example.com', FIELD_EMAIL, false)
+          this.fieldRow($r('app.string.wizard_secret'), $r('app.string.wizard_secret_hint'), FIELD_SECRET, false)
+          this.fieldRow($r('app.string.wizard_imap'), 'imap.example.com', FIELD_IMAP_HOST, false)
+          this.fieldRow($r('app.string.wizard_imap_port'), '993', FIELD_IMAP_PORT, true)
+          this.fieldRow($r('app.string.wizard_smtp'), 'smtp.example.com', FIELD_SMTP_HOST, false)
+          this.fieldRow($r('app.string.wizard_smtp_port'), '465', FIELD_SMTP_PORT, true)
 
           Text($r('app.string.wizard_note'))
             .fontSize(12)
@@ -236,7 +290,7 @@ export struct AccountWizardPane {
             .width('100%')
             .height($r('app.float.mobile_touch_target_min'))
             .backgroundColor($r('app.color.c_primary'))
-            .fontColor(Color.White)
+            .fontColor($r('app.color.c_on_brand'))
             .enabled(this.inputValid() && this.testOk && !this.adding)
             .onClick(() => {
               this.runAddAndSync();

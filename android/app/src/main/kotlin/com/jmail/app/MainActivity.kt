@@ -1,12 +1,13 @@
 package com.jmail.app
 
+import android.content.Context
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.remember
 import com.jmail.app.data.MailRepository
+import com.jmail.app.data.PrefsStore
 import com.jmail.app.ui.nav.JmailApp
 
 /**
@@ -14,6 +15,8 @@ import com.jmail.app.ui.nav.JmailApp
  * 骨架红线（AGENTS.md 架构红线 2）：UI 层零协议、零 SQL；数据一律经 core/bindings（UniFFI）
  * → data 层 MailRepository（05 §2：feature 只依赖 data，data 只依赖 core）。
  * 主题（JmailTheme 三选 + 命令面板切换）由 JmailApp 内部承载。
+ * 语言（四语波）：attachBaseContext 经 PrefsStore.wrapLocale 按偏好包装 Locale，
+ * 设置页切换后 recreate() 即时生效（纯 ComponentActivity 方案，零新依赖）。
  */
 class MainActivity : ComponentActivity() {
     companion object {
@@ -32,11 +35,28 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(PrefsStore.wrapLocale(newBase))
+    }
+
+    /** 数据门面（评审 E2）：Activity 字段持有，onDestroy 统一 dispose 旧实例协程。 */
+    private var repo: MailRepository? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val r = MailRepository()
+        repo = r
         setContent {
-            JmailApp(repo = remember { MailRepository() })
+            JmailApp(repo = r)
         }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        // recreate()（切语/旋屏）与真退出均触发：旧实例 scope.cancel 防孤儿任务；
+        // 新 Activity onCreate 已建新实例，此处置空仅断引用。
+        repo?.dispose()
+        repo = null
     }
 }
