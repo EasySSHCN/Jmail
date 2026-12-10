@@ -1,4 +1,4 @@
-/* stats-admin.js — 官网后台「客户端统计」标签页数据加载与呈现（移植自 EasySSH admin.html stats 渲染段）
+﻿/* stats-admin.js — 官网后台「客户端统计」标签页数据加载与呈现（移植自 EasySSH admin.html stats 渲染段）
  * 契约：
  *   IIFE 只挂 window.loadStatsTab = function(){...}（幂等：首次调用注入样式/骨架并拉数据，后续调用仅刷新）；
  *   渲染进 document.getElementById('tab-stats') 空容器（tab 按钮/面板/script 标签由 admin.html 集成）；
@@ -16,6 +16,14 @@
 
   /* ================= 工具 ================= */
   function $(id) { return document.getElementById(id); }
+  /* localStorage 读侧统一防护（20261209：隐私模式 Safari 下裸 getItem 抛异常会中断 IIFE 致整 tab 空白） */
+  function readIntLS(key, def, min) {
+    try {
+      var n = parseInt(localStorage.getItem(key) || "", 10);
+      if (isFinite(n) && n >= (min || 1)) return n;
+    } catch (e) {}
+    return def;
+  }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
     return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function fmtT(ms) { if (!ms) return "-"; var d = new Date(ms); function p(n) { return (n < 10 ? "0" : "") + n; }
@@ -103,7 +111,7 @@
       /* stats 弹窗体系（modal-box 同构，id 独立防冲突） */
       ".st-modal-mask { position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:220; display:none; align-items:center; justify-content:center; }" +
       ".st-modal-mask.on { display:flex; }" +
-      ".st-modal-panel { width:680px; max-width:94vw; max-height:86vh; display:flex; flex-direction:column;" +
+      ".st-modal-panel { width:1360px; max-width:94vw; max-height:86vh; display:flex; flex-direction:column;" +
       "  background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg); padding:18px 20px; position:relative; }" +
       ".st-modal-panel h3 { margin:0 0 12px; font-size:15px; color:var(--text); }" +
       ".st-modal-panel .modal-x { position:absolute; top:10px; right:14px; cursor:pointer; color:var(--text-secondary); font-size:20px; line-height:1; user-select:none; }" +
@@ -115,28 +123,15 @@
       "#tab-stats .num-link:hover, #tab-stats .dist-link:hover { color:var(--brand-red-deep); text-decoration:underline; }" +
       "#tab-stats .bar-num a { margin-left:2px; }" +
       "#tab-stats .trend-card h3, #tab-stats .dist-card h3 { word-break:break-all; }" +
-      /* 分页条 */
-      "#tab-stats .pg-info { color:var(--text-secondary); font-size:12.5px; }" +
-      "#tab-stats .fb-pager { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:10px; font-size:13px; }" +
-      "#tab-stats .pg-btns { display:inline-flex; gap:4px; flex-wrap:wrap; }" +
-      "#tab-stats .pg-btns button { cursor:pointer; padding:3px 10px; font:inherit; font-size:12.5px; color:var(--text);" +
-      "  background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); }" +
-      "#tab-stats .pg-btns button:hover:not(:disabled) { border-color:var(--brand-red); color:var(--brand-red); }" +
-      "#tab-stats .pg-btns button:disabled { opacity:.45; cursor:default; }" +
-      "#tab-stats .pg-cur { border-color:var(--brand-red) !important; color:var(--brand-red) !important; font-weight:600; }" +
-      "#tab-stats .pg-dots { color:var(--text-secondary); padding:0 2px; }" +
-      "#tab-stats .pg-size input, #tab-stats .pg-jump input { width:56px; padding:3px 6px; font:inherit; font-size:12.5px; color:var(--text);" +
-      "  background:var(--surface-alt); border:1px solid var(--border); border-radius:var(--radius-sm); outline:none; text-align:center; }" +
-      "#tab-stats .pg-size input:focus, #tab-stats .pg-jump input:focus { border-color:var(--brand-red); }" +
-      /* 设备卡片 */
+      /* 分页条（20261209 统一：分页按钮/当前页/省略号全用页面既有 .pg-btn/.on/.pg-gap，
+         每页/跳页输入与分页容器直接吃 admin.html 全局 .pg-size input/.pg-jump input/.fb-pager
+         （原 #tab-stats 前缀版在弹窗内不命中=裸样式，且 56px 与全局 70px 双值不一致）） */
+      ".pg-info { color:var(--text-secondary); font-size:12.5px; }" +
+      /* 设备卡片（20261209 统一：卡内/编辑表单按钮全用页面既有 .adm-btn 全套，
+         删除 #tab-stats .fb-item button 第三套局部样式——原局部样式在弹窗内不命中导致裸按钮） */
       "#tab-stats .fb-item { padding:10px 14px; margin-bottom:10px; }" +
       "#tab-stats .meta { font-size:12.5px; color:var(--text-secondary); margin-top:4px; word-break:break-all; }" +
       "#tab-stats .meta b { color:var(--text); }" +
-      "#tab-stats .fb-actions button, #tab-stats .fb-item button { cursor:pointer; padding:4px 12px; font:inherit; font-size:13px; color:var(--text);" +
-      "  background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); margin-left:6px; }" +
-      "#tab-stats .fb-actions button:hover, #tab-stats .fb-item button:hover { border-color:var(--brand-red); color:var(--brand-red); }" +
-      "#tab-stats .fb-item button.danger:hover { border-color:var(--danger); color:var(--danger); }" +
-      "#tab-stats .fb-item button.primary { border-color:var(--brand-red); color:var(--brand-red); }" +
       "#tab-stats .fb-item strong { color:var(--text); font-size:13.5px; }" +
       "#tab-stats .edit-form { margin-top:10px; padding:10px 12px; border:1px dashed var(--border); border-radius:var(--radius-md); }" +
       "#tab-stats .edit-form label { display:block; margin-top:6px; font-size:12.5px; color:var(--text-secondary); }" +
@@ -281,6 +276,171 @@
   }
 
   /* ================= 通用弹窗 ================= */
+  /* 弹窗内视图重载（删除/保存后按宿主弹窗刷新当前列表） */
+  function modalReload(id) {
+    if (id === "stTopModal") topLoad();
+    else if (id === "stRecModal") recLoad();
+    else if (id === "stlogModal") loadStLogModal();
+    else if (id === "stDistModal") distRender();
+    else if (id === "stDaysModal") daysFullLoad();
+  }
+
+  /* 弹窗内 click 委托（20261209 修复：弹窗挂 body 下，box 级监听不可达——
+     分页/全选/批量删除/设备卡编辑删除保存/行内动态链接此前全部悬空） */
+  function modalDelegateClick(m, e) {
+    var t = e.target;
+    var pg = t.closest && t.closest("button[data-stlogm]");
+    if (pg && !pg.disabled) { stLogModalPage = parseInt(pg.getAttribute("data-stlogm"), 10) || 1; loadStLogModal(); return; }
+    pg = t.closest && t.closest("button[data-dpage]");
+    if (pg && !pg.disabled) { distState.page = parseInt(pg.getAttribute("data-dpage"), 10) || 1; distRender(); return; }
+    pg = t.closest && t.closest("button[data-toppage]");
+    if (pg && !pg.disabled) { topState.page = parseInt(pg.getAttribute("data-toppage"), 10) || 1; topLoad(); return; }
+    pg = t.closest && t.closest("button[data-recpage]");
+    if (pg && !pg.disabled) { recState.page = parseInt(pg.getAttribute("data-recpage"), 10) || 1; recLoad(); return; }
+    /* rec 弹窗批量删除 */
+    if (t.id === "st-rec-batch-del") {
+      var ids = recSelectedIds();
+      if (!ids.length) return;
+      if (!window.confirm("确定删除选中的 " + ids.length + " 台设备统计记录？此操作不可恢复。")) return;
+      var btn = $("st-rec-batch-del");
+      btn.disabled = true; btn.textContent = "删除中…";
+      stApi({ action: "delete", anonIds: ids }).then(function (j) {
+        if (j.ok) stMsg("已删除 " + (j.deleted || ids.length) + " 台");
+        else stMsg(j.message || "删除失败", true);
+        recLoad(); loadStats();
+      }).catch(function () { stMsg("网络错误，请重试", true); recLoad(); });
+      return;
+    }
+    /* 弹窗内设备卡：删除 */
+    var del = t.closest("[data-anon-del]");
+    if (del) {
+      var did = del.getAttribute("data-anon-del");
+      if (!window.confirm("确定删除该设备的统计记录？")) return;
+      stApi({ action: "delete", anonId: did }).then(function (j) {
+        if (j.ok) { stMsg("已删除"); loadStats(); modalReload(m.id); } else stMsg(j.message || "失败", true);
+      });
+      return;
+    }
+    /* 弹窗内设备卡：编辑表单展开（显式 block/none，"" 会回落 .fb-item .edit-form{display:none} 永不开） */
+    var ed = t.closest("[data-anon-edit]");
+    if (ed) {
+      var item = ed.closest(".fb-item");
+      var form = item && item.querySelector("[data-editform]");
+      if (form) form.style.display = form.style.display === "block" ? "none" : "block";
+      return;
+    }
+    /* 弹窗内编辑保存/取消 */
+    var actBtn = t.closest("[data-act]");
+    if (actBtn) {
+      var item2 = actBtn.closest(".fb-item");
+      var form2 = item2 && item2.querySelector("[data-editform]");
+      if (!form2) return;
+      if (actBtn.getAttribute("data-act") === "ecancel") { form2.style.display = "none"; return; }
+      if (actBtn.getAttribute("data-act") !== "esave") return;
+      var fields = {};
+      form2.querySelectorAll("input[data-ef]").forEach(function (inp) {
+        var v = inp.value.trim();
+        if (v !== "") fields[inp.getAttribute("data-ef")] = v;
+      });
+      stApi({ action: "update", anonId: item2.getAttribute("data-anon"), fields: fields }).then(function (j) {
+        if (j.ok) { stMsg("已保存"); loadStats(); modalReload(m.id); }
+        else stMsg(j.message || "保存失败", true);
+      }).catch(function () { stMsg("网络错误，请重试", true); });
+      return;
+    }
+    /* 弹窗内动态行链接（提交动态/来源归因） */
+    var dev = t.closest("a[data-stdev]");
+    if (dev) {
+      var idv = dev.getAttribute("data-stdev");
+      var ts = dev.getAttribute("data-sttime");
+      if (ts) recOpen({ mode: "time", value: ts, label: "时间 " + new Date(parseInt(ts, 10) || 0).toLocaleString() + " 的所有动态记录" });
+      else recOpen({ mode: "anon", value: idv, label: "设备 " + idv + " 的详细记录" });
+      return;
+    }
+    var rep = t.closest("a[data-streports]");
+    if (rep) { recOpen({ mode: "anonlog", value: rep.getAttribute("data-streports"), label: "设备 " + rep.getAttribute("data-streports") + " 的上报明细（累计上报记录）" }); return; }
+    var ip = t.closest("a[data-stip]");
+    if (ip) { recOpen({ mode: "ip", value: ip.getAttribute("data-stip"), label: "IP " + ip.getAttribute("data-stip") + " 的所有设备" }); return; }
+    var reg = t.closest("a[data-stregion]");
+    if (reg) { recOpen({ mode: "region", value: reg.getAttribute("data-stregion"), label: "归属地 " + reg.getAttribute("data-stregion") + " 的所有设备" }); return; }
+    var ori = t.closest("a[data-storigin]");
+    if (ori) {
+      originModalShow({
+        visitId: ori.getAttribute("data-storigin") || "",
+        src: ori.getAttribute("data-src") || "",
+        url: ori.getAttribute("data-url") || "",
+        downloadAt: parseInt(ori.getAttribute("data-dl") || "0", 10) || 0,
+        attributedAt: parseInt(ori.getAttribute("data-aa") || "0", 10) || 0,
+        via: ori.getAttribute("data-via") || "",
+        confidence: ori.getAttribute("data-conf") || ""
+      });
+    }
+  }
+
+  /* 弹窗内 change 委托（全选/行复选/每页条数/跳页——原 box 级监听对 body 下弹窗不可达） */
+  function modalDelegateChange(m, e) {
+    var el = e.target;
+    if (el.id === "st-rec-sel-all") {
+      var on = el.checked;
+      m.querySelectorAll(".sel-item[data-id]").forEach(function (c) { c.checked = on; });
+      recUpdateBatch();
+      return;
+    }
+    if (el.classList && el.classList.contains("sel-item") && el.hasAttribute("data-id")) { recUpdateBatch(); return; }
+    if (el.hasAttribute && el.hasAttribute("data-stlogmsize")) {
+      stLogModalPageSize = clampInt(el.value, stLogModalPageSize, 1, 200);
+      stLogModalPage = 1;
+      try { localStorage.setItem("stlogm_page_size", String(stLogModalPageSize)); } catch (err) {}
+      loadStLogModal();
+      return;
+    }
+    if (el.hasAttribute && el.hasAttribute("data-stlogmjump")) {
+      var mx1 = parseInt(el.getAttribute("data-maxpages"), 10) || 1;
+      stLogModalPage = Math.min(Math.max(1, parseInt(el.value, 10) || 1), mx1);
+      loadStLogModal();
+      return;
+    }
+    if (el.hasAttribute && el.hasAttribute("data-dpagesize")) {
+      distState.pageSize = clampInt(el.value, distState.pageSize, 1, 100);
+      distState.page = 1;
+      try { localStorage.setItem("dist_page_size", String(distState.pageSize)); } catch (err) {}
+      distRender();
+      return;
+    }
+    if (el.hasAttribute && el.hasAttribute("data-dpagejump")) {
+      var mx2 = parseInt(el.getAttribute("data-maxpages"), 10) || 1;
+      distState.page = Math.min(Math.max(1, parseInt(el.value, 10) || 1), mx2);
+      distRender();
+      return;
+    }
+    if (el.hasAttribute && el.hasAttribute("data-toppagesize")) {
+      topState.pageSize = clampInt(el.value, topState.pageSize, 1, 100);
+      topState.page = 1;
+      try { localStorage.setItem("top_page_size", String(topState.pageSize)); } catch (err) {}
+      topLoad();
+      return;
+    }
+    if (el.hasAttribute && el.hasAttribute("data-toppagejump")) {
+      var mx3 = parseInt(el.getAttribute("data-maxpages"), 10) || 1;
+      topState.page = Math.min(Math.max(1, parseInt(el.value, 10) || 1), mx3);
+      topLoad();
+      return;
+    }
+    if (el.hasAttribute && el.hasAttribute("data-recpagesize")) {
+      recState.pageSize = clampInt(el.value, recState.pageSize, 1, 100);
+      recState.page = 1;
+      try { localStorage.setItem("rec_page_size", String(recState.pageSize)); } catch (err) {}
+      recLoad();
+      return;
+    }
+    if (el.hasAttribute && el.hasAttribute("data-recpagejump")) {
+      var mx4 = parseInt(el.getAttribute("data-maxpages"), 10) || 1;
+      recState.page = Math.min(Math.max(1, parseInt(el.value, 10) || 1), mx4);
+      recLoad();
+      return;
+    }
+  }
+
   function ensureModal(id) {
     var m = document.getElementById(id);
     if (m) return m;
@@ -290,8 +450,10 @@
     m.innerHTML = '<div class="st-modal-panel"><span class="modal-x" data-close="1" title="关闭">×</span><h3 class="st-modal-title"></h3><div class="st-modal-body st-modal-scroll"></div><div class="st-modal-foot fb-pager"></div></div>';
     document.body.appendChild(m);
     m.addEventListener("click", function (e) {
-      if (e.target === m || e.target.getAttribute("data-close") === "1") m.classList.remove("on");
+      if (e.target === m || e.target.getAttribute("data-close") === "1") { m.classList.remove("on"); return; }
+      modalDelegateClick(m, e);
     });
+    m.addEventListener("change", function (e) { modalDelegateChange(m, e); });
     return m;
   }
   function modalTitle(id, text) { var el = $(id).querySelector(".st-modal-title"); if (el) el.textContent = text; }
@@ -306,14 +468,14 @@
     var from = total === 0 ? 0 : (page - 1) * pageSize + 1;
     var to = Math.min(total, page * pageSize);
     var btn = function (label, p, dis, cur) {
-      return '<button type="button" data-' + prefix + '="' + p + '"' + (dis ? " disabled" : "") +
-        (cur ? ' class="pg-cur"' : "") + '>' + label + '</button>';
+      return '<button type="button" class="pg-btn' + (cur ? " on" : "") + '" data-' + prefix + '="' + p + '"' +
+        (dis ? " disabled" : "") + '>' + label + '</button>';
     };
     var nums = "";
     var dots = false;
     for (var p = 1; p <= pages; p++) {
       if (pages > 9 && p > 2 && p < pages - 1 && Math.abs(p - page) > 1) {
-        if (!dots) { nums += "<span class='pg-dots'>…</span>"; dots = true; }
+        if (!dots) { nums += '<span class="pg-gap">…</span>'; dots = true; }
         continue;
       }
       dots = false;
@@ -356,8 +518,8 @@
       EDITABLE_FIELDS.map(function (f) {
         return '<label>' + esc(f) + '<input type="text" data-ef="' + esc(f) + '" value="' + esc(r[f] || "") + '" /></label>';
       }).join("") +
-      '<div class="fb-actions"><button type="button" class="primary" data-act="esave">保存</button>' +
-      '<button type="button" data-act="ecancel">取消</button></div></div>';
+      '<div class="fb-actions"><button type="button" class="adm-btn primary" data-act="esave">保存</button>' +
+      '<button type="button" class="adm-btn" data-act="ecancel">取消</button></div></div>';
     var originBlock = "";
     var o = r.origin;
     if (o && typeof o === "object") {
@@ -392,11 +554,11 @@
       : '<strong>🖥 设备唯一ID: ' + esc(String(r.anonId)) + '</strong>');
     var btns = [];
     if (!opts.noBtns) {
-      if (opts.canEdit) btns.push('<button type="button" data-anon-edit="' + esc(r.anonId) + '">编辑</button>');
-      btns.push('<button type="button" class="danger" data-anon-del="' + esc(r.anonId) + '">删除</button>');
+      if (opts.canEdit) btns.push('<button type="button" class="adm-btn" data-anon-edit="' + esc(r.anonId) + '">编辑</button>');
+      btns.push('<button type="button" class="adm-btn danger" data-anon-del="' + esc(r.anonId) + '">删除</button>');
     }
     return '<div class="fb-item" data-anon="' + esc(r.anonId) + '">' +
-      '<div class="fb-toolbar"><span>' + head + '</span><span>' + btns.join("") + '</span></div>' +
+      '<div class="fb-toolbar"><span>' + head + '</span><div>' + btns.join("") + '</div></div>' +
       '<div class="meta">最近上报: ' + esc(seen) + ' · 首次: ' + esc(first) + ' · 累计上报 ' + esc(r.reports) + ' 次' + actLine + '</div>' +
       originBlock +
       '<details class="sysinfo"><summary>统计字段</summary><table class="sysinfo-table">' + meta.join("") + '</table></details>' +
@@ -405,7 +567,7 @@
 
   /* ================= 最近上报设备列表 ================= */
   var stPage = 1;
-  var stPageSize = Math.max(1, parseInt(localStorage.getItem("st_page_size") || "5", 10) || 5);
+  var stPageSize = readIntLS("st_page_size", 5, 1);
   function renderStList(rows) {
     var box = $("st-list");
     if (!rows.length) { box.innerHTML = '<p style="color:var(--text-secondary);">暂无设备上报</p>'; return; }
@@ -428,7 +590,7 @@
 
   /* ================= 最近提交动态 ================= */
   var stLogPage = 1;
-  var stLogPageSize = Math.max(1, parseInt(localStorage.getItem("stlog_page_size") || "10", 10) || 10);
+  var stLogPageSize = readIntLS("stlog_page_size", 10, 1);
   var stLinkUid = 0;
   function stLinkUidNext(p) { return p + '-' + Date.now().toString(36) + '-' + (++stLinkUid); }
   function stLogRowsHtml(rows) {
@@ -476,17 +638,18 @@
 
   /* ================= 分布维度设备明细弹窗（bucket/anon/anonlog/time/ip/region） ================= */
   var recState = { mode: "bucket", bucket: "", value: "", label: "", page: 1, total: 0, rows: [],
-    pageSize: Math.max(1, parseInt(localStorage.getItem("rec_page_size") || "10", 10) || 10), extra: null };
+    pageSize: readIntLS("rec_page_size", 10, 1), extra: null };
   function recSelectedIds() {
     var m = $("stRecModal");
     if (!m) return [];
-    return Array.prototype.slice.call(m.querySelectorAll(".sel-item:checked"))
+    /* [data-id] 排除全选框自身（20261209：全选框补 sel-item 样式类后须排除，防 null id 混入 POST） */
+    return Array.prototype.slice.call(m.querySelectorAll(".sel-item[data-id]:checked"))
       .map(function (c) { return c.getAttribute("data-id"); });
   }
   function recUpdateBatch() {
     var m = $("stRecModal"); if (!m) return;
     var n = recSelectedIds().length;
-    var boxes = m.querySelectorAll(".sel-item");
+    var boxes = m.querySelectorAll(".sel-item[data-id]");
     var btn = m.querySelector("#st-rec-batch-del");
     var all = m.querySelector("#st-rec-sel-all");
     if (btn) { btn.disabled = n === 0; btn.textContent = "删除选中（" + n + "）"; }
@@ -599,7 +762,7 @@
       var bar = document.createElement("div");
       bar.className = "fb-toolbar";
       bar.innerHTML = '<label style="display:inline-flex;gap:6px;align-items:center;cursor:pointer;font-size:13px;color:var(--text-secondary);">' +
-        '<input type="checkbox" id="st-rec-sel-all" /> 全选本页</label>' +
+        '<input type="checkbox" id="st-rec-sel-all" class="sel-item" /> 全选本页</label>' +
         '<button type="button" class="adm-btn danger" id="st-rec-batch-del" disabled>删除选中（0）</button>';
       panel.insertBefore(bar, m.querySelector(".st-modal-body"));
     }
@@ -615,7 +778,7 @@
   }
 
   /* ================= 分布全量取值弹窗 ================= */
-  var distState = { key: "", title: "", page: 1, pageSize: Math.max(1, parseInt(localStorage.getItem("dist_page_size") || "10", 10) || 10) };
+  var distState = { key: "", title: "", page: 1, pageSize: readIntLS("dist_page_size", 10, 1) };
   function distEntries(key) {
     var b = (lastSummary && lastSummary.full && lastSummary.full[key]) || {};
     return Object.keys(b).map(function (k) {
@@ -642,7 +805,7 @@
   }
 
   /* ================= 顶部统计卡片明细弹窗 ================= */
-  var topState = { window: "all", title: "", page: 1, pageSize: Math.max(1, parseInt(localStorage.getItem("top_page_size") || "10", 10) || 10) };
+  var topState = { window: "all", title: "", page: 1, pageSize: readIntLS("top_page_size", 10, 1) };
   function topLoad() {
     var m = ensureModal("stTopModal");
     m.classList.add("on");
@@ -685,7 +848,7 @@
 
   /* ================= 提交动态全量弹窗 ================= */
   var stLogModalPage = 1;
-  var stLogModalPageSize = Math.max(1, parseInt(localStorage.getItem("stlogm_page_size") || "10", 10) || 10);
+  var stLogModalPageSize = readIntLS("stlogm_page_size", 10, 1);
   function loadStLogModal() {
     var m = ensureModal("stlogModal");
     m.classList.add("on");
@@ -748,6 +911,12 @@
     /* --- click 委托 --- */
     box.addEventListener("click", function (e) {
       var t = e.target;
+
+      /* 主列表/提交动态分页按钮（20261209 修复：原挂 change 的 BUTTON 分支永不触发=分页点击悬空） */
+      var mp = t.closest && t.closest("button[data-stpage]");
+      if (mp && !mp.disabled) { var p0 = parseInt(mp.getAttribute("data-stpage"), 10); if (p0 >= 1 && p0 !== stPage) { stPage = p0; loadListPart(); } return; }
+      mp = t.closest && t.closest("button[data-stlog]");
+      if (mp && !mp.disabled) { stLogPage = parseInt(mp.getAttribute("data-stlog"), 10) || 1; loadStLog(); return; }
 
       /* 顶部三卡明细 */
       var top = t.closest("a[data-topstat]");
@@ -816,12 +985,12 @@
         });
         return;
       }
-      /* 编辑按钮 → 展开表单 */
+      /* 编辑按钮 → 展开表单（显式 block/none，"" 会回落 .fb-item .edit-form{display:none} 永不开） */
       var ed = t.closest("[data-anon-edit]");
       if (ed) {
         var item = ed.closest(".fb-item");
         var form = item && item.querySelector("[data-editform]");
-        if (form) form.style.display = form.style.display === "none" ? "" : "none";
+        if (form) form.style.display = form.style.display === "block" ? "none" : "block";
         return;
       }
       /* 编辑保存/取消 */
@@ -859,16 +1028,11 @@
       }
     });
 
-    /* --- change 委托（分页/每页条数/全选/编辑输入） --- */
+    /* --- change 委托（主列表每页条数/跳页 + 自动刷新秒数；分页按钮分支已移入 click，
+         弹窗内交互走 ensureModal 的弹窗级委托——box 监听对 body 下弹窗不可达） --- */
     box.addEventListener("change", function (e) {
       var el = e.target;
-      /* 主列表分页 */
-      var sp = el.closest && el.closest("[data-stpage]");
-      if (sp && sp.tagName === "BUTTON") {
-        var p = parseInt(sp.getAttribute("data-stpage"), 10);
-        if (p >= 1 && p !== stPage) { stPage = p; loadListPart(); }
-        return;
-      }
+      /* 主列表每页条数 */
       if (el.hasAttribute && el.hasAttribute("data-stpagesize")) {
         stPageSize = clampInt(el.value, stPageSize, 1, 200);
         stPage = 1;
@@ -876,19 +1040,7 @@
         loadListPart();
         return;
       }
-      if (el.id === "st-jump") {
-        var mx = parseInt(el.getAttribute("data-maxpages"), 10) || 1;
-        var jp = Math.min(Math.max(1, parseInt(el.value, 10) || 1), mx);
-        if (jp !== stPage) { stPage = jp; loadListPart(); }
-        return;
-      }
-      /* 提交动态分页 */
-      var lg = el.closest && el.closest("[data-stlog]");
-      if (lg && lg.tagName === "BUTTON") {
-        stLogPage = parseInt(lg.getAttribute("data-stlog"), 10) || 1;
-        loadStLog();
-        return;
-      }
+      /* 提交动态每页条数/跳页 */
       if (el.hasAttribute && el.hasAttribute("data-stlogsize")) {
         stLogPageSize = clampInt(el.value, stLogPageSize, 1, 200);
         stLogPage = 1;
@@ -902,96 +1054,6 @@
         loadStLog();
         return;
       }
-      /* 动态弹窗分页 */
-      var lgm = el.closest && el.closest("[data-stlogm]");
-      if (lgm && lgm.tagName === "BUTTON") {
-        stLogModalPage = parseInt(lgm.getAttribute("data-stlogm"), 10) || 1;
-        loadStLogModal();
-        return;
-      }
-      if (el.hasAttribute && el.hasAttribute("data-stlogmsize")) {
-        stLogModalPageSize = clampInt(el.value, stLogModalPageSize, 1, 200);
-        stLogModalPage = 1;
-        try { localStorage.setItem("stlogm_page_size", String(stLogModalPageSize)); } catch (err) {}
-        loadStLogModal();
-        return;
-      }
-      if (el.hasAttribute && el.hasAttribute("data-stlogmjump")) {
-        var mx3 = parseInt(el.getAttribute("data-maxpages"), 10) || 1;
-        stLogModalPage = Math.min(Math.max(1, parseInt(el.value, 10) || 1), mx3);
-        loadStLogModal();
-        return;
-      }
-      /* dist 弹窗分页 */
-      var dp = el.closest && el.closest("[data-dpage]");
-      if (dp && dp.tagName === "BUTTON") {
-        distState.page = parseInt(dp.getAttribute("data-dpage"), 10) || 1;
-        distRender();
-        return;
-      }
-      if (el.hasAttribute && el.hasAttribute("data-dpagesize")) {
-        distState.pageSize = clampInt(el.value, distState.pageSize, 1, 100);
-        distState.page = 1;
-        try { localStorage.setItem("dist_page_size", String(distState.pageSize)); } catch (err) {}
-        distRender();
-        return;
-      }
-      if (el.hasAttribute && el.hasAttribute("data-dpagejump")) {
-        var mx4 = parseInt(el.getAttribute("data-maxpages"), 10) || 1;
-        distState.page = Math.min(Math.max(1, parseInt(el.value, 10) || 1), mx4);
-        distRender();
-        return;
-      }
-      /* top 弹窗分页 */
-      var tp = el.closest && el.closest("[data-toppage]");
-      if (tp && tp.tagName === "BUTTON") {
-        topState.page = parseInt(tp.getAttribute("data-toppage"), 10) || 1;
-        topLoad();
-        return;
-      }
-      if (el.hasAttribute && el.hasAttribute("data-toppagesize")) {
-        topState.pageSize = clampInt(el.value, topState.pageSize, 1, 100);
-        topState.page = 1;
-        try { localStorage.setItem("top_page_size", String(topState.pageSize)); } catch (err) {}
-        topLoad();
-        return;
-      }
-      if (el.hasAttribute && el.hasAttribute("data-toppagejump")) {
-        var mx5 = parseInt(el.getAttribute("data-maxpages"), 10) || 1;
-        topState.page = Math.min(Math.max(1, parseInt(el.value, 10) || 1), mx5);
-        topLoad();
-        return;
-      }
-      /* rec 弹窗分页 */
-      var rp = el.closest && el.closest("[data-recpage]");
-      if (rp && rp.tagName === "BUTTON") {
-        recState.page = parseInt(rp.getAttribute("data-recpage"), 10) || 1;
-        recLoad();
-        return;
-      }
-      if (el.hasAttribute && el.hasAttribute("data-recpagesize")) {
-        recState.pageSize = clampInt(el.value, recState.pageSize, 1, 100);
-        recState.page = 1;
-        try { localStorage.setItem("rec_page_size", String(recState.pageSize)); } catch (err) {}
-        recLoad();
-        return;
-      }
-      if (el.hasAttribute && el.hasAttribute("data-recpagejump")) {
-        var mx6 = parseInt(el.getAttribute("data-maxpages"), 10) || 1;
-        recState.page = Math.min(Math.max(1, parseInt(el.value, 10) || 1), mx6);
-        recLoad();
-        return;
-      }
-      /* rec 弹窗全选 */
-      if (el.id === "st-rec-sel-all") {
-        var m = $("stRecModal");
-        var on = el.checked;
-        m.querySelectorAll(".sel-item").forEach(function (c) { c.checked = on; });
-        recUpdateBatch();
-        return;
-      }
-      /* rec 行内复选 */
-      if (el.classList && el.classList.contains("sel-item")) { recUpdateBatch(); return; }
       /* 自动刷新秒数 */
       if (el.id === "stlog-refresh-sec") { applyLogRefresh(); return; }
       if (el.id === "st-full-refresh-sec") { applyFullRefresh(); return; }
@@ -1008,38 +1070,8 @@
       });
     });
 
-    /* 全局委托：弹窗内的动态行链接（弹窗挂在 body 下） */
-    document.addEventListener("click", function (e) {
-      var modal = $("stlogModal");
-      if (!modal || !modal.classList.contains("on")) return;
-      if (!modal.contains(e.target)) return;
-      var dev = e.target.closest("a[data-stdev]");
-      if (dev) {
-        var id = dev.getAttribute("data-stdev");
-        var ts = dev.getAttribute("data-sttime");
-        if (ts) recOpen({ mode: "time", value: ts, label: "时间 " + new Date(parseInt(ts, 10) || 0).toLocaleString() + " 的所有动态记录" });
-        else recOpen({ mode: "anon", value: id, label: "设备 " + id + " 的详细记录" });
-        return;
-      }
-      var rep = e.target.closest("a[data-streports]");
-      if (rep) { recOpen({ mode: "anonlog", value: rep.getAttribute("data-streports"), label: "设备 " + rep.getAttribute("data-streports") + " 的上报明细（累计上报记录）" }); return; }
-      var ip = e.target.closest("a[data-stip]");
-      if (ip) { recOpen({ mode: "ip", value: ip.getAttribute("data-stip"), label: "IP " + ip.getAttribute("data-stip") + " 的所有设备" }); return; }
-      var reg = e.target.closest("a[data-stregion]");
-      if (reg) { recOpen({ mode: "region", value: reg.getAttribute("data-stregion"), label: "归属地 " + reg.getAttribute("data-stregion") + " 的所有设备" }); return; }
-      var ori = e.target.closest("a[data-storigin]");
-      if (ori) {
-        originModalShow({
-          visitId: ori.getAttribute("data-storigin") || "",
-          src: ori.getAttribute("data-src") || "",
-          url: ori.getAttribute("data-url") || "",
-          downloadAt: parseInt(ori.getAttribute("data-dl") || "0", 10) || 0,
-          attributedAt: parseInt(ori.getAttribute("data-aa") || "0", 10) || 0,
-          via: ori.getAttribute("data-via") || "",
-          confidence: ori.getAttribute("data-conf") || ""
-        });
-      }
-    });
+    /* 全局委托已由 ensureModal 的弹窗级 click/change 接管（20261209：原 document 级
+       stlogModal 专用监听只覆盖 stlogModal 且漏 rec/top 弹窗，随弹窗级委托一并退役） */
   }
 
   function clampInt(v, fallback, min, max) {
@@ -1092,14 +1124,14 @@
   function applySavedRefresh() {
     var logInp = $("stlog-refresh-sec");
     if (logInp) {
-      var saved = parseInt(localStorage.getItem("stlog_refresh_sec") || "10", 10);
+      var saved = readIntLS("stlog_refresh_sec", 10, 0);
       if (!isFinite(saved) || saved < 0 || saved > 86400) saved = 10;
       if (saved > 0 && saved < 5) saved = 10;
       logInp.value = saved;
     }
     var fullInp = $("st-full-refresh-sec");
     if (fullInp) {
-      var saved2 = parseInt(localStorage.getItem("st_full_refresh_sec") || "60", 10);
+      var saved2 = readIntLS("st_full_refresh_sec", 60, 0);
       if (!isFinite(saved2) || saved2 < 0 || saved2 > 86400) saved2 = 60;
       fullInp.value = saved2;
     }

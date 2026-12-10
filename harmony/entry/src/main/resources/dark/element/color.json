@@ -17,6 +17,7 @@
     { "name": "c_unread_badge", "value": "#60A5FA" },
     { "name": "brand_j", "value": "#FFFFFF" },
     { "name": "brand_mail", "value": "#EF5350" },
-    { "name": "brand_badge_bg", "value": "#1F2937" }
+    { "name": "brand_badge_bg", "value": "#1F2937" },
+    { "name": "c_on_brand", "value": "#FFFFFF" }
   ]
 }

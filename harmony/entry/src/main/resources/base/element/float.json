@@ -11,6 +11,7 @@
     { "name": "mobile_touch_target_min", "value": "44.0" },
     { "name": "mobile_gutter_edge", "value": "24.0" },
     { "name": "mobile_sync_chip_height", "value": "20.0" },
+    { "name": "mobile_lang_sheet_height", "value": "320.0" },
     { "name": "breakpoint_medium", "value": "600.0" },
     { "name": "breakpoint_expanded", "value": "840.0" },
     { "name": "reader_body_size", "value": "16.0" },

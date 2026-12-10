@@ -97,19 +97,24 @@
       '#tab-visit .vst-table td{padding:7px 10px;border-bottom:1px solid var(--border);vertical-align:top;}' +
       '#tab-visit .vst-table tbody tr:last-child td{border-bottom:none;}' +
       '#tab-visit .vst-table tbody tr:hover td{background:var(--surface-alt);}' +
-      '#tab-visit .vst-num-input,.modal-box .vst-num-input{width:64px;padding:4px 8px;font:inherit;font-size:13px;' +
-      'text-align:center;color:var(--text);background:var(--bg);border:1px solid var(--border);' +
-      'border-radius:var(--radius-sm);outline:none;}' +
-      '#tab-visit .vst-num-input:focus,.modal-box .vst-num-input:focus{border-color:var(--brand-red);}' +
       '#tab-visit .vst-pginfo{color:var(--text-secondary);font-size:13px;}' +
       '#tab-visit #v-msg.fb-msg{font-size:13px;}' +
+      /* 20261209 统一：分页每页/跳页输入直接吃 admin.html 全局 .pg-size input/.pg-jump input
+         （vst-num-input 三套宽度之一退役）；仅独立控件（自动刷新秒数）保留本地样式 */
+      '#v-full-refresh-sec{width:64px;padding:4px 8px;font:inherit;font-size:13px;' +
+      'text-align:center;color:var(--text);background:var(--bg);border:1px solid var(--border);' +
+      'border-radius:var(--radius-sm);outline:none;}' +
+      '#v-full-refresh-sec:focus{border-color:var(--brand-red);}' +
       /* TOP5 四卡一排四列（≤1100px 两列、≤720px 单列，对齐页面 720px 断点体系） */
       '#tab-visit #v-tops{grid-template-columns:repeat(4,1fr);}' +
       '@media (max-width:1100px){#tab-visit #v-tops{grid-template-columns:repeat(2,1fr);}}' +
       '@media (max-width:720px){#tab-visit #v-tops{grid-template-columns:1fr;}}' +
       '.modal-box .vst-meta{color:var(--text-secondary);font-size:13px;margin-top:6px;word-break:break-all;overflow-wrap:anywhere;}' +
       '.modal-box .vst-meta b{color:var(--text);}' +
-      '.modal-box .vst-wide{width:860px;max-width:92vw;}';
+      /* 20261209 修正：vst-wide 与 modal-box 同元素，后代选择器 .modal-box .vst-wide 永不命中，
+         弹窗实际回落到基础宽度（LB 截图 420px 实况）→ 改复合选择器；LB 指令所有弹窗至少翻倍。
+         max-width 沿用 .modal-box 基础 92vw，不重复声明 */
+      '.modal-box.vst-wide{width:1000px;}';
     document.head.appendChild(s);
   }
 
@@ -142,8 +147,8 @@
       btn('下一页 ›', page + 1, page >= pages, false) +
       btn('末页 »', pages, page >= pages, false) +
       '</span>' +
-      '<span class="pg-size">每页 <input type="number" class="vst-num-input" data-vsize="' + prefix + '" min="1" max="100" value="' + pageSize + '"> 条</span>' +
-      (pages > 1 ? '<span class="pg-size">跳至 <input type="number" class="vst-num-input" style="width:56px;" data-vjump="' + prefix + '" data-maxpages="' + pages + '" min="1" max="' + pages + '" value="' + page + '"> / ' + pages + ' 页</span>' : '');
+      '<span class="pg-size">每页 <input type="number" data-vsize="' + prefix + '" min="1" max="100" value="' + pageSize + '"> 条</span>' +
+      (pages > 1 ? '<span class="pg-size">跳至 <input type="number" style="width:56px;" data-vjump="' + prefix + '" data-maxpages="' + pages + '" min="1" max="' + pages + '" value="' + page + '"> / ' + pages + ' 页</span>' : '');
   }
 
   /* ---------- 面板骨架（构建一次；数据渲染只替换内层节点） ---------- */
@@ -178,7 +183,7 @@
         '<h2><span>已产生设备的访客记录</span> <span class="vst-muted">（该次访问已归因出设备的访客流水，来自最近 1000 条）</span></h2>' +
         '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">' +
           '<label class="vst-muted" style="display:inline-flex;gap:6px;align-items:center;cursor:pointer;">自动刷新' +
-            '<input type="number" class="vst-num-input" id="v-full-refresh-sec" min="0" max="86400" step="1" title="访客统计页数据自动异步刷新间隔秒数，0 表示关闭"> 秒（0=关闭）' +
+            '<input type="number" id="v-full-refresh-sec" min="0" max="86400" step="1" title="访客统计页数据自动异步刷新间隔秒数，0 表示关闭"> 秒（0=关闭）' +
           '</label>' +
           '<button type="button" class="adm-btn" id="v-prod-refresh">刷新</button>' +
         '</div>' +
@@ -478,7 +483,7 @@
       (r.region ? ' <span class="vst-muted">(' + esc(r.region) + ')</span>' : '') + '</div>' +
       '<div class="vst-meta"><b>浏览器：</b>' + esc(r.ua || '-') + '</div>' +
       '<div class="vst-meta"><b>UV（按日轮换哈希）：</b>' + esc(r.uv || '-') + '</div>' +
-      '<div style="margin-top:10px;"><button type="button" data-vdback>« 返回列表</button></div>' +
+      '<div style="margin-top:10px;"><button type="button" class="adm-btn" data-vdback>« 返回列表</button></div>' +
       '</div>';
     $('visit-pager').innerHTML = '';
   }

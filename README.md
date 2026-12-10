@@ -10,6 +10,19 @@
 
 ## 发布记录
 
+### v0.6.0（2026-12-10 · 移动端四语言 + 品牌区双态对齐）
+
+移动端两需求交付（LB 指令 + 全自主内测发布闭环）：
+
+- **四语言支持（Android / 鸿蒙）**：简体中文 / 繁體中文 / English / 한국어 全量 UI 文案（Android 157 键 ×4 · 鸿蒙 entry 63 键 ×4 + AppScope label），应用内「设置→语言」即时切换（Android recreate / 鸿蒙 `setAppPreferredLanguage` + 页面重建），重启语言保持，默认跟随系统
+- **英韩文长度适配**：设置行摘要、批量条、抽屉、向导字段全量单行省略与弹性布局，长语言不撑破既有行高 token
+- **品牌区与 Windows 端完全对齐（AGENTS.md 红线 8）**：logo-plate 双态切图（浅 LOGO1 红板白 J / 暗 LOGO2 白板红 J，`drawable-night` / `dark·media` 限定符自动切换）+「Jmail」拆字双 Text 双皮肤四色（浅 J 红 mail 正文 / 暗 J 白 mail 红）
+- **无账户空态修正（鸿蒙）**：未添加账户不再显示「已同步」绿点（对齐 Windows「完成消失」口径）
+- **鸿蒙账户向导国际化**：预设 chips / 字段标签 / 测试连接结果 / 同步进度四语全量
+- **评审闭环**：simplify-review 三视角 11 项裁决修复 10 + GLM-5.4 独立终审 3 必改全落地 + 双真机内测（Android 7 项 / 鸿蒙 10 项全 PASS；繁體 zh-Hant→zh_TW 资源命中实机实证）
+
+产物：`Jmail-0.6.0.exe` · `Jmail-0.6.0-cn.apk` · `Jmail-0.6.0.hap` · SHA256 见 `SHA256SUMS.txt`；归档 `releases/v0.6.0/`
+
 ### v0.5.0（2026-12-09 · 移动端首发：Android 版上线）
 
 Jmail 首个移动端版本（M2 十周方案 docs/10 压缩交付 + LB 全权授权自主推进）：

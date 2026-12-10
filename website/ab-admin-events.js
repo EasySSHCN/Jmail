@@ -125,22 +125,9 @@
       '.abev-table .abev-col-sel{text-align:center;width:44px;padding:8px 4px;}' +
       '.abev-table thead th.abev-col-sel{cursor:default;}' +
       '.abev-table thead th.abev-col-sel:hover{color:var(--text-secondary);}' +
-      '.abev-table .abev-col-sel input{width:15px;height:15px;accent-color:var(--brand-red);cursor:pointer;vertical-align:middle;}' +
-      '.abev-pager{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:12px;font-size:13px;color:var(--text-secondary);}' +
-      '.abev-btn{padding:4px 12px;font-size:13px;border:1px solid var(--border);border-radius:var(--radius-sm);' +
-      'background:var(--surface);color:var(--text);cursor:pointer;line-height:1.5;}' +
-      '.abev-btn:hover{border-color:var(--primary);color:var(--primary);}' +
-      '.abev-btn[disabled]{opacity:.45;cursor:default;}' +
-      '.abev-btn[disabled]:hover{border-color:var(--border);color:var(--text);background:var(--surface);}' +
-      '.abev-btn[aria-current="true"]{color:var(--primary);border-color:var(--primary);font-weight:600;}' +
-      '.abev-danger{color:var(--danger);border-color:var(--danger);background:transparent;}' +
-      '.abev-danger:hover:not(:disabled){background:rgba(220,38,38,.08);color:var(--danger);border-color:var(--danger);}' +
-      /* 对齐 admin.html .adm-btn.danger 既有 hover 惯例（同色值） */
-      '.abev-danger:disabled{opacity:.35;cursor:not-allowed;}' +
-      '.abev-ellipsis{padding:0 4px;}' +
-      '.abev-per{display:inline-flex;align-items:center;gap:6px;margin-left:8px;}' +
-      '.abev-per input{width:64px;padding:4px 6px;font-size:13px;border:1px solid var(--border);border-radius:var(--radius-sm);' +
-      'background:var(--surface);color:var(--text);}' +
+      /* 20261209 统一：复选框直接吃全局 #sel-all,.sel-item 规则（accent 红色/15px），删本地 input 规则 */
+      /* 20261209 统一：分页容器改挂全局 .fb-pager（卡片外观/间距与四 tab 一致），
+         每页条数 span 改挂 .pg-size（输入框 70px 与全站一致），删除本地 .abev-pager/.abev-per 双规则 */
       '.abev-summary{margin-left:8px;}';
     document.head.appendChild(s);
   }
@@ -174,11 +161,11 @@
       '<div class="stat-card"><div class="num">' + Object.keys(byIp).length + '</div><div class="label">涉及 IP</div></div>' +
       '</div>';
 
-    /* 工具行（统计卡与表格之间）：删除选中 / 清空记录 + 操作反馈 */
+    /* 工具行（统计卡与表格之间）：删除选中 / 清空记录 + 操作反馈（20261209 统一 adm-btn 体系） */
     var n = selCount();
     html += '<div class="abev-tools">' +
-      '<button type="button" class="abev-btn abev-danger" id="abev-del"' + (n ? '' : ' disabled') + '>删除选中（' + n + '）</button>' +
-      '<button type="button" class="abev-btn abev-danger" id="abev-clear"' + (total ? '' : ' disabled') + '>清空记录</button>' +
+      '<button type="button" class="adm-btn danger" id="abev-del"' + (n ? '' : ' disabled') + '>删除选中（' + n + '）</button>' +
+      '<button type="button" class="adm-btn danger" id="abev-clear"' + (total ? '' : ' disabled') + '>清空记录</button>' +
       '<span id="abev-msg" class="abev-msg"></span>' +
       '</div>';
 
@@ -190,7 +177,7 @@
 
     /* 表格（选择列 + 列分隔 + 行分隔 + 悬停高亮 + 表头点击排序） */
     html += '<div class="abev-table-wrap"><table class="abev-table"><thead><tr>';
-    html += '<th class="abev-col-sel"><input type="checkbox" id="abev-selall" aria-label="全选本页" /></th>';
+    html += '<th class="abev-col-sel"><input type="checkbox" id="abev-selall" class="sel-item" aria-label="全选本页" /></th>';
     COLS.forEach(function (c) {
       var sorted = st.sortKey === c.key;
       html += '<th data-abev-sort="' + c.key + '"' +
@@ -202,25 +189,25 @@
     html += '</tr></thead><tbody>';
     rows.forEach(function (e) {
       var checked = (e && e.__i != null && st.sel[e.__i]) ? ' checked' : '';
-      html += '<tr><td class="abev-col-sel"><input type="checkbox" class="abev-sel" data-idx="' + (e ? e.__i : '') + '"' + checked + ' /></td>' +
+      html += '<tr><td class="abev-col-sel"><input type="checkbox" class="abev-sel sel-item" data-idx="' + (e ? e.__i : '') + '"' + checked + ' /></td>' +
         '<td>' + esc(fmtTs(e && e.ts)) + '</td>' +
         '<td>' + esc(TYPE_LABELS[e && e.type] || (e && e.type) || '') + '</td>' +
         '<td>' + esc(e && e.ip) + '</td></tr>';
     });
     html += '</tbody></table></div>';
 
-    /* 完整分页（首页/上一页/页码窗口/下一页/末页 + 每页条数输入框 + 摘要同行） */
-    html += '<div class="abev-pager">';
-    html += '<button type="button" class="abev-btn" data-abev-page="1"' + (st.page <= 1 ? ' disabled' : '') + '>首页</button>';
-    html += '<button type="button" class="abev-btn" data-abev-page="' + (st.page - 1) + '"' + (st.page <= 1 ? ' disabled' : '') + '>上一页</button>';
+    /* 完整分页（首页/上一页/页码窗口/下一页/末页 + 每页条数输入框 + 摘要同行）
+       20261209 统一：容器挂全局 .fb-pager、每页条数挂 .pg-size（20261209 统一收敛说明见样式段） */
+    html += '<div class="fb-pager">';
+    html += '<button type="button" class="pg-btn" data-abev-page="1"' + (st.page <= 1 ? ' disabled' : '') + '>首页</button>';
+    html += '<button type="button" class="pg-btn" data-abev-page="' + (st.page - 1) + '"' + (st.page <= 1 ? ' disabled' : '') + '>上一页</button>';
     pageItems(totalPages, st.page).forEach(function (it) {
-      if (it === '…') { html += '<span class="abev-ellipsis">…</span>'; return; }
-      html += '<button type="button" class="abev-btn" data-abev-page="' + it + '"' +
-        (it === st.page ? ' aria-current="true"' : '') + '>' + it + '</button>';
+      if (it === '…') { html += '<span class="pg-gap">…</span>'; return; }
+      html += '<button type="button" class="pg-btn' + (it === st.page ? ' on' : '') + '" data-abev-page="' + it + '">' + it + '</button>';
     });
-    html += '<button type="button" class="abev-btn" data-abev-page="' + (st.page + 1) + '"' + (st.page >= totalPages ? ' disabled' : '') + '>下一页</button>';
-    html += '<button type="button" class="abev-btn" data-abev-page="' + totalPages + '"' + (st.page >= totalPages ? ' disabled' : '') + '>末页</button>';
-    html += '<span class="abev-per">每页 <input type="number" id="abev-per" min="1" max="' + MAX_PAGE_SIZE + '" step="1" value="' + st.pageSize + '" /> 条</span>';
+    html += '<button type="button" class="pg-btn" data-abev-page="' + (st.page + 1) + '"' + (st.page >= totalPages ? ' disabled' : '') + '>下一页</button>';
+    html += '<button type="button" class="pg-btn" data-abev-page="' + totalPages + '"' + (st.page >= totalPages ? ' disabled' : '') + '>末页</button>';
+    html += '<span class="pg-size">每页 <input type="number" id="abev-per" min="1" max="' + MAX_PAGE_SIZE + '" step="1" value="' + st.pageSize + '" /> 条</span>';
     html += '<span class="abev-summary">第 ' + (start + 1) + '–' + (start + rows.length) + ' 条 · 共 ' + total + ' 条</span>';
     html += '</div>';
 
@@ -235,7 +222,7 @@
         render(box);
       });
     });
-    Array.prototype.forEach.call(box.querySelectorAll('.abev-btn[data-abev-page]'), function (b) {
+    Array.prototype.forEach.call(box.querySelectorAll('.pg-btn[data-abev-page]'), function (b) {
       b.addEventListener('click', function () {
         var p = parseInt(this.getAttribute('data-abev-page'), 10);
         if (!isNaN(p) && p >= 1) { st.page = p; render(box); }

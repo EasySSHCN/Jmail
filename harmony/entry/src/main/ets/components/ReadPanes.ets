@@ -133,6 +133,15 @@ export struct MailThreadView {
   @Param messages: MessageDto[] = [];
   @Param subject: string = '';
 
+  /** 资源字符串解析（模板串插值专用，防止 [object Object] 直出）。 */
+  private resStr(res: Resource): string {
+    const ctx = this.getUIContext().getHostContext();
+    if (ctx === undefined) {
+      return '';
+    }
+    return ctx.resourceManager.getStringSync(res.id);
+  }
+
   build() {
     Column() {
       if (this.subject !== '') {
@@ -184,7 +193,9 @@ export struct MailThreadView {
                     .padding({ left: 10, right: 10, top: 6, bottom: 6 })
                 }
                 if (m.attachments.length > 0) {
-                  Text(`${$r('app.string.read_attachments_prefix')} ${m.attachments.length}`)
+                  // [object Object] 修复：$r 资源直接插值模板串会渲染 "[object Object]"，
+                  // 须经 resourceManager.getStringSync 解析为实际文案再拼接
+                  Text(`${this.resStr($r('app.string.read_attachments_prefix'))} ${m.attachments.length}`)
                     .fontSize(12)
                     .fontColor($r('app.color.c_text_secondary'))
                 }

@@ -28,7 +28,7 @@ import com.jmail.app.ui.theme.LocalJmailDarkTheme
  * 2. 浅色：LOGO 图标 + 「J」#ef5350 红 + 「mail」正文色（onBackground）；
  * 3. 暗色：LOGO 图标 + 「J」#ffffff 白 + 「mail」#ef5350 红；
  * 4. 明暗判定经 LocalJmailDarkTheme（由 JmailTheme 下发，与 colorScheme 同源）。
- * LOGO 图标用启动器 mipmap（W13 五密度 LOGO1 资产；logo-light/dark 双切图随 W5 资产波补）。
+ * LOGO 用 logo_plate 双态切图（drawable/drawable-night 限定符，资产=Windows TopBar logo-plate-light/dark 同源 LOGO1/LOGO2 64px 板式，LB 2026-12-10 对齐指令）。
  */
 @Composable
 fun JmailBrandRow(modifier: Modifier = Modifier) {
@@ -47,7 +47,7 @@ fun JmailBrandRow(modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(
-            painter = painterResource(R.mipmap.ic_launcher),
+            painter = painterResource(R.drawable.logo_plate),
             contentDescription = "Jmail",
             modifier = Modifier.size(JmailTokens.avatarSize), // 40dp 图标位（token 复用）
         )

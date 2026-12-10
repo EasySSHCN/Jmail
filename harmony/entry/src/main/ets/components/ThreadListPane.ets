@@ -1,6 +1,7 @@
 /**
  * 会话列表窗格（docs/10 §2.1 邮箱 Tab 主体 / §4 #4-#6/#12 组件映射）。
- * 结构：顶栏 56vp（☰ 开抽屉 / 标题=当前位置 / 搜索 / 刷新同步）→ 同步芯片行 20vp →
+ * 结构：顶栏 56vp（☰ 开抽屉 / 标题=当前位置 / 搜索 / 刷新同步）→ 同步芯片行（仅 syncing/failed 渲染，
+ * idle 整行不渲染零占位）→
  * 会话 List（行高 72vp、头像 40vp、未读=发件人 700+主题 600+primary badge、摘要单行省略）→ FAB 56vp（右下 absolute）。
  * 选中态（DESIGN.md v1.1 §4 列表 compact 选中态变体）：
  *   compact = 整行 surfaceAlt 底 + primary 文字；medium/expanded = 左侧 3px primary 内嵌条。
@@ -18,7 +19,7 @@ export struct ThreadListPane {
   @Param threads: ThreadItem[] = [];
   @Param selectedIndex: number = -1;
   @Param compact: boolean = true;
-  /** 同步态：idle | syncing | failed（docs/10 §4-12：同步中圆环+文案，完成消失；失败常驻 warning）。 */
+  /** 同步态：idle | syncing | failed（docs/10 §4-12：同步中圆环+文案，完成消失；失败常驻 warning；idle 不渲染）。 */
   @Param syncState: string = 'idle';
   @Param syncText: string = '';
   @Param onSelect: (idx: number) => void = (idx: number) => {
@@ -71,7 +72,8 @@ export struct ThreadListPane {
         .padding({ left: 4, right: 8 })
         .backgroundColor($r('app.color.c_surface'))
 
-        // 同步芯片行 20vp（mobile.sync_chip_height；§4-12：同步中圆环+账户名，完成消失；失败常驻可点）
+        // 同步芯片行（mobile.sync_chip_height；§4-12 + Android MailboxScreen Idle->return 对齐：
+        // idle 整行不渲染（零高度零占位，无绿点同步完成态）；syncing 圆环+账户名，完成消失；failed 常驻可点）
         if (this.syncState === 'syncing') {
           Row({ space: 6 }) {
             Text('◌')
@@ -91,7 +93,7 @@ export struct ThreadListPane {
           Row({ space: 6 }) {
             Text('!')
               .fontSize(12)
-              .fontColor(Color.White)
+              .fontColor($r('app.color.c_on_brand'))
               .backgroundColor($r('app.color.c_warning'))
               .borderRadius(8)
               .width(14)
@@ -107,21 +109,9 @@ export struct ThreadListPane {
           .height($r('app.float.mobile_sync_chip_height'))
           .padding({ left: 16 })
           .backgroundColor($r('app.color.c_surface'))
-        } else {
-          // idle：已同步静默态（完成消失口径 → 仅极简占位行）
-          Row({ space: 6 }) {
-            Text('●')
-              .fontSize(10)
-              .fontColor($r('app.color.c_success'))
-            Text($r('app.string.sync_chip_idle'))
-              .fontSize(12)
-              .fontColor($r('app.color.c_text_secondary'))
-          }
-          .width('100%')
-          .height($r('app.float.mobile_sync_chip_height'))
-          .padding({ left: 16 })
-          .backgroundColor($r('app.color.c_surface'))
         }
+        // idle：无分支（LB 真机反馈 2026-12-10：未添加账户不得显示绿点同步完成态；
+        // 对齐 Android MailboxScreen Idle -> return——同步完成即整行消失，不保留 20vp 占位）
 
         Divider()
           .color($r('app.color.c_border'))
@@ -164,7 +154,7 @@ export struct ThreadListPane {
       Button() {
         Text('✎')
           .fontSize(24)
-          .fontColor(Color.White)
+          .fontColor($r('app.color.c_on_brand'))
       }
       .type(ButtonType.Circle)
       .width($r('app.float.mobile_fab_size'))
@@ -279,7 +269,7 @@ struct ThreadRow {
         .height($r('app.float.mobile_avatar_size'))
         .borderRadius('50%')
         .backgroundColor(this.item.avatarColor)
-        .fontColor(Color.White)
+        .fontColor($r('app.color.c_on_brand'))
         .fontSize(16)
         .fontWeight(600)
         .textAlign(TextAlign.Center)
@@ -311,7 +301,7 @@ struct ThreadRow {
             // 未读 badge：primary/unreadBadge 底白字 pill，min-width 18
             Text(this.item.unreadCount.toString())
               .fontSize(12)
-              .fontColor(Color.White)
+              .fontColor($r('app.color.c_on_brand'))
               .backgroundColor($r('app.color.c_unread_badge'))
               .borderRadius(9)
               .height(18)

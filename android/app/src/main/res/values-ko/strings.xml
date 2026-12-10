@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 한국어（05 §2 i18n 四语扩展）；以简中为基准翻译，%1$s/%1$d 占位符与基准一致 -->
+<resources>
+    <string name="app_name">Jmail</string>
+    <string name="tagline">로컬 우선 다계정 메일 클라이언트</string>
+
+    <!-- 하단 내비게이션 3탭（docs/10 §2.1） -->
+    <string name="tab_mailbox">메일함</string>
+    <string name="tab_search">검색</string>
+    <string name="tab_settings">설정</string>
+
+    <!-- 메일 탭: 상단 바 / 동기화 칩 -->
+    <string name="mailbox_title">통합 받은 편지함</string>
+    <string name="sync_in_progress">동기화 중</string>
+
+    <!-- 사이드 드로어（docs/10 §2.2） -->
+    <string name="drawer_inbox">통합 받은 편지함</string>
+    <string name="drawer_account_a">계정 A</string>
+    <string name="drawer_folder_inbox">받은 편지함</string>
+    <string name="drawer_folder_sent">보낸 편지함</string>
+    <string name="drawer_settings">설정</string>
+
+    <!-- 검색 탭 -->
+    <string name="search_query_hint">메일 검색</string>
+    <string name="search_empty">키워드를 입력해 모든 메일을 검색하세요 (핵심 FTS5 전체 검색)</string>
+
+    <!-- 설정 탭（그룹 리스트, docs/10 §4 #13） -->
+    <string name="settings_group_common">일반</string>
+    <string name="settings_group_account">계정</string>
+    <string name="settings_group_about">정보</string>
+    <string name="settings_row_notifications">알림</string>
+    <string name="settings_row_appearance">테마</string>
+    <string name="settings_row_language">언어</string>
+    <string name="settings_row_gestures">목록 제스처</string>
+    <string name="settings_row_accounts">계정 관리</string>
+    <string name="settings_row_outbox">보낼 편지함</string>
+    <string name="settings_row_about">정보</string>
+    <string name="settings_row_diagnostics">진단 내보내기</string>
+
+    <!-- 언어 선택（설정 언어 행 + 대화상자; 언어명은 자체 표기로 번역하지 않음） -->
+    <string name="language_dialog_title">언어 선택</string>
+    <string name="language_system">시스템 기본값</string>
+    <string name="language_zh_hans">简体中文</string>
+    <string name="language_zh_hant">繁體中文</string>
+    <string name="language_en">English</string>
+    <string name="language_ko">한국어</string>
+
+    <!-- 읽기 화면（docs/10 §5.3 뼈대） -->
+    <string name="read_thread_placeholder">대화 스레드 · 자리표시자</string>
+    <string name="read_body_placeholder">읽기 영역 자리표시자: 본문은 핵심 정화 렌더링을 거치며 JS 금지 (05 §4.1)</string>
+    <string name="read_pane_empty">읽을 메일을 선택하세요</string>
+
+    <!-- ===== M2 W3-W4 데이터 연결（네 화면 실데이터 + 계정 마법사）===== -->
+    <!-- 오류 분류（CoreError 6형 매핑, 제목 번역 / detail 원문 직출） -->
+    <string name="err_store">저장소 오류</string>
+    <string name="err_crypto">암호화 오류</string>
+    <string name="err_protocol">프로토콜/네트워크 오류</string>
+    <string name="err_config">설정 오류</string>
+    <string name="err_not_found">찾을 수 없음</string>
+    <string name="err_locked">잠김 (마스터 비밀번호 필요)</string>
+    <string name="err_core_init">코어 초기화 실패</string>
+    <string name="err_generic">작업 실패</string>
+    <string name="err_no_special_folder">보관함/스팸함을 찾을 수 없습니다</string>
+
+    <!-- 메일 화면: 코어 오류 카드 / 빈 상태 / 상단 ⋯ 메뉴 / 토스트 -->
+    <string name="core_error_card_title">코어 초기화 실패</string>
+    <string name="core_error_card_retry">재시도</string>
+    <string name="empty_no_account_title">계정이 없습니다</string>
+    <string name="empty_no_account_body">메일 계정을 추가해 메일을 주고받으세요 (QQ/163은 앱 비밀번호 사용)</string>
+    <string name="empty_no_account_add">계정 추가</string>
+    <string name="empty_folder">이 폴더에 메일이 없습니다</string>
+    <string name="list_loading">불러오는 중…</string>
+    <string name="menu_sync_now">지금 동기화</string>
+    <string name="menu_mark_all_read">모두 읽음으로 표시</string>
+    <string name="sync_failed_chip">동기화 실패 · 탭하여 재시도</string>
+    <string name="sync_done_toast">동기화 완료 · 새 메일 %1$s통</string>
+    <string name="mark_read_done_toast">%1$s개 메일을 읽음으로 표시했습니다</string>
+
+    <!-- 계정 마법사（docs/10 §5.8 내츠 범위: 수동 IMAP/SMTP + 앱 비밀번호） -->
+    <string name="wizard_title">계정 추가</string>
+    <string name="wizard_display_name">표시 이름 (선택)</string>
+    <string name="wizard_email">이메일 주소</string>
+    <string name="wizard_imap">IMAP 서버</string>
+    <string name="wizard_smtp">SMTP 서버</string>
+    <string name="wizard_ssl">SSL 암호화</string>
+    <string name="wizard_secret">앱 비밀번호/비밀번호</string>
+    <string name="wizard_test">연결 테스트</string>
+    <string name="wizard_add_sync">추가 후 동기화</string>
+    <string name="wizard_adding">추가 중…</string>
+    <string name="wizard_field_required">필수 입력 항목입니다</string>
+    <string name="wizard_field_email">이메일 형식이 올바르지 않습니다</string>
+    <string name="wizard_field_port">포트는 1–65535 사이여야 합니다</string>
+    <string name="wizard_test_imap_ok">IMAP 연결 성공</string>
+    <string name="wizard_test_imap_fail">IMAP 연결 실패</string>
+    <string name="wizard_test_smtp_ok">SMTP 연결 성공</string>
+    <string name="wizard_test_smtp_fail">SMTP 연결 실패</string>
+
+    <!-- 작성 화면（docs/10 §5.5 전면 푸시; 첨부 선택기는 W6+ 후순위） -->
+    <string name="compose_title">작성</string>
+    <string name="compose_to">받는 사람 (쉼표로 구분)</string>
+    <string name="compose_subject">제목</string>
+    <string name="compose_body_hint">본문…</string>
+    <string name="compose_send">보내기</string>
+    <string name="compose_sending">보내는 중…</string>
+    <string name="compose_sent_toast">보낼 편지함에 추가됨</string>
+    <string name="compose_field_to">받는 사람 형식이 올바르지 않습니다</string>
+    <string name="compose_quote_header">%1$s의 말:</string>
+
+    <!-- 읽기 화면（실데이터 + 동작） -->
+    <string name="read_loading">불러오는 중…</string>
+    <string name="read_no_messages">대화가 비어 있습니다</string>
+    <string name="read_no_subject">(제목 없음)</string>
+    <string name="read_confirm_delete_title">메일 삭제</string>
+    <string name="read_confirm_delete_body">휴지통으로 이동됩니다 (삭제 표시는 동기화 시 서버에 반영)</string>
+    <string name="dialog_cancel">취소</string>
+    <string name="dialog_confirm">확인</string>
+    <string name="archive_done_toast">보관됨</string>
+    <string name="read_menu_delete">삭제</string>
+    <string name="read_menu_unread">읽지 않음으로 표시</string>
+    <string name="read_menu_star">별표 전환</string>
+
+    <!-- 검색 화면（docs/10 §5.4: 300ms 디바운스 + 문법 칩은 docs/07 문법과 정렬） -->
+    <string name="search_no_results">일치하는 메일이 없습니다</string>
+    <string name="search_chip_from">from:</string>
+    <string name="search_chip_to">to:</string>
+    <string name="search_chip_subject">subject:</string>
+    <string name="search_chip_attach">has:attachment</string>
+
+    <!-- 접근성 라벨（contentDescription） -->
+    <string name="cd_open_drawer">서랍 열기</string>
+    <string name="cd_search">검색</string>
+    <string name="cd_more">더보기</string>
+    <string name="cd_back">뒤로</string>
+    <string name="cd_compose">작성</string>
+    <string name="cd_close">닫기</string>
+    <string name="cd_send">보내기</string>
+    <string name="action_reply">답장</string>
+    <string name="action_reply_all">전체 답장</string>
+    <string name="action_forward">전달</string>
+    <string name="action_archive">보관</string>
+    <string name="action_more">더보기</string>
+
+    <!-- ===== M2 W5-W6 인터랙션 웨이브: 제스처/일괄/실행 취소（docs/10 §5.1/§5.2/§5.6）===== -->
+    <!-- 실행 취소 바（core 전용 undo 없음, 실행 취소 = 역방향 moveMessage 원래 폴더 복귀） -->
+    <string name="undo_archived">%1$d개 항목 보관됨</string>
+    <string name="undo_deleted">%1$d개 항목 삭제됨</string>
+    <string name="undo_moved">%1$d개 항목 이동됨</string>
+    <string name="undo_junk">%1$d개 항목 스팸 표시됨</string>
+    <string name="undo_action">실행 취소</string>
+
+    <!-- 일괄 작업 바 -->
+    <string name="batch_selected_count">%1$d개 선택됨</string>
+    <string name="batch_select_all_page">이 페이지 전체 선택</string>
+    <string name="batch_junk">스팸</string>
+    <string name="batch_toggle_read">읽음/읽지 않음</string>
+    <string name="batch_star">별표</string>
+    <string name="batch_archive">보관</string>
+    <string name="batch_delete">삭제</string>
+    <string name="batch_move">이동</string>
+    <string name="batch_more">더보기</string>
+    <string name="cd_batch_select_all">이 페이지 전체 선택</string>
+    <string name="cd_batch_toggle_read">선택 항목 읽음/읽지 않음 전환</string>
+    <string name="cd_batch_star">선택 항목 별표</string>
+    <string name="cd_batch_archive">선택 항목 보관</string>
+    <string name="cd_batch_delete">선택 항목 삭제</string>
+    <string name="cd_batch_move">선택 항목 이동</string>
+    <string name="cd_batch_more">더 많은 일괄 작업</string>
+    <string name="move_sheet_title">폴더로 이동</string>
+
+    <!-- 행 길게 누르기 메뉴（제스처 등가 항목, §5.1 접근성 중복） -->
+    <string name="row_menu_multiselect">다중 선택</string>
+
+    <!-- 오프라인 상태（§5.7） -->
+    <string name="offline_banner">오프라인 · 캐시된 메일을 읽을 수 있음</string>
+
+    <!-- 빈 상태 체계（D4） -->
+    <string name="empty_no_network_title">네트워크에 연결되어 있지 않습니다</string>
+    <string name="empty_no_network_body">네트워크 확인 후 재시도하세요. 캐시된 메일은 계속 읽고 검색할 수 있습니다</string>
+    <string name="empty_no_network_retry">재시도</string>
+
+    <!-- ===== 읽기 화면 D3 단일 메일 동작 / D5 이전·다음 ===== -->
+    <string name="msg_menu_reply">이 메일에 답장</string>
+    <string name="msg_menu_forward">이 메일 전달</string>
+    <string name="msg_menu_star">별표</string>
+    <string name="msg_menu_unread">읽지 않음으로 표시</string>
+    <string name="msg_menu_delete">이 메일 삭제</string>
+    <string name="msg_menu_raw">원본 보기</string>
+    <string name="raw_dialog_title">원본 메일</string>
+    <string name="raw_dialog_from">보낸 사람: %1$s</string>
+    <string name="raw_dialog_to">받는 사람: %1$s</string>
+    <string name="read_prev">이전 메일</string>
+    <string name="read_next">다음 메일</string>
+    <string name="cd_read_prev">이전 대화</string>
+    <string name="cd_read_next">다음 대화</string>
+
+    <!-- ===== 명령 팔레트 / 단축키（desktop-eq, M4 후순위 R-20261209-001/002）===== -->
+    <string name="palette_search_hint">명령 입력…</string>
+    <string name="palette_compose">새 메일 작성</string>
+    <string name="palette_sync">지금 동기화</string>
+    <string name="palette_switch_account">계정 전환: %1$s</string>
+    <string name="palette_toggle_theme">테마 전환 (밝게/어둡게)</string>
+    <string name="palette_open_settings">설정 열기</string>
+    <string name="palette_search_mail">메일 검색</string>
+    <string name="palette_empty">일치하는 명령 없음</string>
+    <string name="settings_gestures_summary">스와이프 보관/삭제 · 길게 눌러 다중 선택</string>
+</resources>

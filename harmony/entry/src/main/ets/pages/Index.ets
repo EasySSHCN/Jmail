@@ -55,12 +55,12 @@ const READ_ACTIONS: ReadAction[] = [
   new ReadAction('🗑', $r('app.string.read_action_delete'))
 ];
 
-/** ThreadDto → 列表 UI 模型（头像色按 index 轮换五 token 色）。 */
-function toThreadItem(t: ThreadDto, idx: number): ThreadItem {
+/** ThreadDto → 列表 UI 模型（头像色按 index 轮换五 token 色；空主题占位文案由宿主经资源解析传入）。 */
+function toThreadItem(t: ThreadDto, idx: number, noSubject: string): ThreadItem {
   const avatar = t.fromText.trim().charAt(0).toUpperCase();
   return new ThreadItem(
     t.fromText,
-    t.subject ?? '(无主题)',
+    t.subject ?? noSubject,
     t.snippet,
     formatMailTime(t.lastAt),
     t.unreadCount > 0,
@@ -104,8 +104,31 @@ struct Index {
 
   navStack: NavPathStack = new NavPathStack();
 
+  /** 资源字符串解析（[object Object] 修复：模板串内 $r 资源必须先 getStringSync 拿到实际文案再拼接）。 */
+  private resStr(res: Resource): string {
+    const ctx = this.getUIContext().getHostContext();
+    if (ctx === undefined) {
+      return '';
+    }
+    return ctx.resourceManager.getStringSync(res.id);
+  }
+
   aboutToAppear(): void {
+    this.restoreInitialTab();
     this.bootstrap();
+  }
+
+  /** 语言切换重建链消费端（TabPanes.applyLanguage 写 jmailInitialTab → replaceUrl 重建本页）：
+   *  一次性读取该键并立即复位为 0——复位理由：信号语义仅对「本次重建」有效，残留值会让下次
+   *  冷启误落非邮箱页；冷启无该键时保持 0 = 邮箱页，行为不变。
+   *  （赋值放 aboutToAppear 而非 @Local 字段初始化器：AppStorage 可用性与赋值时机在此确定，
+   *  且 build 首帧前完成，Tabs({ index }) 首绘即正确；上界 2 = 三 Tab（邮箱/搜索/设置）。） */
+  private restoreInitialTab(): void {
+    const initialTab = AppStorage.get<number>('jmailInitialTab');
+    if (initialTab !== undefined && initialTab >= 0 && initialTab <= 2) {
+      this.selectedTab = initialTab;
+    }
+    AppStorage.setOrCreate('jmailInitialTab', 0);
   }
 
   /** 启动加载（init 幂等单飞；EntryAbility 已并发 init，此处等待并兜底）。 */
@@ -153,7 +176,7 @@ struct Index {
     const folderId = this.currentFolderId >= 0 ? this.currentFolderId : null;
     try {
       this.rawThreads = await JmailRepository.listThreads(this.currentAccountId, folderId, 0, PAGE_SIZE);
-      this.threads = this.rawThreads.map((t: ThreadDto, idx: number) => toThreadItem(t, idx));
+      this.threads = this.rawThreads.map((t: ThreadDto, idx: number) => toThreadItem(t, idx, this.resStr($r('app.string.read_no_subject'))));
       this.syncState = 'idle';
       this.syncText = '';
     } catch (e) {
@@ -204,7 +227,7 @@ struct Index {
     }
     const t = this.rawThreads[idx];
     this.selectedIndex = idx;
-    this.readSubject = t.subject ?? '(无主题)';
+    this.readSubject = t.subject ?? this.resStr($r('app.string.read_no_subject'));
     try {
       this.readMessages = await JmailRepository.listThreadMessages(t.threadId, 0, 20);
       // 打开即整会话标记已读（docs/10 §5.3；SEEN 位本地生效 + STORE 回放）
@@ -275,6 +298,8 @@ struct Index {
         .fontColor(this.selectedTab === idx ? $r('app.color.c_primary') : $r('app.color.c_text_secondary'))
       Text(label)
         .fontSize(12)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
         .fontColor(this.selectedTab === idx ? $r('app.color.c_primary') : $r('app.color.c_text_secondary'))
     }
     .justifyContent(FlexAlign.Center)
@@ -413,7 +438,7 @@ struct Index {
               .width('100%')
               .height($r('app.float.mobile_touch_target_min'))
               .backgroundColor($r('app.color.c_primary'))
-              .fontColor(Color.White)
+              .fontColor($r('app.color.c_on_brand'))
               .enabled(!this.composeBusy && this.composeTo.trim().length > 0)
               .onClick(() => {
                 this.sendCompose();
@@ -468,7 +493,7 @@ struct Index {
       } as ComposeInput;
       await JmailRepository.sendMail(compose, []);
       const processed = await JmailRepository.processOutbox(this.currentAccountId, 5);
-      this.composeTip = `${$r('app.string.compose_sent_ok')}（processed=${processed}）`;
+      this.composeTip = `${this.resStr($r('app.string.compose_sent_ok'))}（processed=${processed}）`;
       this.composeTo = '';
       this.composeSubject = '';
       this.composeBody = '';
@@ -622,6 +647,7 @@ struct Index {
         .hideTitleBar(true)
     }
       .showSideBar(this.bp === 'lg' ? false : this.drawerOpen) // lg：抽屉退役（树常驻）；compact/medium：☰ 驱动
+      .showControlButton(false) // 关闭 SideBarContainer 默认手柄：鸿蒙 7 上该按钮渲染为横线图标叠在同步芯片行上（遮挡同步芯片），抽屉开关由列表顶栏 ☰ 负责
       .autoHide(true) // 点击内容区自动收起
       .sideBarPosition(SideBarPosition.Start)
       .minContentWidth(SIDEBAR_MIN_WIDTH)

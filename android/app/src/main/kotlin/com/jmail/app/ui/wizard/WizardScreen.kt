@@ -199,6 +199,8 @@ fun WizardScreen(
                     text = stringResource(R.string.wizard_ssl),
                     style = MaterialTheme.typography.bodyMedium,
                     color = scheme.onSurface,
+                    maxLines = 1, // 英/韩文标签长于中文：单行省略，防 56dp 定高行内两行裁切
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
                 Switch(checked = ssl, onCheckedChange = onSslChange)
@@ -213,6 +215,8 @@ fun WizardScreen(
                         text = "明文测试（本地 fixture）",
                         style = MaterialTheme.typography.bodyMedium,
                         color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
                     Switch(
@@ -297,7 +301,11 @@ fun WizardScreen(
                     enabled = !testing && !adding,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text(if (testing) stringResource(R.string.list_loading) else stringResource(R.string.wizard_test))
+                    Text(
+                        text = if (testing) stringResource(R.string.list_loading) else stringResource(R.string.wizard_test),
+                        maxLines = 1, // 与「添加并同步」按钮同策略：单行省略（韩文按钮文案更宽）
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
                 Button(
                     onClick = {
