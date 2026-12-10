@@ -97,6 +97,17 @@ html.dark .brand .logo-img-dark { display: inline-block !important; }
 }
 .site-nav a:hover { background: var(--surface-alt); color: var(--text); }
 .site-nav a[aria-current="page"] { color: var(--primary); font-weight: 600; background: var(--surface-alt); }
+/* R-20261204-073（2026-12-10 修复）：右上角 lang/theme 两按钮与 .site-nav a 统一——
+   原 .theme-btn 无样式定义（浏览器裸默认按钮）与导航链接视觉割裂。对齐规范（DOM：button 为 .header-inner 直接子元素、.site-nav 兄弟——2026-12-10 复审修正后代选择器）：
+   padding/圆角/hover 与 site-nav a 全等，1px border + surface 底收口成统一次级按钮。 */
+.header-inner .theme-btn {
+  padding: 6px 14px; border-radius: var(--radius-md);
+  background: var(--surface); border: 1px solid var(--border);
+  color: var(--text-secondary); font-size: 15px; line-height: 1.2;
+  cursor: pointer; font-family: inherit;
+}
+.header-inner .theme-btn:hover { background: var(--surface-alt); color: var(--text); }
+.header-inner .theme-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 
 /* ---------- Hero ---------- */
 .hero { padding: 80px 0 64px; text-align: center; }

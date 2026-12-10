@@ -46,3 +46,10 @@ Thumbs.db
 
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 /graft/
+
+
+## M2 产物与测试取证（不入库）
+android/app/src/main/jniLibs-bak-*/
+android/itest/
+harmony/rust/*.bak*
+harmony/entry/libs/*.bak*
