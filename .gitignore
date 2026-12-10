@@ -53,3 +53,6 @@ android/app/src/main/jniLibs-bak-*/
 android/itest/
 harmony/rust/*.bak*
 harmony/entry/libs/*.bak*
+
+# 真机工单附件（测试产物，不入库）
+harmony/itest-x64/
