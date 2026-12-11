@@ -161,3 +161,11 @@ powershell -File scripts\publish-v080-finalize.ps1 `
 2. **必须 `--lib`**：不带会连带编 dev 探测 bin，`DpapiStore::with_provider` 为 `#[cfg(windows)]` → 交叉编译 `E0599`。
 3. **openssl 不要走源码 Configure**：设 `OPENSSL_NO_VENDOR=1` + `OPENSSL_DIR=core/.tools/openssl-build/<abi>`（armv7 那份是 no-asm 版）+ `OPENSSL_STATIC=1`；否则 `perl ./Configure ... linux-aarch64` 报 `exit code: 255`。另：`cargo-ndk 4.1.2` 会自动注入 `CARGO_TARGET_<triple>_LINKER`/`CC_<triple>`，**不要手动设**（会被覆盖，且反斜杠路径会被 MSYS sh 吃掉）；只有 openssl 的 Configure/Makefile 需要显式 `CC`/`AR`。
 4. 参考实现：`core/_lead_rebuild_so.cmd`（已入库，`arm64|armv7` 两个参数），产物基准 arm64 `20,110,008B 658b58aa…`、armv7 `14,831,076B 37982a02…`，符号断言用 `nm -D --defined-only | grep uniffi_jmail_api_`。
+
+## 10. 附注：`w7_real_snapshot_test` 时序断言的准确表述（避免误签）
+
+- **测试文件本身**：`git diff --stat 62273da..HEAD -- core/crates/jmail-api/tests/w7_real_snapshot_test.rs` 为空 → **断言与 50ms 阈值零改动**。
+- **被测函数**：`crates/jmail-api/src/records.rs::message_record_from` 有改动，但实质差异只有一行——新增 `auth_results: m.auth_results`（一个 `Option<String>` 的 move 透传，无 I/O、无解析、无锁）；其余 diff 为注释编码差异（旧文件 GBK 乱码 vs 新文件 UTF-8）。
+- **准确表述**：应为「**断言与阈值零改动；被测函数仅增一个字段透传（move），不引入 I/O 或解析；在并发编译/测试负载下出现墙钟抖动**」，而非笼统的“该路径零改动”。
+- **实测**：该用例单跑 5/5 PASS，整条用例耗时 0.00–0.01s（断言只在上界意义上可推断 `ms ≤ 10ms`，远低于 50ms；测试本身不在 stdout 打印实测值）。
+- **改进建议（排 0.8.1）**：墙钟卡微基准在 CI/并发下必然偶发，建议改为 `#[ignore]` 或阈值提到 500ms，或引入 `criterion` 记基线。
