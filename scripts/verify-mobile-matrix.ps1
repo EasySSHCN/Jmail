@@ -126,6 +126,8 @@ function T-Apk {
         Add-Result 'P01' 'per-ABI APK 体积 ≤30MB/ABI' 'SKIP' "无 release APK 产物（$rel/*/release/*.apk）——先构建"
         Add-Result 'P02' '无 universal APK（isUniversalApk=false）' 'SKIP' '同上（无产物）'
         Add-Result 'P03' 'release 含 arm64-v8a + armeabi-v7a 且无 x86_64' 'SKIP' '同上（无产物）'
+        Add-Result 'P04' 'APK 内 so 与 jniLibs 源一致（sha256 相等）' 'SKIP' '同上（无产物）'
+        Add-Result 'P05' 'APK 内 so 含新增 UniFFI 符号（checksum/Idle）' 'SKIP' '同上（无产物）'
         return
     }
     $names = @($apks | ForEach-Object { $_.Name })
@@ -163,6 +165,81 @@ function T-Apk {
         Add-Result 'P03' 'release 含 arm64-v8a + armeabi-v7a 且无 x86_64' 'FAIL' ($msg -join '；')
     } else {
         Add-Result 'P03' 'release 含 arm64-v8a + armeabi-v7a 且无 x86_64' 'PASS' ("ABI 结构合规（{0} 个包）" -f $apks.Count)
+    }
+
+    # ===== P04/P05：so ↔ 绑定同源（发布阻断门禁，2026-12-11 事故后补） =====
+    # 背景：v0.8.0 曾把 12-09 的旧 libjmail_api.so 打进 APK，而 Kotlin 绑定已含新方法
+    # （list_drafts/backup/start_idle…）→ JNA 查 uniffi_jmail_api_checksum_method_jmailcore_backup
+    # 得到 undefined symbol，真机「核心初始化失败」。UniFFI 的每个导出都带 checksum，
+    # 所以 so 与绑定不是同一版本时 init 直接炸，不是"新方法调不到"。
+    # 本组断言：①APK 内的 so 必须与 jniLibs 源文件 sha256 完全相同；②so 字符串池必须含新增符号。
+    Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction SilentlyContinue
+    $syms = @(
+        'uniffi_jmail_api_checksum_method_jmailcore_backup',
+        'uniffi_jmail_api_fn_method_jmailcore_start_idle'
+    )
+    $mismatch = New-Object System.Collections.Generic.List[string]
+    $missSym = New-Object System.Collections.Generic.List[string]
+    $checked = 0
+    foreach ($a in $apks) {
+        $abi = $null
+        foreach ($cand in @('arm64-v8a', 'armeabi-v7a', 'x86_64')) {
+            if ($a.Name -match [regex]::Escape($cand)) { $abi = $cand; break }
+        }
+        if (-not $abi) { continue }
+        $entryName = "lib/$abi/libjmail_api.so"
+        $inner = $null
+        try {
+            $zip = [System.IO.Compression.ZipFile]::OpenRead($a.FullName)
+            try {
+                $entry = $zip.Entries | Where-Object { $_.FullName -eq $entryName } | Select-Object -First 1
+                if ($entry) {
+                    $ms = New-Object System.IO.MemoryStream
+                    $st = $entry.Open()
+                    $st.CopyTo($ms)
+                    $st.Close()
+                    $inner = $ms.ToArray()
+                }
+            } finally { $zip.Dispose() }
+        } catch {
+            $mismatch.Add(("{0}: 解包失败 {1}" -f $a.Name, $_.Exception.Message))
+            continue
+        }
+        if (-not $inner) {
+            $mismatch.Add(("{0}: 缺 $entryName" -f $a.Name))
+            continue
+        }
+        $checked++
+        # ①与 jniLibs 源比对
+        $src = Join-Path $Root ("android/app/src/main/jniLibs/{0}/libjmail_api.so" -f $abi)
+        if (-not (Test-Path $src)) {
+            $mismatch.Add(("{0}: 缺 jniLibs 源 {1}" -f $a.Name, $abi))
+        } else {
+            $hIn = [System.BitConverter]::ToString(
+                [System.Security.Cryptography.SHA256]::Create().ComputeHash($inner)).Replace('-', '').ToLower()
+            $hSrc = (Get-FileHash -Algorithm SHA256 $src).Hash.ToLower()
+            if ($hIn -ne $hSrc) { $mismatch.Add(("{0}[{1}]: APK 内 so={2}… ≠ jniLibs={3}…" -f $a.Name, $abi, $hIn.Substring(0, 12), $hSrc.Substring(0, 12))) }
+        }
+        # ②符号命中
+        $txt = [System.Text.Encoding]::ASCII.GetString($inner)
+        foreach ($s in $syms) {
+            if (-not $txt.Contains($s)) { $missSym.Add(("{0}[{1}]: 缺 {2}" -f $a.Name, $abi, $s)) }
+        }
+    }
+    if ($checked -eq 0) {
+        Add-Result 'P04' 'APK 内 so 与 jniLibs 源一致（sha256 相等）' 'SKIP' '未匹配到可检查的 per-ABI APK'
+        Add-Result 'P05' 'APK 内 so 含新增 UniFFI 符号（checksum/Idle）' 'SKIP' '同上'
+    } else {
+        if ($mismatch.Count -gt 0) {
+            Add-Result 'P04' 'APK 内 so 与 jniLibs 源一致（sha256 相等）' 'FAIL' ($mismatch -join '；')
+        } else {
+            Add-Result 'P04' 'APK 内 so 与 jniLibs 源一致（sha256 相等）' 'PASS' ("{0} 个 APK 的 so 与 jniLibs 逐字节一致" -f $checked)
+        }
+        if ($missSym.Count -gt 0) {
+            Add-Result 'P05' 'APK 内 so 含新增 UniFFI 符号（checksum/Idle）' 'FAIL' ($missSym -join '；')
+        } else {
+            Add-Result 'P05' 'APK 内 so 含新增 UniFFI 符号（checksum/Idle）' 'PASS' ("{0} 个 APK × 2 符号全部命中" -f $checked)
+        }
     }
 }
 
