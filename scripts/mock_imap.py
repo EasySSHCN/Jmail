@@ -132,6 +132,7 @@ class Session(threading.Thread):
         parts = line.split(" ")
         tag = parts[0]
         cmd = parts[1].upper() if len(parts) > 1 else ""
+        print(f"[mock-imap] CMD> {line}", flush=True)  # log every command verbatim
 
         if cmd == "CAPABILITY":
             self.send("* CAPABILITY IMAP4rev1 AUTH=PLAIN")
