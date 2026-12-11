@@ -1,10 +1,10 @@
 {
-    "$comment":  "文件头注释：v0.7.0 正式版实值版（2026-12-10 v0.7.0 发布填充：需求池全量收口版——需求池 165 条全量收口清零 + jmail.vip .theme-btn 样式统一 + 新增池回写工具 pool-status-update.ps1；Windows 端随版本同步升级无新特性）。version/pub_date/notes/url/sha256 已填 v0.7.0 真实值——sha256 源 releases/v0.7.0/SHA256SUMS.txt（c83328b1e3961c118e9321cfdfb2c8f2fc9c3e383e29e42e574ca2b682d67490，产物 20663296B=20.7MB；同版 Android 产物 Jmail-0.7.0-cn.apk 59849110B=57.1MB（sha256 79148177c9ef5b9671f2d6fa462017ddc0eda8c0f5923ddd3a202c088d7ed393）与鸿蒙产物 Jmail-0.7.0-harmony-signed.hap 38045107B=36.3MB（sha256 ddd86de80809843308d8b8b5fffc73d68378ce8b1d02eee672077a2df12bd99f）在下载页公示，latest.json 契约仅承载 Windows 更新包），按契约规范为小写 hex；signature 置空待 CI push-release.ps1 minisign 签名（签名动作只在 CI，禁手改签名位）。契约：docs/09-website-ops.md §4.1 与 docs/04-windows.md §6.1 逐字段一致；客户端 updater 执行 Ed25519(minisign)→SHA256→Authenticode 三重校验（规范串 [url+sha256+version+pub_date] 固定字段顺序见 updater-research.md §4.1/§2.1）。字段自检表：version=本次发布版本（语义化，无 v 前缀）；pub_date=UTC ISO8601（仅展示用，禁止硬时效字段）；notes=更新说明（客户端宽容解析字符串/对象双形态）；min_version=低于此版本强制更新；url=更新包直链 HTTPS；sha256=更新包 SHA-256 小写 hex 64 位；signature=minisign Ed25519 对 [url+sha256+version+pub_date] 规范化串的签名。本文件 UTF-8 无 BOM（DEPLOY-UPDATE.md §5-6）。",
-    "version": "0.7.0",
-    "pub_date": "2026-12-10",
-    "notes": "v0.7.0 正式版（Stable）需求池全量收口版：需求池 165 条全量收口清零（149 完成发布 / 16 已关闭 / 非终态 0）——在线升级（R-012）、updater（R-004）、鸿蒙 NAPI（R-017）三项完成发布回写，jmail.vip「返回」按钮实修（R-073），R-104/R-105/R-107 关闭与 8 条历史记录收口；jmail.vip .theme-btn 样式统一上线；新增需求池回写工具 pool-status-update.ps1；Windows 端随版本同步升级（无新特性）",
+    "$comment":  "v0.8.0 实值（2026-12-11 发布）：version/pub_date/notes/url/sha256 均为真实值；sha256 小写 hex；signature 由 CI minisign 签名（本地置空）。契约见 docs/09 §4.1 与 docs/04 §6.1。",
+    "version":  "0.8.0",
+    "pub_date":  "2026-12-11",
+    "notes":  "v0.8.0：移动端按产品方案补齐可用性（22 条）+ core 能力与安全收口；修复 WorkManager/Room 不匹配启动崩溃与 so/绑定符号不匹配。",
     "min_version":  "0.1.0",
-    "url": "https://jmail.cn/downloads/Jmail-0.7.0.exe",
-    "sha256": "c83328b1e3961c118e9321cfdfb2c8f2fc9c3e383e29e42e574ca2b682d67490",
+    "url":  "https://jmail.cn/downloads/Jmail-0.8.0.exe",
+    "sha256":  "a673698e8bdf5b6d0452ff0d99866d1dfb74d573ee5aa5dfd496d0a58e98c477",
     "signature":  ""
 }

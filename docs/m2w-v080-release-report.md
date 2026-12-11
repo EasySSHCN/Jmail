@@ -83,7 +83,19 @@ LB 报「鸿蒙上设置页所有功能按钮都点不动」。代码级定位�
 | 双仓 main | `9fbff23`（jmail-executor） |
 | 远端 tag | 无 `v0.8.0` |
 
-## 6. 待执行（合格 APK 到位后的一键序列）
+## 6. 合格产物（2026-12-11 16:43–16:46 重打，双 ABI so 符号 3/3 已验）
+
+| 产物 | 字节数 | sha256 |
+|---|---:|---|
+| `Jmail-0.8.0.exe` | 20,765,184 | `a673698e8bdf5b6d0452ff0d99866d1dfb74d573ee5aa5dfd496d0a58e98c477` |
+| `Jmail-0.8.0-cn-arm64.apk` | 25,587,774 | `c5eb0abfd0afa26b1ded3b0a94a91b7e3f194e59e0c72ed37fd53b0021df71bb` |
+| `Jmail-0.8.0-cn-armv7.apk` | 20,266,252 | `10071272b0f193f0a01025b6c901db49b878318b9155aca512fea72bd1e82607` |
+| `Jmail-0.8.0-harmony-signed.hap` | 39,727,288 | `be8352e8fc09e043d6a653ab10e78cb8cf7ba65276c60f9a66bf05df5962e3b3` |
+
+so（不入库，按 sha 绑定）：arm64 `658b58aaaee23cf4044181c58c9b2089f8d1f494bbdf08093b64c5b3120bec8c`（19.2MB）/ armv7 `37982a02c1392d1c…`（14.1MB）。
+构建溯源见 `releases/v0.8.0/BUILD-MANIFEST.md`（commit `08d26df` ↔ 三 so ↔ 四产物）。
+
+## 6b. 发布执行序列
 
 ```
 powershell -File scripts\publish-v080-finalize.ps1 `

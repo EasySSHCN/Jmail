@@ -3,24 +3,24 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title data-i18n-doc="cl.title">版本更新记录 · Jmail（v0.1.1 → v0.7.0 完整日志）</title>
+<title data-i18n-doc="cl.title">版本更新记录 · Jmail（v0.1.1 → v0.8.0 完整日志）</title>
 <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<meta name="description" content="Jmail 版本更新记录：v0.1.1 → v0.7.0 十一个已发布版本的完整日志，新增 / 修复 / 工程三类逐条陈列，每版公示 SHA-256（取自 releases/ 归档实发值）。当前版本 v0.7.0 正式版（Stable）。">
+<meta name="description" content="Jmail 版本更新记录：v0.1.1 → v0.8.0 十二个已发布版本的完整日志，新增 / 修复 / 工程三类逐条陈列，每版公示 SHA-256（取自 releases/ 归档实发值）。当前版本 v0.7.0 正式版（Stable）。">
 <meta name="keywords" content="Jmail版本更新记录,Jmail changelog,版本历史,SHA256公示,正式版更新">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Jmail">
 <meta property="og:title" content="Jmail 版本更新记录">
-<meta property="og:description" content="v0.1.1 → v0.7.0 十一版完整日志：新增 / 修复 / 工程逐条陈列，SHA-256 逐版公示。">
+<meta property="og:description" content="v0.1.1 → v0.8.0 十二版完整日志：新增 / 修复 / 工程逐条陈列，SHA-256 逐版公示。">
 <meta property="og:url" content="https://www.jmail.cn/changelog.html">
 <meta property="og:image" content="https://jmail.cn/assets/og-brand.png">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Jmail 版本更新记录">
-<meta name="twitter:description" content="v0.1.1 → v0.7.0 十一版完整日志：新增 / 修复 / 工程逐条陈列，SHA-256 逐版公示。">
+<meta name="twitter:description" content="v0.1.1 → v0.8.0 十二版完整日志：新增 / 修复 / 工程逐条陈列，SHA-256 逐版公示。">
 <meta name="twitter:image" content="https://jmail.cn/assets/og-brand.png">
 <link rel="canonical" href="https://www.jmail.cn/changelog.html">
 <script type="application/ld+json">
@@ -36,12 +36,12 @@
     },
     {
       "@type": "SoftwareRelease",
-      "name": "Jmail v0.7.0（Stable）",
-      "softwareVersion": "0.7.0",
-      "datePublished": "2026-12-10",
+      "name": "Jmail v0.8.0（Stable）",
+      "softwareVersion": "0.8.0",
+      "datePublished": "2026-12-11",
       "operatingSystem": "Windows 10/11 (x64); Android 10+ / HarmonyOS 4.2+",
-      "fileSize": "20.7MB",
-      "downloadUrl": "https://jmail.cn/downloads/Jmail-0.7.0.exe",
+      "fileSize": "20.8MB",
+      "downloadUrl": "https://jmail.cn/downloads/Jmail-0.8.0.exe",
       "releaseNotes": "需求池全量收口：165 条闭环清零（149 完成发布 / 16 已关闭 / 非终态 0）——在线升级 / updater / 鸿蒙 NAPI 完成发布回写，jmail.vip「返回」按钮实修（R-073），R-104/R-105/R-107 关闭与 8 条历史记录收口；jmail.vip .theme-btn 样式统一上线；新增池回写工具 pool-status-update.ps1；Windows 端随版本同步升级（无新特性）。",
       "softwareRequirements": "Windows 10/11（WebView2 运行时）；Android 10+ / 鸿蒙 4.2+"
     }
@@ -77,18 +77,46 @@
 <main>
   <section class="hero container" style="padding-bottom:36px;">
     <h1 data-i18n="cl.h1">版本更新记录</h1>
-    <p class="sub" data-i18n="cl.sub">v0.1.1 → v0.7.0 十一版完整日志 · 新增 / 修复 / 工程逐条陈列</p>
-    <p><span class="status-badge ok" data-i18n="cl.badge">📌 当前版本：v0.7.0 正式版（Stable）· 2026-12-10 发布 · Windows 20.7MB / Android 57.1MB / 鸿蒙 HAP 36.3MB</span></p>
+    <p class="sub" data-i18n="cl.sub">v0.1.1 → v0.8.0 十二版完整日志 · 新增 / 修复 / 工程逐条陈列</p>
+    <p><span class="status-badge ok" data-i18n="cl.badge">📌 当前版本：v0.8.0 正式版（Stable）· 2026-12-11 发布 · Windows 19.8MB / Android 24.4MB（arm64）/ 鸿蒙 HAP 37.9MB</span></p>
     <p class="muted" style="max-width:820px;margin:0 auto;" data-i18n-html="cl.note.html">本页为完整更新记录；已安装用户由客户端自动升级（见<a href="download.html">自动更新说明</a>）。所有 SHA-256 一律取自 <code class="inline">releases/</code> 归档实发值（SHA256SUMS）；与波次报告口径不一致时以归档为准。</p>
   </section>
 
   <section class="section container" style="padding-top:0;max-width:880px;">
+    <!-- ============ v0.8.0 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.8.0</span>
+        <span class="cl-tag stable">正式版</span>
+        <span class="cl-tag latest">最新</span>
+        <span class="cl-meta">2026-12-11 · Windows 20.8MB / Android 24.4MB（arm64）/ 鸿蒙 HAP 39.7MB · Stable</span>
+      </div>
+      <h4>✨ 新增 / 优化</h4>
+      <ul>
+        <li>移动端按产品方案补齐可用性（22 条需求闭环）：安卓端 Keystore 凭据加密 + 主密码迁移 fail-fast、通知五渠道 + dataSync 前台服务 + WorkManager 周期 + 应用锁、附件收发与系统预览、主题三态持久化、标签 / 稍后 / 备份 / 定时 / 同步冲突、per-ABI 分包（arm64 24.4MB ≤30MB 门禁）</li>
+        <li>鸿蒙端修复实测缺陷：设置页 9 个入口（账户管理 / 外观 / 语言 / 通知 / 发件箱 / 标签 / 规则 / 数据与备份 / 关于）全部指向真实页面、断点 sm/md/lg 三态可达、LazyForEach 虚拟化 + 触底分页、手势 / 长按多选 / 批量条 / 撤销条、通知 + 长时任务 + workScheduler 三层收信、离线态、聚合收件箱跨账户</li>
+        <li>core 能力补齐：IDLE 实时通道、按需正文补拉、图片代理、备份 / 恢复、EML / MBOX 导出、标签真实写入、稍后处理、规则启停、同步冲突出口、身份与签名、定时发送、附件读取；搜索支持 <code class="inline">from:</code> / <code class="inline">to:</code> / <code class="inline">subject:</code> / <code class="inline">has:attachment</code> / <code class="inline">is:unread</code></li>
+      </ul>
+      <h4>🛠 修复</h4>
+      <ul>
+        <li><strong>启动崩溃</strong>：WorkManager 2.10.0 的 WorkDatabase_Impl 与依赖树锁定的 Room 版本不兼容 → 启动期反射 NoSuchMethodException；改 work 2.9.1（传递 room 2.5.0 自洽）+ R8 保留规则，真机复验</li>
+        <li><strong>核心初始化失败（undefined symbol）</strong>：Kotlin 绑定已更新但 APK 内 libjmail_api.so 仍为旧产物 → 重建双 ABI so 并加"so 符号 + 三产物同源"发布硬前置，真机冷启 343ms、crash 日志零命中</li>
+        <li>草稿每次保存新增一条 → 新增 update_draft 覆盖语义（迁移 v8）</li>
+      </ul>
+      <h4>🔒 安全 / 工程</h4>
+      <ul>
+        <li>安全复审 P0/P1 全修：restore zip 路径穿越、备份 WAL 一致性、迁移与 user_version 同事务、MBOX 二进制导出损坏、IDLE 停机竞态与单飞行、Authentication-Results 取末实例、图片代理 SSRF 四道防线、附件 base64 上限、cancel_scheduled id 二义</li>
+        <li>跨端备份互导暂缓（ADR v0.3a）；反钓鱼风险位口径定格 5 位（ADR v0.3b）</li>
+        <li>新增发布门禁 <code class="inline">scripts/verify-mobile-matrix.ps1</code> 与 <code class="inline">scripts/publish-v080-finalize.ps1</code>（so 符号 + 三产物同源双前置）、<code class="inline">scripts/desensitize-exe.ps1</code>（产物层等长脱敏，复扫 0 残留）</li>
+      </ul>
+      <div class="cl-sha">SHA-256（Windows exe）：<code class="inline">a673698e8bdf5b6d0452ff0d99866d1dfb74d573ee5aa5dfd496d0a58e98c477</code><br>SHA-256（Android APK arm64）：<code class="inline">c5eb0abfd0afa26b1ded3b0a94a91b7e3f194e59e0c72ed37fd53b0021df71bb</code><br>SHA-256（鸿蒙 HAP）：<code class="inline">be8352e8fc09e043d6a653ab10e78cb8cf7ba65276c60f9a66bf05df5962e3b3</code>　·　<a href="download.html">下载页</a> · <a href="https://jmail.cn/downloads/Jmail-0.8.0.exe">exe</a> · <a href="https://jmail.cn/downloads/Jmail-0.8.0-cn-arm64.apk">APK</a></div>
+    </div>
+
     <!-- ============ v0.7.0 ============ -->
     <div class="cl-entry">
       <div class="cl-head">
         <span class="cl-ver">v0.7.0</span>
         <span class="cl-tag stable" data-i18n="an.tag.stable">正式版</span>
-        <span class="cl-tag latest" data-i18n="an.tag.latest">最新</span>
         <span class="cl-meta">2026-12-10 · Windows 20.7MB / Android 57.1MB / 鸿蒙 HAP 36.3MB · Stable</span>
       </div>
       <h4 data-i18n="an.added">✨ 新增 / 优化</h4>
@@ -105,7 +133,7 @@
         <li data-i18n="cl.v070.sec1">新增需求池回写工具 pool-status-update.ps1：状态 / releaseVersion / 历史留痕三写一体批量回写，替代人工逐条改动，降低回写失真</li>
         <li data-i18n="cl.v070.sec2">SHA-256 三产物取 releases/v0.7.0/ 归档实发值；latest.json 同步 0.7.0 实值，Windows 客户端自动升级直接送达</li>
       </ul>
-      <div class="cl-sha">SHA-256（Windows exe）：<code class="inline">c83328b1e3961c118e9321cfdfb2c8f2fc9c3e383e29e42e574ca2b682d67490</code><br>SHA-256（Android APK）：<code class="inline">79148177c9ef5b9671f2d6fa462017ddc0eda8c0f5923ddd3a202c088d7ed393</code><br>SHA-256（鸿蒙 HAP）：<code class="inline">ddd86de80809843308d8b8b5fffc73d68378ce8b1d02eee672077a2df12bd99f</code>　·　<a href="download.html" data-i18n="nav.download">下载页</a> · <a href="https://jmail.cn/downloads/Jmail-0.7.0.exe">exe</a> · <a href="https://jmail.cn/downloads/Jmail-0.7.0-cn.apk">APK</a></div>
+      <div class="cl-sha">SHA-256（Windows exe）：<code class="inline">c83328b1e3961c118e9321cfdfb2c8f2fc9c3e383e29e42e574ca2b682d67490</code><br>SHA-256（Android APK）：<code class="inline">79148177c9ef5b9671f2d6fa462017ddc0eda8c0f5923ddd3a202c088d7ed393</code><br>SHA-256（鸿蒙 HAP）：<code class="inline">ddd86de80809843308d8b8b5fffc73d68378ce8b1d02eee672077a2df12bd99f</code>　·　<a href="download.html" data-i18n="nav.download">下载页</a> · <a href="https://jmail.cn/downloads/Jmail-0.8.0.exe">exe</a> · <a href="https://jmail.cn/downloads/Jmail-0.7.0-cn.apk">APK</a></div>
     </div>
 
     <!-- ============ v0.6.0 ============ -->
