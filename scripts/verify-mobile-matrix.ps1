@@ -241,6 +241,42 @@ function T-Apk {
             Add-Result 'P05' 'APK 内 so 含新增 UniFFI 符号（checksum/Idle）' 'PASS' ("{0} 个 APK × 2 符号全部命中" -f $checked)
         }
     }
+
+    # ===== P06：打包源目录唯一（防"旧 so 副本"被误用）=====
+    # 背景：.tmp\build-iso\app\src\main\jniLibs 曾是隔离构建树的镜像副本，里面长期停着
+    # 12-09 的旧 so（19,534,712 / 14,436,292 / 21,363,224B）。若从该目录取 so 打包，
+    # 即使 P04/P05 全绿也会发出坏包 —— 因为 P04 只比对 APK ↔ 正式 jniLibs。
+    # 本断言：仓库内除 `android/app/src/main/jniLibs` 外的其它 jniLibs 副本，其 so
+    # 必须与正式源 sha256 相同；不同即 FAIL（提示"存在旧 so 副本，可能被打包"）。
+    $canon = Join-Path $Root 'android/app/src/main/jniLibs'
+    $canonMap = @{}
+    if (Test-Path $canon) {
+        foreach ($c in (Get-ChildItem $canon -Recurse -File -Filter libjmail_api.so -ErrorAction SilentlyContinue)) {
+            $abiKey = Split-Path $c.DirectoryName -Leaf
+            $canonMap[$abiKey] = (Get-FileHash -Algorithm SHA256 $c.FullName).Hash.ToLower()
+        }
+    }
+    $stale = New-Object System.Collections.Generic.List[string]
+    foreach ($dup in (Get-ChildItem $Root -Recurse -File -Filter libjmail_api.so -ErrorAction SilentlyContinue)) {
+        if ($dup.FullName -like "$canon*") { continue }
+        if ($dup.FullName -notmatch 'jniLibs') { continue }
+        $abiKey = Split-Path $dup.DirectoryName -Leaf
+        $h = (Get-FileHash -Algorithm SHA256 $dup.FullName).Hash.ToLower()
+        if ($canonMap.ContainsKey($abiKey)) {
+            if ($h -ne $canonMap[$abiKey]) {
+                $stale.Add(("{0}（{1}B, {2}）与正式源不一致" -f $dup.FullName.Replace($Root + '\', ''), $dup.Length, $dup.LastWriteTime.ToString('yyyy-MM-dd')))
+            }
+        } else {
+            $stale.Add(("{0}（无对应正式源 ABI={1}）" -f $dup.FullName.Replace($Root + '\', ''), $abiKey))
+        }
+    }
+    if ($canonMap.Count -eq 0) {
+        Add-Result 'P06' '打包源目录唯一（无旧 so 副本）' 'SKIP' '未找到正式 jniLibs 源'
+    } elseif ($stale.Count -gt 0) {
+        Add-Result 'P06' '打包源目录唯一（无旧 so 副本）' 'FAIL' ("发现旧 so 副本，可能被打包：" + ($stale -join '；'))
+    } else {
+        Add-Result 'P06' '打包源目录唯一（无旧 so 副本）' 'PASS' ('仅 android/app/src/main/jniLibs 一处 so（{0} 个 ABI）' -f $canonMap.Count)
+    }
 }
 
 # ===== A 鸿蒙端（ArkTS，代码形态断言）=====
