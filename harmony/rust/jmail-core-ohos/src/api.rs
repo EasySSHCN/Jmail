@@ -487,7 +487,7 @@ pub(crate) unsafe extern "C" fn backup_impl(env: napi_env, cbinfo: napi_callback
         None => return promise_fail(env, "backup 需要 dir 参数"),
     };
     promise_from(env, async move {
-        let path = core()?.backup(dir).await.map_err(|e| e.to_string())?;
+        let path = core()?.backup(dir, None).await.map_err(|e| e.to_string())?;
         okj(path)
     })
 }
@@ -499,7 +499,7 @@ pub(crate) unsafe extern "C" fn restore_impl(env: napi_env, cbinfo: napi_callbac
         None => return promise_fail(env, "restore 需要 zipPath 参数"),
     };
     promise_from(env, async move {
-        let report = core()?.restore(zip_path).await.map_err(|e| e.to_string())?;
+        let report = core()?.restore(zip_path, None).await.map_err(|e| e.to_string())?;
         okj(dto::json_of(&report))
     })
 }

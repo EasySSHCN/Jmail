@@ -331,6 +331,13 @@ pub struct AccountConfigJson {
     pub smtp_port: Option<i64>,
     #[serde(default)]
     pub smtp_security: Option<String>,
+    /// R-20261211-026 schema v9：POP3 接收侧（非 POP3 账户为 None）
+    #[serde(default)]
+    pub pop3_host: Option<String>,
+    #[serde(default)]
+    pub pop3_port: Option<i64>,
+    #[serde(default)]
+    pub pop3_security: Option<String>,
     #[serde(default = "default_sync_window")]
     pub sync_window_days: i64,
 }
@@ -359,6 +366,9 @@ impl AccountConfigJson {
             smtp_host: self.smtp_host,
             smtp_port: self.smtp_port,
             smtp_security: sec(&self.smtp_security)?,
+            pop3_host: self.pop3_host,
+            pop3_port: self.pop3_port,
+            pop3_security: sec(&self.pop3_security)?,
             sync_window_days: self.sync_window_days,
         })
     }
