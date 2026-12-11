@@ -196,6 +196,47 @@ def main():
             check(e["resource_id"] == "", "resource-id must be empty (no id to match on)")
             check(e["content_desc"] == "", "content-desc must be empty (no desc to match on)")
 
+
+    # ---------------------------------------------------------------- T7
+    print("\n=== T7: 明文开关定位（六窗失败的真根因，防回归）===")
+    # The row text "明文测试（本地 fixture）" is a TextView spanning x=72..924 while the
+    # toggle is a checkable view at x=924..1080. Tapping the label centre (~498) misses
+    # the control entirely. The rule under test: pick the checkable node, tap its centre.
+    checkable = []
+    for n in ET.parse(FIXTURE).getroot().iter("node"):
+        if n.get("checkable", "false") == "true":
+            b = bounds(n)
+            if len(b) >= 4:
+                checkable.append({
+                    "top": b[1],
+                    "cx": (b[0] + b[2]) // 2,
+                    "cy": (b[1] + b[3]) // 2,
+                    "checked": n.get("checked") == "true",
+                    "b": b,
+                })
+    checkable.sort(key=lambda c: c["top"])
+    if VERBOSE:
+        for c in checkable:
+            print(f"    checkable top={c['top']} checked={c['checked']} centre=({c['cx']},{c['cy']})")
+    unchecked = [c for c in checkable if not c["checked"]]
+    check(len(unchecked) == 1,
+          f"exactly ONE unchecked checkable node must exist (the plaintext switch); got {len(unchecked)}")
+    if unchecked:
+        sw = unchecked[0]
+        check(sw["cx"] == 1002 and sw["cy"] == 1828,
+              f"plaintext switch centre must be (1002,1828); got ({sw['cx']},{sw['cy']})")
+        b = sw["b"]
+        inside = b[0] < sw["cx"] < b[2] and b[1] < sw["cy"] < b[3]
+        check(inside, "tap point must fall INSIDE the switch bounds")
+        # and prove the label centre would miss
+        lab = next((t for t in texts if t["text"] == "明文测试（本地 fixture）"), None)
+        if lab:
+            lcx = (lab["left"] + lab["right"]) // 2
+            lcy = (lab["top"] + lab["bottom"]) // 2
+            missed = not (b[0] < lcx < b[2] and b[1] < lcy < b[3])
+            check(missed,
+                  f"tapping the LABEL centre ({lcx},{lcy}) must be shown to MISS the switch "
+                  f"(switch spans x={b[0]}..{b[2]})")
     print("\n" + "=" * 60)
     if failures:
         print(f"FAILED: {len(failures)} of {checks} checks")
