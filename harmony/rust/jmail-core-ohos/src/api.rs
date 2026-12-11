@@ -221,6 +221,55 @@ pub(crate) unsafe extern "C" fn save_draft_impl(env: napi_env, cbinfo: napi_call
     })
 }
 
+// ── updateDraft(draftId, composeJson): Promise<number>（同 id 覆盖，草稿去重）──
+pub(crate) unsafe extern "C" fn update_draft_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 2);
+    let draft_id = match arg_optional_i64(env, &args, 0) {
+        Some(v) => v,
+        None => return promise_fail(env, "updateDraft 需要 draftId 参数"),
+    };
+    let json = match arg_optional_string(env, &args, 1) {
+        Some(s) => s,
+        None => return promise_fail(env, "updateDraft 需要 composeJson 参数"),
+    };
+    promise_from(env, async move {
+        let compose = dto::parse_compose(&json)?;
+        let id = core()?
+            .update_draft(draft_id, compose)
+            .await
+            .map_err(|e| e.to_string())?;
+        numj(id)
+    })
+}
+
+// ── listDrafts(accountId): Promise<string DraftRecord[] JSON>（R-20261211-008）──
+// 正文由核心自 blob 读回、to/cc/bcc 由 recipients_json/cc_json/bcc_json 还原，
+// ArkTS 侧零 blob/JSON 处理（与 listLabels 同款 json_list 口径）。
+pub(crate) unsafe extern "C" fn list_drafts_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 1);
+    let account_id = match arg_optional_i64(env, &args, 0) {
+        Some(v) => v,
+        None => return promise_fail(env, "listDrafts 需要 accountId 参数"),
+    };
+    promise_from(env, async move {
+        let rows = core()?.list_drafts(account_id).await.map_err(|e| e.to_string())?;
+        okj(dto::json_list(&rows))
+    })
+}
+
+// ── deleteDraft(draftId): Promise<()>（幂等：已不存在也成功）──
+pub(crate) unsafe extern "C" fn delete_draft_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 1);
+    let draft_id = match arg_optional_i64(env, &args, 0) {
+        Some(v) => v,
+        None => return promise_fail(env, "deleteDraft 需要 draftId 参数"),
+    };
+    promise_from(env, async move {
+        core()?.delete_draft(draft_id).await.map_err(|e| e.to_string())?;
+        okj("ok".into())
+    })
+}
+
 // ── sendMail(composeJson, attachmentsJson?): Promise<string SendReceipt> ──
 pub(crate) unsafe extern "C" fn send_mail_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
     let args = read_args(env, cbinfo, 2);
@@ -360,8 +409,455 @@ pub(crate) unsafe extern "C" fn is_syncing_impl(env: napi_env, cbinfo: napi_call
     })
 }
 
-// ── LB 探针线：NAPI 符号作用域取证（probe.c T0~T4，模拟器 API 19 工单证据）──
+// ═══════════════════════════════════════════════════════════════════════════
+// core-cap 新增导出面（12 项门面能力的 ArkTS 侧入口）
+// 命名 camelCase；DTO 一律 JSON 字符串（ArkTS JSON.parse），ID 为 number（rowid）。
+// ═══════════════════════════════════════════════════════════════════════════
 
+// ── IDLE：startIdle / stopIdle / isIdleRunning ──
+pub(crate) unsafe extern "C" fn start_idle_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 1);
+    let account_id = match arg_optional_i64(env, &args, 0) {
+        Some(v) => v,
+        None => return promise_fail(env, "startIdle 需要 accountId 参数"),
+    };
+    promise_from(env, async move {
+        let started = core()?.start_idle(account_id).await.map_err(|e| e.to_string())?;
+        boolj(started)
+    })
+}
+
+pub(crate) unsafe extern "C" fn stop_idle_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 1);
+    let account_id = match arg_optional_i64(env, &args, 0) {
+        Some(v) => v,
+        None => return promise_fail(env, "stopIdle 需要 accountId 参数"),
+    };
+    promise_from(env, async move {
+        let stopped = core()?.stop_idle(account_id).await.map_err(|e| e.to_string())?;
+        boolj(stopped)
+    })
+}
+
+pub(crate) unsafe extern "C" fn is_idle_running_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 1);
+    let account_id = match arg_optional_i64(env, &args, 0) {
+        Some(v) => v,
+        None => return promise_fail(env, "isIdleRunning 需要 accountId 参数"),
+    };
+    promise_from(env, async move {
+        let running = core()?.is_idle_running(account_id).await.map_err(|e| e.to_string())?;
+        boolj(running)
+    })
+}
+
+// ── 按需取正文：getMessageBody(messageId): Promise<string JSON|null> ──
+pub(crate) unsafe extern "C" fn get_message_body_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 1);
+    let message_id = match arg_optional_i64(env, &args, 0) {
+        Some(v) => v,
+        None => return promise_fail(env, "getMessageBody 需要 messageId 参数"),
+    };
+    promise_from(env, async move {
+        let body = core()?.get_message_body(message_id).await.map_err(|e| e.to_string())?;
+        okj(dto::optional_json(&body))
+    })
+}
+
+// ── 图片代理：fetchRemoteImage(url): Promise<string base64>（≤10MB / 15s）──
+pub(crate) unsafe extern "C" fn fetch_remote_image_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 1);
+    let url = match arg_optional_string(env, &args, 0) {
+        Some(s) if !s.trim().is_empty() => s,
+        _ => return promise_fail(env, "fetchRemoteImage 需要 url 参数"),
+    };
+    promise_from(env, async move {
+        use base64::Engine as _;
+        let bytes = core()?.fetch_remote_image(url).await.map_err(|e| e.to_string())?;
+        // ArkTS 侧 base64 → ArrayBuffer 落缓存（jmail-img:// 协议口径）
+        okj(base64::engine::general_purpose::STANDARD.encode(bytes))
+    })
+}
+
+// ── 备份 / 恢复 ──
+pub(crate) unsafe extern "C" fn backup_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 1);
+    let dir = match arg_optional_string(env, &args, 0) {
+        Some(s) => s,
+        None => return promise_fail(env, "backup 需要 dir 参数"),
+    };
+    promise_from(env, async move {
+        let path = core()?.backup(dir).await.map_err(|e| e.to_string())?;
+        okj(path)
+    })
+}
+
+pub(crate) unsafe extern "C" fn restore_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 1);
+    let zip_path = match arg_optional_string(env, &args, 0) {
+        Some(s) => s,
+        None => return promise_fail(env, "restore 需要 zipPath 参数"),
+    };
+    promise_from(env, async move {
+        let report = core()?.restore(zip_path).await.map_err(|e| e.to_string())?;
+        okj(dto::json_of(&report))
+    })
+}
+
+// ── 导出 EML / MBOX ──
+pub(crate) unsafe extern "C" fn export_eml_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 2);
+    let ids_json = match arg_optional_string(env, &args, 0) {
+        Some(s) => s,
+        None => return promise_fail(env, "exportEml 需要 messageIdsJson 参数"),
+    };
+    let dir = match arg_optional_string(env, &args, 1) {
+        Some(s) => s,
+        None => return promise_fail(env, "exportEml 需要 dir 参数"),
+    };
+    promise_from(env, async move {
+        let ids = dto::parse_i64_list(&ids_json)?;
+        let files = core()?.export_eml(ids, dir).await.map_err(|e| e.to_string())?;
+        okj(dto::json_list(&files))
+    })
+}
+
+pub(crate) unsafe extern "C" fn export_mbox_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 2);
+    let folder_id = match arg_optional_i64(env, &args, 0) {
+        Some(v) => v,
+        None => return promise_fail(env, "exportMbox 需要 folderId 参数"),
+    };
+    let path = match arg_optional_string(env, &args, 1) {
+        Some(s) => s,
+        None => return promise_fail(env, "exportMbox 需要 path 参数"),
+    };
+    promise_from(env, async move {
+        let n = core()?.export_mbox(folder_id, path).await.map_err(|e| e.to_string())?;
+        numj(n)
+    })
+}
+
+// ── 标签 ──
+pub(crate) unsafe extern "C" fn list_labels_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 1);
+    let account_id = match arg_optional_i64(env, &args, 0) {
+        Some(v) => v,
+        None => return promise_fail(env, "listLabels 需要 accountId 参数"),
+    };
+    promise_from(env, async move {
+        let rows = core()?.list_labels(account_id).await.map_err(|e| e.to_string())?;
+        okj(dto::json_list(&rows))
+    })
+}
+
+pub(crate) unsafe extern "C" fn create_label_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 3);
+    let account_id = match arg_optional_i64(env, &args, 0) {
+        Some(v) => v,
+        None => return promise_fail(env, "createLabel 需要 accountId 参数"),
+    };
+    let name = match arg_optional_string(env, &args, 1) {
+        Some(s) => s,
+        None => return promise_fail(env, "createLabel 需要 name 参数"),
+    };
+    let color = arg_optional_string(env, &args, 2);
+    promise_from(env, async move {
+        let rec = core()?.create_label(account_id, name, color).await.map_err(|e| e.to_string())?;
+        okj(dto::json_of(&rec))
+    })
+}
+
+pub(crate) unsafe extern "C" fn delete_label_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 1);
+    let label_id = match arg_optional_i64(env, &args, 0) {
+        Some(v) => v,
+        None => return promise_fail(env, "deleteLabel 需要 labelId 参数"),
+    };
+    promise_from(env, async move {
+        let n = core()?.delete_label(label_id).await.map_err(|e| e.to_string())?;
+        numj(n)
+    })
+}
+
+pub(crate) unsafe extern "C" fn set_message_labels_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 2);
+    let message_id = match arg_optional_i64(env, &args, 0) {
+        Some(v) => v,
+        None => return promise_fail(env, "setMessageLabels 需要 messageId 参数"),
+    };
+    let ids_json = match arg_optional_string(env, &args, 1) {
+        Some(s) => s,
+        None => return promise_fail(env, "setMessageLabels 需要 labelIdsJson 参数"),
+    };
+    promise_from(env, async move {
+        let ids = dto::parse_i64_list(&ids_json)?;
+        let n = core()?.set_message_labels(message_id, ids).await.map_err(|e| e.to_string())?;
+        numj(n)
+    })
+}
+
+pub(crate) unsafe extern "C" fn message_labels_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 1);
+    let message_id = match arg_optional_i64(env, &args, 0) {
+        Some(v) => v,
+        None => return promise_fail(env, "messageLabels 需要 messageId 参数"),
+    };
+    promise_from(env, async move {
+        let ids = core()?.message_labels(message_id).await.map_err(|e| e.to_string())?;
+        okj(dto::json_list(&ids))
+    })
+}
+
+pub(crate) unsafe extern "C" fn list_messages_by_label_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 3);
+    let label_id = match arg_optional_i64(env, &args, 0) {
+        Some(v) => v,
+        None => return promise_fail(env, "listMessagesByLabel 需要 labelId 参数"),
+    };
+    let offset = arg_optional_i64(env, &args, 1).unwrap_or(0);
+    let limit = arg_optional_i64(env, &args, 2).unwrap_or(50);
+    promise_from(env, async move {
+        let rows = core()?
+            .list_messages_by_label(label_id, offset, limit)
+            .await
+            .map_err(|e| e.to_string())?;
+        okj(dto::messages_json(&rows))
+    })
+}
+
+// ── 稍后处理 snooze ──
+pub(crate) unsafe extern "C" fn snooze_thread_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 2);
+    let thread_id = match arg_optional_i64(env, &args, 0) {
+        Some(v) => v,
+        None => return promise_fail(env, "snoozeThread 需要 threadId 参数"),
+    };
+    let until = match arg_optional_i64(env, &args, 1) {
+        Some(v) => v,
+        None => return promise_fail(env, "snoozeThread 需要 until 参数（UTC epoch ms）"),
+    };
+    promise_from(env, async move {
+        core()?.snooze_thread(thread_id, until).await.map_err(|e| e.to_string())?;
+        okj("ok".into())
+    })
+}
+
+pub(crate) unsafe extern "C" fn unsnooze_thread_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 1);
+    let thread_id = match arg_optional_i64(env, &args, 0) {
+        Some(v) => v,
+        None => return promise_fail(env, "unsnoozeThread 需要 threadId 参数"),
+    };
+    promise_from(env, async move {
+        core()?.unsnooze_thread(thread_id).await.map_err(|e| e.to_string())?;
+        okj("ok".into())
+    })
+}
+
+pub(crate) unsafe extern "C" fn list_snoozed_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let _ = read_args(env, cbinfo, 0);
+    promise_from(env, async move {
+        let rows = core()?.list_snoozed().await.map_err(|e| e.to_string())?;
+        okj(dto::json_list(&rows))
+    })
+}
+
+// ── 冲突出口 ──
+pub(crate) unsafe extern "C" fn list_conflicts_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 2);
+    let offset = arg_optional_i64(env, &args, 0).unwrap_or(0);
+    let limit = arg_optional_i64(env, &args, 1).unwrap_or(50);
+    promise_from(env, async move {
+        let rows = core()?.list_conflicts(offset, limit).await.map_err(|e| e.to_string())?;
+        okj(dto::json_list(&rows))
+    })
+}
+
+pub(crate) unsafe extern "C" fn resolve_conflict_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 2);
+    let op_id = match arg_optional_i64(env, &args, 0) {
+        Some(v) => v,
+        None => return promise_fail(env, "resolveConflict 需要 opId 参数"),
+    };
+    let keep_local = arg_optional_bool(env, &args, 1).unwrap_or(false);
+    promise_from(env, async move {
+        let keep = if keep_local { jmail_api::KeepSide::Local } else { jmail_api::KeepSide::Remote };
+        let ok = core()?.resolve_conflict(op_id, keep).await.map_err(|e| e.to_string())?;
+        boolj(ok)
+    })
+}
+
+// ── 身份（签名 / Reply-To）──
+pub(crate) unsafe extern "C" fn list_identities_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 1);
+    let account_id = match arg_optional_i64(env, &args, 0) {
+        Some(v) => v,
+        None => return promise_fail(env, "listIdentities 需要 accountId 参数"),
+    };
+    promise_from(env, async move {
+        let rows = core()?.list_identities(account_id).await.map_err(|e| e.to_string())?;
+        okj(dto::json_list(&rows))
+    })
+}
+
+pub(crate) unsafe extern "C" fn upsert_identity_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 1);
+    let json = match arg_optional_string(env, &args, 0) {
+        Some(s) => s,
+        None => return promise_fail(env, "upsertIdentity 需要 identityJson 参数"),
+    };
+    promise_from(env, async move {
+        let input = dto::parse_identity_input(&json)?;
+        let rec = core()?.upsert_identity(input).await.map_err(|e| e.to_string())?;
+        okj(dto::json_of(&rec))
+    })
+}
+
+pub(crate) unsafe extern "C" fn delete_identity_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 1);
+    let identity_id = match arg_optional_i64(env, &args, 0) {
+        Some(v) => v,
+        None => return promise_fail(env, "deleteIdentity 需要 identityId 参数"),
+    };
+    promise_from(env, async move {
+        core()?.delete_identity(identity_id).await.map_err(|e| e.to_string())?;
+        okj("ok".into())
+    })
+}
+
+// ── 定时发送 ──
+pub(crate) unsafe extern "C" fn schedule_send_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 2);
+    let json = match arg_optional_string(env, &args, 0) {
+        Some(s) => s,
+        None => return promise_fail(env, "scheduleSend 需要 composeJson 参数"),
+    };
+    let scheduled_at = match arg_optional_i64(env, &args, 1) {
+        Some(v) => v,
+        None => return promise_fail(env, "scheduleSend 需要 scheduledAt 参数（UTC epoch ms）"),
+    };
+    promise_from(env, async move {
+        let compose = dto::parse_compose(&json)?;
+        let receipt = core()?
+            .schedule_send(compose, scheduled_at)
+            .await
+            .map_err(|e| e.to_string())?;
+        okj(dto::send_receipt_json(&receipt))
+    })
+}
+
+pub(crate) unsafe extern "C" fn cancel_scheduled_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 1);
+    let draft_id = match arg_optional_i64(env, &args, 0) {
+        Some(v) => v,
+        None => return promise_fail(env, "cancelScheduled 需要 draftId 参数"),
+    };
+    promise_from(env, async move {
+        let ok = core()?.cancel_scheduled(draft_id).await.map_err(|e| e.to_string())?;
+        boolj(ok)
+    })
+}
+
+pub(crate) unsafe extern "C" fn list_scheduled_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let _ = read_args(env, cbinfo, 0);
+    promise_from(env, async move {
+        let rows = core()?.list_scheduled().await.map_err(|e| e.to_string())?;
+        okj(dto::json_list(&rows))
+    })
+}
+
+// ── 附件字节直出（阅读页附件条：{name,mime,size,base64} JSON）──
+pub(crate) unsafe extern "C" fn get_attachment_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 2);
+    let message_id = match arg_optional_i64(env, &args, 0) {
+        Some(v) => v,
+        None => return promise_fail(env, "getAttachment 需要 messageId 参数"),
+    };
+    let attachment_id = match arg_optional_i64(env, &args, 1) {
+        Some(v) => v,
+        None => return promise_fail(env, "getAttachment 需要 attachmentId 参数"),
+    };
+    promise_from(env, async move {
+        let json = core()?
+            .get_attachment_base64(message_id, attachment_id)
+            .await
+            .map_err(|e| e.to_string())?;
+        okj(json)
+    })
+}
+
+// ── 规则 CRUD（JSON 进 JSON 出；与 Kotlin 侧 listRules/createRule/… 对等）──
+pub(crate) unsafe extern "C" fn list_rules_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 1);
+    // 缺省/0 → 全局规则 + 各账号规则（门面 account_id = None 语义）
+    let account_id = arg_optional_i64(env, &args, 0).filter(|v| *v > 0);
+    promise_from(env, async move {
+        let rows = core()?.list_rules(account_id).await.map_err(|e| e.to_string())?;
+        okj(dto::json_list(&rows))
+    })
+}
+
+pub(crate) unsafe extern "C" fn create_rule_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 1);
+    let json = match arg_optional_string(env, &args, 0) {
+        Some(s) => s,
+        None => return promise_fail(env, "createRule 需要 ruleJson 参数"),
+    };
+    promise_from(env, async move {
+        let input = dto::parse_rule_input(&json)?;
+        let rec = core()?.create_rule(input).await.map_err(|e| e.to_string())?;
+        okj(dto::json_of(&rec))
+    })
+}
+
+pub(crate) unsafe extern "C" fn update_rule_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 2);
+    let rule_id = match arg_optional_i64(env, &args, 0) {
+        Some(v) => v,
+        None => return promise_fail(env, "updateRule 需要 ruleId 参数"),
+    };
+    let json = match arg_optional_string(env, &args, 1) {
+        Some(s) => s,
+        None => return promise_fail(env, "updateRule 需要 ruleJson 参数"),
+    };
+    promise_from(env, async move {
+        let input = dto::parse_rule_input(&json)?;
+        let rec = core()?.update_rule(rule_id, input).await.map_err(|e| e.to_string())?;
+        okj(dto::json_of(&rec))
+    })
+}
+
+pub(crate) unsafe extern "C" fn delete_rule_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 1);
+    let rule_id = match arg_optional_i64(env, &args, 0) {
+        Some(v) => v,
+        None => return promise_fail(env, "deleteRule 需要 ruleId 参数"),
+    };
+    promise_from(env, async move {
+        core()?.delete_rule(rule_id).await.map_err(|e| e.to_string())?;
+        okj("ok".into())
+    })
+}
+
+/// 规则启停开关（门面 `set_rule_enabled`；enabled 缺省 = true）。
+pub(crate) unsafe extern "C" fn set_rule_enabled_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 2);
+    let rule_id = match arg_optional_i64(env, &args, 0) {
+        Some(v) => v,
+        None => return promise_fail(env, "setRuleEnabled 需要 ruleId 参数"),
+    };
+    let enabled = arg_optional_bool(env, &args, 1).unwrap_or(true);
+    promise_from(env, async move {
+        core()?
+            .set_rule_enabled(rule_id, enabled)
+            .await
+            .map_err(|e| e.to_string())?;
+        boolj(true)
+    })
+}
+
+// ── LB 探针线：NAPI 符号作用域取证（probe.c T0~T4，模拟器 API 19 工单证据）──
 /// NAPI 导出 jprobeRun(): number —— ROUND2 探针（引擎完全初始化后由
 /// EntryAbility onWindowStageCreate 调用；返回 verdict 代码 0~3，全文走 hilog）。
 pub(crate) unsafe extern "C" fn jprobe_run_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {

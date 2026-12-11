@@ -74,6 +74,18 @@ pub struct SyncEngine<'a, P: MailProvider> {
     /// W12 R-020：取消旗标（门面注册；Some = 支持取消。AtomicBool 置位后
     /// full_sync 在文件夹/消息边界安全终止——已拉取数据逐条落库，无半写）。
     pub cancel: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
+    /// P1-8：本机接收域（账号地址域名；`Authentication-Results` 的 authserv-id
+    /// 校验基准）。空 = 不施加域名约束（测试态）。
+    pub receiver_domains: Vec<String>,
+    /// T2（R-20261211-007 收信窗口生效）：账户设置的收信窗口天数。
+    /// `0` 或 `>=36500` = 全量；`30`/`90` = 近 N 天。**只**在首同步（新文件夹/
+    /// 新 generation）转成 IMAP `SINCE` 裁剪；增量（last_uid 之后）永不裁剪。
+    /// 默认 0 = 不裁剪（未注入账户窗口 → 保持既有「最近 N 封」行为）。
+    pub sync_window_days: i64,
+    /// P5（R-20261211-021）：OAuth2 内存会话（access token + 过期时刻）。
+    /// `auth_type=oauth2` 账户由 [`SyncEngine::login_with_oauth`] 填充；
+    /// 密码/授权码账户恒为空（access token 不落 DB、不落日志，07 §6）。
+    pub oauth: OAuthSession,
 }
 
 impl<'a, P: MailProvider> SyncEngine<'a, P> {
@@ -92,6 +104,9 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
             creds: None,
             blob: None,
             cancel: None,
+            receiver_domains: Vec::new(),
+            sync_window_days: 0,
+            oauth: OAuthSession::default(),
         }
     }
 
@@ -126,6 +141,67 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
 
     fn lock_db(&self) -> Result<std::sync::MutexGuard<'_, Store>, SyncError> {
         self.db.lock().map_err(|e| SyncError::DbPoison(e.to_string()))
+    }
+
+    /// T2（R-20261211-007）：首同步的**时间窗口**裁剪——把 `sync_window_days`
+    /// 转成 IMAP `SINCE` 求窗口内最小 uid，与封数窗口取「更严者」。
+    ///
+    /// 契约：
+    /// - `0` 或 `>=36500` → 全量（`imap_since_date` 返回 None，直回封数窗口）；
+    /// - `30`/`90` → 近 N 天：`from = max(封数窗口起点, SINCE 命中最小 uid)`；
+    /// - SINCE 零命中（`Ok(None)`）→ 该夹本轮不拉历史（返回 `max_uid+1`，
+    ///   进度仍推进到 `max_uid`，下次按增量续拉）；
+    /// - 提供方不支持/检索失败 → **不裁剪**，按封数窗口继续（窗口裁剪绝不把
+    ///   同步搞挂；错误原文进事件 detail）。
+    ///
+    /// 只在非增量路径被调用——增量按 last_uid 续拉，天然不受窗口影响。
+    async fn apply_since_window(
+        &mut self,
+        folder: &str,
+        count_from: u32,
+        max_uid: u32,
+    ) -> Result<u32, SyncError> {
+        let Some(since) = imap_since_date(self.sync_window_days, jmail_model::now_epoch_ms()) else {
+            return Ok(count_from); // 全量口径：不裁剪
+        };
+        match self.provider.first_uid_since(folder, &since).await {
+            Ok(Some(min_uid)) => {
+                let from = apply_since_uid(count_from, max_uid, Some(min_uid));
+                if from > count_from && from <= max_uid {
+                    self.emit(
+                        SyncEventKind::FolderSynced,
+                        Some(folder.to_string()),
+                        format!(
+                            "首同步窗口：近 {} 天（SINCE {since}）→ 起始 uid {from}（跳过更早存量）",
+                            self.sync_window_days
+                        ),
+                    );
+                }
+                Ok(from)
+            }
+            Ok(None) => {
+                self.emit(
+                    SyncEventKind::FolderSynced,
+                    Some(folder.to_string()),
+                    format!(
+                        "首同步窗口：近 {} 天（SINCE {since}）内无邮件 → 跳过该夹历史存量",
+                        self.sync_window_days
+                    ),
+                );
+                Ok(apply_since_uid(count_from, max_uid, None))
+            }
+            Err(e) => {
+                self.emit(
+                    SyncEventKind::FolderSynced,
+                    Some(folder.to_string()),
+                    format!(
+                        "收信窗口不可用（{e}）：回退最近 {} 封口径",
+                        self.first_sync_limit
+                    ),
+                );
+                Ok(count_from)
+            }
+        }
     }
 
     /// 全量首同步 + 增量（UIDVALIDITY 相等时按 last_uid+1 续拉，07 §3.2）。
@@ -222,9 +298,11 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
             // 增量：last_uid+1 续拉；首同步（或新 generation）：最近 N 封窗口
             let incremental = local_uv == remote_uv && local_last_uid > 0;
             let from: u32 = if incremental {
+                // T2：增量路径**不叠加**时间窗口（只按 last_uid 续拉，07 §3.2）
                 (local_last_uid as u32).saturating_add(1)
             } else {
-                max_uid.saturating_sub(self.first_sync_limit.saturating_sub(1)).max(1)
+                let count_from = count_window_from(max_uid, self.first_sync_limit);
+                self.apply_since_window(&f.name, count_from, max_uid).await?
             };
             let mut pulled = 0u64;
             if from <= max_uid {
@@ -273,8 +351,14 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                                 .as_ref()
                                 .and_then(|store| store.write(self.account_id, html.as_bytes()).ok())
                         });
-                    let mut new =
-                        to_new_message(self.account_id, folder_id, remote_uv, &fm, body.as_deref());
+                    let mut new = to_new_message(
+                        self.account_id,
+                        folder_id,
+                        remote_uv,
+                        &fm,
+                        body.as_deref(),
+                        &self.receiver_domains,
+                    );
                     new.body_html_ref = html_ref;
                     let (ins, uid) = {
                         let db = self.lock_db()?;
@@ -1022,8 +1106,14 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                                     .as_ref()
                                     .and_then(|store| store.write(self.account_id, html.as_bytes()).ok())
                             });
-                        let mut new =
-                            to_new_message(self.account_id, f.id, sel.uidvalidity as i64, &fm, body.as_deref());
+                        let mut new = to_new_message(
+                            self.account_id,
+                            f.id,
+                            sel.uidvalidity as i64,
+                            &fm,
+                            body.as_deref(),
+                            &self.receiver_domains,
+                        );
                         new.body_html_ref = html_ref;
                         let db = self.lock_db()?;
                         if let InsertOutcome::Inserted(id) = db.insert_message(&new)? {
@@ -1051,6 +1141,11 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
     /// IDLE 实时通道循环（07 §3.3 完整骨架）：29 分钟预算 → 主动重发；IO 错误 →
     /// 退避重连（1s/5s/15s/1m 封顶 5 分钟）+ 重认证；shutdown 可从外部叫停。
     /// 返回自然退出（shutdown）前的错误计数。
+    ///
+    /// P1-7①：`shutdown` 与**等待本身**同时等（`tokio::select!`）——旧实现只在轮次
+    /// 边界判定，`idle_once` 内部最长阻塞 29 分钟，`stop_idle` 后要等满预算才退；
+    /// 现在停机信号到达即丢弃在途 IDLE 等待并秒级返回（连接随任务结束关闭，
+    /// 未发 DONE 不影响后续重建连接）。
     pub async fn run_idle_loop(
         &mut self,
         folder_name: &str,
@@ -1062,7 +1157,16 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                 return Ok(failures);
             }
             let budget = if failures == 0 { IDLE_MAX_DURATION } else { std::time::Duration::from_secs(5) };
-            match self.idle_step(folder_name, budget).await {
+            // 在途 IDLE 等待 vs 停机信号：谁先到谁生效。
+            let step = tokio::select! {
+                biased;
+                changed = shutdown.changed() => {
+                    let _ = changed; // 通道关闭（门面丢弃句柄）同样视为停机
+                    return Ok(failures);
+                }
+                r = self.idle_step(folder_name, budget) => r,
+            };
+            match step {
                 Ok(_) => {
                     failures = 0;
                 }
@@ -1073,10 +1177,14 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                 Err(e) => {
                     failures = failures.saturating_add(1);
                     self.emit(SyncEventKind::Failed, Some(folder_name.to_string()), format!("IDLE 断线：{e}；退避重连"));
-                    tokio::time::sleep(std::time::Duration::from_millis(
-                        jmail_protocol::idle_reconnect_backoff_ms(failures),
-                    ))
-                    .await;
+                    // 退避睡眠同样可被停机打断（否则 stop 要等满退避阶梯）
+                    tokio::select! {
+                        biased;
+                        _ = shutdown.changed() => return Ok(failures),
+                        _ = tokio::time::sleep(std::time::Duration::from_millis(
+                            jmail_protocol::idle_reconnect_backoff_ms(failures),
+                        )) => {}
+                    }
                     // 重连 + 重认证（凭证不落日志）
                     self.provider.connect().await?;
                     if let Some(creds) = &self.creds {
@@ -1102,6 +1210,7 @@ pub fn to_new_message(
     uidvalidity: i64,
     fm: &jmail_protocol::FetchedMessage,
     body_text_section: Option<&[u8]>,
+    receiver_domains: &[String],
 ) -> NewMessage {
     use jmail_model::msg_flags;
     let env = decode_envelope_rfc2047(fm.envelope.clone().unwrap_or_default());
@@ -1121,6 +1230,34 @@ pub fn to_new_message(
     recipients.extend(env.cc.iter().map(|a| a.to_display()));
     // BODY[TEXT] 段 → 纯文本（R-006：multipart 展平 + base64/QP + gb18030 等 charset）
     let body_text = body_text_section.map(jmail_mail::text_from_body_section).unwrap_or_default();
+    // ── 反钓鱼风险位真实计算（07 §12 五信号；core-cap）──────────────────────
+    // 收信链是唯一同时握有 ENVELOPE（显示名/Reply-To）、原始头段
+    // （Authentication-Results）与正文部件（HTML 链接 / 附件名）的位置 → 在此
+    // 一次性评估，随 NewMessage 落 `message.risk_flags`；store 入库/正文更新时
+    // 再做可用信号的重算（单调累积，不清位）。
+    // P1-8：Authentication-Results 只认头段**最后一个**实例 + authserv-id 必须
+    // 与本机接收域后缀一致（伪造首头既不置位也不抑制）；不可信 → None。
+    let auth_results = fm
+        .header
+        .as_deref()
+        .and_then(|h| jmail_mail::trusted_auth_results(h, receiver_domains));
+    let reply_to_json_v = addr_json(&env.reply_to);
+    let html_v = body_text_section.and_then(jmail_mail::html_from_body_section);
+    let attachment_names: Vec<String> = body_text_section
+        .map(|sec| {
+            jmail_mail::extract_attachments(sec)
+                .into_iter()
+                .map(|a| a.filename)
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    let risk_flags = jmail_mail::analyze_risk(&jmail_mail::RiskInput {
+        from_text: &from_text,
+        reply_to_json: reply_to_json_v.as_deref(),
+        auth_results: auth_results.as_deref(),
+        html: html_v.as_deref(),
+        attachment_names: &attachment_names,
+    });
     NewMessage {
         uuid: jmail_model::new_ulid(),
         account_id,
@@ -1140,7 +1277,7 @@ pub fn to_new_message(
         to_json: addr_json(&env.to),
         cc_json: addr_json(&env.cc),
         bcc_json: addr_json(&env.bcc),
-        reply_to_json: addr_json(&env.reply_to),
+        reply_to_json: reply_to_json_v,
         sent_at: None,
         received_at: jmail_model::now_epoch_ms(),
         size: fm.size.unwrap_or(0) as i64,
@@ -1153,8 +1290,1034 @@ pub fn to_new_message(
         body_html_ref: None,
         raw_ref: None,
         fetch_state: if body_text_section.is_some() { FetchState::Full } else { FetchState::HeaderOnly },
-        risk_flags: 0,
-        auth_results: None,
+        risk_flags,
+        auth_results,
+    }
+}
+
+/// 收信窗口天数 + 当前时间 → 窗口下界（UTC 日数，`None` = 全量不裁剪）。
+///
+/// 与 [`imap_since_date`] **同一坐标系/同一口径**（`<=0` 或 `>=36500` = 全量），
+/// 但返回的是日数而非 IMAP 日期串——POP3 没有 `SINCE`（07 §4），窗口只能在
+/// 客户端拿 `Date:` 头与这个下界逐封比较（见 [`Pop3SyncEngine`]）。
+pub fn window_cutoff_days(window_days: i64, now_ms: i64) -> Option<i64> {
+    if window_days <= 0 || window_days >= SYNC_WINDOW_FULL_DAYS {
+        return None;
+    }
+    Some(now_ms.div_euclid(86_400_000) - window_days)
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// P2（R-20261211-021）：POP3 同步接线（`jmail_model::Provider::Pop3`，07 §4）
+//
+// 与 IMAP 路径的**关系**（硬要求：入库管线共用，不另起一套）：
+// - `to_new_message()`（本文件）→ 主题/地址 RFC2047 解码、正文展平、risk_flags
+//   五信号计算、fetch_state 推导，逐字复用；
+// - `Store::insert_message` → 预分词 FTS、会话归并、thread 计数、去重，逐字复用；
+// - `Store::update_message_body` + `replace_attachments` → 正文/附件元数据，复用；
+// - `SyncEvent::MessageFetched{message_id}` 逐封事件 → 门面规则引擎（W26）消费点，
+//   与 IMAP 完全同形（规则/通知/计数无需区分提供方）。
+//
+// 与 IMAP 路径的**差异**（07 §4，代码内显式注明，禁止静默偏离）：
+// 1. 只有 INBOX（无 LIST/SELECT 多夹语义）；
+// 2. 身份是 UIDL 而非 (UID, UIDVALIDITY)：本地 uid = `uid_from_uidl(UIDL)`
+//    的 62 位稳定哈希，`folder.uidvalidity` 恒为 `POP3_UIDVALIDITY`(=1)；
+// 3. **无位置游标**（消息序号会随服务器删除整体前移）→ 每轮都是「UIDL 全量
+//    对比 + 逐封预检」，绝不把 `last_uid`/消息序号当增量游标；
+// 4. 因此**不套用** IMAP 的「最近 N 封」封数窗口（会与序号漂移冲突），
+//    只保留用户设置的 `sync_window_days` 时间窗口；
+// 5. 时间窗口只能在客户端按 `Date:` 头判断（无 SINCE）——且对「尚未入库的
+//    邮件」**恒生效**：POP3 无法区分首轮/次轮，若只在首轮生效，首轮被跳过的
+//    老邮件会在次轮被补拉，反而违背窗口意图（窗口 = 永不收录早于下界的邮件）；
+// 6. 标志仅本地（无 sync_op 上推）；POP3 无 APPEND/COPY/EXPUNGE → 不参与
+//    `replay_pending_ops`（回放器只在 IMAP 引擎里跑）。
+// ═══════════════════════════════════════════════════════════════════════════
+
+/// 提供方 → 同步分支（`jmail_model::Provider` 的引擎侧路由表）。
+///
+/// R-20261211-021：POP3 与 IMAP 的拉取流程**语义不可互换**（UIDL vs UID 窗口），
+/// 因此由这张表显式分流，而不是把 POP3 硬塞进 `full_sync()` 的 UID 游标逻辑。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SyncBranch {
+    /// `full_sync()`：LIST/SELECT/UID 窗口/IDLE/sync_op 回放（D-13）。
+    ImapLike,
+    /// [`Pop3SyncEngine::full_sync()`]：UIDL → TOP 0 → RETR（07 §4）。
+    Pop3,
+    /// 尚未落地的提供方（Gmail API / JMAP，D-03 后续里程碑）。
+    NotImplemented(&'static str),
+}
+
+/// 提供方 → 分支（纯函数，门面可据此挑引擎）。
+pub fn sync_plan(provider: jmail_model::Provider) -> SyncBranch {
+    match provider {
+        jmail_model::Provider::Imap => SyncBranch::ImapLike,
+        jmail_model::Provider::Pop3 => SyncBranch::Pop3,
+        jmail_model::Provider::Gmail => SyncBranch::NotImplemented("Gmail API（D-03 公测主通道）"),
+        jmail_model::Provider::Jmap => SyncBranch::NotImplemented("JMAP（RFC 8620/8621 预留）"),
+    }
+}
+
+/// POP3 首轮同步净结果（`Outcome` 的 POP3 版：多出两个「跳过」计数便于诊断）。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Pop3SyncStats {
+    /// 本轮新入库封数。
+    pub pulled_new: u64,
+    /// 命中 `insert_message` 去重（同代 uid 已存在）而为仅更新标志的封数。
+    pub flags_updated: u64,
+    /// 预检跳过：本地已有同一 UIDL（uid 命中）或同一 `Message-ID` → 未 RETR。
+    pub skipped_dup: u64,
+    /// 窗口跳过：`Date:` 早于 `sync_window_days` 下界 → 未 RETR。
+    pub skipped_window: u64,
+}
+
+/// POP3 同步引擎（`Provider::Pop3` 分支；07 §4）。
+///
+/// 用法（门面）：
+/// ```ignore
+/// let mut client = Pop3Client::new(Pop3Config::implicit_tls(pop3_host));
+/// client.connect().await?;                     // 隐式 TLS 995 / 明文+STLS 110
+/// client.login(&user, &secret).await?;          // 或 auth_xoauth2()
+/// let mut engine = Pop3SyncEngine::new(&mut client, db, account_id, tx);
+/// engine.sync_window_days = account.sync_window_days;
+/// let stats = engine.full_sync().await?;
+/// ```
+pub struct Pop3SyncEngine<'a> {
+    pub provider: &'a mut jmail_protocol::pop3::Pop3Client,
+    pub db: Db,
+    pub account_id: i64,
+    pub events: mpsc::UnboundedSender<SyncEvent>,
+    /// blob 存储句柄（HTML part 落 blobs；None = 测试态不存 HTML）。
+    pub blob: Option<std::sync::Arc<jmail_store::BlobStore>>,
+    /// 取消旗标（门面注册；消息边界检查）。
+    pub cancel: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
+    /// 本机接收域（`Authentication-Results` 校验基准；空 = 不约束）。
+    pub receiver_domains: Vec<String>,
+    /// 收信窗口天数（`0`/`>=36500` = 全量；其余按 `Date:` 裁剪）。
+    pub sync_window_days: i64,
+}
+
+impl<'a> Pop3SyncEngine<'a> {
+    pub fn new(
+        provider: &'a mut jmail_protocol::pop3::Pop3Client,
+        db: Db,
+        account_id: i64,
+        events: mpsc::UnboundedSender<SyncEvent>,
+    ) -> Self {
+        Self {
+            provider,
+            db,
+            account_id,
+            events,
+            blob: None,
+            cancel: None,
+            receiver_domains: Vec::new(),
+            sync_window_days: 0,
+        }
+    }
+
+    pub fn cancelled(&self) -> bool {
+        self.cancel
+            .as_ref()
+            .map(|c| c.load(std::sync::atomic::Ordering::Relaxed))
+            .unwrap_or(false)
+    }
+
+    fn emit(&self, kind: SyncEventKind, folder: Option<String>, detail: impl Into<String>) {
+        let _ = self.events.send(SyncEvent {
+            account_id: self.account_id,
+            kind,
+            folder,
+            detail: detail.into(),
+            message_id: None,
+        });
+    }
+
+    fn emit_new_message(&self, folder: Option<String>, message_id: i64) {
+        let _ = self.events.send(SyncEvent {
+            account_id: self.account_id,
+            kind: SyncEventKind::MessageFetched,
+            folder,
+            detail: format!("新邮件落库 #{message_id}"),
+            message_id: Some(message_id),
+        });
+    }
+
+    fn lock_db(&self) -> Result<std::sync::MutexGuard<'_, Store>, SyncError> {
+        self.db.lock().map_err(|e| SyncError::DbPoison(e.to_string()))
+    }
+
+    /// 一轮 POP3 同步：`UIDL` → 逐封「本地预检 → `TOP n 0` 头预检 → `RETR` → 入库」。
+    ///
+    /// 前置：`provider` 已 `connect()` 且已 `login()`/`auth_xoauth2()`。
+    pub async fn full_sync(&mut self) -> Result<Pop3SyncStats, SyncError> {
+        use jmail_protocol::pop3::{message_from_raw, parse_headers, header_date_days, header_get};
+        self.emit(SyncEventKind::Started, None, "POP3 full_sync 开始（仅 INBOX）");
+        let mut stats = Pop3SyncStats::default();
+
+        // INBOX 单夹 upsert（07 §4：POP3 只有 INBOX；special_use = \Inbox）
+        let folder_id = {
+            let db = self.lock_db()?;
+            db.upsert_folder(
+                self.account_id,
+                jmail_protocol::pop3::POP3_INBOX,
+                "收件箱",
+                Some(jmail_model::SpecialUse::Inbox),
+                0,
+            )?
+        };
+
+        // UIDL：POP3 的唯一稳定标识来源（RFC 1939 §7）
+        let uidls = self.provider.uidl().await?;
+        let total = uidls.len() as u32;
+        let cutoff = window_cutoff_days(self.sync_window_days, jmail_model::now_epoch_ms());
+        if let Some(c) = cutoff {
+            self.emit(
+                SyncEventKind::FolderSynced,
+                Some(jmail_protocol::pop3::POP3_INBOX.to_string()),
+                format!(
+                    "收信窗口：近 {} 天（POP3 无 SINCE，按 Date 头裁剪，下界 UTC 日 {c}）",
+                    self.sync_window_days
+                ),
+            );
+        }
+
+        for (seq, uidl) in uidls.iter() {
+            if self.cancelled() {
+                self.finish_progress(folder_id, total)?;
+                self.emit(
+                    SyncEventKind::Cancelled,
+                    Some(jmail_protocol::pop3::POP3_INBOX.to_string()),
+                    format!(
+                        "用户取消（已入库 {} 封；已落库数据完整，下次按 UIDL 续收）",
+                        stats.pulled_new
+                    ),
+                );
+                return Ok(stats);
+            }
+            let uid = jmail_protocol::pop3::uid_from_uidl(uidl);
+            // ① 本地预检（与 insert_message 同谓词）：同封已入库 → 连 TOP 都不发
+            {
+                let db = self.lock_db()?;
+                if db.message_uid_exists(folder_id, uid, jmail_protocol::pop3::POP3_UIDVALIDITY)? {
+                    stats.skipped_dup += 1;
+                    continue;
+                }
+            }
+            // ② TOP n 0：只取头（07 §4「TOP 0 头占位」）。服务器不支持 TOP（RFC 1939
+            //    可选命令）→ 退化为直接 RETR（预检能力降级，不把同步搞挂）。
+            let head = match self.provider.top(*seq, 0).await {
+                Ok(h) => h,
+                Err(ProtocolError::Unsupported(_)) => Vec::new(),
+                Err(e) => return Err(SyncError::Protocol(e)),
+            };
+            let headers = parse_headers(&head);
+            // ③ Message-ID 预检（POP3 消息序号会漂移，Message-ID 是跨会话的「已收」信号）
+            if let Some(mid) = header_get(&headers, "Message-ID") {
+                if !mid.trim().is_empty() {
+                    let db = self.lock_db()?;
+                    if db.message_id_exists(self.account_id, mid)? {
+                        stats.skipped_dup += 1;
+                        continue;
+                    }
+                }
+            }
+            // ④ 时间窗口裁剪（客户端 Date 判定；解析失败 fail-open，绝不吞邮件）
+            if let Some(cut) = cutoff {
+                if let Some(days) = header_date_days(&headers) {
+                    if days < cut {
+                        stats.skipped_window += 1;
+                        continue;
+                    }
+                }
+            }
+            // ⑤ RETR 全文 → 共用入库管线
+            let raw = self.provider.retr(*seq).await?;
+            if raw.is_empty() {
+                // 空响应（服务器异常/邮件已被清）→ 跳过，不写空邮件
+                self.emit(
+                    SyncEventKind::Failed,
+                    Some(jmail_protocol::pop3::POP3_INBOX.to_string()),
+                    format!("UIDL {uidl} 的 RETR 返回空内容，跳过（下轮按 UIDL 复核）"),
+                );
+                continue;
+            }
+            let fm = message_from_raw(&raw, *seq);
+            let html_ref = fm
+                .body
+                .as_deref()
+                .and_then(jmail_mail::html_from_body_section)
+                .and_then(|html| {
+                    self.blob
+                        .as_ref()
+                        .and_then(|store| store.write(self.account_id, html.as_bytes()).ok())
+                });
+            let mut new = pop3_to_new_message(
+                self.account_id,
+                folder_id,
+                uid,
+                &raw,
+                &self.receiver_domains,
+            );
+            new.body_html_ref = html_ref;
+            let outcome = {
+                let db = self.lock_db()?;
+                let r = db.insert_message(&new)?;
+                match r {
+                    InsertOutcome::Inserted(id) => {
+                        // 正文/附件/HTML 与 IMAP 同一段收尾逻辑
+                        let section = fm.body.clone().unwrap_or_default();
+                        let text = jmail_mail::text_from_body_section(&section);
+                        let atts = jmail_mail::extract_attachments(&section);
+                        db.update_message_body(id, &text, "", FetchState::Full)?;
+                        db.replace_attachments(id, &atts)?;
+                        InsertOutcome::Inserted(id)
+                    }
+                    other => other,
+                }
+            };
+            match outcome {
+                InsertOutcome::Inserted(id) => {
+                    stats.pulled_new += 1;
+                    self.emit_new_message(Some(jmail_protocol::pop3::POP3_INBOX.to_string()), id);
+                }
+                InsertOutcome::DedupFlagsUpdated(_) => stats.flags_updated += 1,
+            }
+        }
+
+        self.finish_progress(folder_id, total)?;
+        self.emit(
+            SyncEventKind::FolderSynced,
+            Some(jmail_protocol::pop3::POP3_INBOX.to_string()),
+            format!(
+                "INBOX：新收 {} 封（去重跳过 {} / 窗口跳过 {}）",
+                stats.pulled_new, stats.skipped_dup, stats.skipped_window
+            ),
+        );
+        self.emit(
+            SyncEventKind::Completed,
+            None,
+            format!(
+                "POP3 完成：新收 {} 封（共 {} 封，仅 INBOX；标志仅本地，无上推）",
+                stats.pulled_new, total
+            ),
+        );
+        Ok(stats)
+    }
+
+    /// 文件夹进度（POP3 无 uid 游标，`last_uid` 记「本轮邮件总数」，仅作展示/
+    /// 诊断；`uidvalidity` 恒 `POP3_UIDVALIDITY`）。
+    fn finish_progress(&self, folder_id: i64, total: u32) -> Result<(), SyncError> {
+        let db = self.lock_db()?;
+        db.update_folder_progress(
+            folder_id,
+            jmail_protocol::pop3::POP3_UIDVALIDITY,
+            total as i64,
+            0,
+            true,
+        )?;
+        db.set_account_last_sync(self.account_id, jmail_model::now_epoch_ms())?;
+        Ok(())
+    }
+}
+
+/// POP3 原文 → `NewMessage`（**复用** `to_new_message`：risk_flags/地址解码/正文
+/// 展平全走既有实现；只有两个 POP3 专属字段在此覆盖）。
+///
+/// - `uid`：`FetchedMessage.uid` 是 u32，而 POP3 的稳定 uid 是 62 位 UIDL 哈希
+///   （`pop3::uid_from_uidl`）→ 先让 `to_new_message` 走完整管线，再覆盖 uid；
+/// - `uidvalidity`：恒 `POP3_UIDVALIDITY`（POP3 无代概念，07 §4 用 UIDL 代替）。
+pub fn pop3_to_new_message(
+    account_id: i64,
+    folder_id: i64,
+    uid: i64,
+    raw: &[u8],
+    receiver_domains: &[String],
+) -> NewMessage {
+    let fm = jmail_protocol::pop3::message_from_raw(raw, 0);
+    let mut new = to_new_message(
+        account_id,
+        folder_id,
+        jmail_protocol::pop3::POP3_UIDVALIDITY,
+        &fm,
+        fm.body.as_deref(),
+        receiver_domains,
+    );
+    new.uid = uid;
+    new
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// P5（R-20261211-021）：OAuth2 刷新接线（07 §6「token 生命周期统一规则」）
+//
+// 契约：
+// - 过期前 **5 分钟**主动刷新（`oauth2::OAUTH_REFRESH_MARGIN_MS`）；
+// - 刷新失败**限 1 次**（不做无限重试，避免锁号）；失败原文脱敏后进事件；
+// - access token 只进内存 + `LoginCreds`（供 IDLE 重连重认证），**不落 DB/日志**；
+// - refresh token 落 `meta` 键 `<account_id>:oauth_refresh_token`。
+//
+// ⚠ 简化与后续迁移（已在本波汇报中明示）：07 §6 要求 token「只进 KeyStore」，
+// 本波按任务书用 `Store::meta` 暂存 refresh token（无新增表/无凭据库接线），
+// 后续应迁移到 `jmail_crypto::CredentialStore`（cred_ref 取 `<account_id>:oauth`）。
+// ═══════════════════════════════════════════════════════════════════════════
+
+/// refresh token 的 meta 键（`<account_id>:oauth_refresh_token`）。
+pub fn oauth_refresh_token_key(account_id: i64) -> String {
+    format!("{account_id}:oauth_refresh_token")
+}
+
+/// 写入/轮换 refresh token（门面在授权码换取成功后调用；滚动刷新时由引擎回写）。
+pub fn store_oauth_refresh_token(
+    store: &Store,
+    account_id: i64,
+    refresh_token: &str,
+) -> Result<(), jmail_store::StoreError> {
+    store.meta_set(&oauth_refresh_token_key(account_id), refresh_token)
+}
+
+/// 内存态 OAuth 会话（access token + 绝对过期时刻 + 刷新尝试计数）。
+#[derive(Debug, Clone, Default)]
+pub struct OAuthSession {
+    pub access_token: Option<String>,
+    /// 绝对过期时刻（epoch ms）；0 = 未知/未刷新过。
+    pub expires_at_ms: i64,
+    /// 本轮同步内已发起的刷新次数（诊断；07 §6：单次刷新失败不重试）。
+    pub refresh_attempts: u32,
+}
+
+/// token 刷新来源（07 §6）。测试注入假实现，生产用 [`OAuth2Refresher`]。
+#[async_trait::async_trait]
+pub trait TokenRefresher: Send + Sync {
+    async fn refresh(&self, refresh_token: &str) -> Result<jmail_protocol::oauth2::OAuthTokens, ProtocolError>;
+}
+
+/// 生产实现：真实 HTTPS 打到 Gmail/Entra token 端点（`jmail_protocol::oauth2`）。
+pub struct OAuth2Refresher {
+    pub provider: jmail_protocol::oauth2::OAuthProvider,
+    /// 占位符参数（AGENTS 红线 6：真实值由门面从配置/凭据注入，不进代码）。
+    pub client_id: String,
+    pub client_secret: Option<String>,
+}
+
+#[async_trait::async_trait]
+impl TokenRefresher for OAuth2Refresher {
+    async fn refresh(
+        &self,
+        refresh_token: &str,
+    ) -> Result<jmail_protocol::oauth2::OAuthTokens, ProtocolError> {
+        jmail_protocol::oauth2::refresh_token(
+            self.provider,
+            &self.client_id,
+            self.client_secret.as_deref(),
+            refresh_token,
+            jmail_model::now_epoch_ms(),
+        )
+        .await
+    }
+}
+
+impl<'a, P: MailProvider> SyncEngine<'a, P> {
+    /// 本引擎的 OAuth 内存会话（`auth_type=oauth2` 账户使用）。
+    pub fn oauth_session(&self) -> &OAuthSession {
+        &self.oauth
+    }
+
+    /// 确保 access token 可用（07 §6）：
+    /// 缓存未过期（且距过期 > 5 分钟）→ 直接返回；否则用库里的 refresh token
+    /// **刷新一次**；失败即上浮（限 1 次，绝不循环重试）。
+    pub async fn ensure_oauth_access_token<R: TokenRefresher + ?Sized>(
+        &mut self,
+        refresher: &R,
+        now_ms: i64,
+    ) -> Result<String, SyncError> {
+        use jmail_protocol::oauth2::OAUTH_REFRESH_MARGIN_MS;
+        // ① 缓存命中（未进入 5 分钟刷新窗口）
+        if let Some(tok) = &self.oauth.access_token {
+            if now_ms < self.oauth.expires_at_ms - OAUTH_REFRESH_MARGIN_MS {
+                return Ok(tok.clone());
+            }
+        }
+        // ② 取 refresh token（库内 meta；缺失 = 需重新授权）
+        let refresh_token = {
+            let db = self.lock_db()?;
+            db.meta_get(&oauth_refresh_token_key(self.account_id))?
+        };
+        let Some(refresh_token) = refresh_token.filter(|s| !s.trim().is_empty()) else {
+            self.emit(
+                SyncEventKind::Failed,
+                None,
+                "OAuth 账户缺少 refresh_token（需重新授权）".to_string(),
+            );
+            return Err(SyncError::Config(format!(
+                "账户 {} 无 OAuth refresh token：请重新授权（07 §6）",
+                self.account_id
+            )));
+        };
+        // ③ 刷新（单次；失败不重试 —— 07 §6 避免锁号）
+        self.oauth.refresh_attempts = self.oauth.refresh_attempts.saturating_add(1);
+        let refreshed = refresher.refresh(&refresh_token).await;
+        match refreshed {
+            Ok(tokens) => {
+                // 滚动刷新：服务器下发新 refresh token 时立即回写（Entra 90 天滚动）
+                if let Some(rt) = &tokens.refresh_token {
+                    let db = self.lock_db()?;
+                    db.meta_set(&oauth_refresh_token_key(self.account_id), rt)?;
+                }
+                self.oauth.access_token = Some(tokens.access_token.clone());
+                self.oauth.expires_at_ms = tokens.expires_at_ms();
+                // 供 IDLE 断线重连重认证使用（07 §3.3）：secret 位即 access token
+                if let Some(c) = self.creds.as_mut() {
+                    c.secret = tokens.access_token.clone();
+                    c.xoauth2 = true;
+                } else {
+                    self.creds = Some(LoginCreds {
+                        username: String::new(),
+                        secret: tokens.access_token.clone(),
+                        xoauth2: true,
+                    });
+                }
+                self.emit(
+                    SyncEventKind::Started,
+                    None,
+                    format!(
+                        "OAuth access token 已刷新（有效期至 {}+{}s）",
+                        tokens.issued_at_ms,
+                        tokens.expires_in.unwrap_or(3600)
+                    ),
+                );
+                Ok(tokens.access_token)
+            }
+            Err(e) => {
+                // 失败原文已由 oauth2 层脱敏（token 不进日志）
+                let text = format!("OAuth 刷新失败（限 1 次，本轮不再重试）：{e}");
+                self.emit(SyncEventKind::Failed, None, text.clone());
+                Err(SyncError::Protocol(match e {
+                    ProtocolError::Auth(_) => ProtocolError::Auth(text),
+                    other => other,
+                }))
+            }
+        }
+    }
+
+    /// OAuth2 账户登录（IMAP `AUTHENTICATE XOAUTH2`）：刷新/复用 access token → 认证
+    /// → 记录 `LoginCreds`（xoauth2=true）供后续 IDLE 重连复用。
+    /// 调用前置：`provider.connect()` 已完成（与密码账户同口径）。
+    pub async fn login_with_oauth<R: TokenRefresher + ?Sized>(
+        &mut self,
+        username: &str,
+        refresher: &R,
+        now_ms: i64,
+    ) -> Result<jmail_protocol::Capabilities, SyncError> {
+        let token = self.ensure_oauth_access_token(refresher, now_ms).await?;
+        let caps = self.provider.login_xoauth2(username, &token).await?;
+        self.creds = Some(LoginCreds {
+            username: username.to_string(),
+            secret: token,
+            xoauth2: true,
+        });
+        Ok(caps)
+    }
+}
+
+// ── P2/P5 单测（本地 mock，不触网）─────────────────────────────────────────
+
+#[cfg(test)]
+mod pop3_oauth_tests {
+    use super::*;
+    use jmail_model::{new_ulid, AuthType, Provider, Security};
+    use jmail_protocol::oauth2::OAuthTokens;
+    use jmail_protocol::pop3::{Pop3Client, Pop3Config};
+    use jmail_protocol::testmock::{
+        spawn_mini_imap, spawn_mini_pop3, MiniImapConfig, MiniPop3Config, MiniPop3Message,
+    };
+    use jmail_store::{NewAccountInput, Store};
+
+    fn pop3_account(store: &Store, window_days: i64) -> i64 {
+        store
+            .insert_account(&NewAccountInput {
+                uuid: new_ulid(),
+                provider: Provider::Pop3,
+                auth_type: AuthType::Password,
+                email: "me@pop3.test".into(),
+                imap_host: Some("POP3_HOST".into()),
+                imap_port: Some(995),
+                imap_security: Some(Security::Tls),
+                cred_ref: "cred:pop3".into(),
+                sync_window_days: window_days,
+                ..Default::default()
+            })
+            .expect("insert account")
+    }
+
+    fn three_pop3_messages() -> Vec<MiniPop3Message> {
+        vec![
+            MiniPop3Message::new(
+                "UID-A",
+                "登录确认",
+                "no-reply@example.test",
+                "me@pop3.test",
+                "Thu, 10 Dec 2026 09:00:00 +0800",
+                "您的验证码是482913",
+            ),
+            MiniPop3Message::new(
+                "UID-B",
+                "Weekly report",
+                "boss@example.test",
+                "me@pop3.test",
+                "Fri, 11 Dec 2026 10:30:00 +0800",
+                "hello body",
+            ),
+            MiniPop3Message::new(
+                "UID-C",
+                "Dotted",
+                "dots@example.test",
+                "me@pop3.test",
+                "Sat, 12 Dec 2026 11:45:00 +0800",
+                "line one",
+            ),
+        ]
+    }
+
+    async fn pop3_engine_fixture(
+        window_days: i64,
+    ) -> (
+        jmail_protocol::testmock::MiniPop3,
+        Arc<Mutex<Store>>,
+        i64,
+        mpsc::UnboundedReceiver<SyncEvent>,
+        Pop3Client,
+    ) {
+        let server = spawn_mini_pop3(MiniPop3Config::new(
+            "me@pop3.test",
+            "pw",
+            three_pop3_messages(),
+        ))
+        .await;
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(
+            Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap(),
+        ));
+        let account_id = pop3_account(&db.lock().unwrap(), window_days);
+        let mut client = Pop3Client::new(Pop3Config::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@pop3.test", "pw").await.unwrap();
+        let (_tx, rx) = mpsc::unbounded_channel::<SyncEvent>();
+        (server, db, account_id, rx, client)
+    }
+
+    /// P2 核心端到端：3 封 → 入库 3 封 → 再同步不重复（07 §4 UIDL 去重）。
+    #[tokio::test]
+    async fn pop3_sync_three_then_second_run_no_duplicate() {
+        let (_server, db, account_id, mut rx, mut client) = pop3_engine_fixture(0).await;
+        let mut engine = Pop3SyncEngine::new(&mut client, db.clone(), account_id, {
+            // 独立控制通道：先跑第一轮
+            mpsc::unbounded_channel::<SyncEvent>().0
+        });
+        let s1 = engine.full_sync().await.expect("第一轮 POP3 同步");
+        assert_eq!(s1.pulled_new, 3, "3 封全部入库");
+        assert_eq!(s1.skipped_dup, 0);
+
+        // 库内：INBOX 3 封、正文/主题/发件人/FTS 全部按共用管线落库
+        {
+            let store = db.lock().unwrap();
+            let folders = store.list_folders(account_id).unwrap();
+            let inbox = folders
+                .iter()
+                .find(|f| f.remote_name == "INBOX")
+                .expect("INBOX 必须由 POP3 同步建立");
+            assert_eq!(inbox.uidvalidity, jmail_protocol::pop3::POP3_UIDVALIDITY);
+            assert!(inbox.is_synced);
+            let msgs = store.list_messages(inbox.id, 0, 10).unwrap();
+            assert_eq!(msgs.len(), 3, "入库 3 封");
+            assert!(msgs.iter().all(|m| m.fetch_state == jmail_model::FetchState::Full));
+            let cjk = msgs
+                .iter()
+                .find(|m| m.subject.as_deref() == Some("登录确认"))
+                .expect("中文主题邮件");
+            assert!(cjk.body_text.contains("482913"), "body: {}", cjk.body_text);
+            assert_eq!(cjk.from_text, "no-reply@example.test");
+            // 每封 uid 都是 UIDL 稳定哈希（非消息序号）
+            let uids: Vec<i64> = msgs.iter().map(|m| m.uid).collect();
+            for u in &uids {
+                assert!(*u > 3, "uid 必须是 UIDL 哈希而非序号: {uids:?}");
+            }
+            // FTS 命中（共用 insert_message 的预分词链）
+            let hits = store
+                .search_threads(&jmail_store::compile_match_query("验证码").unwrap(), None, 0, 10)
+                .unwrap();
+            assert_eq!(hits.len(), 1, "中文全文搜索命中");
+            // Message-ID 落库（供下一轮 TOP 预检）
+            assert!(msgs.iter().any(|m| m.message_id.contains("UID-A@mock.local")));
+        }
+
+        // 第二轮：UIDL 未变 → 全部命中本地去重，一封不重收
+        let (tx2, mut rx2) = mpsc::unbounded_channel::<SyncEvent>();
+        let mut engine2 = Pop3SyncEngine::new(&mut client, db.clone(), account_id, tx2);
+        let s2 = engine2.full_sync().await.expect("第二轮 POP3 同步");
+        assert_eq!(s2.pulled_new, 0, "再同步不得重复入库");
+        assert_eq!(s2.skipped_dup, 3, "3 封全部被去重跳过（未发 RETR）");
+        {
+            let store = db.lock().unwrap();
+            let inbox = store
+                .list_folders(account_id)
+                .unwrap()
+                .into_iter()
+                .find(|f| f.remote_name == "INBOX")
+                .unwrap();
+            assert_eq!(store.list_messages(inbox.id, 0, 10).unwrap().len(), 3);
+        }
+
+        // 事件面：逐封 MessageFetched 携带落库 rowid（门面规则引擎消费点，与 IMAP 同形）
+        let mut fetched_ids = Vec::new();
+        let mut completed = false;
+        while let Ok(ev) = rx2.try_recv() {
+            match ev.kind {
+                SyncEventKind::MessageFetched => {
+                    if let Some(id) = ev.message_id {
+                        fetched_ids.push(id);
+                    }
+                }
+                SyncEventKind::Completed => completed = true,
+                _ => {}
+            }
+        }
+        assert!(completed, "第二轮必须有 Completed 事件");
+        assert!(fetched_ids.is_empty(), "第二轮无新邮件 → 不得发逐封事件");
+        // 第一轮通道已被 engine 借用消费（fixture 内 tx 独立），此处校验无遗留即可
+        while rx.try_recv().is_ok() {}
+    }
+
+    /// P2 时间窗口：`sync_window_days` 生效时，`Date:` 早于下界的邮件不入库（07 §4 无 SINCE）。
+    #[tokio::test]
+    async fn pop3_sync_window_skips_old_by_date_header() {
+        // 构造「200 天前」与「今天」两封
+        let now_days = jmail_model::now_epoch_ms().div_euclid(86_400_000);
+        let rfc = |days: i64| {
+            let d = jmail_protocol::imap::imap_date_from_days(days); // "10-Dec-2025"
+            let mut it = d.split('-');
+            let (day, mon, year) = (
+                it.next().unwrap().to_string(),
+                it.next().unwrap().to_string(),
+                it.next().unwrap().to_string(),
+            );
+            format!("{day} {mon} {year} 09:00:00 +0000")
+        };
+        let old = MiniPop3Message::new(
+            "UID-OLD",
+            "Old newsletter",
+            "news@example.test",
+            "me@pop3.test",
+            &rfc(now_days - 200),
+            "very old body",
+        );
+        let fresh = MiniPop3Message::new(
+            "UID-NEW",
+            "Fresh mail",
+            "friend@example.test",
+            "me@pop3.test",
+            &rfc(now_days - 1),
+            "fresh body",
+        );
+        let server = spawn_mini_pop3(MiniPop3Config::new(
+            "me@pop3.test",
+            "pw",
+            vec![old, fresh],
+        ))
+        .await;
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(
+            Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap(),
+        ));
+        let account_id = pop3_account(&db.lock().unwrap(), 30);
+        let mut client = Pop3Client::new(Pop3Config::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@pop3.test", "pw").await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel::<SyncEvent>();
+        let mut engine = Pop3SyncEngine::new(&mut client, db.clone(), account_id, tx);
+        engine.sync_window_days = 30;
+        let stats = engine.full_sync().await.expect("窗口同步");
+        assert_eq!(stats.pulled_new, 1, "只收窗口内的 1 封");
+        assert_eq!(stats.skipped_window, 1, "200 天前的那封被 Date 窗口跳过");
+        let store = db.lock().unwrap();
+        let inbox = store
+            .list_folders(account_id)
+            .unwrap()
+            .into_iter()
+            .find(|f| f.remote_name == "INBOX")
+            .unwrap();
+        let msgs = store.list_messages(inbox.id, 0, 10).unwrap();
+        assert_eq!(msgs.len(), 1);
+        assert_eq!(msgs[0].subject.as_deref(), Some("Fresh mail"));
+    }
+
+    /// 窗口纯函数：与 IMAP `SINCE` 同口径（0/≥36500 = 全量）。
+    #[test]
+    fn window_cutoff_days_matches_since_semantics() {
+        let now = 1_796_990_400_000i64; // 2026-12-11 12:00:00 UTC
+        assert_eq!(window_cutoff_days(0, now), None);
+        assert_eq!(window_cutoff_days(-5, now), None);
+        assert_eq!(window_cutoff_days(SYNC_WINDOW_FULL_DAYS, now), None);
+        let cut = window_cutoff_days(30, now).expect("30 天窗口");
+        assert_eq!(cut, now.div_euclid(86_400_000) - 30);
+        // 与 IMAP SINCE 日期串完全对齐（同一坐标系）
+        assert_eq!(
+            jmail_protocol::imap::imap_date_from_days(cut),
+            imap_since_date(30, now).unwrap()
+        );
+    }
+
+    /// `sync_plan`：提供方分流表（POP3 与 IMAP 语义不可互换，必须显式分流）。
+    #[test]
+    fn sync_plan_routes_pop3_to_dedicated_engine() {
+        assert_eq!(sync_plan(Provider::Imap), SyncBranch::ImapLike);
+        assert_eq!(sync_plan(Provider::Pop3), SyncBranch::Pop3);
+        assert!(matches!(
+            sync_plan(Provider::Gmail),
+            SyncBranch::NotImplemented(_)
+        ));
+        assert!(matches!(
+            sync_plan(Provider::Jmap),
+            SyncBranch::NotImplemented(_)
+        ));
+    }
+
+    // ── P5：OAuth 刷新接线 ────────────────────────────────────────────────
+
+    /// 假刷新器：记录调用次数与收到的 refresh token，按脚本返回/失败。
+    struct FakeRefresher {
+        calls: Arc<Mutex<Vec<String>>>,
+        /// `Some((access, refresh_opt, expires_in_sec))` = 成功；`None` = 失败。
+        script: Mutex<Option<(String, Option<String>, i64)>>,
+        /// 第 N 次调用之后开始失败（None = 一直成功）。
+        fail_after: Option<usize>,
+    }
+
+    impl FakeRefresher {
+        fn ok(access: &str, rotation: Option<&str>, expires_in: i64) -> Self {
+            Self {
+                calls: Arc::new(Mutex::new(Vec::new())),
+                script: Mutex::new(Some((
+                    access.to_string(),
+                    rotation.map(|s| s.to_string()),
+                    expires_in,
+                ))),
+                fail_after: None,
+            }
+        }
+        fn failing() -> Self {
+            Self {
+                calls: Arc::new(Mutex::new(Vec::new())),
+                script: Mutex::new(None),
+                fail_after: Some(0),
+            }
+        }
+        fn call_count(&self) -> usize {
+            self.calls.lock().unwrap().len()
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl TokenRefresher for FakeRefresher {
+        async fn refresh(&self, refresh_token: &str) -> Result<OAuthTokens, ProtocolError> {
+            self.calls.lock().unwrap().push(refresh_token.to_string());
+            let fail = match self.fail_after {
+                Some(n) => self.calls.lock().unwrap().len() > n,
+                None => false,
+            };
+            if fail {
+                return Err(ProtocolError::Auth(
+                    "token 端点错误 invalid_grant: refresh token expired".into(),
+                ));
+            }
+            let script = self.script.lock().unwrap().clone();
+            match script {
+                Some((access, refresh, expires_in)) => Ok(OAuthTokens {
+                    access_token: access,
+                    refresh_token: refresh,
+                    token_type: Some("Bearer".into()),
+                    scope: None,
+                    expires_in: Some(expires_in),
+                    issued_at_ms: 1_000_000,
+                }),
+                None => Err(ProtocolError::Auth("脚本化失败".into())),
+            }
+        }
+    }
+
+    fn oauth_account(store: &Store) -> i64 {
+        let id = store
+            .insert_account(&NewAccountInput {
+                uuid: new_ulid(),
+                provider: Provider::Imap,
+                auth_type: AuthType::OAuth2,
+                email: "g@gmail.test".into(),
+                imap_host: Some("IMAP_HOST".into()),
+                imap_port: Some(993),
+                imap_security: Some(Security::Tls),
+                cred_ref: "cred:gmail".into(),
+                ..Default::default()
+            })
+            .expect("insert oauth account");
+        store_oauth_refresh_token(store, id, "RT-1").expect("seed refresh token");
+        id
+    }
+
+    /// `auth_type=oauth2`：refresh_token（库内 meta）→ 刷新 → IMAP XOAUTH2 登录成功；
+    /// 5 分钟提前刷新；滚动刷新回写；失败限 1 次 + 事件脱敏。
+    #[tokio::test]
+    async fn oauth_refresh_wiring_login_and_margins() {
+        // mock IMAP 只接受 tok-good（见 testmock XOAUTH2 校验）
+        let server = spawn_mini_imap(MiniImapConfig::new("g@gmail.test", "unused", vec![])).await;
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(
+            Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap(),
+        ));
+        let account_id = {
+            let store = db.lock().unwrap();
+            oauth_account(&store)
+        };
+        let mut client = jmail_protocol::imap::ImapClient::new(jmail_protocol::imap::ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        let (tx, mut rx) = mpsc::unbounded_channel::<SyncEvent>();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx);
+
+        let refresher = FakeRefresher::ok("tok-good", Some("RT-ROTATED"), 3600);
+        let caps = engine
+            .login_with_oauth("g@gmail.test", &refresher, 1_000_000)
+            .await
+            .expect("OAuth 登录成功");
+        assert!(caps.uidplus);
+        assert_eq!(refresher.call_count(), 1, "首次必须刷新一次");
+        assert_eq!(
+            refresher.calls.lock().unwrap().as_slice(),
+            &["RT-1".to_string()],
+            "必须用库内 refresh_token"
+        );
+        // creds 已置 xoauth2（IDLE 重连重认证可复用）
+        let creds = engine.creds.as_ref().expect("creds");
+        assert!(creds.xoauth2);
+        assert_eq!(creds.secret, "tok-good");
+        assert_eq!(creds.username, "g@gmail.test");
+        // 滚动刷新：新 refresh token 立即回写 meta
+        {
+            let store = db.lock().unwrap();
+            assert_eq!(
+                store.meta_get(&oauth_refresh_token_key(account_id)).unwrap().as_deref(),
+                Some("RT-ROTATED")
+            );
+        }
+        assert_eq!(engine.oauth_session().expires_at_ms, 1_000_000 + 3_600_000);
+        // 刷新事件（不含 token 值）
+        let mut saw_refresh_event = false;
+        while let Ok(ev) = rx.try_recv() {
+            if ev.detail.contains("access token 已刷新") {
+                saw_refresh_event = true;
+                assert!(!ev.detail.contains("tok-good"), "事件不得带回 token: {}", ev.detail);
+            }
+        }
+        assert!(saw_refresh_event, "刷新应有事件上浮");
+
+        // 距过期 > 5 分钟 → 不再触网（缓存命中）
+        let tok = engine
+            .ensure_oauth_access_token(&refresher, 4_000_000)
+            .await
+            .expect("缓存命中");
+        assert_eq!(tok, "tok-good");
+        assert_eq!(refresher.call_count(), 1, "5 分钟窗口外不得刷新");
+
+        // 进入 5 分钟窗口（expires_at - margin）→ 必须刷新
+        let _ = engine
+            .ensure_oauth_access_token(&refresher, 4_300_000)
+            .await
+            .expect("窗口内刷新");
+        assert_eq!(refresher.call_count(), 2, "过期前 5 分钟必须刷新");
+    }
+
+    /// 刷新失败：限 1 次不重试；错误上浮且脱敏；无缓存 token 可泄漏。
+    #[tokio::test]
+    async fn oauth_refresh_failure_is_single_attempt_and_redacted() {
+        let server = spawn_mini_imap(MiniImapConfig::new("g@gmail.test", "unused", vec![])).await;
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(
+            Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap(),
+        ));
+        let account_id = {
+            let store = db.lock().unwrap();
+            oauth_account(&store)
+        };
+        let mut client = jmail_protocol::imap::ImapClient::new(jmail_protocol::imap::ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        let (tx, mut rx) = mpsc::unbounded_channel::<SyncEvent>();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx);
+
+        let refresher = FakeRefresher::failing();
+        let err = engine
+            .login_with_oauth("g@gmail.test", &refresher, 1_000_000)
+            .await
+            .expect_err("刷新失败必须上浮");
+        assert_eq!(refresher.call_count(), 1, "07 §6：刷新失败限 1 次，不得重试");
+        let msg = err.to_string();
+        assert!(msg.contains("invalid_grant") || msg.contains("刷新失败"), "{msg}");
+        let mut saw_failed = false;
+        while let Ok(ev) = rx.try_recv() {
+            if matches!(ev.kind, SyncEventKind::Failed) {
+                saw_failed = true;
+            }
+        }
+        assert!(saw_failed, "失败必须有 Failed 事件（门面据此提示「需重新授权」）");
+        assert!(engine.creds.is_none(), "失败不得写入 creds");
+        assert!(engine.oauth_session().access_token.is_none());
+    }
+
+    /// 缺 refresh token → 结构化 Config 错误（引导重新授权），不发网络请求。
+    #[tokio::test]
+    async fn oauth_missing_refresh_token_is_config_error() {
+        let server = spawn_mini_imap(MiniImapConfig::new("g@gmail.test", "unused", vec![])).await;
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(
+            Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap(),
+        ));
+        let account_id = {
+            let store = db.lock().unwrap();
+            store
+                .insert_account(&NewAccountInput {
+                    uuid: new_ulid(),
+                    provider: Provider::Imap,
+                    auth_type: AuthType::OAuth2,
+                    email: "g@gmail.test".into(),
+                    imap_host: Some("IMAP_HOST".into()),
+                    imap_port: Some(993),
+                    imap_security: Some(Security::Tls),
+                    cred_ref: "cred:gmail".into(),
+                    ..Default::default()
+                })
+                .unwrap()
+        };
+        let mut client = jmail_protocol::imap::ImapClient::new(jmail_protocol::imap::ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel::<SyncEvent>();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx);
+        let refresher = FakeRefresher::ok("tok-good", None, 3600);
+        let err = engine
+            .ensure_oauth_access_token(&refresher, 1_000_000)
+            .await
+            .expect_err("缺 refresh token 必须报 Config");
+        assert!(matches!(err, SyncError::Config(_)), "{err:?}");
+        assert_eq!(refresher.call_count(), 0, "无 refresh token 不得触网");
     }
 }
 
@@ -1166,6 +2329,40 @@ pub fn assert_transport_allowed(security: Security, is_oauth: bool) -> Result<()
         Err(SyncError::Config("OAuth 账户禁止明文 IMAP/SMTP（D-16）".into()))
     }
 }
+
+// ── T2（R-20261211-007）：收信窗口 → IMAP SINCE ─────────────────────────────
+
+/// 全量口径阈值：`sync_window_days >= 36500`（100 年）视为「全量」——UI 的
+/// 「不限/全部」档位落库值；`0` 同义（未配置）。
+pub const SYNC_WINDOW_FULL_DAYS: i64 = 36500;
+
+/// 封数窗口起点（既有行为抽成纯函数）：最近 `limit` 封的起始 uid，最小 1。
+pub fn count_window_from(max_uid: u32, limit: u32) -> u32 {
+    max_uid.saturating_sub(limit.saturating_sub(1)).max(1)
+}
+
+/// 时间窗口与封数窗口**取交集**（更严者生效）：
+/// - `Some(min_uid)`：SINCE 命中的最小 uid → `max(封数起点, min_uid)`；
+/// - `None`（窗口内零邮件）：返回 `max_uid+1` → 调用方 `from > max_uid` 即跳过拉取。
+pub fn apply_since_uid(count_from: u32, max_uid: u32, since_min_uid: Option<u32>) -> u32 {
+    match since_min_uid {
+        Some(u) => count_from.max(u),
+        None => max_uid.saturating_add(1),
+    }
+}
+
+/// 收信窗口天数 + 当前时间 → RFC 3501 `SINCE` 日期串；`None` = 不裁剪（全量）。
+///
+/// 契约（R-20261211-007）：`<=0` 或 `>=36500` = 全量；其余按「近 N 天」算到
+/// UTC 日（IMAP SINCE 为日粒度，天然按日对齐）。
+pub fn imap_since_date(window_days: i64, now_ms: i64) -> Option<String> {
+    if window_days <= 0 || window_days >= SYNC_WINDOW_FULL_DAYS {
+        return None;
+    }
+    let days = now_ms.div_euclid(86_400_000) - window_days;
+    Some(jmail_protocol::imap::imap_date_from_days(days))
+}
+
 
 /// ENVELOPE 原文 → RFC 2047 解码副本（subject + 各地址显示名；email 地址域保持原样）。
 /// R-20261203-006：IMAP 服务器在 ENVELOPE 里回传的是未解码 encoded-word 原文，
@@ -1213,5 +2410,56 @@ pub mod outcome {
         pub done: u64,
         pub failed: u64,
         pub retried: u64,
+    }
+}
+
+// ── T2（R-20261211-007）：收信窗口纯函数单测（不触网）──────────────────────
+
+#[cfg(test)]
+mod window_tests {
+    use super::*;
+
+    /// 2026-12-11 12:00:00 UTC epoch ms（测试基准时刻）。
+    const NOW: i64 = 1_796_990_400_000;
+
+    #[test]
+    fn window_zero_and_full_threshold_mean_no_trim() {
+        // 契约：0 / >=36500 = 全量（不裁剪 → None）
+        assert_eq!(imap_since_date(0, NOW), None);
+        assert_eq!(imap_since_date(-1, NOW), None);
+        assert_eq!(imap_since_date(SYNC_WINDOW_FULL_DAYS, NOW), None);
+        assert_eq!(imap_since_date(36501, NOW), None);
+    }
+
+    #[test]
+    fn window_days_map_to_rfc3501_since_dates() {
+        // 30/90 天 → 正确日期的 IMAP 日期串（英文月缩写、日不补零）
+        assert_eq!(imap_since_date(30, NOW).as_deref(), Some("11-Nov-2026"));
+        assert_eq!(imap_since_date(90, NOW).as_deref(), Some("12-Sep-2026"));
+        assert_eq!(imap_since_date(1, NOW).as_deref(), Some("10-Dec-2026"));
+        // 往返一致（protocol 侧日期算法互逆）
+        let d = imap_since_date(30, NOW).expect("since");
+        assert_eq!(jmail_protocol::imap::imap_date_to_days(&d), Some(NOW.div_euclid(86_400_000) - 30));
+    }
+
+    #[test]
+    fn count_window_semantics_unchanged() {
+        // 既有封数窗口：最近 N 封，最小 1（500 封口径）
+        assert_eq!(count_window_from(1000, 500), 501);
+        assert_eq!(count_window_from(2, 500), 1);
+        assert_eq!(count_window_from(1, 500), 1);
+        assert_eq!(count_window_from(0, 500), 1);
+    }
+
+    #[test]
+    fn since_and_count_windows_intersect() {
+        // 封数窗口更严 → 用封数起点
+        assert_eq!(apply_since_uid(501, 1000, Some(100)), 501);
+        // 时间窗口更严 → 用 SINCE 命中最小 uid
+        assert_eq!(apply_since_uid(501, 1000, Some(900)), 900);
+        // 相等 → 同值
+        assert_eq!(apply_since_uid(501, 1000, Some(501)), 501);
+        // 窗口内零命中 → 越过 max_uid（调用方即跳过拉取）
+        assert_eq!(apply_since_uid(501, 1000, None), 1001);
     }
 }

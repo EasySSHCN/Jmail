@@ -1,8 +1,9 @@
 # Jmail ci-core：Rust 核心流水线（docs/08 §4.1 矩阵）
-# 链路：fmt → clippy -D warnings → cargo test → 集成测试（容器化 Dovecot/Postfix）→ cargo audit
-# 集成测试服务器本地形态：core/tests/docker-compose.yml（Dovecot IMAP+POP3 IDLE/CONDSTORE/QRESYNC
+# 链路：fmt → clippy -D warnings → cargo test → cargo audit
+#   集成测试 job（容器化 Dovecot/Postfix）2026-12-11 起 **if: false 停用**：原步骤调用了不存在的
+#   测试目标 + services 使用了占位字面量镜像（两者结构上必红）。恢复条件与本地等价形态见该 job 注释；
+#   容器 fixture 定义仍在 core/tests/docker-compose.yml（Dovecot IMAP+POP3 IDLE/CONDSTORE/QRESYNC
 #   + Postfix SMTP 587 STARTTLS + 自签 CA fixture + fixtures/maildir EML 种子，docs/08 §5.3）。
-#   CI 镜像由该 compose 同源构建后推送内部镜像仓库，<镜像地址占位> 待基建替换。
 name: ci-core
 
 on:
@@ -37,54 +38,54 @@ jobs:
         run: cargo test --workspace
 
   integration:
-    name: 集成测试（容器化邮件服务器）
+    # ⛔ 2026-12-11 停用（if: false）——结构上必红的 job，留位待基建：
+    #   ① 原步骤调用 `cargo test -p jmail-api --test integration --features integration-tests`，
+    #      但仓库内**不存在**该测试目标（core/crates/jmail-api/tests/integration.rs），必红；
+    #   ② services 里的 dovecot/postfix 镜像原本是 `<...占位>` 字面量，GitHub 会按该字符串拉镜像，必红；
+    #   ③ 容器 fixture（自签 CA + IDLE/CONDSTORE/QRESYNC）与镜像地址需 CI 机密注入后才能启用。
+    # 启用条件（三者齐备后删掉本 if: false 并恢复下面注释掉的段）：
+    #   a. 新增 core/crates/jmail-api/tests/integration.rs（最小骨架 + `#[ignore]` 说明需容器）；
+    #   b. 内部镜像仓库地址经 secrets 注入（原占位字面量已移入注释，不再参与解析/拉取）；
+    #   c. 信任自签 CA 的 fixture 路径经 secrets 注入。
+    if: false
+    name: 集成测试（容器化邮件服务器）· 已停用（见步骤注释）
     runs-on: ubuntu-latest
-    services:
-      dovecot:
-        # 镜像占位：由 core/tests/docker-compose.yml 同源构建（自签 CA + IDLE/CONDSTORE/QRESYNC 开启）
-        # 上线前替换为内部镜像仓库地址，如 ghcr.io/<ORG占位>/jmail-test-dovecot:latest
-        image: <DOVECOT_TEST_IMAGE占位>
-        ports:
-          - 1143:143   # IMAP（STARTTLS）
-          - 1995:993   # IMAPS
-          - 1110:110   # POP3
-          - 1993:995   # POP3S
-        options: >-
-          --health-cmd "nc -z localhost 143"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 10
-      postfix:
-        # 镜像占位：同 compose 构建（587 STARTTLS + SASL）
-        image: <POSTFIX_TEST_IMAGE占位>
-        ports:
-          - 1587:587
-        options: >-
-          --health-cmd "nc -z localhost 587"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      # 集成测试用服务器坐标（容器端口映射；测试内等待端口就绪后注入种子邮件）
-      JMAIL_TEST_IMAP_HOST: 127.0.0.1:1143
-      JMAIL_TEST_IMAPS_HOST: 127.0.0.1:1995
-      JMAIL_TEST_SMTP_HOST: 127.0.0.1:1587
-      JMAIL_TEST_CA_FILE: core/tests/fixtures/ca/ca.crt   # 自签 CA fixture（TOFU/企业 CA 路径，docs/08 §5.2）
+    # --- 待 CI 机密注入后恢复（原 services 占位字面量已注释化，避免被当成真实镜像拉取）---
+    # services:
+    #   dovecot:
+    #     # 镜像源：由 core/tests/docker-compose.yml 同源构建后推内部镜像仓库；
+    #     # 地址与凭据走 secrets（例如 secrets.JMAIL_TEST_DOVECOT_IMAGE），**不写占位字面量**。
+    #     image: ${{ secrets.JMAIL_TEST_DOVECOT_IMAGE }}
+    #     ports: ['1143:143', '1995:993', '1110:110', '1993:995']
+    #     options: >-
+    #       --health-cmd "nc -z localhost 143" --health-interval 10s
+    #       --health-timeout 5s --health-retries 10
+    #   postfix:
+    #     image: ${{ secrets.JMAIL_TEST_POSTFIX_IMAGE }}
+    #     ports: ['1587:587']
+    #     options: >-
+    #       --health-cmd "nc -z localhost 587" --health-interval 10s
+    #       --health-timeout 5s --health-retries 10
+    # env:
+    #   JMAIL_TEST_IMAP_HOST: 127.0.0.1:1143
+    #   JMAIL_TEST_IMAPS_HOST: 127.0.0.1:1995
+    #   JMAIL_TEST_SMTP_HOST: 127.0.0.1:1587
+    #   JMAIL_TEST_CA_FILE: core/tests/fixtures/ca/ca.crt
     steps:
       - uses: actions/checkout@v4
 
-      - uses: dtolnay/rust-toolchain@stable
-
-      - name: 等待邮件服务端口就绪
+      - name: 停用说明（不执行任何测试）
         run: |
-          for p in 1143 1995 1587; do
-            timeout 60 bash -c "until nc -z 127.0.0.1 $p; do sleep 2; done"
-          done
-
-      - name: 集成测试（账户→同步→搜索→规则全链，docs/08 §5.1）
-        # 本地形态：docker compose -f core/tests/docker-compose.yml up -d 后跑同一测试入口
-        run: cargo test -p jmail-api --test integration --features integration-tests
-        # <集成测试特性名占位>：以 core/tests 实际 cfg(feature) 为准，工程就绪后校正
+          echo "::notice::integration job 已停用（if: false）：容器 fixture 与镜像机密未就绪，恢复条件见 job 注释。"
+          echo "本地等价形态：docker compose -f core/tests/docker-compose.yml up -d 后跑 integration 测试目标。"
+    # --- 待测试目标与机密就绪后恢复 ---
+    # steps:
+    #   - uses: actions/checkout@v4
+    #   - uses: dtolnay/rust-toolchain@stable
+    #   - name: 等待邮件服务端口就绪
+    #     run: for p in 1143 1995 1587; do timeout 60 bash -c "until nc -z 127.0.0.1 $p; do sleep 2; done"; done
+    #   - name: 集成测试（账户→同步→搜索→规则全链，docs/08 §5.1）
+    #     run: cargo test -p jmail-api --test integration --features integration-tests
 
   audit:
     name: 依赖安全审计

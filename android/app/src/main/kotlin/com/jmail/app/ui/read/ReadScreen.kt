@@ -1,8 +1,10 @@
 package com.jmail.app.ui.read
 
 import android.content.Intent
-import android.net.Uri
+import android.os.Build
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +32,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.automirrored.filled.ReplyAll
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -61,7 +64,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.jmail.app.R
+import com.jmail.app.data.DiagLog
 import com.jmail.app.data.MailRepository
+import com.jmail.app.notify.NotifyHelper
 import com.jmail.app.ui.components.formatThreadTime
 import com.jmail.app.ui.theme.JmailTokens
 import com.jmail.app.ui.theme.LocalJmailDarkTheme
@@ -73,7 +78,7 @@ import uniffi.jmail_model.SpecialUse
 
 /**
  * 阅读页（docs/10 §5.3 compact 形态）：
- * 顶部线程条 56dp（返回 + 「N 封 · 发件人」+ ‹ › 上下封切换 D5）→ 邮件卡堆叠 → 底部动作栏。
+ * 顶部线程条 56dp（返回 + 「N 封 · 发件人」+ ‹ › 上下封切换 D5）→ 反钓鱼横幅 → 邮件卡堆叠 → 底部动作栏。
  * D5 上下封导航：‹ › 在**列表序列**内切换前后会话——保持本阅读页实例只换 threadId 数据，
  * 到头置灰（enabled=false）。列表序列 = 邮箱 Tab 当前已加载 threads（repo.state）。
  * 打开延迟 1s 整会话标记已读；删除/归档统一走撤销条模式（D1：反向 moveMessage，不弹确认卡）。
@@ -162,7 +167,7 @@ private fun rememberThreadHead(repo: MailRepository, threadId: Long): androidx.c
 
 /**
  * 阅读窗格本体（compact 推栈与 expanded 右窗格共用，docs/10 §3「三栏是同一组页面的三种摆放」）：
- * 邮件卡堆叠（最新在下）+ 底部动作栏 56dp 纯图标（B5）。
+ * 反钓鱼三态横幅（0/黄/红）+ 邮件卡堆叠（最新在下）+ 底部动作栏 56dp 纯图标（B5）。
  * 单封动作 D3：邮件卡头 [⋯] —— 回复此封/转发此封/星标/标未读/删除此封/查看原始（纯文本 dialog）。
  */
 @Composable
@@ -176,15 +181,27 @@ fun ReadThreadContent(
 ) {
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var messages by remember(threadId) { mutableStateOf<List<MessageRecord>?>(null) }
     var rawFor by remember { mutableStateOf<MessageRecord?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
+    // 图片策略会话级放行（docs/10 UC-11：默认关，「显示图片」只放行本会话）
+    var imagesAllowed by remember(threadId) { mutableStateOf(ImageProxy.isAllowed(threadId)) }
     // 动作栏作用对象 = 会话最新一封（桌面同语义）
     val last = messages?.lastOrNull()
 
-    // 拉会话内邮件（时间正序，排除 orphaned 由 core 保证）
+    // 拉会话内邮件（时间正序，排除 orphaned 由 core 保证）。
+    // 注意：core 的 list_thread_messages 投影**不含 attachments 明细**（只有 hasAttachments 布尔），
+    // 附件条需要附件元数据 → 对带附件的封补一次 get_message 富化（仅命中封，成本可控）。
     LaunchedEffect(threadId) {
-        messages = runCatching { repo.threadMessages(threadId) }.getOrNull()
+        val raw = runCatching { repo.threadMessages(threadId) }.getOrNull()
+        messages = raw?.map { m ->
+            if (m.hasAttachments && m.attachments.isEmpty()) {
+                runCatching { repo.message(m.id) }.getOrDefault(m)
+            } else {
+                m
+            }
+        }
     }
     // 打开延迟 1s 滚动稳定后整会话标记已读（§5.3 口径）
     LaunchedEffect(threadId, messages) {
@@ -199,6 +216,29 @@ fun ReadThreadContent(
 
     Column(modifier = modifier.fillMaxSize()) {
         val list = messages
+        // 反钓鱼：会话级风险位取并集（任一封命中即提示；明细逐项列出）
+        val riskFlags = list?.fold(0L) { acc, m -> acc or m.riskFlags } ?: 0L
+        // R-20261111-011 ③：`security` 渠道的真实生产者之一 —— 高危 riskFlags（仿冒/SPF/DKIM/DMARC fail）
+        // 发一次系统安全提醒（同会话去重），用户锁屏/后台时也能被提醒到。
+        LaunchedEffect(threadId, riskFlags) {
+            if (riskFlags != 0L) {
+                NotifyHelper.notifyRiskOnce(
+                    context = context,
+                    threadId = threadId,
+                    riskFlags = riskFlags,
+                    subject = list?.firstOrNull()?.subject,
+                )
+            }
+        }
+        if (riskFlags != 0L) {
+            RiskBanner(
+                flags = riskFlags,
+                modifier = Modifier.padding(
+                    horizontal = JmailTokens.gutterEdge,
+                    vertical = JmailTokens.spacingSm,
+                ),
+            )
+        }
         when {
             list == null -> {
                 Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -224,7 +264,14 @@ fun ReadThreadContent(
                     items(list, key = { it.id }) { m ->
                         MessageCard(
                             record = m,
+                            repo = repo,
                             dark = LocalJmailDarkTheme.current,
+                            imagesAllowed = imagesAllowed,
+                            onShowImages = {
+                                ImageProxy.allow(threadId)
+                                imagesAllowed = true
+                                DiagLog.add("Read", "会话 $threadId 放行远程图片（会话级）")
+                            },
                             onReply = { onReply(m.id, threadId) },
                             onForward = { onForward(m.id, threadId) },
                             onStar = {
@@ -398,13 +445,16 @@ fun ReadThreadContent(
 }
 
 /**
- * 邮件卡：发件人 600 + 时间 xs 灰 + 头部 [⋯] 单封菜单（D3）+ 正文
- * （safeHtml WebView 五禁 / 纯文本 Text）。
+ * 邮件卡：发件人 600 + 时间 xs 灰 + 头部 [⋯] 单封菜单（D3）+ 「显示图片」（UC-11）
+ * + 正文（safeHtml WebView 五禁 / 纯文本 Text）+ 附件条（05 §4）。
  */
 @Composable
 private fun MessageCard(
     record: MessageRecord,
+    repo: MailRepository,
     dark: Boolean,
+    imagesAllowed: Boolean,
+    onShowImages: () -> Unit,
     onReply: () -> Unit,
     onForward: () -> Unit,
     onStar: () -> Unit,
@@ -415,6 +465,34 @@ private fun MessageCard(
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
     var menuOpen by remember { mutableStateOf(false) }
+    val html = record.safeHtml
+    val hasImages = html?.contains("<img", ignoreCase = true) == true
+
+    // ===== R-20261211-012：放行后经 core 取图并内联成 data: URI（不再直连发件服务器）=====
+    // 状态机：
+    //   未放行            → inline = null，正文原样进 WebView（CSP img-src 'none' + blockNetworkImage 拦死）
+    //   刚放行、取图中    → still null，正文仍按「阻断态」加载（**期间零网络图片请求**）
+    //   取图完成          → inline 就绪，正文换成内联版，CSP 只放 data:
+    // 关键：WebView 的 blockNetworkImage 恒为 true（见下方 factory），所以任何时刻都不会有
+    // WebView 发起的图片网络请求——放行只改变「内联数据是否出现」。
+    var inline by remember(record.id) { mutableStateOf<ImageProxy.InlineResult?>(null) }
+    LaunchedEffect(record.id, html, imagesAllowed) {
+        if (!imagesAllowed || html.isNullOrBlank() || !hasImages) {
+            inline = null
+            return@LaunchedEffect
+        }
+        val result = ImageProxy.buildInlineHtml(html) { url -> repo.fetchRemoteImage(url) }
+        DiagLog.add(
+            "Read",
+            "图片内联完成 邮件${record.id}: ${result.inlined} 张 / 跳过 ${result.skipped} / ${result.bytes} 字节",
+        )
+        inline = result
+    }
+    // 内联就绪才放开 data:（未就绪仍按 'none'，避免"放行瞬间"出现半截远程请求窗口）
+    // 注意：必须在**组合期**读 inline（下面两个 val），不能只在 AndroidView 的 update 里读——
+    // update 里的状态读取不参与快照订阅，inline 变化不会触发重组，WebView 就永远不会重新加载。
+    val renderedHtml = inline?.html ?: html.orEmpty()
+    val effectiveAllowed = imagesAllowed && inline != null
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(JmailTokens.radiusLg),
@@ -498,11 +576,37 @@ private fun MessageCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            // 图片策略（UC-11）：有远程图片且本会话未放行 → 顶部「显示图片」按钮
+            if (hasImages && !imagesAllowed) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onShowImages) {
+                        Icon(
+                            Icons.Filled.Image,
+                            contentDescription = null,
+                            modifier = Modifier.size(JmailTokens.avatarSize / 2),
+                        )
+                        Spacer(Modifier.width(JmailTokens.spacingXs))
+                        Text(
+                            text = stringResource(R.string.read_show_images),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.read_images_blocked_hint),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+            }
             Spacer(Modifier.height(JmailTokens.spacingSm))
-            val html = record.safeHtml
             if (!html.isNullOrBlank()) {
                 // 净化 HTML：WebView 五禁 + loadDataWithBaseURL（https 本地源，不落临时文件）
                 // 主题色变量随 tokens colorScheme 注入（docs/10 §7-4）；外链拦截系统浏览器（C5）。
+                // 图片三层（R-20261211-012）：
+                //   ① blockNetworkImage **恒 true** —— WebView 永不发图片网络请求（放行态也一样，
+                //      放行后图片是内联 data: URI，不需要网络）；
+                //   ② CSP img-src：未放行/取图未完成 = 'none'，内联就绪 = data:（不放 http/https）；
+                //   ③ shouldInterceptRequest 兜底 —— 任何 http(s) 子资源一律空响应（防净化漏网）。
                 AndroidView(
                     modifier = Modifier.fillMaxWidth().height(360.dp),
                     factory = { ctx ->
@@ -512,7 +616,13 @@ private fun MessageCard(
                             settings.allowContentAccess = false // 五禁 3
                             settings.domStorageEnabled = false // 五禁 4
                             settings.mediaPlaybackRequiresUserGesture = true // 五禁 5
-                            settings.blockNetworkImage = false
+                            // 主题色由注入变量自管，禁平台强制反转（docs/10 §13 风险 9）
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                settings.forceDark = WebSettings.FORCE_DARK_OFF
+                            }
+                            settings.loadsImagesAutomatically = true
+                            // 恒 true：图片只能来自内联 data:（R-20261211-012，见卡内注释）
+                            settings.blockNetworkImage = true
                             webViewClient = object : WebViewClient() {
                                 override fun shouldOverrideUrlLoading(
                                     view: WebView?,
@@ -525,13 +635,36 @@ private fun MessageCard(
                                     }
                                     return true // 应用内 WebView 一律不加载外链
                                 }
+
+                                override fun shouldInterceptRequest(
+                                    view: WebView?,
+                                    request: WebResourceRequest?,
+                                ): WebResourceResponse? {
+                                    val scheme = request?.url?.scheme?.lowercase()
+                                    // 第三层兜底：除内联 data:/本地基址外，任何子资源请求都返回空响应。
+                                    // data: 不走 shouldInterceptRequest（WebView 内联解析），故此处只需
+                                    // 挡住 http/https —— 拦截比"下面再判 CSP"更早生效。
+                                    if (scheme == "http" || scheme == "https") {
+                                        return WebResourceResponse("text/plain", "utf-8", 0, "blocked", emptyMap(), null)
+                                    }
+                                    return null
+                                }
                             }
                         }
                     },
                     update = { web ->
+                        // 内联体就绪后用它替换正文；未就绪沿用原文（CSP 'none' 已拦死图片）
+                        web.settings.blockNetworkImage = true
                         web.loadDataWithBaseURL(
                             "https://appassets.androidplatform.net/",
-                            wrapSanitizedHtml(html, dark, scheme.background, scheme.onSurface, scheme.primary),
+                            wrapSanitizedHtml(
+                                html = renderedHtml ?: html.orEmpty(),
+                                dark = dark,
+                                bg = scheme.background,
+                                text = scheme.onSurface,
+                                link = scheme.primary,
+                                imagesAllowed = effectiveAllowed,
+                            ),
                             "text/html",
                             "utf-8",
                             null,
@@ -552,6 +685,13 @@ private fun MessageCard(
                     color = scheme.onSurface,
                 )
             }
+            // 附件条（05 §4）：文件名/大小/下载并系统打开/另存
+            if (record.attachments.isNotEmpty()) {
+                Spacer(Modifier.height(JmailTokens.spacingMd))
+                HorizontalDivider(color = scheme.outlineVariant)
+                Spacer(Modifier.height(JmailTokens.spacingSm))
+                MessageAttachmentBar(repo = repo, message = record)
+            }
         }
     }
 }
@@ -559,6 +699,13 @@ private fun MessageCard(
 /**
  * 净化 HTML 主题注入包装（docs/10 §7-4：正文注入主题色变量，浅/暗两套与 tokens 同源；
  * 色值一律取 colorScheme（tokens.json 派生），零新色值）。
+ *
+ * 同时注入 CSP（UC-11 第二层防线）：`img-src` 未放行为 `'none'`，放行（且内联就绪）为 `data:`；
+ * `script-src 'none'`/`connect-src 'none'` 兜住任何净化漏网的内联脚本与外部请求。
+ *
+ * R-20261211-012：正文先过 [ImageProxy.stripSrcset]（srcset 无法逐候选代理，且是绕过 src 改写的
+ * 追踪像素通道）；放行态下的实际内联由 [ImageProxy.buildInlineHtml] 在进 WebView 前完成，
+ * 本函数只负责 CSP 与主题注入。
  */
 private fun wrapSanitizedHtml(
     html: String,
@@ -566,19 +713,34 @@ private fun wrapSanitizedHtml(
     bg: androidx.compose.ui.graphics.Color,
     text: androidx.compose.ui.graphics.Color,
     link: androidx.compose.ui.graphics.Color,
+    imagesAllowed: Boolean,
 ): String {
     fun hex(c: androidx.compose.ui.graphics.Color): String =
         "#" + Integer.toHexString(c.toArgb()).padStart(8, '0').substring(2).uppercase()
     // 暗色外链色 dark.primary 由 colorScheme 承载（red line：暗色链接随主题槽位）
     @Suppress("UNUSED_VARIABLE") val themeNote: String = if (dark) "dark" else "light"
+    val csp = buildString {
+        append("default-src 'none'; ")
+        append("img-src ").append(ImageProxy.cspImgSrc(imagesAllowed)).append("; ")
+        append("style-src 'unsafe-inline'; ")
+        append("script-src 'none'; ")
+        append("connect-src 'none'; ")
+        append("frame-src 'none'; ")
+        append("font-src 'none'; ")
+        append("media-src 'none'")
+    }
     return buildString {
-        append("<html><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">")
+        append("<html><head>")
+        append("<meta http-equiv=\"Content-Security-Policy\" content=\"").append(csp).append("\">")
+        append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">")
         append("<style>body{background:").append(hex(bg))
         append(";color:").append(hex(text))
         append(";font-size:16px;line-height:1.6;margin:0;padding:12px}")
         append("a{color:").append(hex(link)).append("}")
         append("img{max-width:100%}</style></head><body>")
-        append(html)
+        // 图片：srcset 一律剥除；远程 src 的实际处置见 inline 路径（放行 = 已内联成 data:，
+        // 未放行 = CSP 'none' 拦死，两种情况都**不会**有远程 URL 被 WebView 取回）
+        append(ImageProxy.stripSrcset(html))
         append("</body></html>")
     }
 }

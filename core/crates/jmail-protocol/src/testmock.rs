@@ -28,6 +28,11 @@ pub struct MockMessage {
     /// R-20261203-018：BODY[part] 部件表（part 路径 → 编码态字节）；默认空。
     /// 测试 fixture 按需提供（附件按需下载全链：入库→表→按需拉取→SHA256）。
     pub body_parts: Vec<(String, Vec<u8>)>,
+    /// T2：INTERNALDATE 的 epoch 日数（UTC）。**默认 = 「现在」**——首同步的收信
+    /// 窗口（`sync_window_days`）按 INTERNALDATE 裁剪，若默认值固定成某个历史
+    /// 日期，则任何窗口 >0 的用例都会随墙上时钟漂移出窗口（时效性定时炸弹）。
+    /// 窗口外/历史样本必须用 [`MockMessage::with_internaldate`] 显式指定。
+    pub internaldate_days: i64,
 }
 
 impl MockMessage {
@@ -40,12 +45,22 @@ impl MockMessage {
             message_id: format!("<{uid}@mock.local>"),
             body: body.to_string(),
             body_parts: Vec::new(),
+            internaldate_days: jmail_model::now_epoch_ms().div_euclid(86_400_000),
         }
     }
 
     /// 附加 BODY[part] 部件（R-018 附件下载链测试）。
     pub fn with_part(mut self, part_path: &str, bytes: Vec<u8>) -> Self {
         self.body_parts.push((part_path.to_string(), bytes));
+        self
+    }
+
+    /// T2：指定 INTERNALDATE（IMAP 日期串 `d-Mon-yyyy`；SINCE 窗口裁剪测试用）。
+    /// 解析失败保持默认（宁缺勿滥，测试里立刻会显形）。
+    pub fn with_internaldate(mut self, date: &str) -> Self {
+        if let Some(d) = crate::imap::imap_date_to_days(date) {
+            self.internaldate_days = d;
+        }
         self
     }
 }
@@ -317,6 +332,10 @@ async fn serve_imap(
                     let is_header_mid = tokens.len() >= 4
                         && tokens[1].eq_ignore_ascii_case("HEADER")
                         && tokens[2].eq_ignore_ascii_case("Message-ID");
+                    // T2：UID SEARCH SINCE <d-Mon-yyyy>——按 INTERNALDATE 日比较
+                    // （RFC 3501 §6.4.4：SINCE = 内部日期 >= 给定日）。窗口裁剪
+                    // 首同步链的 mock 侧；日期不可解析 → 空命中（测试立刻显形）。
+                    let is_since = tokens.len() >= 3 && tokens[1].eq_ignore_ascii_case("SINCE");
                     let hits: Vec<u32> = if is_header_mid {
                         let mid = tokens[3..].join(" ");
                         let mid = mid.trim().trim_matches('"');
@@ -335,8 +354,18 @@ async fn serve_imap(
                                 .map(|m| m.uid)
                                 .collect(),
                         }
+                    } else if is_since {
+                        let since_days = crate::imap::imap_date_to_days(tokens[2]);
+                        match since_days {
+                            Some(days) => cfg
+                                .messages
+                                .iter()
+                                .filter(|m| m.internaldate_days >= days)
+                                .map(|m| m.uid)
+                                .collect(),
+                            None => Vec::new(),
+                        }
                     } else {
-                        // 既有 UID SEARCH UID <a>:<b> 范围分支（W1 既有行为）
                         let mut v = Vec::new();
                         if let Some(range) = rest.split(' ').last() {
                             if let Some((a, b)) = range.split_once(':') {
@@ -408,8 +437,9 @@ async fn serve_imap(
                             let env = envelope_of(m);
                             wr.write_all(
                                 format!(
-                                    "* {seq} FETCH (UID {} FLAGS () INTERNALDATE \"01-Jan-2026 00:00:00 +0000\" {} BODY[HEADER] {{{}}}\r\n",
+                                    "* {seq} FETCH (UID {} FLAGS () INTERNALDATE \"{} 00:00:00 +0000\" {} BODY[HEADER] {{{}}}\r\n",
                                     m.uid,
+                                    crate::imap::imap_date_from_days(m.internaldate_days),
                                     env,
                                     header.len()
                                 )
@@ -728,6 +758,37 @@ async fn serve_smtp(
             } else {
                 wr.write_all(b"535 5.7.8 authentication credentials rejected\r\n").await?;
             }
+        } else if upper.starts_with("AUTH XOAUTH2") {
+            // RFC 7628 §3.2：单行 initial response `AUTH XOAUTH2 <b64>`；
+            // 成功 235；失败必须先回 334 + base64 错误详情，等客户端送空行，再回 535。
+            use base64::Engine as _;
+            if !mechs.iter().any(|m| m == "XOAUTH2") {
+                wr.write_all(b"504 5.5.4 mechanism not advertised\r\n").await?;
+                continue;
+            }
+            let b64 = s.split_whitespace().nth(2).unwrap_or("");
+            let payload = String::from_utf8_lossy(
+                &base64::engine::general_purpose::STANDARD.decode(b64).unwrap_or_default(),
+            )
+            .into_owned();
+            let ok = match &auth {
+                None => !payload.is_empty(),
+                Some((u, tok)) => payload == format!("user={u}\x01auth=Bearer {tok}\x01\x01"),
+            };
+            if ok {
+                authed = true;
+                wr.write_all(b"235 2.7.0 accepted\r\n").await?;
+            } else {
+                let err_b64 = base64::engine::general_purpose::STANDARD.encode(
+                    br#"{"status":"401","schemes":"bearer","scope":"https://mail.google.com/"}"#,
+                );
+                wr.write_all(format!("334 {err_b64}\r\n").as_bytes()).await?;
+                // 客户端须送空行终止 SASL 交换（RFC 7628 §3.2.3）
+                let mut abort = Vec::new();
+                reader.read_until(b'\n', &mut abort).await?;
+                record(&commands, String::from_utf8_lossy(&abort).trim_end());
+                wr.write_all(b"535 5.7.8 authentication credentials rejected\r\n").await?;
+            }
         } else if upper.starts_with("AUTH PLAIN") {
             use base64::Engine as _;
             if !mechs.iter().any(|m| m == "PLAIN") {
@@ -831,6 +892,340 @@ pub fn default_mock_messages() -> Vec<MockMessage> {
         MockMessage::new(2, "Weekly report", "boss@example.test", "me@local.test", "hello body"),
     ]
 }
+
+// ── POP3 mock（R-20261211-021：POP3 客户端 / Pop3SyncEngine 联调）────────────
+//
+// 覆盖 RFC 1939 命令面：greeting / CAPA / USER / PASS / AUTH XOAUTH2 / STAT /
+// LIST / UIDL / RETR / TOP / DELE / RSET / NOOP / QUIT。
+// 多行响应一律按 §3 编码：行首 `.` 双写 + 单独一行 `.` 终止（客户端必须反转义）。
+// TLS：mock 不做真握手（无证书）；STLS 只回协议文本，`stls_ok=true` 时回 `+OK`
+// 随即关闭连接——客户端会照常发起 rustls 握手并失败，测试据此断言「升级发生在
+// STLS 应答之后」。真实 TLS 链路由 `jmail-crypto::tls` 单测与真机验收覆盖。
+
+/// mock 的一封 POP3 邮件（整封原文，含头）。
+#[derive(Debug, Clone)]
+pub struct MiniPop3Message {
+    pub uidl: String,
+    pub raw: Vec<u8>,
+}
+
+impl MiniPop3Message {
+    /// 标准构造：头（From/To/Subject/Date/Message-ID/MIME）+ 空行 + 纯文本正文。
+    pub fn new(uidl: &str, subject: &str, from: &str, to: &str, date: &str, body: &str) -> Self {
+        let raw = format!(
+            "Return-Path: <{from}>\r\n\
+             From: {from}\r\n\
+             To: {to}\r\n\
+             Subject: {subject}\r\n\
+             Date: {date}\r\n\
+             Message-ID: <{uidl}@mock.local>\r\n\
+             MIME-Version: 1.0\r\n\
+             Content-Type: text/plain; charset=utf-8\r\n\
+             Content-Transfer-Encoding: 8bit\r\n\
+             \r\n\
+             {body}\r\n"
+        )
+        .into_bytes();
+        Self { uidl: uidl.to_string(), raw }
+    }
+
+    /// 任意自定义原文（dot-stuffing / 无正文 / 畸形头等边界用例）。
+    pub fn with_raw(uidl: &str, raw: impl Into<Vec<u8>>) -> Self {
+        Self { uidl: uidl.to_string(), raw: raw.into() }
+    }
+
+    pub fn size(&self) -> u64 {
+        self.raw.len() as u64
+    }
+}
+
+/// mini POP3 服务器配置。
+#[derive(Debug, Clone)]
+pub struct MiniPop3Config {
+    pub username: String,
+    /// PASS 接受的口令。
+    pub password: String,
+    /// AUTH XOAUTH2 接受的 access token（None = 仍宣告 XOAUTH2 但一律拒绝）。
+    pub token: Option<String>,
+    pub messages: Vec<MiniPop3Message>,
+    /// CAPA 是否宣告 STLS。
+    pub advertise_stls: bool,
+    /// 收到 STLS 的应答：true = `+OK` 后关闭连接（客户端被迫真握手而失败）；
+    /// false = `-ERR`（测「STLS 被拒」分支）。
+    pub stls_ok: bool,
+}
+
+impl MiniPop3Config {
+    pub fn new(username: &str, password: &str, messages: Vec<MiniPop3Message>) -> Self {
+        Self {
+            username: username.to_string(),
+            password: password.to_string(),
+            token: None,
+            messages,
+            advertise_stls: false,
+            stls_ok: true,
+        }
+    }
+    pub fn with_token(mut self, token: &str) -> Self {
+        self.token = Some(token.to_string());
+        self
+    }
+    pub fn with_stls(mut self, advertise: bool, ok: bool) -> Self {
+        self.advertise_stls = advertise;
+        self.stls_ok = ok;
+        self
+    }
+}
+
+/// mini POP3 服务器句柄。
+pub struct MiniPop3 {
+    pub addr: SocketAddr,
+    /// 客户端命令记录（小写判定/顺序断言用；原文保留）。
+    pub commands: Arc<Mutex<Vec<String>>>,
+    /// AUTH XOAUTH2 收到的载荷（base64 解码后原文，逐字节校验用）。
+    pub auth_payloads: Arc<Mutex<Vec<String>>>,
+}
+
+impl MiniPop3 {
+    pub fn commands(&self) -> Vec<String> {
+        self.commands.lock().expect("pop3 cmd lock").clone()
+    }
+    pub fn auth_payloads(&self) -> Vec<String> {
+        self.auth_payloads.lock().expect("pop3 auth lock").clone()
+    }
+}
+
+pub async fn spawn_mini_pop3(cfg: MiniPop3Config) -> MiniPop3 {
+    let listener = TcpListener::bind(("127.0.0.1", 0)).await.expect("bind mock pop3");
+    let addr = listener.local_addr().expect("local addr");
+    let commands: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+    let payloads: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+    let commands_clone = commands.clone();
+    let payloads_clone = payloads.clone();
+    tokio::spawn(async move {
+        loop {
+            let Ok((sock, _)) = listener.accept().await else { break };
+            let cfg = cfg.clone();
+            let commands = commands_clone.clone();
+            let payloads = payloads_clone.clone();
+            tokio::spawn(async move {
+                let _ = serve_pop3(sock, cfg, commands, payloads).await;
+            });
+        }
+    });
+    MiniPop3 { addr, commands, auth_payloads: payloads }
+}
+
+/// RFC 1939 §3 多行编码：行首 `.` 双写，末行后补单独 `.`。
+fn pop3_encode_multiline(payload: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(payload.len() + 8);
+    for seg in payload.split_inclusive(|b| *b == b'\n') {
+        if seg.first() == Some(&b'.') {
+            out.push(b'.');
+        }
+        out.extend_from_slice(seg);
+        if !seg.ends_with(b"\n") {
+            out.extend_from_slice(b"\r\n");
+        }
+    }
+    if !out.ends_with(b"\n") {
+        out.extend_from_slice(b"\r\n");
+    }
+    out.extend_from_slice(b".\r\n");
+    out
+}
+
+/// 头段/正文段切分（mock 侧 TOP 用；与客户端 `pop3::split_header_body` 独立实现）。
+fn pop3_split_header(raw: &[u8]) -> (&[u8], &[u8]) {
+    if let Some(i) = raw.windows(4).position(|w| w == b"\r\n\r\n") {
+        return (&raw[..i], &raw[i + 4..]);
+    }
+    (raw, &raw[raw.len()..])
+}
+
+async fn serve_pop3(
+    sock: TcpStream,
+    cfg: MiniPop3Config,
+    commands: Arc<Mutex<Vec<String>>>,
+    payloads: Arc<Mutex<Vec<String>>>,
+) -> std::io::Result<()> {
+    let (rd, mut wr) = sock.into_split();
+    let mut reader = BufReader::new(rd);
+    wr.write_all(b"+OK Jmail mock POP3 ready\r\n").await?;
+    let record = |c: &Arc<Mutex<Vec<String>>>, line: &str| {
+        c.lock().expect("pop3 cmd lock").push(line.to_string());
+    };
+    let mut user_ok = false;
+    let mut authed = false;
+    let count = cfg.messages.len() as u32;
+    let total: u64 = cfg.messages.iter().map(|m| m.size()).sum();
+    loop {
+        let mut line = Vec::new();
+        if reader.read_until(b'\n', &mut line).await? == 0 {
+            break;
+        }
+        let s = String::from_utf8_lossy(&line).trim_end().to_string();
+        record(&commands, &s);
+        let mut parts = s.split_whitespace();
+        let cmd = parts.next().unwrap_or("").to_ascii_uppercase();
+        let arg = parts.next().unwrap_or("");
+        match cmd.as_str() {
+            "CAPA" => {
+                let mut caps = String::from("+OK capability list follows\r\nTOP\r\nUSER\r\nUIDL\r\n");
+                if cfg.advertise_stls {
+                    caps.push_str("STLS\r\n");
+                }
+                caps.push_str(".\r\n");
+                wr.write_all(caps.as_bytes()).await?;
+            }
+            "USER" => {
+                user_ok = arg == cfg.username;
+                if user_ok {
+                    wr.write_all(b"+OK user accepted\r\n").await?;
+                } else {
+                    wr.write_all(b"-ERR no such user\r\n").await?;
+                }
+            }
+            "PASS" => {
+                if user_ok && arg == cfg.password {
+                    authed = true;
+                    wr.write_all(b"+OK mailbox locked and ready\r\n").await?;
+                } else {
+                    wr.write_all(b"-ERR [AUTH] invalid credentials\r\n").await?;
+                }
+            }
+            "AUTH" => {
+                if !arg.eq_ignore_ascii_case("XOAUTH2") {
+                    wr.write_all(b"-ERR unsupported mechanism\r\n").await?;
+                    continue;
+                }
+                // RFC 5034：续行 `+ `，客户端送 base64 载荷
+                wr.write_all(b"+ \r\n").await?;
+                let mut pl = Vec::new();
+                if reader.read_until(b'\n', &mut pl).await? == 0 {
+                    break;
+                }
+                let b64 = String::from_utf8_lossy(&pl).trim_end().to_string();
+                record(&commands, &b64);
+                use base64::Engine as _;
+                let decoded = base64::engine::general_purpose::STANDARD
+                    .decode(b64.trim())
+                    .unwrap_or_default();
+                let text = String::from_utf8_lossy(&decoded).into_owned();
+                payloads.lock().expect("pop3 auth lock").push(text.clone());
+                let want = cfg
+                    .token
+                    .as_ref()
+                    .map(|t| format!("user={}\x01auth=Bearer {t}\x01\x01", cfg.username));
+                if want.as_deref() == Some(text.as_str()) {
+                    authed = true;
+                    wr.write_all(b"+OK authenticated\r\n").await?;
+                } else {
+                    wr.write_all(b"-ERR [AUTH] invalid token\r\n").await?;
+                }
+            }
+            "STLS" => {
+                if !cfg.advertise_stls {
+                    wr.write_all(b"-ERR STLS not supported\r\n").await?;
+                    continue;
+                }
+                if cfg.stls_ok {
+                    // 回应后立刻关闭：客户端会在此发起 rustls 握手并失败（测试断言点）
+                    wr.write_all(b"+OK begin TLS negotiation\r\n").await?;
+                    wr.flush().await.ok();
+                    return Ok(());
+                }
+                wr.write_all(b"-ERR TLS unavailable (mock)\r\n").await?;
+            }
+            "STAT" if authed => {
+                wr.write_all(format!("+OK {count} {total}\r\n").as_bytes()).await?;
+            }
+            "LIST" if authed => {
+                if arg.is_empty() {
+                    let mut out = format!("+OK {count} messages ({total} octets)\r\n");
+                    for (i, m) in cfg.messages.iter().enumerate() {
+                        out.push_str(&format!("{} {}\r\n", i + 1, m.size()));
+                    }
+                    out.push_str(".\r\n");
+                    wr.write_all(out.as_bytes()).await?;
+                } else {
+                    match arg.parse::<usize>().ok().and_then(|n| cfg.messages.get(n.wrapping_sub(1))) {
+                        Some(m) => {
+                            wr.write_all(format!("+OK {arg} {}\r\n", m.size()).as_bytes()).await?
+                        }
+                        None => wr.write_all(b"-ERR no such message\r\n").await?,
+                    }
+                }
+            }
+            "UIDL" if authed => {
+                if arg.is_empty() {
+                    let mut out = String::from("+OK unique-id listing follows\r\n");
+                    for (i, m) in cfg.messages.iter().enumerate() {
+                        out.push_str(&format!("{} {}\r\n", i + 1, m.uidl));
+                    }
+                    out.push_str(".\r\n");
+                    wr.write_all(out.as_bytes()).await?;
+                } else {
+                    match arg.parse::<usize>().ok().and_then(|n| cfg.messages.get(n.wrapping_sub(1))) {
+                        Some(m) => {
+                            wr.write_all(format!("+OK {arg} {}\r\n", m.uidl).as_bytes()).await?
+                        }
+                        None => wr.write_all(b"-ERR no such message\r\n").await?,
+                    }
+                }
+            }
+            "RETR" if authed => {
+                match arg.parse::<usize>().ok().and_then(|n| cfg.messages.get(n.wrapping_sub(1))) {
+                    Some(m) => {
+                        let mut out = format!("+OK {} octets\r\n", m.size()).into_bytes();
+                        out.extend_from_slice(&pop3_encode_multiline(&m.raw));
+                        wr.write_all(&out).await?;
+                    }
+                    None => wr.write_all(b"-ERR no such message\r\n").await?,
+                }
+            }
+            "TOP" if authed => {
+                let n = arg.parse::<usize>().ok();
+                let lines: usize = parts.next().and_then(|k| k.parse().ok()).unwrap_or(0);
+                match n.and_then(|i| cfg.messages.get(i.wrapping_sub(1))) {
+                    Some(m) => {
+                        let (head, body) = pop3_split_header(&m.raw);
+                        let mut payload = head.to_vec();
+                        payload.extend_from_slice(b"\r\n\r\n");
+                        for (i, seg) in body.split_inclusive(|b| *b == b'\n').enumerate() {
+                            if i >= lines {
+                                break;
+                            }
+                            payload.extend_from_slice(seg);
+                        }
+                        let mut out = String::from("+OK top follows\r\n").into_bytes();
+                        out.extend_from_slice(&pop3_encode_multiline(&payload));
+                        wr.write_all(&out).await?;
+                    }
+                    None => wr.write_all(b"-ERR no such message\r\n").await?,
+                }
+            }
+            "DELE" if authed => {
+                wr.write_all(b"+OK message deleted (mock)\r\n").await?;
+            }
+            "RSET" if authed => {
+                wr.write_all(b"+OK maildrop has been reset\r\n").await?;
+            }
+            "NOOP" => {
+                wr.write_all(b"+OK\r\n").await?;
+            }
+            "QUIT" => {
+                wr.write_all(b"+OK bye\r\n").await?;
+                break;
+            }
+            _ => {
+                wr.write_all(b"-ERR unsupported or unauthenticated command\r\n").await?;
+            }
+        }
+    }
+    Ok(())
+}
+
 
 #[cfg(test)]
 mod tests {

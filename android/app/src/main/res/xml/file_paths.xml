@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 应用锁生物识别（05 §6：androidx.biometric → BiometricPrompt，弱生物识别或设备凭据） -->
+<paths>
+    <!-- 附件临时落点（MessageAttachmentBar 写 cacheDir/attachments 后经 FileProvider 交系统打开） -->
+    <cache-path name="attachments" path="attachments/" />
+    <!-- 诊断包临时落点（导出前如需本地中转） -->
+    <cache-path name="diagnostics" path="diagnostics/" />
+</paths>

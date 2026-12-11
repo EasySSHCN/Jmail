@@ -8,6 +8,7 @@
  * 字段路由按 field 键名（绝不能按 label 文案路由——国际化即断，评审已点名）。
  */
 
+import { hilog } from '@kit.PerformanceAnalysisKit';
 import { JmailRepository } from '../commons/core/JmailRepository';
 import { AccountConfigInput, ConnectionTestDto } from '../commons/core/JmailDtos';
 
@@ -53,6 +54,11 @@ export struct AccountWizardPane {
   /** 完成回调（账户已入库 + 首同步完成/跳过）→ 宿主刷新账户列表。 */
   @Param onFinished: () => void = () => {
   };
+  /** 返回回调（左上 ← / 放弃填写确认后）→ 宿主 pop 本页。 */
+  @Param onBack: () => void = () => {
+  };
+  /** 放弃填写二次确认（M3-W3：全屏推栈页此前无返回按钮，填一半无可见出口）。 */
+  @Local confirmDiscard: boolean = false;
   @Local presetIdx: number = 0;
   @Local email: string = '';
   @Local secret: string = '';
@@ -73,7 +79,13 @@ export struct AccountWizardPane {
     if (ctx === undefined) {
       return '';
     }
-    return ctx.resourceManager.getStringSync(res.id, ...args);
+    try {
+      return ctx.resourceManager.getStringSync(res.id, ...args);
+    } catch (err) {
+      // 资源读取失败（resId 非法等）：绝不抛给 UI，留痕后回空串
+      hilog.warn(0x0000, 'ResStr', 'getStringSync failed: %{public}s', JSON.stringify(err));
+      return '';
+    }
   }
 
   private applyPreset(idx: number): void {
@@ -186,7 +198,7 @@ export struct AccountWizardPane {
         .height($r('app.float.mobile_touch_target_min'))
         .layoutWeight(1)
         .backgroundColor($r('app.color.c_surface_alt'))
-        .borderRadius(10)
+        .borderRadius($r('app.float.r_lg'))
         .type(isNumber ? InputType.NUMBER_DECIMAL : InputType.Normal)
         .onChange((v: string) => {
           if (field === FIELD_EMAIL) {
@@ -207,10 +219,36 @@ export struct AccountWizardPane {
     .width('100%')
   }
 
+  /** 已填内容判定（含连接测试结果）：有内容才需要"放弃填写？"确认。 */
+  private hasInput(): boolean {
+    return this.email !== '' || this.secret !== '' || this.imapHost !== '' || this.smtpHost !== ''
+      || this.testResult !== '' || this.errorText !== '';
+  }
+
+  /** 返回请求：入库中禁止退出；无输入直接返回；有输入先确认。 */
+  private requestBack(): void {
+    if (this.adding) {
+      return;
+    }
+    if (!this.hasInput()) {
+      this.onBack();
+      return;
+    }
+    this.confirmDiscard = true;
+  }
+
   build() {
     Column() {
-      // 顶栏 56vp
+      // 顶栏 56vp：← 返回（44 触控）+ 标题
       Row({ space: 4 }) {
+        Text('←')
+          .fontSize(22)
+          .width($r('app.float.mobile_touch_target_min'))
+          .height($r('app.float.mobile_touch_target_min'))
+          .textAlign(TextAlign.Center)
+          .fontColor($r('app.color.c_text'))
+          .accessibilityText(this.resStr($r('app.string.common_close')))
+          .onClick(() => this.requestBack())
         Text($r('app.string.wizard_title'))
           .fontSize(16)
           .fontWeight(600)
@@ -219,8 +257,49 @@ export struct AccountWizardPane {
       }
       .width('100%')
       .height($r('app.float.mobile_top_bar_height'))
-      .padding({ left: 16, right: 16 })
+      .padding({ left: 4, right: 16 })
       .backgroundColor($r('app.color.c_surface'))
+
+      // 放弃填写确认条（L1 语义内联版：不做"点了就走"的破坏性返回）
+      if (this.confirmDiscard) {
+        Column({ space: 8 }) {
+          Text($r('app.string.wizard_discard_title'))
+            .fontSize(13)
+            .fontWeight(600)
+            .fontColor($r('app.color.c_text'))
+            .width('100%')
+          Row({ space: 8 }) {
+            Button($r('app.string.wizard_discard_keep'))
+              .height($r('app.float.mobile_touch_target_min'))
+              .backgroundColor($r('app.color.c_surface_alt'))
+              .fontColor($r('app.color.c_text'))
+              .fontSize(14)
+              .layoutWeight(1)
+              .onClick(() => {
+                this.confirmDiscard = false;
+              })
+            Button($r('app.string.wizard_discard_leave'))
+              .height($r('app.float.mobile_touch_target_min'))
+              .backgroundColor($r('app.color.c_danger'))
+              .fontColor($r('app.color.c_on_brand'))
+              .fontSize(14)
+              .layoutWeight(1)
+              .onClick(() => {
+                this.confirmDiscard = false;
+                this.onBack();
+              })
+          }
+          .width('100%')
+        }
+        .width('100%')
+        .padding({
+          left: $r('app.float.mobile_gutter_edge'),
+          right: $r('app.float.mobile_gutter_edge'),
+          top: 10,
+          bottom: 10
+        })
+        .backgroundColor($r('app.color.c_surface_alt'))
+      }
 
       Divider()
         .color($r('app.color.c_border'))
@@ -235,8 +314,9 @@ export struct AccountWizardPane {
                 .fontSize(13)
                 .fontColor(this.presetIdx === idx ? $r('app.color.c_on_brand') : $r('app.color.c_text'))
                 .backgroundColor(this.presetIdx === idx ? $r('app.color.c_primary') : $r('app.color.c_surface_alt'))
-                .borderRadius(14)
+                .borderRadius($r('app.float.r_pill'))
                 .height(28)
+.constraintSize({ minHeight: $r('app.float.mobile_touch_target_min') })
                 .padding({ left: 12, right: 12 })
                 .onClick(() => this.applyPreset(idx))
             }, (p: PresetItem) => p.id)

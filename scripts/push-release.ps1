@@ -13,6 +13,7 @@ param(
     [string]$Notes,          # 默认"版本 <ver> 发布"
     [string]$FileName,       # 默认取 ArtifactDir 下第一个 *.exe
     [switch]$DryRun,
+    [switch]$SkipMatrix,     # 仅限本地排障：跳过功能矩阵静态断言（发布链不得使用）
     [switch]$Help
 )
 
@@ -20,8 +21,9 @@ $ScriptRoot = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $My
 if (-not $RepoRoot) { $RepoRoot = (Resolve-Path (Join-Path $ScriptRoot '..')).Path }
 
 if ($Help) {
-    Write-Host "用法：push-release.ps1 -ArtifactDir <产物目录> [-Channel stable|beta] [-RepoRoot <仓库根>] [-MinVersion x.y.z] [-Notes '说明'] [-FileName <exe 名>] [-DryRun] [-Help]"
+    Write-Host "用法：push-release.ps1 -ArtifactDir <产物目录> [-Channel stable|beta] [-RepoRoot <仓库根>] [-MinVersion x.y.z] [-Notes '说明'] [-FileName <exe 名>] [-DryRun] [-SkipMatrix] [-Help]"
     Write-Host "产物：website\update\[beta\]<version>\*.exe + website\update\[beta\]latest.json（含 minisign 签名或空 signature）。"
+    Write-Host "门禁：生成 latest.json 前强制跑 scripts\verify-mobile-matrix.ps1（三端源码静态断言），失败即停。"
     exit 0
 }
 
@@ -82,6 +84,31 @@ if ($Channel -eq 'beta') {
 } else {
     $url = ("https://jmail.cn/update/{0}/{1}" -f $version, $exeName)
     $updateDir = Join-Path $RepoRoot 'website\update'
+}
+
+# ---------- 发布前功能矩阵门禁（scripts/verify-mobile-matrix.ps1） ----------
+# 2026-12-11 门禁真实化：矩阵脚本此前全仓无调用方，且 A06/C06/H11 三项被注释蒙过 →
+# 发布链（docs/08 §7.3 第 4/6 步）在生成 latest.json 之前强制做三端静态断言，失败即停。
+# 注：APK 产物体积/结构断言（P01~P03）需要 release APK 在当前工作区；Windows 发布作业
+# 未构建 APK 时这三项显式 SKIP（不当 PASS），Android 侧由 ci-android.yml 与 release.yml
+# 的 android 作业用同口径 shell 段硬拦截；因此此处**不加 -Strict**（否则无关 SKIP 会拦发布）。
+if ($SkipMatrix) {
+    Write-Host "[跳过] -SkipMatrix：未执行功能矩阵静态断言（仅限本地排障，发布链不得跳过）。" -ForegroundColor Yellow
+} else {
+    $matrixScript = Join-Path $ScriptRoot 'verify-mobile-matrix.ps1'
+    if (-not (Test-Path $matrixScript)) {
+        Write-Host ("[错误] 功能矩阵门禁脚本缺失：{0}" -f $matrixScript) -ForegroundColor Red
+        exit 1
+    }
+    Write-Host ""
+    Write-Host "=== 发布前功能矩阵静态断言（三端） ==="
+    & $matrixScript -RepoRoot $RepoRoot -Scope all
+    $matrixExit = $LASTEXITCODE
+    if ($matrixExit -ne 0) {
+        Write-Host ("[错误] 功能矩阵断言未通过（exit {0}）：停止发布，不生成 latest.json。" -f $matrixExit) -ForegroundColor Red
+        exit 1
+    }
+    Write-Host "[门禁] 功能矩阵 PASS。"
 }
 
 # ---------- minisign 签名（密钥缺失则置空，绝不伪造） ----------

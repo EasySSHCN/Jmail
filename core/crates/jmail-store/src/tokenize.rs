@@ -128,19 +128,231 @@ pub fn compile_match_query(raw: &str) -> Option<String> {
     if toks.is_empty() {
         return None;
     }
-    // token 只含字母数字/CJK，引号包裹即安全短语
-    Some(
-        toks.iter()
-            .map(|t| {
-                if t.chars().all(|c| c.is_ascii()) {
-                    format!("\"{t}\"*")
-                } else {
-                    format!("\"{t}\"")
+    Some(token_clause(&toks))
+}
+
+/// token 表 → FTS5 布尔子句（ASCII 前缀短语 / CJK 精确短语，AND 连接）。
+fn token_clause(toks: &[String]) -> String {
+    toks.iter()
+        .map(|t| {
+            if t.chars().all(|c| c.is_ascii()) {
+                format!("\"{t}\"*")
+            } else {
+                format!("\"{t}\"")
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" AND ")
+}
+
+// ── 搜索字段语法（from:/to:/subject:/has:/is:）──────────────────────────────
+//
+// 列形状遵守 ADR v0.1d/v0.1f（六列：subject / from_text UNINDEXED / recipients
+// UNINDEXED / body_text UNINDEXED / snippet_text / fts_tokens）：
+// - `subject:` / `from:` / `to:` 统一走「FTS 收窄候选 + 行级精确过滤」两段式：
+//   ① token 子句进 MATCH（`subject`/`from_text`/`recipients` 的文本同时被预分词
+//     进 `fts_tokens`，走索引不破 P95）；
+//   ② 原始值保留给 store 层做行级精确判定（`listing` 语义 ⊆ 目标列）。
+//   为何不用 FTS5 列限定 `subject : (…)`：`subject` 列由 unicode61 直接索引原始
+//   主题文本，CJK 整段是**单个 token**（`月度报表`），而查询侧按 bigram 切
+//   （`报表`/`月度`…）→ 列限定永远不命中（本仓 CJK 召回唯一正确形状是
+//   `fts_tokens` 上的 bigram AND）。行级过滤补齐了「限定在 subject 列」的语义，
+//   且 ASCII/CJK 行为一致。
+// - `has:attachment` / `is:unread` 等 → 结构化谓词，由 store 层拼 SQL（不进 MATCH）。
+//
+// 未知键**必须显式报错**（需求：不得静默当普通词），错误文案携带合法键清单。
+
+/// 搜索字段语法错误（门面映射为 JmailError::Config，文案直接示前端）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SearchQueryError {
+    /// 查询为空（无自由词亦无字段）。
+    Empty,
+    /// 未知字段键（如 `cc:`、`foo:`）。
+    UnsupportedKey(String),
+    /// 已知键但取值非法/缺失（如 `has:`、`is:maybe`）。
+    UnsupportedValue(String, String),
+}
+
+impl std::fmt::Display for SearchQueryError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            SearchQueryError::Empty => write!(f, "空查询"),
+            SearchQueryError::UnsupportedKey(k) => write!(
+                f,
+                "不支持的搜索键 {k:?}（支持: from: / to: / subject: / has:attachment / is:unread）"
+            ),
+            SearchQueryError::UnsupportedValue(k, v) => {
+                write!(f, "搜索键 {k:?} 的取值 {v:?} 不支持")
+            }
+        }
+    }
+}
+
+impl std::error::Error for SearchQueryError {}
+
+/// 合法字段键（含别名）。
+const KEY_FROM: &str = "from";
+const KEY_TO: &str = "to";
+const KEY_SUBJECT: &str = "subject";
+const KEY_HAS: &str = "has";
+const KEY_IS: &str = "is";
+
+    /// 编译后的搜索查询：MATCH 表达式 + 行级过滤谓词。
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct CompiledSearch {
+    /// FTS5 MATCH 表达式（None = 纯谓词查询，无全文条件）。
+    pub match_expr: Option<String>,
+    /// `from:` 原始值（小写；store 层对 from_text 做行级精确包含判定）。
+    pub from_terms: Vec<String>,
+    /// `to:` 原始值（小写；对 recipients 行级判定）。
+    pub to_terms: Vec<String>,
+    /// `subject:` 原始值（store 层对 subject 列做行级精确包含判定）。
+    pub subject_terms: Vec<String>,
+    /// `has:attachment` / `has:none`（None = 不过滤）。
+    pub has_attachment: Option<bool>,
+    /// `is:unread` → true；`is:read` → false；None = 不过滤。
+    pub unread_only: Option<bool>,
+}
+
+impl CompiledSearch {
+    /// 是否含行级过滤谓词（store 层需要后置过滤）。
+    pub fn needs_row_filter(&self) -> bool {
+        !self.from_terms.is_empty()
+            || !self.to_terms.is_empty()
+            || !self.subject_terms.is_empty()
+            || self.has_attachment.is_some()
+            || self.unread_only.is_some()
+    }
+}
+
+/// 查询串扫描：按空白切词，双引号内保留空格（`from:"alice smith"`）。
+fn split_query_terms(raw: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    let mut in_quote = false;
+    for c in raw.chars() {
+        match c {
+            '"' => in_quote = !in_quote,
+            c if c.is_whitespace() && !in_quote => {
+                if !cur.is_empty() {
+                    out.push(std::mem::take(&mut cur));
                 }
-            })
-            .collect::<Vec<_>>()
-            .join(" AND "),
-    )
+            }
+            c => cur.push(c),
+        }
+    }
+    if !cur.is_empty() {
+        out.push(cur);
+    }
+    out
+}
+
+/// 词 → (键, 值)；非 `key:value` 形态返回 None。
+/// 判定从严：键必须是纯 ASCII 字母且长度 ≤ 16；值以 `//` 开头（`https://…`）
+/// 的一律当普通词——避免 URL 被误判为键。`alice@example.com` 不含冒号，天然
+/// 走普通词分支；`from:alice@example.com` 的 `@` 在值里，不影响键识别。
+fn split_key_value(term: &str) -> Option<(&str, &str)> {
+    let (k, v) = term.split_once(':')?;
+    if k.is_empty() || k.len() > 16 || !k.chars().all(|c| c.is_ascii_alphabetic()) {
+        return None;
+    }
+    if v.starts_with("//") {
+        return None;
+    }
+    Some((k, v))
+}
+
+/// 用户查询 → 编译结果（字段语法 + 自由词）。
+///
+/// 空查询 → `Err(Empty)`；未知键 → `Err(UnsupportedKey)`；已知键非法取值 →
+/// `Err(UnsupportedValue)`（**不静默降级为普通词**）。
+pub fn compile_search_query(raw: &str) -> Result<CompiledSearch, SearchQueryError> {
+    let terms = split_query_terms(raw);
+    let mut free: Vec<String> = Vec::new();
+    let mut compiled = CompiledSearch::default();
+    let mut any = false;
+    for t in terms {
+        let Some((key, value)) = split_key_value(&t) else {
+            free.push(t);
+            continue;
+        };
+        let key_l = key.to_ascii_lowercase();
+        let value_trim = value.trim();
+        match key_l.as_str() {
+            KEY_FROM => {
+                if value_trim.is_empty() {
+                    return Err(SearchQueryError::UnsupportedValue(key_l, value.into()));
+                }
+                compiled.from_terms.push(value_trim.to_ascii_lowercase());
+                any = true;
+            }
+            KEY_TO => {
+                if value_trim.is_empty() {
+                    return Err(SearchQueryError::UnsupportedValue(key_l, value.into()));
+                }
+                compiled.to_terms.push(value_trim.to_ascii_lowercase());
+                any = true;
+            }
+            KEY_SUBJECT => {
+                if value_trim.is_empty() {
+                    return Err(SearchQueryError::UnsupportedValue(key_l, value.into()));
+                }
+                compiled.subject_terms.push(value_trim.to_string());
+                any = true;
+            }
+            KEY_HAS => match value_trim.to_ascii_lowercase().as_str() {
+                "attachment" | "attachments" => {
+                    compiled.has_attachment = Some(true);
+                    any = true;
+                }
+                "none" | "noattachment" => {
+                    compiled.has_attachment = Some(false);
+                    any = true;
+                }
+                other => return Err(SearchQueryError::UnsupportedValue(key_l, other.into())),
+            },
+            KEY_IS => match value_trim.to_ascii_lowercase().as_str() {
+                "unread" => {
+                    compiled.unread_only = Some(true);
+                    any = true;
+                }
+                "read" => {
+                    compiled.unread_only = Some(false);
+                    any = true;
+                }
+                other => return Err(SearchQueryError::UnsupportedValue(key_l, other.into())),
+            },
+            _ => return Err(SearchQueryError::UnsupportedKey(key_l)),
+        }
+    }
+    if !any && free.is_empty() {
+        return Err(SearchQueryError::Empty);
+    }
+    // 子句装配：自由词 AND from/to/subject 的 token 宽匹配（行级精确过滤在 store 层）
+    let mut clauses: Vec<String> = Vec::new();
+    if !free.is_empty() {
+        let toks = tokenize_query(&free.join(" "));
+        if !toks.is_empty() {
+            clauses.push(token_clause(&toks));
+        }
+    }
+    for term in compiled
+        .from_terms
+        .iter()
+        .chain(compiled.to_terms.iter())
+        .chain(compiled.subject_terms.iter())
+    {
+        let toks = tokenize_query(term);
+        if !toks.is_empty() {
+            clauses.push(token_clause(&toks));
+        }
+    }
+    compiled.match_expr = if clauses.is_empty() {
+        None
+    } else {
+        Some(clauses.join(" AND "))
+    };
+    Ok(compiled)
 }
 
 #[cfg(test)]
@@ -245,5 +457,94 @@ mod tests {
             .unwrap();
         assert_eq!(exact, 0, "精确短语不命中整词 token（缺陷复现）");
         assert_eq!(prefix, 1, "前缀查询命中 namepool（修复语义）");
+    }
+
+    // ── 搜索字段语法（from:/to:/subject:/has:/is:）────────────────────────────
+
+    /// `subject:` 走「token 收窄 + 行级 subject 限定」（CJK 列限定的正确形状）。
+    #[test]
+    fn search_subject_scopes_to_subject_column() {
+        let q = compile_search_query("发票 subject:报销").unwrap();
+        let expr = q.match_expr.clone().expect("expr");
+        assert!(expr.contains("\"报销\""), "主题词进 MATCH: {expr}");
+        assert!(!expr.contains("subject :"), "不依赖 FTS 列限定（CJK 不命中）: {expr}");
+        assert!(expr.starts_with("\"发票\""), "自由词先行: {expr}");
+        assert_eq!(q.subject_terms, vec!["报销".to_string()]);
+        assert!(q.needs_row_filter(), "subject 需行级列限定");
+    }
+
+    /// `from:` / `to:` 既进 MATCH（fts_tokens 宽匹配）又保留原始值供行级精确过滤。
+    #[test]
+    fn search_from_to_keep_raw_terms_for_row_filter() {
+        let q = compile_search_query("from:alice@example.com to:bob subject:报表").unwrap();
+        assert!(q.needs_row_filter());
+        assert_eq!(q.from_terms, vec!["alice@example.com".to_string()]);
+        assert_eq!(q.to_terms, vec!["bob".to_string()]);
+        let expr = q.match_expr.expect("expr");
+        assert!(expr.contains("\"alice\"*"), "from token 进 MATCH: {expr}");
+        assert!(expr.contains("\"bob\"*"), "to token 进 MATCH: {expr}");
+        // 邮箱不被误判为 key（含 @ 的词一律普通词）
+        let q2 = compile_search_query("alice@example.com").unwrap();
+        assert!(q2.from_terms.is_empty());
+        assert_eq!(q2.match_expr.as_deref(), Some("\"alice\"* AND \"example\"* AND \"com\"*"));
+    }
+
+    /// `has:attachment` / `has:none` / `is:unread` / `is:read` → 结构化谓词（不进 MATCH）。
+    #[test]
+    fn search_has_and_is_compile_to_predicates() {
+        let q = compile_search_query("has:attachment").unwrap();
+        assert_eq!(q.has_attachment, Some(true));
+        assert!(q.match_expr.is_none(), "纯谓词查询无 MATCH: {:?}", q.match_expr);
+
+        let q = compile_search_query("is:unread 报告").unwrap();
+        assert_eq!(q.unread_only, Some(true));
+        assert_eq!(q.match_expr.as_deref(), Some("\"报告\""));
+
+        assert_eq!(compile_search_query("has:none").unwrap().has_attachment, Some(false));
+        assert_eq!(compile_search_query("is:read").unwrap().unread_only, Some(false));
+    }
+
+    /// 未知键**显式报错**（不静默当普通词）；已知键非法取值同样报错。
+    #[test]
+    fn search_unsupported_keys_error_explicitly() {
+        match compile_search_query("cc:someone") {
+            Err(SearchQueryError::UnsupportedKey(k)) => assert_eq!(k, "cc"),
+            other => panic!("应为 UnsupportedKey，得到 {other:?}"),
+        }
+        assert!(matches!(
+            compile_search_query("foo:bar"),
+            Err(SearchQueryError::UnsupportedKey(_))
+        ));
+        assert!(matches!(
+            compile_search_query("has:maybe"),
+            Err(SearchQueryError::UnsupportedValue(_, _))
+        ));
+        assert!(matches!(
+            compile_search_query("is:spam"),
+            Err(SearchQueryError::UnsupportedValue(_, _))
+        ));
+        // 错误文案带合法键清单（前端可直接展示）
+        let msg = compile_search_query("cc:x").unwrap_err().to_string();
+        assert!(msg.contains("from:") && msg.contains("subject:"), "{msg}");
+    }
+
+    /// 空查询 → Err(Empty)；引号值保留空格；纯空白不多算。
+    #[test]
+    fn search_empty_and_quoted_values() {
+        assert!(matches!(compile_search_query("   "), Err(SearchQueryError::Empty)));
+        assert!(matches!(compile_search_query(""), Err(SearchQueryError::Empty)));
+        let q = compile_search_query("from:\"alice smith\"").unwrap();
+        assert_eq!(q.from_terms, vec!["alice smith".to_string()]);
+    }
+
+    /// 兼容性：纯自由词查询与 compile_match_query 结果一致（既有行为零漂移）。
+    #[test]
+    fn search_free_text_matches_legacy_compilation() {
+        for raw in ["name", "验证码", "name 验证"] {
+            let legacy = compile_match_query(raw).unwrap();
+            let compiled = compile_search_query(raw).unwrap();
+            assert_eq!(compiled.match_expr.as_deref(), Some(legacy.as_str()), "raw={raw}");
+            assert!(!compiled.needs_row_filter());
+        }
     }
 }

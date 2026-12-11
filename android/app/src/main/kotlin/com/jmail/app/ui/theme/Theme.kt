@@ -7,7 +7,10 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 
 /**
  * JmailTheme — design/tokens.json v0.2.0 双主题（light/dark 等权，DESIGN.md §1）。
@@ -34,6 +37,12 @@ val LocalJmailDarkTheme = staticCompositionLocalOf { false }
 
 /** 主题模式三选（跟随系统/浅/深），设置页接入后经此下发（docs/10 §9 主题机制）。 */
 val LocalJmailThemeMode = staticCompositionLocalOf { JmailThemeMode.SYSTEM }
+
+/**
+ * 列表密度系数（会话行高等比缩放）：1f = 宽松（默认），0.85f = 紧凑。
+ * 由 `JmailTheme` 按 `PrefsStore.ListDensity.rowFactor` 下发，行组件读本值乘基准行高。
+ */
+val LocalListDensity = staticCompositionLocalOf { 1f }
 
 private fun jmailLightColorScheme(): ColorScheme = lightColorScheme(
     primary = JmailTokens.LightPrimary,
@@ -114,6 +123,9 @@ private fun jmailDarkColorScheme(): ColorScheme = darkColorScheme(
 /**
  * 双主题入口。darkTheme 判定：SYSTEM 跟随系统 / LIGHT / DARK 三选（docs/10 §9：
  * 默认跟随系统，设置内三选，切换即时生效）；每个新组件 light/dark 双验。
+ *
+ * @param fontScale 字号系数（设置页三档 0.9/1.0/1.15），乘在系统 `fontScale` 之上——
+ *   只影响 sp（文字），不影响 dp（间距/行高），因此不会把 56dp 定高行撑破。
  */
 @Composable
 fun JmailTheme(
@@ -123,11 +135,17 @@ fun JmailTheme(
         JmailThemeMode.LIGHT -> false
         JmailThemeMode.DARK -> true
     },
+    fontScale: Float = 1f,
     content: @Composable () -> Unit,
 ) {
+    val baseDensity = LocalDensity.current
+    val scaledDensity = remember(baseDensity, fontScale) {
+        Density(baseDensity.density, baseDensity.fontScale * fontScale)
+    }
     CompositionLocalProvider(
         LocalJmailDarkTheme provides darkTheme,
         LocalJmailThemeMode provides themeMode,
+        LocalDensity provides scaledDensity,
     ) {
         MaterialTheme(
             colorScheme = if (darkTheme) jmailDarkColorScheme() else jmailLightColorScheme(),

@@ -42,6 +42,10 @@ pub unsafe extern "C" fn napi_register_module_v1(env: napi::napi_env, exports: n
     export_fn(env, exports, "searchThreads", Some(api::search_threads_impl));
     export_fn(env, exports, "searchThreadsCount", Some(api::search_threads_count_impl));
     export_fn(env, exports, "saveDraft", Some(api::save_draft_impl));
+    export_fn(env, exports, "updateDraft", Some(api::update_draft_impl));
+    // R-20261211-008：草稿箱列表/删除（鸿蒙侧补齐 UniFFI 同名能力）
+    export_fn(env, exports, "listDrafts", Some(api::list_drafts_impl));
+    export_fn(env, exports, "deleteDraft", Some(api::delete_draft_impl));
     export_fn(env, exports, "sendMail", Some(api::send_mail_impl));
     export_fn(env, exports, "processOutbox", Some(api::process_outbox_impl));
     export_fn(env, exports, "syncAccount", Some(api::sync_account_impl));
@@ -50,6 +54,51 @@ pub unsafe extern "C" fn napi_register_module_v1(env: napi::napi_env, exports: n
     export_fn(env, exports, "markFolderRead", Some(api::mark_folder_read_impl));
     export_fn(env, exports, "cancelSync", Some(api::cancel_sync_impl));
     export_fn(env, exports, "isSyncing", Some(api::is_syncing_impl));
+    // ── core-cap 新增（12 项门面能力；ArkTS 侧同名 camelCase）────────────────
+    // ① IDLE 实时通道
+    export_fn(env, exports, "startIdle", Some(api::start_idle_impl));
+    export_fn(env, exports, "stopIdle", Some(api::stop_idle_impl));
+    export_fn(env, exports, "isIdleRunning", Some(api::is_idle_running_impl));
+    // ② 按需取正文
+    export_fn(env, exports, "getMessageBody", Some(api::get_message_body_impl));
+    // ③ 图片代理（≤10MB/15s；base64 返回）
+    export_fn(env, exports, "fetchRemoteImage", Some(api::fetch_remote_image_impl));
+    // ④ 备份 / 恢复
+    export_fn(env, exports, "backup", Some(api::backup_impl));
+    export_fn(env, exports, "restore", Some(api::restore_impl));
+    // ⑤ 导出 EML / MBOX
+    export_fn(env, exports, "exportEml", Some(api::export_eml_impl));
+    export_fn(env, exports, "exportMbox", Some(api::export_mbox_impl));
+    // ⑥ 标签
+    export_fn(env, exports, "listLabels", Some(api::list_labels_impl));
+    export_fn(env, exports, "createLabel", Some(api::create_label_impl));
+    export_fn(env, exports, "deleteLabel", Some(api::delete_label_impl));
+    export_fn(env, exports, "setMessageLabels", Some(api::set_message_labels_impl));
+    export_fn(env, exports, "messageLabels", Some(api::message_labels_impl));
+    export_fn(env, exports, "listMessagesByLabel", Some(api::list_messages_by_label_impl));
+    // ⑦ 稍后处理 snooze
+    export_fn(env, exports, "snoozeThread", Some(api::snooze_thread_impl));
+    export_fn(env, exports, "unsnoozeThread", Some(api::unsnooze_thread_impl));
+    export_fn(env, exports, "listSnoozed", Some(api::list_snoozed_impl));
+    // ⑩ 冲突出口
+    export_fn(env, exports, "listConflicts", Some(api::list_conflicts_impl));
+    export_fn(env, exports, "resolveConflict", Some(api::resolve_conflict_impl));
+    // ⑪ 身份（签名 / Reply-To）
+    export_fn(env, exports, "listIdentities", Some(api::list_identities_impl));
+    export_fn(env, exports, "upsertIdentity", Some(api::upsert_identity_impl));
+    export_fn(env, exports, "deleteIdentity", Some(api::delete_identity_impl));
+    // ⑫ 定时发送
+    export_fn(env, exports, "scheduleSend", Some(api::schedule_send_impl));
+    export_fn(env, exports, "cancelScheduled", Some(api::cancel_scheduled_impl));
+    export_fn(env, exports, "listScheduled", Some(api::list_scheduled_impl));
+    // 附件字节直出（阅读页附件条）
+    export_fn(env, exports, "getAttachment", Some(api::get_attachment_impl));
+    // 过滤规则 CRUD（JSON 进 JSON 出）
+    export_fn(env, exports, "listRules", Some(api::list_rules_impl));
+    export_fn(env, exports, "createRule", Some(api::create_rule_impl));
+    export_fn(env, exports, "updateRule", Some(api::update_rule_impl));
+    export_fn(env, exports, "deleteRule", Some(api::delete_rule_impl));
+    export_fn(env, exports, "setRuleEnabled", Some(api::set_rule_enabled_impl));
     // LB 探针线：NAPI 符号作用域取证（probe.c T0~T4；ROUND2 显式触发入口）
     export_fn(env, exports, "jprobeRun", Some(api::jprobe_run_impl));
 

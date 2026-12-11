@@ -3,19 +3,26 @@
 //! 协议适配器层（D-03）：`MailProvider` 统一"资源 + 变更流 + 批量变更"语义。
 //! M1-W1：自建 IMAP 客户端状态机（tokio + rustls 强校验，D-16 无校验开关）+ 响应解析器
 //! （字面量 `{n}`、多行）+ SMTP（EHLO/STARTTLS/AUTH 协商 LOGIN 优先于 PLAIN/SIZE/退避 ≤5 次，07 §5）+
-//! XOAUTH2 SASL 构造（07 §6）。POP3/Gmail API/JMAP 为 M1-W2+ / 后续里程碑。
+//! XOAUTH2 SASL 构造（07 §6）。
+//! R-20261211-021：补 POP3 兼容通道（`pop3.rs`，07 §4：隐式 TLS/STLS + UIDL/TOP/RETR）
+//! 与 OAuth2 授权码 + PKCE + 刷新客户端（`oauth2.rs`，07 §6）。Gmail API/JMAP 为后续里程碑。
 //!
 //! TLS：`jmail-crypto::tls` 连接器（webpki-roots，强校验硬下线）；明文仅显式配置
 //! （测试 fixture / 用户红色警示项），OAuth 账户在门面层硬禁明文（07 §8.3）。
 
 pub mod imap;
 pub mod imap_parser;
+pub mod oauth2;
+pub mod pop3;
 pub mod proxy_tunnel;
 pub mod smtp;
 #[cfg(any(test, feature = "test-mocks"))]
 pub mod testmock;
 #[cfg(test)]
 mod mock_tests;
+#[cfg(test)]
+mod pop3_mock_tests;
+
 
 use async_trait::async_trait;
 use jmail_model::{Address, Security, SpecialUse};
@@ -171,6 +178,20 @@ pub trait MailProvider: Send {
         -> Result<Capabilities, ProtocolError>;
     async fn list_folders(&mut self) -> Result<Vec<RemoteFolder>, ProtocolError>;
     async fn select(&mut self, folder: &str) -> Result<SelectedFolder, ProtocolError>;
+    /// T2（R-20261211-007 收信窗口生效）：首同步按时间窗口裁剪——
+    /// `UID SEARCH SINCE <d-Mon-yyyy>` 求窗口内最小 UID；`None` = 窗口内无邮件。
+    ///
+    /// **可选能力**：默认实现返回 `Unsupported`，引擎据此**不裁剪**（回退封数
+    /// 窗口 `first_sync_limit`）——因此未实现该方法的提供方（含所有测试替身）
+    /// 行为与改造前逐字节一致（向后兼容）。增量同步按 last_uid 续拉，永不经此处。
+    async fn first_uid_since(
+        &mut self,
+        folder: &str,
+        since: &str,
+    ) -> Result<Option<u32>, ProtocolError> {
+        let _ = (folder, since);
+        Err(ProtocolError::Unsupported("该提供方不支持 SINCE 时间窗口裁剪".into()))
+    }
     /// UID 窗口批量取（信封+头；正文经 `fetch_body` 按需，02 §5.2 先头后体）。
     async fn fetch_uid_range(
         &mut self,
@@ -296,23 +317,187 @@ pub const IMAGE_TIMEOUT: Duration = Duration::from_secs(15);
 pub const IMAGE_MAX_REDIRECTS: usize = 3;
 pub const IMAGE_USER_AGENT: &str = "Jmail/1.0 (+https://jmail.cn)";
 
+/// P1-12①：私网/保留地址判定（SSRF 第一道防线）。
+///
+/// 命中即拒：IPv4 10/8、172.16/12、192.168/16（`is_private`）、127/8（`is_loopback`）、
+/// 169.254/16（`is_link_local`，云元数据 169.254.169.254 在此段）、0.0.0.0/8 与
+/// 未指定地址、广播/文档/组播段、100.64/10（CGNAT）；IPv6 ::1、::、组播、
+/// fc00::/7（ULA）、fe80::/10（链路本地）以及 IPv4-mapped 形式（`::ffff:127.0.0.1`）。
+pub fn ip_is_private(ip: std::net::IpAddr) -> bool {
+    use std::net::IpAddr;
+    match ip {
+        IpAddr::V4(v4) => {
+            let o = v4.octets();
+            v4.is_private()
+                || v4.is_loopback()
+                || v4.is_link_local()
+                || v4.is_unspecified()
+                || v4.is_broadcast()
+                || v4.is_documentation()
+                || v4.is_multicast()
+                || o[0] == 0
+                || (o[0] == 100 && (64..=127).contains(&o[1]))
+        }
+        IpAddr::V6(v6) => {
+            if let Some(m) = v6.to_ipv4_mapped() {
+                return ip_is_private(IpAddr::V4(m));
+            }
+            let seg = v6.segments();
+            v6.is_loopback()
+                || v6.is_unspecified()
+                || v6.is_multicast()
+                || (seg[0] & 0xfe00) == 0xfc00 // fc00::/7
+                || (seg[0] & 0xffc0) == 0xfe80 // fe80::/10
+        }
+    }
+}
+
+/// 主机名 → 端口的上界（防止 URL 里塞进奇怪端口去探内网服务；非强制白名单）。
+fn strip_brackets(host: &str) -> &str {
+    host.strip_prefix('[')
+        .and_then(|h| h.strip_suffix(']'))
+        .unwrap_or(host)
+}
+
+/// P1-12①：解析主机 → 全部地址并**逐个**判私网（任一段命中即整轮拒绝，
+/// 不做「取首个放行」——否则 DNS 轮询即可绕过）。字面量 IP 不走 DNS。
+///
+/// `allow_loopback` 仅供 `#[cfg(test)]` 的本地 fixture 服务器使用；生产入口
+/// 恒为 false（回环地址同样拒绝——127/8 是 SSRF 的经典落点）。
+async fn resolve_public_addrs(
+    host: &str,
+    port: u16,
+    allow_loopback: bool,
+) -> Result<Vec<std::net::SocketAddr>, ProtocolError> {
+    let host = strip_brackets(host);
+    let addrs: Vec<std::net::SocketAddr> = tokio::net::lookup_host((host, port))
+        .await
+        .map_err(ProtocolError::io)?
+        .collect();
+    if addrs.is_empty() {
+        return Err(ProtocolError::Proto(format!("图片代理域名解析无结果: {host}")));
+    }
+    for a in &addrs {
+        let ip = a.ip();
+        let permitted = allow_loopback && ip.is_loopback();
+        if !permitted && ip_is_private(ip) {
+            return Err(ProtocolError::Proto(format!(
+                "图片代理拒绝内网/保留地址（{host} → {ip}）：疑似 SSRF"
+            )));
+        }
+    }
+    Ok(addrs)
+}
+
+/// 逐地址尝试连接（全部已过私网判定；首个成功即用）。
+async fn connect_public(addrs: &[std::net::SocketAddr]) -> Result<tokio::net::TcpStream, ProtocolError> {
+    let mut last: Option<ProtocolError> = None;
+    for a in addrs {
+        match tokio::net::TcpStream::connect(a).await {
+            Ok(s) => return Ok(s),
+            Err(e) => last = Some(ProtocolError::io(e)),
+        }
+    }
+    Err(last.unwrap_or_else(|| ProtocolError::Proto("图片代理无可用地址".into())))
+}
+
+/// URL scheme（http/https；其余 → Err）。
+pub fn scheme_of(url: &str) -> Result<&'static str, ProtocolError> {
+    if url.starts_with("https://") {
+        Ok("https")
+    } else if url.starts_with("http://") {
+        Ok("http")
+    } else {
+        Err(ProtocolError::Proto("仅支持 http/https".into()))
+    }
+}
+
+/// P1-12③：重定向目标解析 + **协议一致性**校验（纯函数，单测锚点）。
+///
+/// 只允许 http→http / https→https；`https → http` 降级与交叉升级一律拒绝。
+/// 相对 Location 按当前 URL 的 scheme+host 拼绝对地址。
+pub fn resolve_redirect(current: &str, location: &str) -> Result<String, ProtocolError> {
+    let cur_scheme = scheme_of(current)?;
+    let loc = location.trim();
+    // 形如 `<scheme>://…` 但又不是 http(s) 的绝对目标（file://、gopher://、
+    // javascript:// 等）**不得**按相对路径拼接（否则会被当成
+    // `http://host/file:///etc/passwd` 这类怪路径继续请求），直接拒绝。
+    if let Some((scheme, _)) = loc.split_once("://") {
+        let s = scheme.to_ascii_lowercase();
+        if s != "http" && s != "https" {
+            return Err(ProtocolError::Proto(format!(
+                "重定向目标协议不受支持（{s}://）：仅允许 http/https"
+            )));
+        }
+    }
+    let next = if loc.starts_with("http://") || loc.starts_with("https://") {
+        loc.to_string()
+    } else {
+        let (scheme_host, _) = split_url(current)?;
+        format!(
+            "{scheme_host}{}",
+            if loc.starts_with('/') { loc.to_string() } else { format!("/{loc}") }
+        )
+    };
+    let next_scheme = scheme_of(&next)?;
+    if next_scheme != cur_scheme {
+        return Err(ProtocolError::Proto(format!(
+            "重定向协议变更被拒（{cur_scheme} → {next_scheme}）：禁止降级/交叉跳转"
+        )));
+    }
+    Ok(next)
+}
+
 /// W15 R-W4#4：极简 HTTP(S) GET 字节版（图片代理专用）。http 明文 / https TLS
 /// （rustls webpki-roots 强校验，D-17 同源，无关闭开关）；无 cookie jar；
 /// Content-Length 与流式双限 10MB；整体 15s 超时；Location 重定向 ≤3。
 /// 非 200 → Err（含状态码）；缺 Content-Length 时按流式上限兜底。
+///
+/// P1-12（SSRF 硬化，四道防线）：
+/// ① 每跳解析出的**每个** IP 判私网/保留段（10/8、172.16/12、192.168/16、127/8、
+///    169.254/16、::1、fc00::/7、fe80::/10、0.0.0.0/8 …）→ 命中直接拒，不发起连接；
+/// ② 重定向**每跳**重新执行①（`open_http_target` 内部统一入口）；
+/// ③ 只允许 http→http / https→https，禁 https→http 降级；
+/// ④ DNS 解析 + TCP 连接 + TLS 握手全部纳入同一 15s deadline（旧实现只包了读写）。
 pub async fn https_get_bytes(
     url: &str,
     max_bytes: usize,
     timeout: Duration,
 ) -> Result<Vec<u8>, ProtocolError> {
+    get_bytes_with_policy(url, max_bytes, timeout, false).await
+}
+
+/// 测试专用入口（`#[cfg(test)]` 编译期存在，release 无此符号）：仅额外放行
+/// **回环**地址，用于本地 fixture 服务器验证正常拉取 / 限额 / 重定向路径。
+#[cfg(test)]
+pub async fn https_get_bytes_fixture(
+    url: &str,
+    max_bytes: usize,
+    timeout: Duration,
+) -> Result<Vec<u8>, ProtocolError> {
+    get_bytes_with_policy(url, max_bytes, timeout, true).await
+}
+
+async fn get_bytes_with_policy(
+    url: &str,
+    max_bytes: usize,
+    timeout: Duration,
+    allow_loopback: bool,
+) -> Result<Vec<u8>, ProtocolError> {
     let mut current = url.to_string();
     for _redirect in 0..=IMAGE_MAX_REDIRECTS {
-        let (stream, host_only, path) = open_http_target(&current).await?;
+        // ④ 连接阶段（含 DNS 解析与 TLS 握手）与读写共享同一 deadline
+        let opened = tokio::time::timeout(timeout, open_http_target(&current, allow_loopback)).await;
+        let (stream, host_only, path) = match opened {
+            Err(_) => return Err(ProtocolError::Proto("图片拉取超时（15s，连接阶段）".into())),
+            Ok(Ok(v)) => v,
+            Ok(Err(e)) => return Err(e),
+        };
         let req = format!(
             "GET {path} HTTP/1.1\r\nHost: {host_only}\r\nUser-Agent: {IMAGE_USER_AGENT}\r\nAccept: image/*,*/*;q=0.8\r\nConnection: close\r\n\r\n"
         );
         let resp = fetch_one_round(stream, &req, max_bytes, timeout).await?;
-        // 3xx Location 跟随（≤3 跳；相对地址按当前 host 拼绝对）
+        // 3xx Location 跟随（≤3 跳；每跳重新过 SSRF 判定 + 协议一致性校验）
         if resp.status >= 300 && resp.status < 400 {
             let loc = resp
                 .headers
@@ -320,12 +505,7 @@ pub async fn https_get_bytes(
                 .find(|(k, _)| k.eq_ignore_ascii_case("location"))
                 .map(|(_, v)| v.clone())
                 .ok_or_else(|| ProtocolError::Proto(format!("HTTP {0} 缺 Location", resp.status)))?;
-            current = if loc.starts_with("http://") || loc.starts_with("https://") {
-                loc
-            } else {
-                let (scheme_host, _) = split_url(&current)?;
-                format!("{scheme_host}{}", if loc.starts_with('/') { loc } else { format!("/{loc}") })
-            };
+            current = resolve_redirect(&current, &loc)?;
             continue;
         }
         if resp.status != 200 {
@@ -349,26 +529,32 @@ fn split_url(url: &str) -> Result<(String, String), ProtocolError> {
         Some(i) => (&rest[..i], &rest[i..]),
         None => (rest, "/"),
     };
-    let hostport = hostport.split('@').next().unwrap_or(hostport);
+    let hostport = hostport.rsplit_once('@').map(|(_, h)| h).unwrap_or(hostport);
     Ok((format!("{scheme}://{hostport}"), path.to_string()))
 }
 
 async fn open_http_target(
     url: &str,
+    allow_loopback: bool,
 ) -> Result<(HttpStream, String, String), ProtocolError> {
     let (scheme_host, path) = split_url(url)?;
     let rest = scheme_host.split_once("://").map(|(_, h)| h).unwrap_or("");
     let (host_only, port) = match rest.rsplit_once(':') {
-        Some((h, p)) if p.chars().all(|c| c.is_ascii_digit()) => (h, p.parse::<u16>().unwrap_or(80)),
+        Some((h, p))
+            if p.chars().all(|c| c.is_ascii_digit()) && !p.is_empty() =>
+        {
+            (h, p.parse::<u16>().unwrap_or(80))
+        }
         _ => (rest, if scheme_host.starts_with("https") { 443 } else { 80 }),
     };
-    let tcp = tokio::net::TcpStream::connect((host_only, port))
-        .await
-        .map_err(ProtocolError::io)?;
+    // P1-12①：解析后**每个** IP 逐个判私网（任一段命中 → 不发起任何连接）
+    let addrs = resolve_public_addrs(host_only, port, allow_loopback).await?;
+    let tcp = connect_public(&addrs).await?;
+    let bare_host = strip_brackets(host_only);
     let stream = if scheme_host.starts_with("https") {
         use jmail_crypto::tls::connector as tls_connector;
         use rustls_pki_types::ServerName;
-        let sni = ServerName::try_from(host_only.to_string())
+        let sni = ServerName::try_from(bare_host.to_string())
             .map_err(|_| ProtocolError::Tls("SNI 主机名非法".into()))?;
         let tls = tls_connector()
             .connect(sni, tcp)
@@ -614,18 +800,111 @@ mod tests {
             }
         });
         let base = format!("http://{addr}");
-        // 正向：字节一致
-        let got = https_get_bytes(&format!("{base}/ok.png"), IMAGE_MAX_BYTES, Duration::from_secs(5))
+        // 正向：字节一致（P1-12 后生产入口拒回环 → 走 fixture 专用入口）
+        let got = https_get_bytes_fixture(&format!("{base}/ok.png"), IMAGE_MAX_BYTES, Duration::from_secs(5))
             .await
             .expect("拉取成功");
         assert_eq!(got, png);
         // 404 → 错误
-        assert!(https_get_bytes(&format!("{base}/missing.png"), IMAGE_MAX_BYTES, Duration::from_secs(5))
+        assert!(https_get_bytes_fixture(&format!("{base}/missing.png"), IMAGE_MAX_BYTES, Duration::from_secs(5))
             .await
             .is_err());
         // 超限（64B 内容 vs 32B 上限）→ 拒绝
-        let err = https_get_bytes(&format!("{base}/big.bin"), 32, Duration::from_secs(5)).await;
+        let err = https_get_bytes_fixture(&format!("{base}/big.bin"), 32, Duration::from_secs(5)).await;
         assert!(err.is_err(), "超限必须拒绝");
         srv.abort();
+    }
+
+    // ── P1-12：图片代理 SSRF 硬化 ──────────────────────────────────────────
+
+    /// 纯函数：私网/保留段判定表（含公网对照，防误杀）。
+    #[test]
+    fn secfix_ip_is_private_table() {
+        use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+        let deny: &[&str] = &[
+            "10.0.0.1",
+            "10.255.255.254",
+            "172.16.0.1",
+            "172.31.255.254",
+            "192.168.1.1",
+            "192.168.0.1",
+            "127.0.0.1",
+            "127.1.2.3",
+            "169.254.169.254", // 云元数据端点
+            "0.0.0.0",
+            "100.64.0.1", // CGNAT
+            "::1",
+            "fc00::1",
+            "fd12:3456::1",
+            "fe80::1",
+            "::ffff:127.0.0.1", // IPv4-mapped
+            "::",
+        ];
+        for s in deny {
+            let ip: IpAddr = s.parse().expect(s);
+            assert!(ip_is_private(ip), "{s} 必须判私网");
+        }
+        let allow = ["1.1.1.1", "8.8.8.8", "104.16.0.1", "2606:4700::1111"];
+        for s in allow {
+            let ip: IpAddr = s.parse().expect(s);
+            assert!(!ip_is_private(ip), "{s} 是公网地址，不得误判");
+        }
+        // 构造对照：Ipv4Addr/Ipv6Addr 直接解析路径覆盖
+        assert!(ip_is_private(IpAddr::V4(Ipv4Addr::new(192, 168, 1, 1))));
+        assert!(!ip_is_private(IpAddr::V6(Ipv6Addr::new(0x2606, 0x4700, 0, 0, 0, 0, 0, 0x1111))));
+    }
+
+    /// P1-12③：重定向协议一致性（禁 https→http 降级；相对地址同 scheme 放行）。
+    #[test]
+    fn secfix_redirect_scheme_policy() {
+        // 降级/交叉一律拒
+        assert!(resolve_redirect("https://a.test/x", "http://b.test/y").is_err(), "https→http 必须拒");
+        assert!(resolve_redirect("http://a.test/x", "https://b.test/y").is_err(), "http→https 交叉跳转拒");
+        // 同 scheme 放行
+        assert_eq!(
+            resolve_redirect("https://a.test/x", "https://c.test/i.png").unwrap(),
+            "https://c.test/i.png"
+        );
+        assert_eq!(
+            resolve_redirect("http://a.test/x", "/i.png").unwrap(),
+            "http://a.test/i.png"
+        );
+        assert_eq!(resolve_redirect("https://a.test/x", "i.png").unwrap(), "https://a.test/i.png");
+        // 非 http(s) 目标直接拒
+        assert!(resolve_redirect("http://a.test/x", "file:///etc/passwd").is_err());
+        assert!(resolve_redirect("http://a.test/x", "gopher://127.0.0.1:6379/_x").is_err());
+    }
+
+    /// P1-12 主用例：私网 / 云元数据地址一律返回拒绝错误，且**不发起连接**。
+    /// 回环监听器作为「是否真的连了」的探针：若实现先连后判，accept 会命中。
+    #[tokio::test]
+    async fn secfix_image_proxy_rejects_private_targets_without_connecting() {
+        // 探针：回环端口，期望零连接
+        let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+
+        let cases = [
+            "http://127.0.0.1/x".to_string(),
+            format!("http://127.0.0.1:{port}/secret.png"),
+            "http://169.254.169.254/latest/meta-data/".to_string(),
+            "http://192.168.1.1/".to_string(),
+            "http://10.1.2.3/i.png".to_string(),
+            "http://172.20.0.9/i.png".to_string(),
+            "https://[::1]/x".to_string(),
+            "http://0.0.0.0:8080/x".to_string(),
+        ];
+        for url in &cases {
+            let err = https_get_bytes(url, IMAGE_MAX_BYTES, Duration::from_secs(5))
+                .await
+                .expect_err("内网/保留地址必须拒绝");
+            let text = err.to_string();
+            assert!(
+                text.contains("内网") || text.contains("SSRF"),
+                "{url} 的错误须明确为 SSRF 拒绝: {text}"
+            );
+        }
+        // 不发起连接：探针端口在 250ms 内不得收到任何 ACCEPT
+        let accepted = tokio::time::timeout(Duration::from_millis(250), listener.accept()).await;
+        assert!(accepted.is_err(), "被判私网的地址不得产生 TCP 连接");
     }
 }

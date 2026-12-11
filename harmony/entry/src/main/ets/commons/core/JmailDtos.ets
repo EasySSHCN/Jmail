@@ -143,3 +143,162 @@ export interface ComposeInput {
   scheduledAt?: number;
   encrypt?: boolean;
 }
+
+// ── core-cap 新增记录（jmail-api records.rs camelCase 投影）────────────────────
+
+/** 外发附件载荷（MailAttachmentJson：filename / mimeType / dataB64）。 */
+export interface MailAttachmentInput {
+  filename: string;
+  mimeType: string;
+  dataB64: string;
+}
+
+/** 标签（LabelRecord）。 */
+export interface LabelDto {
+  id: number;
+  accountId: number;
+  name: string;
+  color: string | null;
+}
+
+/** 稍后处理项（SnoozeRecord；snoozedUntil = UTC epoch ms）。 */
+export interface SnoozeDto {
+  threadId: number;
+  accountId: number;
+  snoozedUntil: number;
+  subject: string;
+  fromText: string;
+  messageCount: number;
+  unreadCount: number;
+}
+
+/** 同步冲突（ConflictRecord；payloadJson 为待回放 op 原文）。 */
+export interface ConflictDto {
+  opId: number;
+  accountId: number;
+  folderId: number | null;
+  messageId: number | null;
+  opType: string;
+  payloadJson: string;
+  attempts: number;
+  createdAt: number;
+}
+
+/** 发件身份（IdentityRecord）。 */
+export interface IdentityDto {
+  id: number;
+  accountId: number;
+  email: string;
+  displayName: string | null;
+  replyTo: string | null;
+  signatureHtml: string | null;
+  signatureText: string | null;
+  isDefault: boolean;
+}
+
+/** 身份写入口（IdentityInput；id 为空 = 新建）。 */
+export interface IdentityInput {
+  id?: number;
+  accountId: number;
+  email: string;
+  displayName?: string;
+  replyTo?: string;
+  signatureText?: string;
+  signatureHtml?: string;
+  isDefault: boolean;
+}
+
+/**
+ * 草稿（DraftRecord；R-20261211-008）。
+ * bodyText 已由核心自 blob 读回（草稿表只存 body_ref），to/cc/bcc 已反序列化。
+ */
+export interface DraftDto {
+  id: number;
+  accountId: number;
+  identityId: number | null;
+  subject: string | null;
+  bodyText: string;
+  to: string[];
+  cc: string[];
+  bcc: string[];
+  updatedAt: number;
+  createdAt: number;
+}
+
+/** 待投递定时项（ScheduledRecord；state = queued | retrying）。 */
+export interface ScheduledDto {
+  outboxId: number;
+  accountId: number;
+  subject: string | null;
+  recipients: string[];
+  scheduledAt: number;
+  state: string;
+  attempts: number;
+}
+
+/** 备份清单单表条目数（BackupItemCount）。 */
+export interface BackupItemCountDto {
+  table: string;
+  count: number;
+}
+
+/** 备份清单（BackupManifest）。 */
+export interface BackupManifestDto {
+  schemaVersion: number;
+  coreVersion: string;
+  createdAt: number;
+  counts: BackupItemCountDto[];
+}
+
+/** 恢复回执（RestoreReport；rolledBack = true 表示已回滚到恢复前）。 */
+export interface RestoreReportDto {
+  manifest: BackupManifestDto;
+  blobsRestored: number;
+  messages: number;
+  rolledBack: boolean;
+}
+
+/** 附件字节载荷（getAttachment → `{ name, mime, size, base64 }`）。 */
+export interface AttachmentPayloadDto {
+  name: string;
+  mime: string;
+  size: number;
+  base64: string;
+}
+
+/** 规则条件（RuleConditionSpec；field ∈ subject|from|to|has_attachment|risk_flags）。 */
+export interface RuleConditionDto {
+  field: string;
+  op: string;
+  value: string | null;
+}
+
+/** 规则动作（RuleActionSpec；kind 见 jmail-rules action_kinds）。 */
+export interface RuleActionDto {
+  kind: string;
+  param: string | null;
+}
+
+/** 规则（RuleRecord）。 */
+export interface RuleDto {
+  id: number;
+  accountId: number | null;
+  name: string;
+  priority: number;
+  enabled: boolean;
+  trigger: string; // incoming | manual | both
+  conditions: RuleConditionDto[];
+  actions: RuleActionDto[];
+  stopProcessing: boolean;
+}
+
+/** 规则写入口（RuleInput；update 时 enabled 由 core 保留原值）。 */
+export interface RuleInputDto {
+  accountId: number | null;
+  name: string;
+  priority: number;
+  trigger: string;
+  conditions: RuleConditionDto[];
+  actions: RuleActionDto[];
+  stopProcessing: boolean;
+}

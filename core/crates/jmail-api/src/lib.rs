@@ -12,17 +12,21 @@
 //! ID 口径（D-24）：UniFFI 侧 i64 rowid；跨端持久引用才用 ULID 字符串；list_threads 命名。
 
 pub mod records;
+mod zipstore;
 
 pub use records::{
     AccountConfig, AccountDeleteReport, AccountSummaryRecord, AttachmentRecord, AttachmentSaved,
-    AutocryptParsed, ComposeInput, ConnectionTestRecord, ContactRecord, DeviceRecord,
+    AutocryptParsed, BackupItemCount, BackupManifest, ComposeInput, ConflictRecord,
+    ConnectionTestRecord, ContactRecord, DeviceRecord,
     DeviceRegisterReport,
-    FolderRecord, FolderStatRow, FolderStatsRecord, ImportEmlFile, ImportEmlsRecord,
+    FolderRecord, FolderStatRow, FolderStatsRecord, IdentityInput, IdentityRecord, ImportEmlFile,
+    ImportEmlsRecord, KeepSide, LabelRecord,
     MailAttachment,
     MarkFolderReadRecord, MessageRecord, OutboxRecord, PgpDecrypted, PgpKeyImported,
-    PgpKeyRecord, PgpKeypairGenerated, PgpMessageDecrypted, PgpRecipientCheck, RuleActionSpec,
-    RuleConditionSpec, RuleInput, RuleRecord,
-    SendReceipt,
+    PgpKeyRecord, PgpKeypairGenerated, PgpMessageDecrypted, PgpRecipientCheck, RestoreReport,
+    RuleActionSpec,
+    RuleConditionSpec, RuleInput, RuleRecord, SanitizedBody, ScheduledRecord,
+    SendReceipt, SnoozeRecord,
     SyncEventRecord, SyncProgressCallback, SyncReport, ThreadSummaryRecord,
 };
 
@@ -30,7 +34,7 @@ use jmail_crypto::keystore::{CredentialStore, PortableStore};
 #[allow(unused_imports)] // 非 Windows 构建的"不保存凭据"档使用
 use jmail_crypto::keystore::EphemeralStore;
 use jmail_crypto::{generate_db_key, MasterPasswordParams, SecretVec};
-use jmail_model::{AuthType, FolderSyncState, OutboxState, SpecialUse, SyncOpType};
+use jmail_model::{AuthType, FetchState, FolderSyncState, OutboxState, SpecialUse, SyncOpType};
 #[cfg(windows)]
 use jmail_crypto::keystore::DpapiStore;
 #[cfg(windows)]
@@ -67,6 +71,26 @@ fn friendly_delete_err(e: JmailError) -> JmailError {
             "删除文件夹失败：存在未清理的关联数据（级联清理后仍失败，请反馈）".into(),
         ),
         _ => e,
+    }
+}
+
+/// R-20261211-019：业务校验错误「原文上浮」——`db_call` 把 StoreError 统一折进
+/// `JmailError::Store(StoreError::to_string())`（展示成「存储层: config: 中文原因」，
+/// 双层前缀）。归属/存在性这类用户可理解的拒绝走本函数：剥掉 StoreError 的
+/// 分类前缀，中文原文直挂到语义对应的门面变体上，前端 toast 可读。
+/// 其余错误原样透传（不掩盖 SQL/IO 故障）。
+fn friendly_store_err(e: JmailError) -> JmailError {
+    match e {
+        JmailError::Store(s) => {
+            if let Some(t) = s.strip_prefix("config: ") {
+                JmailError::Config(t.to_string())
+            } else if let Some(t) = s.strip_prefix("not found: ") {
+                JmailError::NotFound(t.to_string())
+            } else {
+                JmailError::Store(s)
+            }
+        }
+        other => other,
     }
 }
 
@@ -131,6 +155,11 @@ pub fn schema_version() -> i64 {
     jmail_model::SCHEMA_VERSION
 }
 
+/// 附件 base64 直出的字节上限（P1-10）：>10MB 直接拒绝并引导走导出功能。
+/// base64 膨胀 ~1.37 倍 + JSON 封装，一封 200MB 附件会变成 ~270MB 字符串经 FFI
+/// 送进 UI 进程（OOM/ANR）。10MB 是阅读页附件条的实际使用上限。
+pub const ATTACHMENT_BASE64_MAX_BYTES: i64 = 10 * 1024 * 1024;
+
 /// blob AEAD 密钥 = db_key 域分离派生（07 §10.1"与 db_key 同一密钥体系"）。
 fn blob_kek_from_db_key(db_key: &[u8]) -> [u8; 32] {
     Sha256::new()
@@ -187,14 +216,36 @@ pub struct JmailCore {
     keystore_kind: std::sync::RwLock<String>,
     /// W15：data 根（secrets.enc 重包装定位；主密码三选一切换用）。
     data_dir: PathBuf,
+    /// core-cap：库文件绝对路径（备份/恢复的文件级快照依据；内存档 = None）。
+    db_path: Option<PathBuf>,
     /// W15：db_key 内存驻留（模式重包装复用同一密钥 → jmail.db 永不重 key）。
     db_key: Vec<u8>,
     /// W12 R-020：进行中同步的取消旗标（account_id → flag；sync_account 注册/
     /// 结束移除；cancel_sync 置位 → SyncEngine 安全终止并保留已拉取数据）。
     running_syncs: std::sync::Mutex<std::collections::HashMap<i64, Arc<std::sync::atomic::AtomicBool>>>,
+    /// core-cap：IDLE 实时通道（account_id → 占位/运行槽；start/stop_idle）。
+    idle_loops: std::sync::Mutex<std::collections::HashMap<i64, IdleSlot>>,
     /// M1-W34（R-20261204-102）：代理配置（网络 Tab 三按钮；proxy.json 持久化，
     /// RwLock 热更新——下次 IMAP/SMTP 连接即用新代理，无需重启）。
     proxy: std::sync::RwLock<ProxyConfig>,
+}
+
+/// IDLE 通道槽位（core-cap；P1-7 单飞行）：
+/// `shutdown` 置位 → `run_idle_loop` 秒级退出；`task = None` = **已占位但任务尚未
+/// 就绪**（配置校验 / spawn 窗口）。
+///
+/// 为什么需要"占位"：旧实现是「查（锁外）→ await 取配置 → spawn → insert」，
+/// 两个并发 `start_idle` 都能通过查表判定 → 同一账号双起两条 IDLE 连接（同一
+/// 邮箱双连接 = 双份增量拉取/重复入库）。占位把「查 + 占」压进同一把锁。
+struct IdleSlot {
+    shutdown: tokio::sync::watch::Sender<bool>,
+    task: Option<tokio::task::JoinHandle<()>>,
+}
+
+impl IdleSlot {
+    fn is_busy(&self) -> bool {
+        self.task.as_ref().map(|t| !t.is_finished()).unwrap_or(true)
+    }
 }
 
 // ── R-20261204-103⑤⑥：COPY 被拒 stale 复核决策（模块级纯函数，单测锚点）────
@@ -247,6 +298,40 @@ impl JmailCore {
             .as_slice()
             .try_into()
             .map_err(|_| JmailError::Crypto("db_key 长度异常（非 32 字节）".into()))
+    }
+
+    // ── P1-7：IDLE 单飞行辅助（非 FFI 面：本 impl 块不经 #[uniffi::export]）──
+
+    /// 该账号 IDLE 槽是否被占用（运行中 **或** 占位中——占位也算占用，
+    /// 否则并发 start 的窗口期仍会被放过）。
+    fn idle_slot_busy(&self, account_id: i64) -> Result<bool, JmailError> {
+        let guard = self
+            .idle_loops
+            .lock()
+            .map_err(|e| JmailError::Config(format!("idle_loops poisoned: {e}")))?;
+        Ok(guard.get(&account_id).map(IdleSlot::is_busy).unwrap_or(false))
+    }
+
+    /// 撤销**本次调用自己的**占位（只删 shutdown 同一通道的槽，避免误删别人的）。
+    fn drop_own_idle_slot(&self, account_id: i64, shutdown: &tokio::sync::watch::Sender<bool>) {
+        if let Ok(mut guard) = self.idle_loops.lock() {
+            let ours = guard
+                .get(&account_id)
+                .map(|s| s.shutdown.same_channel(shutdown))
+                .unwrap_or(false);
+            if ours {
+                guard.remove(&account_id);
+            }
+        }
+    }
+
+    /// 该账号是否有 full_sync 正在跑（P1-7③ 同步/IDLE 互斥）。
+    fn sync_running(&self, account_id: i64) -> Result<bool, JmailError> {
+        let guard = self
+            .running_syncs
+            .lock()
+            .map_err(|e| JmailError::Config(format!("running_syncs poisoned: {e}")))?;
+        Ok(guard.contains_key(&account_id))
     }
 
     /// blob 只读访问（集成测试/诊断；非 FFI 面——本 impl 块不经 #[uniffi::export]）。
@@ -405,8 +490,10 @@ impl JmailCore {
             keystore: std::sync::RwLock::new(keystore),
             keystore_kind: std::sync::RwLock::new(keystore_kind),
             data_dir: data.clone(),
+            db_path: Some(PathBuf::from(&db_path)),
             db_key,
             running_syncs: std::sync::Mutex::new(std::collections::HashMap::new()),
+            idle_loops: std::sync::Mutex::new(std::collections::HashMap::new()),
             proxy: std::sync::RwLock::new(load_proxy_config(&data)),
         })
     }
@@ -436,8 +523,10 @@ impl JmailCore {
             keystore: std::sync::RwLock::new(Arc::new(EphemeralStore::new())),
             keystore_kind: std::sync::RwLock::new("ephemeral".into()),
             data_dir: data.clone(),
+            db_path: None,
             db_key: key.to_vec(),
             running_syncs: std::sync::Mutex::new(std::collections::HashMap::new()),
+            idle_loops: std::sync::Mutex::new(std::collections::HashMap::new()),
             proxy: std::sync::RwLock::new(load_proxy_config(&data)),
         })
     }
@@ -1225,7 +1314,21 @@ pub async fn add_account(&self, cfg: AccountConfig, secret: String) -> Result<i6
         account_id: i64,
         cb: Box<dyn SyncProgressCallback>,
     ) -> Result<SyncReport, JmailError> {
+        // P1-7③ 对称互斥：IDLE 通道在跑时拒绝全量同步（同账号双连接 = 双份增量
+        // 拉取/重复入库/状态竞争）。先让调用方 stop_idle。
+        if self.idle_slot_busy(account_id)? {
+            return Err(JmailError::Config(format!(
+                "账号 {account_id} 的 IDLE 实时通道正在运行：同账号不允许同时 full_sync + IDLE，请先 stop_idle"
+            )));
+        }
         let (imap_cfg, user, secret, is_oauth) = self.imap_params(account_id).await?;
+        // T2（R-20261211-007 收信窗口生效）：账户设置的天数注入引擎——引擎只在
+        // **首同步**把它转成 IMAP `SINCE` 裁剪（0/≥36500 = 全量；增量永不裁剪）。
+        let window_days = self
+            .db_call(move |s| s.get_account(account_id))
+            .await?
+            .map(|a| a.sync_window_days)
+            .unwrap_or(0);
         let (tx, mut rx) = mpsc::unbounded_channel::<jmail_sync::SyncEvent>();
         let db = self.db.clone();
         let rt = self.rt.clone();
@@ -1252,6 +1355,7 @@ pub async fn add_account(&self, cfg: AccountConfig, secret: String) -> Result<i6
             engine.creds = Some(jmail_sync::LoginCreds { username: user, secret, xoauth2: is_oauth });
             engine.blob = Some(blob);
             engine.cancel = Some(cancel_flag);
+            engine.sync_window_days = window_days;
             let outcome = engine.full_sync().await?;
             Ok::<_, JmailError>(outcome)
         });
@@ -1304,6 +1408,8 @@ pub async fn add_account(&self, cfg: AccountConfig, secret: String) -> Result<i6
             pulled_new: report.pulled_new as i64,
             flags_updated: report.flags_updated as i64,
             orphaned: report.orphaned as i64,
+            // core-cap：冲突出口数据面（库内待处理冲突总数；失败按 0 兜底不阻断同步）
+            conflict_count: self.db_call(|s| s.count_conflicts()).await.unwrap_or(0),
         })
     }
 
@@ -1750,6 +1856,8 @@ pub async fn add_account(&self, cfg: AccountConfig, secret: String) -> Result<i6
     }
 
     /// 全文搜索（会话聚合；CJK bigram 召回，snippet 来自 snippet_text 列）。
+    /// core-cap：支持字段语法 `from:` / `to:` / `subject:` / `has:attachment` /
+    /// `is:unread`；不支持的键返回明确错误（不再静默当普通词）。
     pub async fn search_threads(
         &self,
         query: String,
@@ -1757,10 +1865,13 @@ pub async fn add_account(&self, cfg: AccountConfig, secret: String) -> Result<i6
         offset: i64,
         limit: i64,
     ) -> Result<Vec<ThreadSummaryRecord>, JmailError> {
-        let match_expr =
-            jmail_store::compile_match_query(&query).ok_or_else(|| JmailError::Config("空查询".into()))?;
+        let compiled = jmail_store::compile_search_query(&query)
+            .map_err(|e| JmailError::Config(e.to_string()))?;
+        if compiled.match_expr.is_none() && !compiled.needs_row_filter() {
+            return Ok(Vec::new());
+        }
         let rows = self
-            .db_call(move |s| s.search_threads(&match_expr, account_id, offset, limit))
+            .db_call(move |s| s.search_threads_q(&compiled, account_id, offset, limit))
             .await?;
         Ok(rows.into_iter().map(thread_record_from).collect())
     }
@@ -1781,28 +1892,144 @@ pub async fn add_account(&self, cfg: AccountConfig, secret: String) -> Result<i6
         query: String,
         account_id: Option<i64>,
     ) -> Result<i64, JmailError> {
-        let match_expr =
-            jmail_store::compile_match_query(&query).ok_or_else(|| JmailError::Config("空查询".into()))?;
-        self.db_call(move |s| s.count_search_threads(&match_expr, account_id))
+        let compiled = jmail_store::compile_search_query(&query)
+            .map_err(|e| JmailError::Config(e.to_string()))?;
+        if compiled.match_expr.is_none() && !compiled.needs_row_filter() {
+            return Ok(0);
+        }
+        self.db_call(move |s| s.count_search_threads_q(&compiled, account_id))
             .await
     }
 
     /// 保存草稿（正文 seal 进 blobs，D-04a；草稿态不入 outbox 发送路径）。
+    ///
+    /// 注意：本方法是**纯 INSERT**（每次调用新增一行）。编辑已有草稿请走
+    /// [`Self::update_draft`]——双端撰写页的防抖保存必须用后者，否则发件箱里
+    /// 会堆满同一封信的历史快照。
     pub async fn save_draft(&self, compose: ComposeInput) -> Result<i64, JmailError> {
         let body_ref =
             self.blob.write(compose.account_id, compose.body_text.as_bytes()).map_err(JmailError::from)?;
         let recipients =
             serde_json::to_string(&compose.to).map_err(|e| JmailError::Store(e.to_string()))?;
+        let cc_json = serde_json::to_string(&compose.cc).map_err(|e| JmailError::Store(e.to_string()))?;
+        let bcc_json = serde_json::to_string(&compose.bcc).map_err(|e| JmailError::Store(e.to_string()))?;
         self.db_call(move |s| {
-            s.save_draft(
+            // 单条 INSERT 一次写全（含 cc/bcc/scheduled_at/encrypt——旧实现只存
+            // subject/body/to，草稿重开后抄送与定时信息丢失）
+            s.save_draft_full(
                 compose.account_id,
                 compose.identity_id,
                 compose.subject.as_deref(),
                 Some(&body_ref),
                 Some(&recipients),
+                Some(&cc_json),
+                Some(&bcc_json),
+                compose.scheduled_at,
+                compose.encrypt,
             )
         })
         .await
+    }
+    
+    /// 草稿就地更新（P1-14 草稿去重）：**同 id 覆盖** subject / 正文 / to / cc / bcc /
+    /// scheduled_at / encrypt，保留 `account_id` / `identity_id` / `created_at`
+    /// （归属不随编辑漂移）。草稿不存在 → `NotFound`（不做"悄悄新建"兜底）。
+    ///
+    /// 为什么要它：双端撰写页的防抖保存调的是 `save_draft`（纯 INSERT），停手前
+    /// 每 2 秒一次 → 一封草稿存出 N 行。正确姿势 = 首次 `save_draft` 拿 id，之后
+    /// 全部 `update_draft(id, compose)`。
+    pub async fn update_draft(
+        &self,
+        draft_id: i64,
+        compose: ComposeInput,
+    ) -> Result<i64, JmailError> {
+        let exists = self.db_call(move |s| s.draft_exists(draft_id)).await?;
+        if !exists {
+            return Err(JmailError::NotFound(format!("草稿 {draft_id} 不存在")));
+        }
+        let body_ref =
+            self.blob.write(compose.account_id, compose.body_text.as_bytes()).map_err(JmailError::from)?;
+        let recipients =
+            serde_json::to_string(&compose.to).map_err(|e| JmailError::Store(e.to_string()))?;
+        let cc_json = serde_json::to_string(&compose.cc).map_err(|e| JmailError::Store(e.to_string()))?;
+        let bcc_json = serde_json::to_string(&compose.bcc).map_err(|e| JmailError::Store(e.to_string()))?;
+        let affected = self
+            .db_call(move |s| {
+                s.update_draft_full(
+                    draft_id,
+                    compose.subject.as_deref(),
+                    Some(&body_ref),
+                    Some(&recipients),
+                    Some(&cc_json),
+                    Some(&bcc_json),
+                    compose.scheduled_at,
+                    compose.encrypt,
+                )
+            })
+            .await?;
+        if affected == 0 {
+            return Err(JmailError::NotFound(format!("草稿 {draft_id} 不存在")));
+        }
+        Ok(draft_id)
+    }
+
+    /// 草稿清单（R-20261211-008 core 侧；`updated_at` 倒序 = store 口径）。
+    ///
+    /// 组装语义：draft 表只存 `body_ref`（正文在 blobs，D-04a）与 `recipients_json`
+    /// /`cc_json`/`bcc_json`，故正文在此从 blob 读回、收件人三态反序列化
+    /// （`save_draft`/`update_draft` 的写入侧同源）。正文 blob 缺失/损坏 → 空串，
+    /// **不因此丢整行**（列表仍需主题/收件人/时间）；cc/bcc 未写过（v8 前老草稿）
+    /// 或 JSON 损坏 → 空数组。
+    pub async fn list_drafts(&self, account_id: i64) -> Result<Vec<DraftRecord>, JmailError> {
+        let (drafts, extras) = self
+            .db_call(move |s| {
+                let rows = s.list_drafts(account_id)?;
+                let extras = s.list_draft_cc_bcc(account_id)?;
+                Ok((rows, extras))
+            })
+            .await?;
+        let mut cc_bcc = std::collections::HashMap::with_capacity(extras.len());
+        for (id, cc, bcc) in extras {
+            cc_bcc.insert(id, (cc, bcc));
+        }
+        Ok(drafts
+            .into_iter()
+            .map(|d| {
+                let body_text = d
+                    .body_ref
+                    .as_deref()
+                    .and_then(|r| self.blob.read(r).ok())
+                    .map(|raw| String::from_utf8_lossy(&raw).into_owned())
+                    .unwrap_or_default();
+                let (cc, bcc) = cc_bcc
+                    .get(&d.id)
+                    .cloned()
+                    .unwrap_or((None, None));
+                DraftRecord {
+                    id: d.id,
+                    account_id: d.account_id,
+                    identity_id: d.identity_id,
+                    subject: d.subject,
+                    body_text,
+                    to: parse_recipients_json(d.recipients_json.as_deref()),
+                    cc: parse_recipients_json(cc.as_deref()),
+                    bcc: parse_recipients_json(bcc.as_deref()),
+                    updated_at: d.updated_at,
+                    created_at: d.created_at,
+                }
+            })
+            .collect())
+    }
+
+    /// 删除草稿（R-20261211-008 core 侧）。
+    ///
+    /// 幂等：草稿已不存在时返回 Ok（双端列表删除与同步清理存在天然竞态，重复删除
+    /// 不该给用户报错）。正文 blob 按内容寻址共享（同正文可能被多份草稿/已发邮件
+    /// 引用），删除草稿**不动 blob**——悬空引用由既有 blobs 清理路径统一回收。
+    pub async fn delete_draft(&self, draft_id: i64) -> Result<(), JmailError> {
+        self.db_call(move |s| Ok(s.delete_draft(draft_id)?))
+            .await?;
+        Ok(())
     }
 
     /// 发送邮件（07 §5 outbox 状态机：queued → sending → sent / retrying→failed）。
@@ -1832,12 +2059,23 @@ pub async fn add_account(&self, cfg: AccountConfig, secret: String) -> Result<i6
     ) -> Result<SendReceipt, JmailError> {
         use base64::Engine as _;
         let (smtp_cfg, from_email, secret) = self.smtp_params(compose.account_id).await?;
-        let identity = self
-            .db_call({
-                let account_id = compose.account_id;
-                move |s| s.default_identity(account_id)
+        // core-cap：身份优先级 = `ComposeInput.identity_id` 显式选择 → 账号默认身份。
+        // 显式身份必须属于该账号（跨账号串用直接拒绝，防误以他人身份发信）。
+        let identity = {
+            let wanted = compose.identity_id;
+            let account_id = compose.account_id;
+            self.db_call(move |s| match wanted {
+                Some(id) => match s.get_identity(id)? {
+                    Some(i) if i.account_id == account_id => Ok(Some(i)),
+                    Some(_) => Err(StoreError::Config(format!(
+                        "身份 {id} 不属于账号 {account_id}（跨账号身份不可用于发信）"
+                    ))),
+                    None => Err(StoreError::NotFound(format!("身份 {id}"))),
+                },
+                None => s.default_identity(account_id),
             })
-            .await?;
+            .await?
+        };
         let from_header = match &identity {
             Some(id) => match &id.display_name {
                 Some(n) if !n.trim().is_empty() => format!("{} <{}>", n, id.email),
@@ -1845,6 +2083,37 @@ pub async fn add_account(&self, cfg: AccountConfig, secret: String) -> Result<i6
             },
             None => format!("<{from_email}>"),
         };
+        // core-cap：身份签名自动拼接正文尾部（text 优先；仅 html 则转纯文本）。
+        // 分隔符按 RFC 3676 惯例 `-- `（空格结尾），保证客户端可折叠签名。
+        let body_with_signature = {
+            let sig_text = identity.as_ref().and_then(|i| {
+                i.signature_text
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+                    .or_else(|| {
+                        i.signature_html
+                            .as_deref()
+                            .map(str::trim)
+                            .filter(|s| !s.is_empty())
+                            .map(|h| jmail_mail::html_to_text(h))
+                            .map(|t| t.trim().to_string())
+                            .filter(|t| !t.is_empty())
+                    })
+            });
+            match sig_text {
+                Some(sig) => format!("{}\n\n-- \n{sig}", compose.body_text),
+                None => compose.body_text.clone(),
+            }
+        };
+        // core-cap：identity.reply_to 生效（Reply-To 头；空 = 不加头）。
+        let reply_to = identity
+            .as_ref()
+            .and_then(|i| i.reply_to.as_deref())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
         let mut rcpts = compose.to.clone();
         rcpts.extend(compose.cc.clone());
         rcpts.extend(compose.bcc.clone());
@@ -1862,24 +2131,15 @@ pub async fn add_account(&self, cfg: AccountConfig, secret: String) -> Result<i6
                 bytes,
             });
         }
-        let built = if atts.is_empty() {
-            jmail_mail::build_simple_mime(
-                &from_header,
-                &compose.to,
-                &compose.cc,
-                compose.subject.as_deref().unwrap_or(""),
-                &compose.body_text,
-            )
-        } else {
-            jmail_mail::build_mime_with_attachments(
-                &from_header,
-                &compose.to,
-                &compose.cc,
-                compose.subject.as_deref().unwrap_or(""),
-                &compose.body_text,
-                &atts,
-            )
-        };
+        let built = jmail_mail::build_outgoing(
+            &from_header,
+            reply_to.as_deref(),
+            &compose.to,
+            &compose.cc,
+            compose.subject.as_deref().unwrap_or(""),
+            &body_with_signature,
+            &atts,
+        );
         // W25 v1.1：端到端加密分流（compose.encrypt；RFC 3156 multipart/encrypted）
         let mut send_detail = String::new();
         let final_mime: Vec<u8> = if compose.encrypt {
@@ -3392,7 +3652,9 @@ pub async fn add_account(&self, cfg: AccountConfig, secret: String) -> Result<i6
 // - mark_read / mark_starred：本地位集 + sync_op Flags 入队（服务端 STORE 回放）；
 // - delete_local：账号 \Trash 夹存在 → 本地移入；无 \Trash → DELETED 位（软删口径，
 //   与壳侧批量删除一致）；
-// - add_label / notify：收信链 no-op（设置页动作源未提供；通知由前端 sync 链承担）。
+// - add_label：**真实写入** message_label（标签须存在且与邮件同账号，跨账号或
+//   不存在的 label id 跳过该动作——宁缺勿滥，与 move 目标夹校验同口径）；
+// - notify：收信链 no-op（通知由前端 sync 链/托盘通知承担，core 不重复弹）。
 // trigger=incoming|both 参与；manual-only 不参与；enabled=false 永不命中（引擎锁定）。
 impl JmailCore {
     /// 对本轮新邮件逐封应用过滤规则。返回命中规则并执行了动作的邮件数。
@@ -3508,6 +3770,14 @@ impl JmailCore {
 }
 
 /// OutboxItem → UniFFI 投影（recipients_json 解析；非法 JSON 容错为空表）。
+/// draft.recipients_json / cc_json / bcc_json → 地址数组（`save_draft` 写入侧为
+/// `serde_json::to_string(&Vec<String>)`；None / 空串 / 损坏 JSON → 空数组）。
+fn parse_recipients_json(raw: Option<&str>) -> Vec<String> {
+    raw.filter(|s| !s.trim().is_empty())
+        .and_then(|s| serde_json::from_str::<Vec<String>>(s).ok())
+        .unwrap_or_default()
+}
+
 fn outbox_record_from(o: jmail_model::OutboxItem) -> OutboxRecord {
     let recipients: Vec<String> = serde_json::from_str(&o.recipients_json).unwrap_or_default();
     OutboxRecord {
@@ -3548,8 +3818,9 @@ fn extract_subject_from_rfc822(rfc822: &str) -> Option<String> {
 /// 返回是否有动作实际生效（命中但已处目标态亦计命中——语义幂等）。
 /// 动作映射：move_to_folder（本地迁移，目标夹同账号校验）/ mark_read /
 /// mark_starred（位集 + sync_op Flags 入队，W15 STORE 回放上行）/ delete_local
-///（\Trash 本地移入，无 \Trash 账号回退 DELETED 软删位）/ add_label / notify
-///（收信链 no-op：标签源未在设置页提供，通知由前端 sync 链承担）。
+///（\Trash 本地移入，无 \Trash 账号回退 DELETED 软删位）/ add_label（真实写入
+/// message_label，标签须同账号）/ notify（收信链 no-op：通知由前端 sync 链/托盘
+/// 通知承担，core 不重复弹）。
 fn execute_rule_actions(
     s: &Store,
     account_id: i64,
@@ -3627,10 +3898,36 @@ fn execute_rule_actions(
                 }
                 acted = true;
             }
-            _ => {} // add_label / notify：收信链 no-op（见函数头注）
+            jmail_rules::action_kinds::ADD_LABEL => {
+                // core-cap：真实写入 message_label（此前为 no-op）
+                let Some(lid) = a.param.as_deref().and_then(|p| p.trim().parse::<i64>().ok()) else {
+                    continue;
+                };
+                // 标签必须存在且属于同一账号（跨账号标签静默跳过，宁缺勿滥）
+                let owned = self_label_owned(s, account_id, lid)?;
+                if !owned {
+                    continue;
+                }
+                s.add_message_label(message_id, lid)?;
+                acted = true;
+            }
+            _ => {} // notify：收信链 no-op（通知由前端 sync 链承担）
         }
     }
     Ok(acted)
+}
+
+/// 标签归属校验（规则 add_label 用）：标签存在且属于该账号。
+fn self_label_owned(s: &Store, account_id: i64, label_id: i64) -> Result<bool, StoreError> {
+    Ok(s
+        .conn
+        .query_row(
+            "SELECT account_id = ?2 FROM label WHERE id = ?1",
+            rusqlite::params![label_id, account_id],
+            |r| r.get::<_, bool>(0),
+        )
+        .ok()
+        .unwrap_or(false))
 }
 
 /// trigger 规范化（incoming | manual | both 之外拒绝）。
@@ -3695,6 +3992,20 @@ fn validate_rule_payload(input: &RuleInput) -> Result<(String, String), JmailErr
         {
             return Err(JmailError::Config("move_to_folder 需要 param = 目标 folder rowid".into()));
         }
+        if a.kind == action_kinds::ADD_LABEL {
+            let ok = a
+                .param
+                .as_deref()
+                .map(str::trim)
+                .and_then(|p| p.parse::<i64>().ok())
+                .map(|v| v > 0)
+                .unwrap_or(false);
+            if !ok {
+                return Err(JmailError::Config(
+                    "add_label 需要 param = 标签 id（正整数；先 create_label 建标签）".into(),
+                ));
+            }
+        }
     }
     let conditions_json = serde_json::to_string(&input.conditions).map_err(|e| JmailError::Store(e.to_string()))?;
     let actions_json = serde_json::to_string(&input.actions).map_err(|e| JmailError::Store(e.to_string()))?;
@@ -3753,6 +4064,1110 @@ fn contact_record_from(c: jmail_model::Contact) -> ContactRecord {
         created_at: c.created_at,
         updated_at: c.updated_at,
     }
+}
+
+// ── core-cap：12 项门面能力补齐（IDLE / 按需正文 / 备份恢复 / 导出 / 标签 /
+//    稍后处理 / 冲突 / 身份 / 定时发送）──────────────────────────────────────
+// 说明：本块全部为 FFI 面方法（Kotlin 经 UniFFI、鸿蒙经 NAPI 包装）；
+// 内部辅助（zip 读写、blob 遍历）驻留 `zipstore` 模块与下方普通 impl 块，
+// 不进绑定面（W26/W35① 纪律：非 FFI 辅助不得驻留导出块）。
+#[uniffi::export(async_runtime = "tokio")]
+impl JmailCore {
+    /// 启动该账号的 IDLE 实时通道（内部 spawn：连接 → 登录 → INBOX 29 分钟预算
+    /// 循环，断线退避重连）。返回是否**新启动**（已在运行/占位中 → false）。
+    ///
+    /// P1-7 硬化：
+    /// ② 单飞行——「查 + 占位」在同一把锁内完成（先 insert 占位槽再 spawn），
+    ///    配置校验失败/被 stop 取消时回滚删除占位，杜绝并发双起；
+    /// ③ 与 full_sync 互斥——同账号 full_sync 在跑直接拒绝（明确错误文案）。
+    pub async fn start_idle(&self, account_id: i64) -> Result<bool, JmailError> {
+        let (shutdown, rx) = tokio::sync::watch::channel(false);
+        let mut rx = rx;
+        // ② 原子「查并占位」：占位失败回滚，成功后才离开锁
+        {
+            let mut guard = self
+                .idle_loops
+                .lock()
+                .map_err(|e| JmailError::Config(format!("idle_loops poisoned: {e}")))?;
+            if let Some(slot) = guard.get(&account_id) {
+                if slot.is_busy() {
+                    return Ok(false); // 运行中或占位中
+                }
+                // 自然结束（连接失败/服务器无 IDLE 能力）的陈旧槽 → 清掉再占位
+                guard.remove(&account_id);
+            }
+            guard.insert(account_id, IdleSlot { shutdown: shutdown.clone(), task: None });
+        }
+        // ③ 与同步互斥：在锁外做（避免与 sync_account 的 running_syncs 锁交叉死锁）
+        match self.sync_running(account_id) {
+            Ok(false) => {}
+            Ok(true) => {
+                self.drop_own_idle_slot(account_id, &shutdown);
+                return Err(JmailError::Config(format!(
+                    "账号 {account_id} 正在同步中：同账号不允许同时 full_sync + IDLE，请等同步结束再启动 IDLE"
+                )));
+            }
+            Err(e) => {
+                self.drop_own_idle_slot(account_id, &shutdown);
+                return Err(e);
+            }
+        }
+        // 配置/凭据前置校验（缺 host/端口/凭据 → 明确错误，不 spawn 僵尸任务）
+        let params = self.imap_params(account_id).await;
+        let (imap_cfg, user, secret, is_oauth, receiver_domain) = match params {
+            Ok((cfg, user, secret, is_oauth)) => {
+                let domain = user.rsplit_once('@').map(|(_, d)| d.to_string()).unwrap_or_default();
+                (cfg, user, secret, is_oauth, domain)
+            }
+            Err(e) => {
+                self.drop_own_idle_slot(account_id, &shutdown);
+                return Err(e);
+            }
+        };
+        // 配置校验期间已被 stop_idle 取消 → 不再 spawn
+        if *rx.borrow() {
+            self.drop_own_idle_slot(account_id, &shutdown);
+            return Ok(false);
+        }
+        let rt = self.rt.clone();
+        let db = self.db.clone();
+        let blob = self.blob.clone();
+        let (ev_tx, mut ev_rx) = mpsc::unbounded_channel::<jmail_sync::SyncEvent>();
+        // 注：`run_idle_loop` 的 future 非 Send（引擎内部在 await 之间存在
+        // MutexGuard 持有时序，见 jmail-sync engine.rs idle_step）→ 不能直接
+        // `rt.spawn`。改走 spawn_blocking + 线程内 current-thread runtime
+        // （`block_on` 不要求 Send），连接/登录/循环全在专属线程上跑。
+        let task = rt.spawn_blocking(move || {
+            let local = match tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+            {
+                Ok(rt) => rt,
+                Err(_) => return,
+            };
+            local.block_on(async move {
+                let mut client = ImapClient::new(imap_cfg);
+                if client.connect().await.is_err() {
+                    return;
+                }
+                let login = if is_oauth {
+                    client.login_xoauth2(&user, &secret).await
+                } else {
+                    client.login(&user, &secret).await
+                };
+                if login.is_err() {
+                    return;
+                }
+                let mut engine = jmail_sync::SyncEngine::new(&mut client, db, account_id, ev_tx);
+                engine.creds = Some(jmail_sync::LoginCreds { username: user, secret, xoauth2: is_oauth });
+                engine.blob = Some(blob);
+                engine.receiver_domains = vec![receiver_domain];
+                // 服务器无 IDLE 能力 → Unsupported 错误直接退出（调用方降级轮询）
+                let _ = engine.run_idle_loop("INBOX", &mut rx).await;
+            });
+        });
+        // 事件消费者：保持通道不阻塞引擎（IDLE 事件已落库，前端靠 sync 进度/刷新感知）
+        rt.spawn(async move { while ev_rx.recv().await.is_some() {} });
+        // 回填任务句柄：仅当占位仍属于本次调用（否则说明已被 stop_idle 撤占）
+        let mut guard = self
+            .idle_loops
+            .lock()
+            .map_err(|e| JmailError::Config(format!("idle_loops poisoned: {e}")))?;
+        match guard.get_mut(&account_id) {
+            Some(slot) if slot.shutdown.same_channel(&shutdown) => {
+                slot.task = Some(task);
+                Ok(true)
+            }
+            _ => {
+                drop(guard);
+                // 占位已被撤销：任务已在关机信号下启动，run_idle_loop 首轮即退出
+                task.abort();
+                Ok(false)
+            }
+        }
+    }
+
+    /// 停止该账号的 IDLE 通道。返回是否确有通道被停止（含"占位中"的启动流程）。
+    ///
+    /// P1-7①：置停机信号后 `run_idle_loop` 通过 `tokio::select!` 与在途 IDLE 等待
+    /// 竞速 → **秒级**返回（旧实现最坏要等满 29 分钟预算）。
+    pub async fn stop_idle(&self, account_id: i64) -> Result<bool, JmailError> {
+        let mut guard = self
+            .idle_loops
+            .lock()
+            .map_err(|e| JmailError::Config(format!("idle_loops poisoned: {e}")))?;
+        match guard.remove(&account_id) {
+            Some(slot) => {
+                let _ = slot.shutdown.send(true);
+                if let Some(task) = slot.task {
+                    // spawn_blocking 任务一旦开跑就不能被 abort 终止，真正的停机靠
+                    // 上面的 watch 信号（select! 竞速）；abort 只覆盖"还没排到线程"的窗口。
+                    task.abort();
+                }
+                Ok(true)
+            }
+            None => Ok(false),
+        }
+    }
+
+    /// 该账号 IDLE 通道是否仍在运行（自然退出/未启动 → false；启动占位期 → true）。
+    pub async fn is_idle_running(&self, account_id: i64) -> Result<bool, JmailError> {
+        self.idle_slot_busy(account_id)
+    }
+
+    /// 按需取正文（`FetchState::HeaderOnly` 邮件打开时补拉一次并落库）。
+    /// 返回 None = 邮件不存在；联网失败 → Protocol 错误（文案含「需联网」）。
+    pub async fn get_message_body(&self, message_id: i64) -> Result<Option<SanitizedBody>, JmailError> {
+        let Some(mut msg) = self.db_call(move |s| s.get_message(message_id)).await? else {
+            return Ok(None);
+        };
+        if msg.fetch_state == FetchState::HeaderOnly {
+            if msg.uid <= 0 {
+                return Err(JmailError::Config(format!(
+                    "message {message_id} 无服务端 UID（本地导入/草稿），无法补拉正文"
+                )));
+            }
+            let (imap_cfg, user, secret, is_oauth) = self.imap_params(msg.account_id).await?;
+            let folder_id = msg.folder_id;
+            let remote_name = self
+                .db_call(move |s| Ok(s.get_folder(folder_id)?.map(|f| f.remote_name)))
+                .await?
+                .ok_or_else(|| JmailError::NotFound(format!("folder {folder_id}")))?;
+            let uid = msg.uid as u32;
+            let account_id = msg.account_id;
+            let rt = self.rt.clone();
+            let section = rt
+                .spawn(async move {
+                    let mut client = ImapClient::new(imap_cfg);
+                    client.connect().await.map_err(|e| {
+                        JmailError::Protocol(format!("正文补拉需联网（连接失败）：{e}"))
+                    })?;
+                    if is_oauth {
+                        client.login_xoauth2(&user, &secret).await?;
+                    } else {
+                        client.login(&user, &secret).await?;
+                    }
+                    client.select(&remote_name).await?;
+                    let body = client.fetch_body(&remote_name, uid).await?;
+                    client.logout().await?;
+                    Ok::<_, JmailError>(body)
+                })
+                .await
+                .map_err(|e| JmailError::Config(format!("join: {e}")))??;
+            let text = jmail_mail::text_from_body_section(&section);
+            let atts = jmail_mail::extract_attachments(&section);
+            let html_ref = match jmail_mail::html_from_body_section(&section) {
+                Some(html) => Some(
+                    self.blob
+                        .write(account_id, html.as_bytes())
+                        .map_err(JmailError::from)?,
+                ),
+                None => None,
+            };
+            self.db_call(move |s| {
+                s.update_message_body(message_id, &text, "", FetchState::Full)?;
+                if let Some(r) = html_ref.as_deref() {
+                    s.update_message_html_ref(message_id, Some(r))?;
+                }
+                s.replace_attachments(message_id, &atts)?;
+                Ok(())
+            })
+            .await?;
+            // 重读行（拿到更新后的投影字段）
+            msg = self
+                .db_call(move |s| s.get_message(message_id))
+                .await?
+                .ok_or_else(|| JmailError::NotFound(format!("message {message_id}")))?;
+        }
+        let rec = message_record_from(msg.clone());
+        let safe_html = msg
+            .body_html_ref
+            .as_deref()
+            .and_then(|r| self.blob.read(r).ok())
+            .map(|raw| jmail_mail::sanitize_html(&String::from_utf8_lossy(&raw)))
+            .filter(|h| !jmail_mail::looks_like_mime_body(h));
+        let atts_total: i64 = self
+            .db_call(move |s| {
+                Ok::<i64, StoreError>(
+                    s.list_attachments(message_id)?.iter().map(|a| a.size).sum::<i64>(),
+                )
+            })
+            .await?;
+        Ok(Some(SanitizedBody {
+            message_id,
+            total_size: rec.body_text.len() as i64 + atts_total,
+            body_text: rec.body_text,
+            safe_html,
+            fetch_state: msg.fetch_state,
+        }))
+    }
+
+    /// 备份库到 `dir`（zip：`jmail.db` + `blobs/` 全树 + `manifest.json`）。返回备份包绝对路径。
+    pub async fn backup(&self, dir: String) -> Result<String, JmailError> {
+        let Some(db_path) = self.db_path.clone() else {
+            return Err(JmailError::Config("内存档（ephemeral）不支持备份：无持久库文件".into()));
+        };
+        let counts = self.db_call(|s| s.backup_counts()).await?;
+        // 清单 schema_version = **库内真实迁移版本**（PRAGMA user_version），
+        // 而非 `jmail_model::SCHEMA_VERSION` 契约常量——后者按既有惯例不随迁移
+        // 递增（v2~v7 均未 bump），用作跨版本互导判据会误判。
+        let db_schema_version = self.db_call(|s| {
+            jmail_store::current_version(&s.conn).map_err(StoreError::from)
+        })
+        .await?;
+        let manifest = BackupManifest {
+            schema_version: db_schema_version,
+            core_version: env!("CARGO_PKG_VERSION").to_string(),
+            created_at: jmail_model::now_epoch_ms(),
+            counts: counts
+                .into_iter()
+                .map(|(table, count)| BackupItemCount { table, count })
+                .collect(),
+        };
+        let manifest_json = serde_json::json!({
+            "schema_version": manifest.schema_version,
+            "core_version": manifest.core_version,
+            "created_at": manifest.created_at,
+            "counts": manifest.counts.iter().map(|c| (c.table.clone(), c.count)).collect::<std::collections::BTreeMap<_, _>>(),
+        })
+        .to_string();
+        // P1-4：一致性快照**在 db 锁内**产出（`VACUUM INTO`，退路 = checkpoint + 字节
+        // 复制）。旧实现先 checkpoint 再放开锁读文件——并发写者可在窗口内写入，
+        // 备份包的 jmail.db 与 WAL 因此不一致。
+        let stamp = jmail_model::now_epoch_ms();
+        let snap_path = self
+            .data_dir
+            .join(format!("backup-snapshot-{stamp}-{}.db", std::process::id()));
+        {
+            let src = db_path.clone();
+            let dest = snap_path.clone();
+            self.db_call(move |s| s.snapshot_to(&src, &dest)).await?;
+        }
+        let db_bytes = std::fs::read(&snap_path).map_err(|e| {
+            let _ = std::fs::remove_file(&snap_path);
+            JmailError::Store(format!("读取一致性快照失败: {e}"))
+        })?;
+        let _ = std::fs::remove_file(&snap_path);
+        let mut entries = vec![
+            zipstore::ZipEntry { name: "manifest.json".into(), data: manifest_json.into_bytes() },
+            zipstore::ZipEntry { name: "jmail.db".into(), data: db_bytes },
+        ];
+        let blobs_root = self.data_dir.join("blobs");
+        collect_blob_entries(&blobs_root, &blobs_root, &mut entries)?;
+        let out_path = PathBuf::from(&dir).join(format!("jmail-backup-{stamp}.zip"));
+        let out_for_zip = out_path.clone();
+        self.rt
+            .spawn_blocking(move || zipstore::write_zip(&out_for_zip, &entries))
+            .await
+            .map_err(|e| JmailError::Store(format!("join: {e}")))?
+            .map_err(JmailError::Store)?;
+        Ok(out_path.to_string_lossy().into_owned())
+    }
+
+    /// 从备份包恢复（同 schema 校验；任何一步失败 → 回滚到恢复前状态）。
+    pub async fn restore(&self, zip_path: String) -> Result<RestoreReport, JmailError> {
+        let Some(db_path) = self.db_path.clone() else {
+            return Err(JmailError::Config("内存档（ephemeral）不支持恢复：无持久库文件".into()));
+        };
+        let data_dir = self.data_dir.clone();
+        let db = self.db.clone();
+        let db_key_hex = hex::encode(&self.db_key);
+        let path = PathBuf::from(&zip_path);
+        self.rt
+            .spawn_blocking(move || restore_impl(&path, &db_path, &data_dir, &db, &db_key_hex))
+            .await
+            .map_err(|e| JmailError::Store(format!("join: {e}")))?
+    }
+
+    /// 导出单封邮件为 .eml 文件（原始 MIME 优先；无 raw 时按字段重建 RFC822）。
+    /// 返回实际写出的文件路径（顺序与入参一致；缺失 id 跳过）。
+    pub async fn export_eml(
+        &self,
+        message_ids: Vec<i64>,
+        dir: String,
+    ) -> Result<Vec<String>, JmailError> {
+        if message_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let msgs = self.db_call(move |s| s.messages_by_ids(&message_ids)).await?;
+        let out_dir = PathBuf::from(&dir);
+        std::fs::create_dir_all(&out_dir)
+            .map_err(|e| JmailError::Store(format!("创建导出目录失败: {e}")))?;
+        let mut written = Vec::with_capacity(msgs.len());
+        for m in msgs {
+            let raw = match m.raw_ref.as_deref().map(|r| self.blob.read(r)) {
+                Some(Ok(bytes)) => bytes,
+                _ => rebuild_rfc822(&m),
+            };
+            let stem = sanitize_file_stem(m.subject.as_deref().unwrap_or(""), m.id);
+            let path = unique_path(&out_dir, &stem, "eml");
+            std::fs::write(&path, &raw)
+                .map_err(|e| JmailError::Store(format!("写入 .eml 失败: {e}")))?;
+            written.push(path.to_string_lossy().into_owned());
+        }
+        Ok(written)
+    }
+
+    /// 导出文件夹为 MBOX（mboxrd 转义：正文行首 `From ` → `>From `）。返回条数。
+    pub async fn export_mbox(&self, folder_id: i64, path: String) -> Result<i64, JmailError> {
+        let msgs = self.db_call(move |s| s.messages_in_folder(folder_id)).await?;
+        let mut out: Vec<u8> = Vec::new();
+        for m in &msgs {
+            let raw = match m.raw_ref.as_deref().map(|r| self.blob.read(r)) {
+                Some(Ok(bytes)) => bytes,
+                _ => rebuild_rfc822(m),
+            };
+            let from_line = format!(
+                "From {} {}\n",
+                m.from_text
+                    .split('<')
+                    .next()
+                    .map(|s| s.trim().replace(' ', "_"))
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| "MAILER-DAEMON".into()),
+                m.received_at / 1000
+            );
+            out.extend_from_slice(from_line.as_bytes());
+            out.extend_from_slice(&escape_mboxrd(&raw));
+            if !out.ends_with(b"\n") {
+                out.push(b'\n');
+            }
+            out.push(b'\n');
+        }
+        let target = PathBuf::from(&path);
+        if let Some(parent) = target.parent() {
+            std::fs::create_dir_all(parent)
+                .map_err(|e| JmailError::Store(format!("创建导出目录失败: {e}")))?;
+        }
+        std::fs::write(&target, &out)
+            .map_err(|e| JmailError::Store(format!("写入 MBOX 失败: {e}")))?;
+        Ok(msgs.len() as i64)
+    }
+
+    // ── 标签 ────────────────────────────────────────────────────────────────
+
+    /// 标签清单（`list_labels`）。
+    pub async fn list_labels(&self, account_id: i64) -> Result<Vec<LabelRecord>, JmailError> {
+        let rows = self.db_call(move |s| s.list_labels(account_id)).await?;
+        Ok(rows.into_iter().map(label_record_from).collect())
+    }
+
+    /// 新建标签（同名幂等：返回既有行）。
+    pub async fn create_label(
+        &self,
+        account_id: i64,
+        name: String,
+        color: Option<String>,
+    ) -> Result<LabelRecord, JmailError> {
+        let id = self
+            .db_call(move |s| s.create_label(account_id, &name, color.as_deref()))
+            .await?;
+        let labels = self.db_call(move |s| s.list_labels(account_id)).await?;
+        labels
+            .into_iter()
+            .find(|l| l.id == id)
+            .map(label_record_from)
+            .ok_or_else(|| JmailError::Store(format!("标签 {id} 落库后读取失败")))
+    }
+
+    /// 删除标签（级联清关联）。返回清除的邮件关联数。
+    pub async fn delete_label(&self, label_id: i64) -> Result<i64, JmailError> {
+        self.db_call(move |s| Ok(s.delete_label(label_id)? as i64)).await
+    }
+
+    /// 整封覆写标签集（空集 = 清空）。返回写入关联行数。
+    ///
+    /// R-20261211-019：store 侧新增**账号归属校验**（标签必须与邮件同账号）。
+    /// 拒绝原因属用户可理解语义 → [`friendly_store_err`] 原文上浮（不套
+    /// 「存储层: config:」双层前缀）；其余存储故障照旧透传。
+    pub async fn set_message_labels(
+        &self,
+        message_id: i64,
+        label_ids: Vec<i64>,
+    ) -> Result<i64, JmailError> {
+        self.db_call(move |s| Ok(s.set_message_labels(message_id, &label_ids)? as i64))
+            .await
+            .map_err(friendly_store_err)
+    }
+
+    /// 某封邮件的标签 id 清单（详情回显）。
+    pub async fn message_labels(&self, message_id: i64) -> Result<Vec<i64>, JmailError> {
+        self.db_call(move |s| s.message_label_ids(message_id)).await
+    }
+
+    /// 按标签列邮件（分页；最新序）。
+    pub async fn list_messages_by_label(
+        &self,
+        label_id: i64,
+        offset: i64,
+        limit: i64,
+    ) -> Result<Vec<MessageRecord>, JmailError> {
+        let rows = self
+            .db_call(move |s| s.list_messages_by_label(label_id, offset, limit))
+            .await?;
+        Ok(rows.into_iter().map(message_record_from).collect())
+    }
+
+    /// 附件 base64 直出（移动端阅读页附件条：返回
+    /// `{"name","mime","size","base64"}` JSON）。
+    ///
+    /// 字节语义与 `get_attachment_bytes` 完全一致（blob 直读优先；未落盘 →
+    /// 联网 FETCH BODY[part] + CTE 解码，离线错误文案明确「需联网」）；
+    /// `size` = 解码后真实字节数。base64 而非字节数组：ArkTS/JSON 跨端一致，
+    /// 与既有 `MailAttachment.data_b64` 入参口径同源。
+    pub async fn get_attachment_base64(
+        &self,
+        message_id: i64,
+        attachment_id: i64,
+    ) -> Result<String, JmailError> {
+        use base64::Engine as _;
+        let att = self
+            .db_call(move |s| {
+                let att = s
+                    .get_attachment(attachment_id)?
+                    .ok_or_else(|| StoreError::NotFound(format!("attachment {attachment_id}")))?;
+                if att.message_id != message_id {
+                    return Err(StoreError::NotFound(format!(
+                        "attachment {attachment_id} 不属于 message {message_id}"
+                    )));
+                }
+                Ok(att)
+            })
+            .await?;
+        // P1-10：先查 size 再读 blob（旧实现无任何上限，一封 200MB 附件直接
+        // base64 成 ~270MB 字符串经 FFI 送到 UI → OOM/ANR）。超限即明确拒绝并
+        // 引导走导出通道（导出是流式写文件，不经 FFI 大对象）。
+        if att.size > ATTACHMENT_BASE64_MAX_BYTES {
+            return Err(JmailError::Config(format!(
+                "附件过大（{} 字节，上限 {} 字节），请使用导出功能",
+                att.size, ATTACHMENT_BASE64_MAX_BYTES
+            )));
+        }
+        let bytes = self.get_attachment_bytes(message_id, attachment_id).await?;
+        // 兜底：size 元数据缺失/失真（历史行 size=0）时按真实字节数再判一次
+        if bytes.len() as i64 > ATTACHMENT_BASE64_MAX_BYTES {
+            return Err(JmailError::Config(format!(
+                "附件过大（{} 字节，上限 {} 字节），请使用导出功能",
+                bytes.len(),
+                ATTACHMENT_BASE64_MAX_BYTES
+            )));
+        }
+        let payload = serde_json::json!({
+            "name": att.filename,
+            "mime": att.mime_type,
+            "size": bytes.len() as i64,
+            "base64": base64::engine::general_purpose::STANDARD.encode(&bytes),
+        });
+        Ok(payload.to_string())
+    }
+
+    // ── 稍后处理 snooze ────────────────────────────────────────────────────
+
+    /// 会话置「稍后处理」：`until`（UTC epoch ms）前从会话列表隐藏，到期自动回归。
+    pub async fn snooze_thread(&self, thread_id: i64, until: i64) -> Result<(), JmailError> {
+        let now = jmail_model::now_epoch_ms();
+        if until <= now {
+            return Err(JmailError::Config(format!(
+                "snooze 到期时刻必须晚于当前时间（now={now}, until={until}）"
+            )));
+        }
+        self.db_call(move |s| s.snooze_thread(thread_id, until).map(|_| ()))
+            .await
+    }
+
+    /// 取消会话的「稍后处理」（立即回归列表）。
+    pub async fn unsnooze_thread(&self, thread_id: i64) -> Result<(), JmailError> {
+        self.db_call(move |s| s.unsnooze_thread(thread_id).map(|_| ()))
+            .await
+    }
+
+    /// 仍在稍后处理中的会话清单（到期者不再返回）。
+    pub async fn list_snoozed(&self) -> Result<Vec<SnoozeRecord>, JmailError> {
+        let rows = self.db_call(move |s| s.list_snoozed(None)).await?;
+        Ok(rows.into_iter().map(snooze_record_from).collect())
+    }
+
+    // ── 冲突出口 ────────────────────────────────────────────────────────────
+
+    /// 冲突操作清单（`OpState::Conflict`；按 id 升序分页）。
+    pub async fn list_conflicts(
+        &self,
+        offset: i64,
+        limit: i64,
+    ) -> Result<Vec<ConflictRecord>, JmailError> {
+        let rows = self.db_call(move |s| s.list_conflicts(offset, limit)).await?;
+        Ok(rows.into_iter().map(conflict_record_from).collect())
+    }
+
+    /// 冲突裁决：`KeepSide::Local` → 重置 pending（下次回放以本地为准）；
+    /// `KeepSide::Remote` → 标记 done（丢弃本地意图）。返回是否命中冲突行。
+    pub async fn resolve_conflict(&self, op_id: i64, keep: KeepSide) -> Result<bool, JmailError> {
+        let keep_local = matches!(keep, KeepSide::Local);
+        self.db_call(move |s| s.resolve_conflict(op_id, keep_local))
+            .await
+    }
+
+    // ── 身份（签名 / Reply-To 数据源）────────────────────────────────────────
+
+    /// 账号身份清单（默认身份优先）。
+    pub async fn list_identities(&self, account_id: i64) -> Result<Vec<IdentityRecord>, JmailError> {
+        let rows = self.db_call(move |s| s.list_identities(account_id)).await?;
+        Ok(rows.into_iter().map(identity_record_from).collect())
+    }
+
+    /// 新建/更新身份（`input.id = None` → 新建；`is_default` → 同账号其他身份降级）。
+    pub async fn upsert_identity(
+        &self,
+        input: IdentityInput,
+    ) -> Result<IdentityRecord, JmailError> {
+        let id = self
+            .db_call(move |s| {
+                s.upsert_identity(
+                    input.id,
+                    input.account_id,
+                    &input.email,
+                    input.display_name.as_deref(),
+                    input.reply_to.as_deref(),
+                    input.signature_html.as_deref(),
+                    input.signature_text.as_deref(),
+                    input.is_default,
+                )
+            })
+            .await?;
+        self.db_call(move |s| s.get_identity(id))
+            .await?
+            .map(identity_record_from)
+            .ok_or_else(|| JmailError::Store(format!("身份 {id} 落库后读取失败")))
+    }
+
+    /// 删除身份（草稿/队列引用置空）。
+    pub async fn delete_identity(&self, identity_id: i64) -> Result<(), JmailError> {
+        self.db_call(move |s| s.delete_identity(identity_id).map(|_| ()))
+            .await
+    }
+
+    // ── 定时发送 ────────────────────────────────────────────────────────────
+
+    /// 待投递的定时邮件清单（`scheduled_at` 升序）。
+    pub async fn list_scheduled(&self) -> Result<Vec<ScheduledRecord>, JmailError> {
+        let rows = self.db_call(move |s| s.list_scheduled()).await?;
+        let mut out = Vec::with_capacity(rows.len());
+        for o in rows {
+            let recipients: Vec<String> = serde_json::from_str(&o.recipients_json).unwrap_or_default();
+            let subject = self
+                .blob
+                .read(&o.mime_ref)
+                .ok()
+                .and_then(|raw| extract_subject_from_rfc822(&String::from_utf8_lossy(&raw)));
+            out.push(ScheduledRecord {
+                outbox_id: o.id,
+                account_id: o.account_id,
+                subject,
+                recipients,
+                scheduled_at: o.scheduled_at.unwrap_or(0),
+                state: o.state.as_str().to_string(),
+                attempts: o.attempts,
+            });
+        }
+        Ok(out)
+    }
+
+    /// 撤销定时发送。`draft_id` 参数名沿用历史签名，但**语义是 outbox rowid**
+    /// （即 `ScheduledRecord.outbox_id`，`list_scheduled()` 的 `outboxId` 字段）。
+    ///
+    /// P1-11：删除旧实现的「按账号最新一条待投递」兜底——同一账号可能有多条
+    /// 定时项，按"最新一条"猜测会把用户想撤销的那封留下、把另一封删掉（id
+    /// 二义 = 静默误删）。现在只按 outbox rowid 精确匹配：未命中 → NotFound。
+    pub async fn cancel_scheduled(&self, draft_id: i64) -> Result<bool, JmailError> {
+        let done = self
+            .db_call(move |s| s.cancel_scheduled(draft_id))
+            .await?;
+        if !done {
+            return Err(JmailError::NotFound(format!(
+                "定时发送项 {draft_id} 不存在或不在待投递态（该参数是 outbox rowid）"
+            )));
+        }
+        Ok(true)
+    }
+}
+
+// ── core-cap：非 FFI 内部辅助（备份/恢复 + 导出）──────────────────────────────
+
+/// 递归收集 blobs 目录 → zip 条目（`blobs/<相对路径>`；空目录不建条目）。
+fn collect_blob_entries(
+    root: &Path,
+    dir: &Path,
+    out: &mut Vec<zipstore::ZipEntry>,
+) -> Result<(), JmailError> {
+    let rd = match std::fs::read_dir(dir) {
+        Ok(rd) => rd,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(JmailError::Store(format!("遍历 blobs 失败: {e}"))),
+    };
+    for entry in rd {
+        let entry = entry.map_err(|e| JmailError::Store(format!("遍历 blobs 失败: {e}")))?;
+        let p = entry.path();
+        if p.is_dir() {
+            collect_blob_entries(root, &p, out)?;
+        } else if p.is_file() {
+            let rel = p
+                .strip_prefix(root)
+                .map_err(|e| JmailError::Store(format!("blobs 相对路径失败: {e}")))?;
+            let name = format!("blobs/{}", rel.to_string_lossy().replace('\\', "/"));
+            let data = std::fs::read(&p)
+                .map_err(|e| JmailError::Store(format!("读取 blob 失败 {}: {e}", p.display())))?;
+            out.push(zipstore::ZipEntry { name, data });
+        }
+    }
+    Ok(())
+}
+
+/// 恢复实现（同步；在 spawn_blocking 内执行）。
+/// 步骤：解包 → 校验 manifest → **逐条校验 blobs 相对路径（P1-1 路径穿越）** →
+/// **预检备份库能否用本机 db_key 打开（P1-5 跨端检测）** → 制作回滚副本（一致性
+/// 快照，P1-4）→ 换库（checkpoint + 删 WAL，P1-4）→ 落位 → 校验条目数 →
+/// 失败回滚并重开原库（回滚错误逐条收集，P1-3）。
+fn restore_impl(
+    zip_path: &Path,
+    db_path: &Path,
+    data_dir: &Path,
+    db: &Arc<Mutex<Store>>,
+    db_key_hex: &str,
+) -> Result<RestoreReport, JmailError> {
+    // 1. 解包
+    let entries = zipstore::read_zip(zip_path).map_err(JmailError::Store)?;
+    let manifest_raw = entries
+        .iter()
+        .find(|e| e.name == "manifest.json")
+        .ok_or_else(|| JmailError::Config("备份包缺少 manifest.json".into()))?;
+    let manifest_json: serde_json::Value = serde_json::from_slice(&manifest_raw.data)
+        .map_err(|e| JmailError::Config(format!("manifest.json 解析失败: {e}")))?;
+    let schema_version = manifest_json
+        .get("schema_version")
+        .and_then(|v| v.as_i64())
+        .ok_or_else(|| JmailError::Config("manifest 缺少 schema_version".into()))?;
+    // 备份版本 = 生成时库内迁移版本（PRAGMA user_version）。
+    // 低于当前迁移目标 → **接受**并在打开时自动跑缺失迁移（向前兼容）；
+    // 高于当前目标 → 拒绝（高版本库的新列/新表当前代码不认识，宁缺勿滥）。
+    let target_version = jmail_store::migration_target_version();
+    if schema_version > target_version {
+        return Err(JmailError::Config(format!(
+            "备份来自更高版本的 core（备份 schema v{schema_version} > 当前支持 v{target_version}），\
+             请先升级应用再恢复"
+        )));
+    }
+    let core_version = manifest_json
+        .get("core_version")
+        .and_then(|v| v.as_str())
+        .unwrap_or_default()
+        .to_string();
+    let created_at = manifest_json.get("created_at").and_then(|v| v.as_i64()).unwrap_or(0);
+    let mut counts: Vec<BackupItemCount> = Vec::new();
+    if let Some(map) = manifest_json.get("counts").and_then(|v| v.as_object()) {
+        for (k, v) in map {
+            counts.push(BackupItemCount { table: k.clone(), count: v.as_i64().unwrap_or(0) });
+        }
+    }
+    let manifest = BackupManifest { schema_version, core_version, created_at, counts };
+    let expected_messages = manifest
+        .counts
+        .iter()
+        .find(|c| c.table == "message")
+        .map(|c| c.count);
+    let manifest_for_report = manifest.clone();
+    let db_entry = entries
+        .iter()
+        .find(|e| e.name == "jmail.db")
+        .ok_or_else(|| JmailError::Config("备份包缺少 jmail.db".into()))?;
+
+    // 1b. P1-1：**先**校验全部 blobs 条目相对路径（任一不合法 → 整包失败，
+    // 且在触碰磁盘之前失败，磁盘上不会新增任何文件）。
+    let mut blob_entries: Vec<(String, &Vec<u8>)> = Vec::new();
+    for e in entries.iter().filter(|e| e.name.starts_with("blobs/")) {
+        let rel = e.name.trim_start_matches("blobs/");
+        let safe = zipstore::safe_rel_path(rel).map_err(|err| {
+            JmailError::Config(format!("备份包条目路径非法（restore 已中止）: {err}"))
+        })?;
+        blob_entries.push((safe, &e.data));
+    }
+
+    // 1c. P1-5 预检：备份库必须能用**本机 db_key** 打开。跨端备份（Android/鸿蒙/
+    // 另一台 Windows 的库）用的是对方 db_key，这里打不开 → 明确返回
+    // `cross_device_unsupported`，并且**不动任何本地文件**（旧实现要等到写库
+    // 换库之后才在重开步骤炸掉，还必须回滚）。
+    let probe_dir = data_dir.join(format!("restore-probe-{}-{}", jmail_model::now_epoch_ms(), std::process::id()));
+    std::fs::create_dir_all(&probe_dir)
+        .map_err(|e| JmailError::Store(format!("创建预检目录失败: {e}")))?;
+    let probe_db = probe_dir.join("jmail.db");
+    let probe_ok = (|| -> bool {
+        if std::fs::write(&probe_db, &db_entry.data).is_err() {
+            return false;
+        }
+        Store::open(&probe_db, db_key_hex).is_ok()
+    })();
+    let _ = std::fs::remove_dir_all(&probe_dir);
+    if !probe_ok {
+        // 本地库完全未被触碰（连回滚副本都还没建）→ rolled_back = false
+        return Ok(RestoreReport {
+            manifest,
+            blobs_restored: 0,
+            messages: 0,
+            rolled_back: false,
+            rollback_errors: Vec::new(),
+            error_code: Some(RESTORE_ERR_CROSS_DEVICE.to_string()),
+            error_message: Some(
+                "备份包内的数据库不是用本机 db_key 加密的（疑似来自另一台设备/平台）——\
+                 本版本仅支持同机恢复，跨端互导待 ADR v0.3a 的方案落地；本地库未做任何改动"
+                    .to_string(),
+            ),
+        });
+    }
+
+    // 2. 回滚副本（库按一致性快照口径复制 + blobs 目录整体改名）
+    let stamp = jmail_model::now_epoch_ms();
+    let rollback_dir = data_dir.join(format!("rollback-{stamp}"));
+    std::fs::create_dir_all(&rollback_dir)
+        .map_err(|e| JmailError::Store(format!("创建回滚目录失败: {e}")))?;
+    let rollback_db = rollback_dir.join("jmail.db");
+    let blobs_dir = data_dir.join("blobs");
+    let rollback_blobs = rollback_dir.join("blobs");
+    let db_existed = db_path.exists();
+    if db_existed {
+        // P1-4：回滚副本与备份包**同口径**（db 锁内一致性快照），避免把半写状态
+        // 存成"回滚点"。
+        let src = db_path.to_path_buf();
+        let dest = rollback_db.clone();
+        self_snapshot(db, &src, &dest)?;
+    }
+    let blobs_existed = blobs_dir.exists();
+    if blobs_existed {
+        std::fs::rename(&blobs_dir, &rollback_blobs)
+            .map_err(|e| JmailError::Store(format!("回滚副本（blobs）失败: {e}")))?;
+    }
+
+    // 3. 换库：先把活动 Store 换成内存档（释放 jmail.db 文件句柄），再落位文件
+    let swap_result = (|| -> Result<RestoreReport, JmailError> {
+        {
+            let mut guard = db
+                .lock()
+                .map_err(|e| JmailError::Store(format!("db poisoned: {e}")))?;
+            // P1-4：换库前显式 checkpoint（WAL 内容并回主库，供回滚副本/后续一致性），
+            // 再关旧连接、删 WAL/SHM——残留的 -wal 属于旧库，若留着会被 SQLite 判定
+            // 为「需恢复的日志」，与新落位的库文件不匹配即可能误判损坏。
+            let _ = guard.checkpoint_wal_truncate();
+            *guard = Store::open_memory(db_key_hex)?;
+        }
+        // 旧连接已关闭 → 无条件删旧库的边车文件（WAL/SHM 属于旧库）
+        remove_sqlite_sidecars(db_path, false);
+        std::fs::write(db_path, &db_entry.data)
+            .map_err(|e| JmailError::Store(format!("写回库文件失败: {e}")))?;
+        // blobs 落位（保持目录结构；P1-1 已在解包阶段完成逐段校验）
+        if !blobs_dir.exists() {
+            std::fs::create_dir_all(&blobs_dir)
+                .map_err(|e| JmailError::Store(format!("创建 blobs 目录失败: {e}")))?;
+        }
+        let canon_blobs = std::fs::canonicalize(&blobs_dir)
+            .map_err(|e| JmailError::Store(format!("blobs 目录规范化失败: {e}")))?;
+        let mut blobs_restored = 0i64;
+        for (rel, data) in &blob_entries {
+            let target = zipstore::join_rel(&blobs_dir, rel);
+            if let Some(parent) = target.parent() {
+                std::fs::create_dir_all(parent)
+                    .map_err(|e| JmailError::Store(format!("创建 blob 目录失败: {e}")))?;
+                // 双重断言：目标父目录（解析符号链接后）必须仍在 blobs 根之下
+                let canon_parent = std::fs::canonicalize(parent)
+                    .map_err(|e| JmailError::Store(format!("blob 目录规范化失败: {e}")))?;
+                if !canon_parent.starts_with(&canon_blobs) {
+                    return Err(JmailError::Config(format!(
+                        "备份包条目 {rel:?} 的目标路径逃逸出 blobs 目录（restore 已中止）"
+                    )));
+                }
+            }
+            if !target.starts_with(&canon_blobs) && !target.starts_with(&blobs_dir) {
+                return Err(JmailError::Config(format!(
+                    "备份包条目 {rel:?} 的目标路径逃逸出 blobs 目录（restore 已中止）"
+                )));
+            }
+            std::fs::write(&target, data)
+                .map_err(|e| JmailError::Store(format!("写回 blob 失败: {e}")))?;
+            blobs_restored += 1;
+        }
+        // 4. 重开恢复后的库 + 条目数校验
+        let reopened = Store::open(db_path, db_key_hex)?;
+        let messages = reopened.backup_counts().unwrap_or_default().into_iter()
+            .find(|(t, _)| t == "message")
+            .map(|(_, n)| n)
+            .unwrap_or(0);
+        {
+            let mut guard = db
+                .lock()
+                .map_err(|e| JmailError::Store(format!("db poisoned: {e}")))?;
+            *guard = reopened;
+        }
+        if let Some(expected) = expected_messages {
+            if expected != messages {
+                return Err(JmailError::Store(format!(
+                    "恢复校验失败：邮件条目数 {messages} ≠ 备份清单 {expected}"
+                )));
+            }
+        }
+        Ok(RestoreReport {
+            manifest: manifest_for_report.clone(),
+            blobs_restored,
+            messages,
+            rolled_back: false,
+            rollback_errors: Vec::new(),
+            error_code: None,
+            error_message: None,
+        })
+    })();
+
+    match swap_result {
+        Ok(report) => {
+            // 成功后清理回滚副本 + 收尾 checkpoint（恢复后的库立即处于干净 WAL 态）
+            let _ = std::fs::remove_dir_all(&rollback_dir);
+            {
+                if let Ok(g) = db.lock() {
+                    let _ = g.checkpoint_wal_truncate();
+                }
+            }
+            // 恢复后的连接已 checkpoint 到 TRUNCATE：只清 0 长度边车（活跃 WAL 不动）
+            remove_sqlite_sidecars(db_path, true);
+            Ok(report)
+        }
+        Err(e) => {
+            // P1-3：回滚——每一步的错误都要收集（旧实现 `let _ =` 全部吞掉，
+            // 回滚失败时返回值仍显示"已回滚"，用户以为数据完好）。
+            let mut rollback_errors: Vec<String> = Vec::new();
+            let mut cleanup = |what: &str, r: std::io::Result<()>| {
+                if let Err(err) = r {
+                    rollback_errors.push(format!("{what}: {err}"));
+                }
+            };
+            cleanup("清空新 blobs 目录", std::fs::remove_dir_all(&blobs_dir));
+            if blobs_existed {
+                cleanup("还原 blobs 目录", std::fs::rename(&rollback_blobs, &blobs_dir));
+            }
+            if db_existed {
+                cleanup("还原库文件", std::fs::copy(&rollback_db, db_path).map(|_| ()));
+            } else {
+                cleanup("删除失败的新库文件", std::fs::remove_file(db_path));
+            }
+            // 活动库已是内存档（文件句柄已释放）→ 无条件清边车，再重开原库
+            remove_sqlite_sidecars(db_path, false);
+            let reopen = {
+                let mut guard = db
+                    .lock()
+                    .map_err(|err| JmailError::Store(format!("db poisoned: {err}")))?;
+                if db_existed {
+                    Store::open(db_path, db_key_hex).map(|s| *guard = s)
+                } else {
+                    Store::open_memory(db_key_hex).map(|s| *guard = s)
+                }
+            };
+            if let Err(err) = reopen {
+                rollback_errors.push(format!("回滚重开库: {err}"));
+            }
+            let messages = db
+                .lock()
+                .ok()
+                .and_then(|g| g.backup_counts().ok())
+                .and_then(|c| c.into_iter().find(|(t, _)| t == "message").map(|(_, n)| n))
+                .unwrap_or(0);
+            if rollback_errors.is_empty() {
+                // 干净回滚：库回到恢复前状态（回执如实反映）
+                Ok(RestoreReport {
+                    manifest,
+                    blobs_restored: 0,
+                    messages,
+                    rolled_back: true,
+                    rollback_errors,
+                    error_code: None,
+                    error_message: None,
+                })
+            } else {
+                // 回滚本身失败 = **fatal**：不得以 Ok 伪装"已回滚"，上抛明确错误。
+                Err(JmailError::Store(format!(
+                    "恢复失败（{e}），且回滚未完全成功（{} 处）：{}\
+                     ——本地库可能处于不一致状态，请从备份包/回滚目录人工恢复",
+                    rollback_errors.len(),
+                    rollback_errors.join("；")
+                )))
+            }
+        }
+    }
+}
+
+/// P1-5：跨端备份的明确错误码（`RestoreReport.error_code`）。
+const RESTORE_ERR_CROSS_DEVICE: &str = "cross_device_unsupported";
+
+/// P1-4：db 锁内一致性快照（回滚副本用；与 `backup` 同口径）。
+fn self_snapshot(db: &Arc<Mutex<Store>>, src: &Path, dest: &Path) -> Result<(), JmailError> {
+    let guard = db
+        .lock()
+        .map_err(|e| JmailError::Store(format!("db poisoned: {e}")))?;
+    guard.snapshot_to(src, dest).map_err(JmailError::from)
+}
+
+/// P1-4：删除 SQLite 边车文件（`<db>-wal` / `<db>-shm`）。
+///
+/// `only_truncated = true` 时只删**长度为 0** 的边车（连接还活着、已 checkpoint
+/// 到 TRUNCATE 的形态——此时删除是语义空操作，避免把活跃 WAL 从连接脚下抽走）；
+/// `false` 时无条件删（调用点保证 db 连接已关闭：换库前/回滚重开前，旧的
+/// WAL/SHM 属于旧库，若被 SQLite 当作"待恢复日志"可能误判新库损坏）。
+fn remove_sqlite_sidecars(db_path: &Path, only_truncated: bool) {
+    for suffix in ["-wal", "-shm"] {
+        let mut p = db_path.as_os_str().to_os_string();
+        p.push(suffix);
+        let path = PathBuf::from(p);
+        if only_truncated {
+            match std::fs::metadata(&path) {
+                Ok(md) if md.len() == 0 => {}
+                _ => continue, // 不存在或仍非空 → 不动
+            }
+        }
+        let _ = std::fs::remove_file(&path);
+    }
+}
+
+/// 无 raw MIME 时的 RFC822 重建（导出 EML/MBOX 兜底路径）。
+fn rebuild_rfc822(m: &jmail_model::Message) -> Vec<u8> {
+    let to: Vec<String> = if m.recipients.trim().is_empty() {
+        Vec::new()
+    } else {
+        m.recipients
+            .split(',')
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect()
+    };
+    let built = jmail_mail::build_simple_mime(
+        if m.from_text.trim().is_empty() { "unknown@local" } else { m.from_text.trim() },
+        &to,
+        &[],
+        m.subject.as_deref().unwrap_or(""),
+        &m.body_text,
+    );
+    built.bytes
+}
+
+/// mboxrd 转义（**字节口径**，P1-6）：行首 `From ` → `>From `（可逆，且逐层累积 `>`）。
+///
+/// 旧实现 `String::from_utf8_lossy` 先把整封信当成 UTF-8 文本——任意 MIME 字节
+/// （PNG/PDF 附件、GBK charset 正文、base64 折行里的非 UTF-8 片段）会被替换成
+/// U+FFFD，导出的 mbox 与源字节不再等价（附件静默损坏且不可逆）。
+/// 本实现全程 `&[u8]`：只做「行首 4 字节等于 `From ` → 插入一个 `>`」的字节级
+/// 变换，其余字节**原样透传**（首行紧随 From_ 分隔行，故从第二行起才转义）。
+fn escape_mboxrd(raw: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(raw.len() + 16);
+    let mut i = 0usize;
+    let mut at_line_start = false; // 首行不转义
+    while i < raw.len() {
+        if at_line_start && raw[i..].starts_with(b"From ") {
+            out.push(b'>');
+        }
+        let b = raw[i];
+        out.push(b);
+        i += 1;
+        at_line_start = b == b'\n';
+    }
+    out
+}
+
+/// 导出文件名净化（去路径分隔/控制字符；空主题回落 `message-<id>`）。
+fn sanitize_file_stem(subject: &str, id: i64) -> String {
+    let cleaned: String = subject
+        .chars()
+        .map(|c| if c.is_control() || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') { '_' } else { c })
+        .collect();
+    let trimmed = cleaned.trim().trim_matches('.').trim();
+    let base = if trimmed.is_empty() {
+        format!("message-{id}")
+    } else {
+        trimmed.chars().take(80).collect::<String>()
+    };
+    format!("{id}-{}", base.trim())
+}
+
+/// 目标路径去重（同名追加 `-2`/`-3`…）。
+fn unique_path(dir: &Path, stem: &str, ext: &str) -> PathBuf {
+    let mut candidate = dir.join(format!("{stem}.{ext}"));
+    let mut n = 2;
+    while candidate.exists() {
+        candidate = dir.join(format!("{stem}-{n}.{ext}"));
+        n += 1;
+    }
+    candidate
+}
+
+fn label_record_from(l: jmail_model::Label) -> LabelRecord {
+    LabelRecord { id: l.id, account_id: l.account_id, name: l.name, color: l.color }
+}
+
+fn snooze_record_from(t: jmail_store::SnoozedThread) -> SnoozeRecord {
+    SnoozeRecord {
+        thread_id: t.thread_id,
+        account_id: t.account_id,
+        snoozed_until: t.snoozed_until,
+        subject: t.subject,
+        from_text: t.from_text,
+        message_count: t.message_count,
+        unread_count: t.unread_count,
+    }
+}
+
+fn conflict_record_from(o: jmail_model::SyncOp) -> ConflictRecord {
+    ConflictRecord {
+        op_id: o.id,
+        account_id: o.account_id,
+        folder_id: o.folder_id,
+        message_id: o.message_id,
+        op_type: o.op_type.as_str().to_string(),
+        payload_json: o.payload_json,
+        attempts: o.attempts,
+        created_at: o.created_at,
+    }
+}
+
+fn identity_record_from(i: jmail_model::Identity) -> IdentityRecord {
+    IdentityRecord {
+        id: i.id,
+        account_id: i.account_id,
+        email: i.email,
+        display_name: i.display_name,
+        reply_to: i.reply_to,
+        signature_html: i.signature_html,
+        signature_text: i.signature_text,
+        is_default: i.is_default,
+    }
+}
+
+// ── 集成测试桥（非 FFI 面：不进 UniFFI/NAPI 绑定；`#[doc(hidden)]`）──────────
+// 用途：测试需要触达内部辅助（规则动作执行、备份包读写）而不经网络/文件解析重写。
+// 纪律：本组函数**不得**加 `#[uniffi::export]`（W26/W35① 教训：导出块成员一律进绑定）。
+
+#[doc(hidden)]
+pub fn __test_apply_rule_actions(
+    s: &Store,
+    account_id: i64,
+    message_id: i64,
+    actions: &[jmail_rules::RuleAction],
+) -> Result<bool, StoreError> {
+    execute_rule_actions(s, account_id, message_id, actions)
+}
+
+#[doc(hidden)]
+pub fn __test_read_zip(path: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
+    zipstore::read_zip(path).map(|v| v.into_iter().map(|e| (e.name, e.data)).collect())
+}
+
+#[doc(hidden)]
+pub fn __test_write_zip(path: &Path, entries: &[(String, Vec<u8>)]) -> Result<(), String> {
+    let zipped: Vec<zipstore::ZipEntry> = entries
+        .iter()
+        .map(|(name, data)| zipstore::ZipEntry { name: name.clone(), data: data.clone() })
+        .collect();
+    zipstore::write_zip(path, &zipped)
 }
 
 // UniFFI 脚手架装配（宏模式，无 UDL；contract 名与 crate 对齐）。
@@ -3917,7 +5332,8 @@ mod tests {
             jmail_rules::RuleAction { kind: "move_to_folder".into(), param: Some("not-a-number".into()) },
             jmail_rules::RuleAction { kind: "add_label".into(), param: Some("1".into()) },
         ];
-        // 跨账号/非法 param 跳过；add_label 收信链 no-op → 无动作生效
+        // 跨账号/非法 param 跳过；add_label 指向不存在或非本账号的 label id
+        //（此库无 label 行）→ 同样跳过 → 无动作生效
         assert!(!execute_rule_actions(&s, acc, mid, &plan).expect("exec"));
         let m = s.get_message(mid).expect("get").expect("exists");
         assert_eq!(m.folder_id, inbox, "越权目标不得迁移");

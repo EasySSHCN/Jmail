@@ -13,15 +13,27 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.jmail.app.notify.NotifyHelper
 import uniffi.jmail_api.AccountConfig
 import uniffi.jmail_api.AccountSummaryRecord
 import uniffi.jmail_api.ComposeInput
+import uniffi.jmail_api.ConflictRecord
 import uniffi.jmail_api.ConnectionTestRecord
 import uniffi.jmail_api.FolderRecord
+import uniffi.jmail_api.IdentityInput
+import uniffi.jmail_api.IdentityRecord
 import uniffi.jmail_api.JmailException
+import uniffi.jmail_api.KeepSide
+import uniffi.jmail_api.LabelRecord
 import uniffi.jmail_api.MailAttachment
 import uniffi.jmail_api.MessageRecord
+import uniffi.jmail_api.OutboxRecord
+import uniffi.jmail_api.RestoreReport
+import uniffi.jmail_api.RuleInput
+import uniffi.jmail_api.RuleRecord
+import uniffi.jmail_api.ScheduledRecord
 import uniffi.jmail_api.SendReceipt
+import uniffi.jmail_api.SnoozeRecord
 import uniffi.jmail_api.SyncEventRecord
 import uniffi.jmail_api.SyncProgressCallback
 import uniffi.jmail_api.SyncReport
@@ -39,6 +51,12 @@ import uniffi.jmail_model.SpecialUse
  * 但发送链路走 sendMailWithAttachments 保持接口接线。
  */
 class MailRepository(
+    /**
+     * 应用 Context（可空）：只为**通知产出**提供入口（发件失败/安全告警），
+     * 不参与任何业务判定。MainActivity 传 applicationContext；
+     * 单测/无 Context 场景为 null → 通知静默跳过（业务行为不变）。
+     */
+    private val appContext: android.content.Context? = null,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) {
 
@@ -98,6 +116,20 @@ class MailRepository(
 
     /** 每账户分页 offset（重查/切夹时重置）。 */
     private val offsets = HashMap<Long, Int>()
+
+    /**
+     * 联网门禁（R-20261211-022：同意前零联网）。
+     *
+     * 为什么在 data 层收口：联网动作全在本类（同步/发信/取图/连通性测试），若各 UI 页各判一次，
+     * 迟早漏一个入口；这里一次性短路，被拦时**发一条可见提示并写诊断**（不静默失败——
+     * 用户点同步却毫无反应是最糟的体验）。
+     */
+    private suspend fun networkAllowed(scene: String): Boolean {
+        if (PrivacyState.accepted()) return true
+        DiagLog.add("Privacy", "$scene 被隐私门禁拦截（未同意）")
+        _events.emit(UiEvent.Notice(R.string.privacy_required_toast))
+        return false
+    }
 
     // ===== 账户/文件夹/列表 =====
 
@@ -229,6 +261,8 @@ class MailRepository(
         val accounts = _state.value.accounts
         if (accounts.isEmpty()) return
         scope.launch {
+            // R-20261211-022：同意前不发同步（首帧 auto-sync 路径同样走这里）
+            if (!networkAllowed("手动同步")) return@launch
             var totalPulled = 0L
             var totalFlags = 0L
             var failed: CoreError? = null
@@ -420,15 +454,405 @@ class MailRepository(
 
     // ===== 账户向导 =====
 
-    suspend fun testConnection(cfg: AccountConfig, secret: String): ConnectionTestRecord =
-        CoreRuntime.call { c -> c.testConnection(cfg, secret) }
+    /** 连通性测试（向导「测试连接」）：真实 TCP+TLS 探测 = 联网，须过隐私门禁。 */
+    suspend fun testConnection(cfg: AccountConfig, secret: String): ConnectionTestRecord {
+        if (!networkAllowed("连通性测试")) throw JmailException.Config("隐私条款未同意")
+        return CoreRuntime.call { c -> c.testConnection(cfg, secret) }
+    }
 
     /** 内测简化口径：secret 明文直传 core（core 内 secrets.enc v1 落盘）；Keystore 桥 W7。 */
     suspend fun addAccount(cfg: AccountConfig, secret: String): Long {
+        // 添加账户 = 提交服务器地址 + 凭据（等于联网授权），未同意隐私一律拦下
+        if (!networkAllowed("添加账户")) throw JmailException.Config("隐私条款未同意")
         val id = CoreRuntime.call { c -> c.addAccount(cfg, secret) }
         refreshAll()
         return id
     }
+
+    // ===== 单账户同步（向导「添加并同步」/ WorkManager / 前台服务共用） =====
+
+    /**
+     * 立即同步**单个**账户（向导添加成功后立即拉首封，05 §5.1/§5.2）。
+     * 进度走 [UiState.sync]（与 [syncNow] 同一芯片行语义），返回是否成功。
+     */
+    suspend fun syncAccountNow(accountId: Long): Boolean {
+        if (!networkAllowed("单账户同步")) return false
+        _state.update { it.copy(sync = SyncUiState.Syncing("")) }
+        return try {
+            val report: SyncReport = CoreRuntime.call { c ->
+                c.syncAccount(accountId, progressCallback(accountId))
+            }
+            _state.update { it.copy(sync = SyncUiState.Success(report.pulledNew, report.flagsUpdated)) }
+            DiagLog.add("Sync", "账户 $accountId 同步完成 新邮件 ${report.pulledNew}")
+            reloadThreads()
+            refreshFoldersIntoState()
+            kotlinx.coroutines.delay(1500)
+            _state.update { it.copy(sync = SyncUiState.Idle) }
+            true
+        } catch (e: JmailException) {
+            val err = CoreError.from(e)
+            _state.update { it.copy(sync = SyncUiState.Failed(err)) }
+            DiagLog.add("Sync", "账户 $accountId 同步失败: ${err.detail}")
+            false
+        } catch (t: Throwable) {
+            val err = t.toCoreError()
+            _state.update { it.copy(sync = SyncUiState.Failed(err)) }
+            DiagLog.add("Sync", "账户 $accountId 同步异常: ${t.javaClass.simpleName}: ${t.message}")
+            false
+        }
+    }
+
+    /** 账户快照（通知/前台服务/诊断用，不改 UiState）。 */
+    suspend fun accounts(): List<AccountSummaryRecord> = CoreRuntime.call { it.listAccounts() }
+
+    /** 通知用：该账户收件箱最新会话（深链目标）；无会话返回 null。 */
+    suspend fun latestInboxThread(accountId: Long): ThreadSummaryRecord? = runCatching {
+        val inbox = CoreRuntime.call { c -> c.listFolders(accountId) }
+            .firstOrNull { it.specialUse == SpecialUse.INBOX }
+        CoreRuntime.call { c ->
+            c.listThreads(accountId, inbox?.id, 0, 1)
+        }.firstOrNull()
+    }.getOrNull()
+
+    // ===== 附件（P1：阅读页附件条 / 撰写页附件） =====
+
+    /**
+     * 读附件字节（core `getAttachmentBytes`：blob 已落盘直读；未落盘联网 FETCH BODY[part] →
+     * CTE 解码，**只读语义不落盘**）。失败抛 JmailException（离线时原文明确「需联网」），
+     * 由调用方转成用户可见错误——禁止静默吞。
+     */
+    suspend fun attachmentBytes(messageId: Long, attachmentId: Long): ByteArray =
+        CoreRuntime.call { c -> c.getAttachmentBytes(messageId, attachmentId) }
+
+    /** 单封详情（草稿续写预填 / 诊断）。 */
+    suspend fun message(messageId: Long): MessageRecord = CoreRuntime.call { c -> c.getMessage(messageId) }
+
+    /** 文件夹内邮件（导出 .eml 取 id 用；头部级投影，正文不随列表出）。 */
+    suspend fun messagesInFolder(folderId: Long, limit: Long = 200): List<MessageRecord> =
+        runCatching { CoreRuntime.call { c -> c.listMessages(folderId, 0, limit) } }
+            .onFailure { emitFailure(it) }
+            .getOrDefault(emptyList())
+
+    // ===== 规则（listRules/createRule/deleteRule/setRuleEnabled；R-20261211-019 零 UI 补齐） =====
+    //
+    // 为什么必须有 UI：core 侧规则引擎（jmail-rules）早已落地并被同步管线调用，但三端只有
+    // Windows 有规则界面 —— Android 用户既看不到"哪条规则在动我的邮件"，也无法关掉一条
+    // 误伤规则，属于"能力存在但不可达"的功能缺口。
+
+    /** 规则清单（accountId = null → 全局规则；core 侧按 priority 升序）。 */
+    suspend fun listRules(accountId: Long?): List<RuleRecord> =
+        runCatching { CoreRuntime.call { c -> c.listRules(accountId) } }
+            .onFailure { emitFailure(it) }
+            .getOrDefault(emptyList())
+
+    suspend fun createRule(input: RuleInput): RuleRecord? =
+        runCatching { CoreRuntime.call { c -> c.createRule(input) } }
+            .onFailure { emitFailure(it) }
+            .getOrNull()
+
+    suspend fun deleteRule(ruleId: Long): Boolean =
+        runCatching { CoreRuntime.call { c -> c.deleteRule(ruleId) } }
+            .onFailure { emitFailure(it) }
+            .isSuccess
+
+    suspend fun setRuleEnabled(ruleId: Long, enabled: Boolean): Boolean =
+        runCatching { CoreRuntime.call { c -> c.setRuleEnabled(ruleId, enabled) } }
+            .onFailure { emitFailure(it) }
+            .isSuccess
+
+    // ===== 发件身份 CRUD（listIdentities/upsertIdentity/deleteIdentity；R-20261211-021 ①） =====
+
+    /** 新建或更新身份（`input.id = null` → 新建；返回 null = core 报错）。 */
+    suspend fun upsertIdentity(input: IdentityInput): IdentityRecord? =
+        runCatching { CoreRuntime.call { c -> c.upsertIdentity(input) } }
+            .onFailure { emitFailure(it) }
+            .getOrNull()
+
+    suspend fun deleteIdentity(identityId: Long): Boolean =
+        runCatching { CoreRuntime.call { c -> c.deleteIdentity(identityId) } }
+            .onFailure { emitFailure(it) }
+            .isSuccess
+
+    // ===== 发件箱 / 草稿箱（设置子页：outbox / drafts） =====
+
+    /** 发件队列全账户聚合（入队序 = id 升序；state ∈ queued/retrying/failed/sent）。 */
+    suspend fun outboxItems(): List<OutboxRecord> {
+        val accs = runCatching { accounts() }.getOrDefault(emptyList())
+        val items = ArrayList<OutboxRecord>()
+        for (acc in accs) {
+            val page = runCatching { CoreRuntime.call { c -> c.listOutbox(acc.id, 0, 100) } }
+                .onFailure { emitFailure(it) }
+                .getOrDefault(emptyList())
+            items += page
+        }
+        return items.sortedBy { it.id }
+    }
+
+    /** 处理发件队列（全部账户，单次上限 10 封）。返回成功投递数。 */
+    suspend fun processOutboxNow(): Long {
+        if (!networkAllowed("处理发件队列")) return 0L
+        val accs = runCatching { accounts() }.getOrDefault(emptyList())
+        var sent = 0L
+        for (acc in accs) {
+            sent += runCatching { CoreRuntime.call { c -> c.processOutbox(acc.id, 10) } }
+                .onFailure { emitFailure(it) }
+                .getOrDefault(0L)
+        }
+        if (sent > 0) _events.emit(UiEvent.Notice(R.string.outbox_sent_toast, "$sent"))
+        // R-20261111-011 ②：`send_failed` 渠道原先**没有任何生产者**（渠道建了却不发）。
+        // 处理队列后按真实结果产出：失败项计数 + 最后一条错误原文 → 系统通知（可点进发件箱）。
+        notifySendFailures()
+        return sent
+    }
+
+    /**
+     * 发件失败通知产出（真实数据源 = core `listOutbox` 的 `failed` 态）。
+     * 频道为 DEFAULT 级：不打断正在做的事，但能看见（05 §6 send_failed 口径）。
+     */
+    private suspend fun notifySendFailures() {
+        val ctx = appContext ?: return
+        val failed = runCatching { outboxItems().filter { it.state == "failed" } }.getOrDefault(emptyList())
+        if (failed.isEmpty()) return
+        val detail = failed.lastOrNull()?.lastError?.takeIf { it.isNotBlank() }
+            ?: ctx.getString(R.string.outbox_state_failed)
+        runCatching { NotifyHelper.sendFailed(ctx, failed.size.toLong(), detail) }
+            .onFailure { DiagLog.add("Notify", "发件失败通知下发失败 ${it.javaClass.simpleName}") }
+    }
+
+    /** 失败重投（core retryOutboxItem：failed → queued）。 */
+    suspend fun retryOutbox(outboxId: Long): Boolean =
+        runCatching { CoreRuntime.call { c -> c.retryOutboxItem(outboxId) } }
+            .onFailure { emitFailure(it) }
+            .isSuccess
+
+    /** 撤回排队项（core cancelOutboxItem：queued/retrying → failed「用户取消」）。 */
+    suspend fun cancelOutbox(outboxId: Long): Boolean =
+        runCatching { CoreRuntime.call { c -> c.cancelOutboxItem(outboxId) } }
+            .onSuccess { _events.emit(UiEvent.Notice(R.string.outbox_cancelled_toast)) }
+            .onFailure { emitFailure(it) }
+            .isSuccess
+
+    // ===== 草稿表（R-20261211-008：数据源从「IMAP DRAFTS 会话」纠偏为 core drafts 表）=====
+    //
+    // 旧的 `draftThreads()`（读 IMAP DRAFTS 文件夹会话投影）已**删除**而不是留着标记废弃：
+    // 它读错了数据源且有调用方就会被again误用，删掉是唯一的"防回退"手段。
+
+    /**
+     * 草稿清单（跨账户聚合，`updatedAt` 降序）。
+     *
+     * **为什么换数据源**：草稿是「我自己还没写完的信」，产生它的只有本机撰写页
+     * （`saveDraft` → drafts 表），而旧实现读的是 **IMAP 服务器 DRAFTS 文件夹的会话投影** ——
+     * 那条链路要么空（本机草稿从未 APPEND 到服务器）、要么与本地草稿重复，
+     * 且删除一份本地草稿对服务器会话毫无影响。现改为 core `list_drafts` 门面。
+     *
+     * 绑定未再生时（[DraftBridge.available] = false）返回空清单 + 诊断留痕，
+     * 由 UI 显示「草稿去重待绑定再生」的说明（不静默空白）。
+     */
+    suspend fun listDrafts(): List<DraftItem> {
+        val accs = runCatching { accounts() }.getOrDefault(emptyList())
+        val out = ArrayList<DraftItem>()
+        var supported = true
+        for (acc in accs) {
+            val rows = CoreRuntime.call { core ->
+                DraftBridge.listDrafts(core, acc.id)
+            }
+            if (rows == null) {
+                supported = false
+                break
+            }
+            out += rows.map { DraftBridge.toDraftItem(it) }
+        }
+        if (!supported) {
+            DiagLog.add("Drafts", "草稿门面 listDrafts 绑定待再生 → 草稿箱暂空（建议删除 DraftBridge 改直连）")
+            return emptyList()
+        }
+        return out.sortedByDescending { it.updatedAt }
+    }
+
+    /** 草稿门面绑定是否就绪（UI 决定是否显示「待再生」说明行）。 */
+    suspend fun draftsSupported(): Boolean = runCatching {
+        CoreRuntime.call { core -> DraftBridge.available(core) }
+    }.getOrDefault(false)
+
+    /** `updateDraft` 是否可用（草稿去重能力；缺失时 ComposeScreen 只跳过不 INSERT）。 */
+    suspend fun draftUpdateSupported(): Boolean = runCatching {
+        CoreRuntime.call { core -> DraftBridge.updateAvailable(core) }
+    }.getOrDefault(false)
+
+    /** 按 id 续写草稿（core 无 get_draft 门面：从清单里挑，草稿量级很小，O(n) 可接受）。 */
+    suspend fun draftById(draftId: Long): DraftItem? =
+        listDrafts().firstOrNull { it.id == draftId }
+
+    /** 删除草稿（core `delete_draft` 幂等：不存在也返回成功）。 */
+    suspend fun deleteDraft(draftId: Long): Boolean = runCatching {
+        CoreRuntime.call { core -> DraftBridge.deleteDraft(core, draftId) }
+    }.onFailure { emitFailure(it) }.getOrDefault(false)
+
+    /**
+     * 续写草稿（core `update_draft`：覆盖 subject/正文/to/cc/bcc/scheduled/encrypt，
+     * 保留 account_id/identity_id/created_at）。返回 false = 绑定未就绪或 core 报错。
+     */
+    suspend fun updateDraft(draftId: Long, compose: ComposeInput): Boolean = runCatching {
+        CoreRuntime.call { core -> DraftBridge.updateDraft(core, draftId, compose) != null }
+    }.onFailure { emitFailure(it) }.getOrDefault(false)
+
+    /**
+     * 单张远程图片取字节（core `fetch_remote_image`：reqwest 无 cookie jar、UA
+     * `Jmail/1.0 (+https://jmail.cn)`、10MB/15s、重定向 ≤3）。
+     *
+     * 为什么必须经 core：07 §13 图片代理是 core 的能力；UI 自建 HTTP 客户端会变成
+     * 第二条协议栈（AGENTS 红线 2），且会把 WebView 的 cookie/Referer 语义带进图片请求。
+     */
+    suspend fun fetchRemoteImage(url: String): ByteArray? {
+        // 取图 = 出站请求（追踪像素回连面），同样受隐私门禁约束
+        if (!PrivacyState.accepted()) {
+            DiagLog.add("Image", "隐私未同意 → 不取图: $url")
+            return null
+        }
+        return runCatching {
+            CoreRuntime.call { c -> c.fetchRemoteImage(url) }
+        }.onFailure { e ->
+            // 取图失败属常态（离线/超时/发件方图已删）：只记诊断，不弹错误打断阅读
+            DiagLog.add("Image", "取图失败 ${e.javaClass.simpleName}: $url")
+        }.getOrNull()
+    }
+
+    // ===== 发件身份（撰写页 listIdentities；core 已导出） =====
+
+    /** 账户身份清单（默认身份优先）；空列表 = 该账户只有 core 内部默认身份（发送时 identityId=null）。 */
+    suspend fun identities(accountId: Long): List<IdentityRecord> =
+        runCatching { CoreRuntime.call { it.listIdentities(accountId) } }
+            .onFailure { emitFailure(it) }
+            .getOrDefault(emptyList())
+
+    // ===== 标签（listLabels/createLabel/deleteLabel/setMessageLabels/messageLabels/listMessagesByLabel） =====
+
+    suspend fun labels(accountId: Long): List<LabelRecord> =
+        runCatching { CoreRuntime.call { it.listLabels(accountId) } }
+            .onFailure { emitFailure(it) }
+            .getOrDefault(emptyList())
+
+    suspend fun createLabel(accountId: Long, name: String, color: String? = null): LabelRecord? =
+        runCatching { CoreRuntime.call { it.createLabel(accountId, name, color) } }
+            .onFailure { emitFailure(it) }
+            .getOrNull()
+
+    suspend fun deleteLabel(labelId: Long): Long =
+        runCatching { CoreRuntime.call { it.deleteLabel(labelId) } }
+            .onFailure { emitFailure(it) }
+            .getOrDefault(0L)
+
+    suspend fun messageLabelIds(messageId: Long): List<Long> =
+        runCatching { CoreRuntime.call { it.messageLabels(messageId) } }.getOrDefault(emptyList())
+
+    /** 整封替换标签集（返回受影响数）。 */
+    suspend fun setMessageLabels(messageId: Long, labelIds: List<Long>): Long =
+        runCatching { CoreRuntime.call { it.setMessageLabels(messageId, labelIds) } }
+            .onFailure { emitFailure(it) }
+            .getOrDefault(0L)
+
+    /**
+     * 会话级打标签：对会话内**每封**邮件应用同一标签集（core 标签语义在 message 级，
+     * 无 thread 级 API；批量走逐封，与会话为 UI 单位的口径一致）。
+     */
+    suspend fun setThreadLabels(threadId: Long, labelIds: List<Long>): Int {
+        var changed = 0
+        for (m in threadMessagesFor(threadId)) {
+            changed += setMessageLabels(m.id, labelIds).toInt()
+        }
+        if (changed > 0) reloadThreads()
+        return changed
+    }
+
+    /** 会话内各封的标签并集（标签多选对话框的初始勾选）。 */
+    suspend fun threadLabelIds(threadId: Long): List<Long> =
+        threadMessagesFor(threadId).flatMap { messageLabelIds(it.id) }.distinct()
+
+    /** 按标签列邮件（标签页内容；MessageRecord 无 threadId，故列表只读展示）。 */
+    suspend fun messagesByLabel(labelId: Long, limit: Long = 100): List<MessageRecord> =
+        runCatching { CoreRuntime.call { it.listMessagesByLabel(labelId, 0, limit) } }
+            .onFailure { emitFailure(it) }
+            .getOrDefault(emptyList())
+
+    // ===== 稍后处理（snoozeThread/unsnoozeThread/listSnoozed） =====
+
+    suspend fun snoozeThread(threadId: Long, until: Long): Boolean =
+        runCatching {
+            CoreRuntime.call { it.snoozeThread(threadId, until) }
+            reloadThreads()
+        }.onFailure { emitFailure(it) }.isSuccess
+
+    suspend fun unsnoozeThread(threadId: Long): Boolean =
+        runCatching {
+            CoreRuntime.call { it.unsnoozeThread(threadId) }
+            reloadThreads()
+        }.onFailure { emitFailure(it) }.isSuccess
+
+    suspend fun snoozedThreads(): List<SnoozeRecord> =
+        runCatching { CoreRuntime.call { it.listSnoozed() } }
+            .onFailure { emitFailure(it) }
+            .getOrDefault(emptyList())
+
+    // ===== 定时发送（scheduleSend/cancelScheduled/listScheduled） =====
+
+    /** 定时发送：`scheduledAt` = UTC epoch ms，core 只入队，到点由 processOutbox 投递。 */
+    suspend fun scheduleMail(compose: ComposeInput, scheduledAt: Long): SendReceipt =
+        CoreRuntime.call { it.scheduleSend(compose, scheduledAt) }
+
+    suspend fun scheduledMails(): List<ScheduledRecord> =
+        runCatching { CoreRuntime.call { it.listScheduled() } }
+            .onFailure { emitFailure(it) }
+            .getOrDefault(emptyList())
+
+    /** 取消定时（键 = 排队行 rowid，即 [ScheduledRecord.outboxId]）。 */
+    suspend fun cancelScheduled(outboxId: Long): Boolean =
+        runCatching { CoreRuntime.call { it.cancelScheduled(outboxId) } }
+            .onFailure { emitFailure(it) }
+            .isSuccess
+
+    // ===== 冲突（listConflicts/resolveConflict） =====
+
+    suspend fun conflicts(limit: Long = 50): List<ConflictRecord> =
+        runCatching { CoreRuntime.call { it.listConflicts(0, limit) } }
+            .onFailure { emitFailure(it) }
+            .getOrDefault(emptyList())
+
+    suspend fun resolveConflict(opId: Long, keep: KeepSide): Boolean =
+        runCatching { CoreRuntime.call { it.resolveConflict(opId, keep) } }
+            .onFailure { emitFailure(it) }
+            .isSuccess
+
+    // ===== 备份 / 恢复 / 导出（core 写私有路径；SAF 搬运在 StorageBridge） =====
+
+    /** 备份库到 `dirPath`（core 自建 zip），返回备份包绝对路径。 */
+    suspend fun backupTo(dirPath: String): String =
+        CoreRuntime.call { it.backup(dirPath) }
+
+    /** 从备份 zip 恢复（core 内事务 + 失败回滚，见 [RestoreReport.rolledBack]）。 */
+    suspend fun restoreFrom(zipPath: String): RestoreReport =
+        CoreRuntime.call { it.restore(zipPath) }
+
+    /** 导出文件夹为 mbox（返回写入字节数）。 */
+    suspend fun exportMbox(folderId: Long, path: String): Long =
+        CoreRuntime.call { it.exportMbox(folderId, path) }
+
+    /** 导出若干封为 .eml（返回落地文件路径列表）。 */
+    suspend fun exportEml(messageIds: List<Long>, dirPath: String): List<String> =
+        CoreRuntime.call { it.exportEml(messageIds, dirPath) }
+
+    // ===== 实时通道（IDLE；core 自管连接与重连，无回调参数） =====
+
+    /** 开启 IDLE 通道（真实 IMAP 长连接 = 联网，须过隐私门禁）。 */
+    suspend fun startIdle(accountId: Long): Boolean {
+        if (!networkAllowed("实时收信")) return false
+        return CoreRuntime.call { it.startIdle(accountId) }
+    }
+
+    suspend fun stopIdle(accountId: Long): Boolean =
+        CoreRuntime.call { it.stopIdle(accountId) }
+
+    suspend fun isIdleRunning(accountId: Long): Boolean =
+        CoreRuntime.call { it.isIdleRunning(accountId) }
 
     // ===== 事件 =====
 

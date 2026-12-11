@@ -10,10 +10,13 @@
  */
 
 import jmailNative from 'libjmail_core_ohos.so';
+import { hilog } from '@kit.PerformanceAnalysisKit';
 
 import {
-  AccountConfigInput, AccountDto, AttachmentDto, ComposeInput, ConnectionTestDto, FolderDto,
-  MarkFolderReadDto, MessageDto, SendReceiptDto, SyncEventDto, SyncReportDto, ThreadDto
+  AccountConfigInput, AccountDto, AttachmentPayloadDto, ComposeInput, ConnectionTestDto, ConflictDto, DraftDto,
+  FolderDto, IdentityDto, IdentityInput, LabelDto, MailAttachmentInput, MarkFolderReadDto, MessageDto,
+  RestoreReportDto, RuleDto, RuleInputDto, ScheduledDto, SendReceiptDto, SnoozeDto, SyncEventDto,
+  SyncReportDto, ThreadDto
 } from './JmailDtos';
 
 /**
@@ -37,6 +40,12 @@ interface JmailNativeApi {
   searchThreads(query: string, offset?: number, limit?: number, accountId?: number): Promise<string>;
   searchThreadsCount(query: string, accountId?: number): Promise<number>;
   saveDraft(composeJson: string): Promise<number>;
+  /** 草稿就地更新（同 id 覆盖；草稿不存在 → reject）。 */
+  updateDraft(draftId: number, composeJson: string): Promise<number>;
+  /** 草稿清单（DraftRecord[] JSON；R-20261211-008）。 */
+  listDrafts(accountId: number): Promise<string>;
+  /** 删除草稿（幂等）。 */
+  deleteDraft(draftId: number): Promise<string>;
   sendMail(composeJson: string, attachmentsJson?: string): Promise<string>;
   processOutbox(accountId: number, maxItems?: number): Promise<number>;
   syncAccount(accountId: number, callback: (progressJson: string) => void): Promise<string>;
@@ -45,11 +54,56 @@ interface JmailNativeApi {
   markFolderRead(folderId: number): Promise<string>;
   cancelSync(accountId: number): Promise<boolean>;
   isSyncing(accountId: number): Promise<boolean>;
+  /** IDLE 实时收听（core 已导出：true = 新启动，false = 本已在运行）。 */
+  startIdle(accountId: number): Promise<boolean>;
+  stopIdle(accountId: number): Promise<boolean>;
+  isIdleRunning(accountId: number): Promise<boolean>;
+  /** 按需取正文（header_only 补拉；"null" = 邮件不存在）。 */
+  getMessageBody(messageId: number): Promise<string>;
+  /** 图片代理（http/https ≤10MB/15s，返回 base64 字节）。 */
+  fetchRemoteImage(url: string): Promise<string>;
+  /** 备份：生成 zip，返回路径。 */
+  backup(dir: string): Promise<string>;
+  /** 恢复：RestoreReport JSON（失败回滚）。 */
+  restore(zipPath: string): Promise<string>;
+  /** 导出 EML：返回写出的文件路径 JSON 数组。 */
+  exportEml(messageIdsJson: string, dir: string): Promise<string>;
+  /** 导出 MBOX：返回条数。 */
+  exportMbox(folderId: number, path: string): Promise<number>;
+  listLabels(accountId: number): Promise<string>;
+  createLabel(accountId: number, name: string, color?: string): Promise<string>;
+  deleteLabel(labelId: number): Promise<number>;
+  setMessageLabels(messageId: number, labelIdsJson: string): Promise<number>;
+  messageLabels(messageId: number): Promise<string>;
+  listMessagesByLabel(labelId: number, offset?: number, limit?: number): Promise<string>;
+  snoozeThread(threadId: number, until: number): Promise<string>;
+  unsnoozeThread(threadId: number): Promise<string>;
+  listSnoozed(): Promise<string>;
+  listConflicts(offset?: number, limit?: number): Promise<string>;
+  resolveConflict(opId: number, keepLocal: boolean): Promise<boolean>;
+  listIdentities(accountId: number): Promise<string>;
+  upsertIdentity(identityJson: string): Promise<string>;
+  deleteIdentity(identityId: number): Promise<string>;
+  scheduleSend(composeJson: string, scheduledAt: number): Promise<string>;
+  cancelScheduled(draftId: number): Promise<boolean>;
+  listScheduled(): Promise<string>;
+  /** 附件字节直出（JSON {name,mime,size,base64}）。 */
+  getAttachment(messageId: number, attachmentId: number): Promise<string>;
+  /** 规则 CRUD（accountId 缺省 = 全局 + 各账号）。 */
+  listRules(accountId?: number): Promise<string>;
+  createRule(ruleJson: string): Promise<string>;
+  updateRule(ruleId: number, ruleJson: string): Promise<string>;
+  deleteRule(ruleId: number): Promise<string>;
+  /** 启用/停用规则（停用规则在引擎侧永不命中）。 */
+  setRuleEnabled(ruleId: number, enabled: boolean): Promise<boolean>;
   /** LB 探针线：NAPI 符号作用域取证 ROUND2（同步，verdict 代码 0~3）。 */
   jprobeRun(): number;
 }
 
 const jmail = jmailNative as Object as JmailNativeApi;
+
+/** IDLE 降级轮询间隔（60s，与 docs/06 §5.3 兜底口径一致）。 */
+const IDLE_POLL_INTERVAL_MS: number = 60000;
 
 /**
  * 错误归一：so 侧 reject Error(message) / ArkTS 本地错误统一 JmailError。
@@ -77,6 +131,10 @@ export class JmailRepository {
   private static initKind: string = '';
   /** 单飞：并发 init 只跑一次 so.init（EntryAbility 与页面 bootstrap 并发兜底）。 */
   private static initPromise: Promise<void> | null = null;
+  /** IDLE 实时状态：'idle' = core startIdle 可用；'polling' = 降级为 60s 轮询（设置页据此显示）。 */
+  private static idleModeValue: string = 'unknown';
+  /** 降级轮询定时器（accountId → intervalId）。 */
+  private static idlePolling: Map<number, number> = new Map<number, number>();
 
   private constructor() {
   }
@@ -182,9 +240,17 @@ export class JmailRepository {
     }
   }
 
-  static async deleteAccount(): Promise<void> {
-    // 占位：删除通道 W3+（AccountDeleteReport 模式），内测四页不含
-    throw new JmailError('删除账户通道随 W3+ 波次开放');
+  /**
+   * 删除账户（占位：核心 NAPI 面尚未导出 deleteAccount 符号，W3+ 随 AccountDeleteReport 模式开放）。
+   *
+   * M3-W3 口径：**保留"直接 throw"语义**，由 UI（设置-账户管理）如实捕获并把原文上浮成
+   * toast + 页内错误行——绝不在 UI 侧伪装成功（假删除比报错危险得多）。
+   * accountId 入参为 W3+ 真实实现预留（当前仅用于错误文案定位）。
+   */
+  static async deleteAccount(accountId?: number): Promise<void> {
+    throw new JmailError(accountId !== undefined
+      ? `删除账户通道随 W3+ 波次开放（accountId=${accountId}）`
+      : '删除账户通道随 W3+ 波次开放');
   }
 
   // ── 文件夹/会话/邮件 ──
@@ -263,9 +329,40 @@ export class JmailRepository {
     }
   }
 
+  /** 草稿就地更新（同 id 覆盖；防抖保存用它，别用 saveDraft 堆快照）。 */
+  static async updateDraft(draftId: number, compose: ComposeInput): Promise<number> {
+    try {
+      return await jmail.updateDraft(draftId, JSON.stringify(compose));
+    } catch (e) {
+      throw wrapErr(e);
+    }
+  }
+
+  /**
+   * 草稿箱清单（R-20261211-008）。正文（bodyText）与 to/cc/bcc 已由核心组装完毕，
+   * UI 直接渲染，不再二次读 blob/JSON。
+   */
+  static async listDrafts(accountId: number): Promise<DraftDto[]> {
+    try {
+      const json = await jmail.listDrafts(accountId);
+      return JSON.parse(json) as object as DraftDto[];
+    } catch (e) {
+      throw wrapErr(e);
+    }
+  }
+
+  /** 删除草稿（幂等：已不存在也视为成功）。 */
+  static async deleteDraft(draftId: number): Promise<void> {
+    try {
+      await jmail.deleteDraft(draftId);
+    } catch (e) {
+      throw wrapErr(e);
+    }
+  }
+
   /** 发送（attachments 为空走纯文本/HTML 通道；非空 multipart/mixed，R-085）。 */
   static async sendMail(compose: ComposeInput,
-    attachments: AttachmentDto[] = []): Promise<SendReceiptDto> {
+    attachments: MailAttachmentInput[] = []): Promise<SendReceiptDto> {
     try {
       // 外发附件载荷 = filename/mimeType/dataB64（base64 字节），读文件 + b64 随 W3+ picker 波次
       const json = await jmail.sendMail(JSON.stringify(compose), JSON.stringify(attachments));
@@ -296,7 +393,9 @@ export class JmailRepository {
           const ev = JSON.parse(progressJson) as SyncEventDto;
           onProgress(ev);
         } catch (e) {
-          // 进度事件解析失败不阻断同步主流程
+          // 进度事件解析失败不阻断同步主流程，但必须留痕（不静默吞异常）
+          hilog.warn(0x0000, 'JmailRepository', 'sync progress parse failed: %{public}s',
+            JSON.stringify(e));
         }
       });
       return JSON.parse(json) as object as SyncReportDto;
@@ -318,6 +417,76 @@ export class JmailRepository {
       return await jmail.isSyncing(accountId);
     } catch (e) {
       throw wrapErr(e);
+    }
+  }
+
+  // ── IDLE 实时收听（M3-W4 后台收信线）──
+
+  /** 当前 IDLE 模式：'idle'（core 原生 IDLE）/ 'polling'（降级 60s 轮询）/ 'unknown'（未启动）。 */
+  static idleMode(): string {
+    return JmailRepository.idleModeValue;
+  }
+
+  /**
+   * 启动实时收听（IDLE）。core 已导出 startIdle/isIdleRunning：
+   *   正常 → 模式 'idle'（AppStorage['jmailIdleMode'] 同步给 UI）；
+   *   调用失败/运行时缺符号 → 降级 60s 轮询 syncAccount（hilog 留痕 + 模式 'polling'）。
+   * 返回实际模式（'idle' | 'polling'）。
+   */
+  static async startIdle(accountId: number, onProgress: SyncProgressHandler): Promise<string> {
+    try {
+      const started = await jmail.startIdle(accountId);
+      JmailRepository.idleModeValue = 'idle';
+      AppStorage.setOrCreate('jmailIdleMode', 'idle');
+      hilog.info(0x0000, 'JmailRepository', 'startIdle ok accountId=%{public}d new=%{public}s',
+        accountId, started ? 'true' : 'false');
+      return 'idle';
+    } catch (e) {
+      hilog.warn(0x0000, 'JmailRepository', 'startIdle failed, fallback to polling: %{public}s',
+        JSON.stringify(e));
+    }
+    JmailRepository.startPolling(accountId, onProgress);
+    JmailRepository.idleModeValue = 'polling';
+    AppStorage.setOrCreate('jmailIdleMode', 'polling');
+    return 'polling';
+  }
+
+  /** 停止实时收听（stopIdle 真调用；无论成败都清掉降级轮询）。 */
+  static async stopIdle(accountId: number): Promise<void> {
+    try {
+      await jmail.stopIdle(accountId);
+    } catch (e) {
+      hilog.warn(0x0000, 'JmailRepository', 'stopIdle failed: %{public}s', JSON.stringify(e));
+    }
+    JmailRepository.stopPolling(accountId);
+  }
+
+  /** IDLE 通道是否仍在运行（状态展示用；自然退出会返回 false）。 */
+  static async isIdleRunning(accountId: number): Promise<boolean> {
+    try {
+      return await jmail.isIdleRunning(accountId);
+    } catch (e) {
+      hilog.warn(0x0000, 'JmailRepository', 'isIdleRunning failed: %{public}s', JSON.stringify(e));
+      return false;
+    }
+  }
+
+  /** 降级轮询（60s 一次全量增量同步；失败只留痕，不弹错）。 */
+  private static startPolling(accountId: number, onProgress: SyncProgressHandler): void {
+    JmailRepository.stopPolling(accountId);
+    const timer = setInterval(() => {
+      JmailRepository.syncAccount(accountId, onProgress).catch((err: Error) => {
+        hilog.warn(0x0000, 'JmailRepository', 'idle polling sync failed: %{public}s', err.message);
+      });
+    }, IDLE_POLL_INTERVAL_MS);
+    JmailRepository.idlePolling.set(accountId, timer);
+  }
+
+  private static stopPolling(accountId: number): void {
+    const timer = JmailRepository.idlePolling.get(accountId);
+    if (timer !== undefined) {
+      clearInterval(timer);
+      JmailRepository.idlePolling.delete(accountId);
     }
   }
 
@@ -344,6 +513,293 @@ export class JmailRepository {
     try {
       const json = await jmail.markFolderRead(folderId);
       return JSON.parse(json) as object as MarkFolderReadDto;
+    } catch (e) {
+      throw wrapErr(e);
+    }
+  }
+
+  // ── core-cap 26 项（M3-W4：按需正文 / 图片代理 / 备份恢复 / 导出 / 标签 / 稍后 / 冲突 / 身份 / 定时）──
+
+  /** 按需取正文（header_only 补拉一次并落库）；返回 null = 邮件不存在。 */
+  static async getMessageBody(messageId: number): Promise<MessageDto | null> {
+    try {
+      const json = await jmail.getMessageBody(messageId);
+      const parsed: object = JSON.parse(json);
+      if (parsed === null) {
+        return null;
+      }
+      return parsed as MessageDto;
+    } catch (e) {
+      throw wrapErr(e);
+    }
+  }
+
+  /** 图片代理（仅 http/https；≤10MB/15s）；返回 base64 字节串（不含 data: 前缀）。 */
+  static async fetchRemoteImage(url: string): Promise<string> {
+    try {
+      return await jmail.fetchRemoteImage(url);
+    } catch (e) {
+      throw wrapErr(e);
+    }
+  }
+
+  /** 备份到目录（生成 jmail-*.zip：db + blobs + manifest）；返回备份包路径。 */
+  static async backup(dir: string): Promise<string> {
+    try {
+      return await jmail.backup(dir);
+    } catch (e) {
+      throw wrapErr(e);
+    }
+  }
+
+  /** 从备份包恢复（同 schema 校验，失败自动回滚）；返回回执（rolledBack=true 即已回滚）。 */
+  static async restore(zipPath: string): Promise<RestoreReportDto> {
+    try {
+      const json = await jmail.restore(zipPath);
+      return JSON.parse(json) as object as RestoreReportDto;
+    } catch (e) {
+      throw wrapErr(e);
+    }
+  }
+
+  /** 导出选中邮件为 EML（写到 dir）；返回写出的文件路径数组。 */
+  static async exportEml(messageIds: number[], dir: string): Promise<string[]> {
+    try {
+      const json = await jmail.exportEml(JSON.stringify(messageIds), dir);
+      return JSON.parse(json) as object as string[];
+    } catch (e) {
+      throw wrapErr(e);
+    }
+  }
+
+  /** 导出文件夹为 MBOX；返回写出条数。 */
+  static async exportMbox(folderId: number, path: string): Promise<number> {
+    try {
+      return await jmail.exportMbox(folderId, path);
+    } catch (e) {
+      throw wrapErr(e);
+    }
+  }
+
+  // ── 标签 ──
+
+  static async listLabels(accountId: number): Promise<LabelDto[]> {
+    try {
+      const json = await jmail.listLabels(accountId);
+      return JSON.parse(json) as object as LabelDto[];
+    } catch (e) {
+      throw wrapErr(e);
+    }
+  }
+
+  /** 新建标签（同名幂等）。 */
+  static async createLabel(accountId: number, name: string, color?: string): Promise<LabelDto> {
+    try {
+      const json = await jmail.createLabel(accountId, name, color);
+      return JSON.parse(json) as object as LabelDto;
+    } catch (e) {
+      throw wrapErr(e);
+    }
+  }
+
+  /** 删除标签；返回清除的关联数。 */
+  static async deleteLabel(labelId: number): Promise<number> {
+    try {
+      return await jmail.deleteLabel(labelId);
+    } catch (e) {
+      throw wrapErr(e);
+    }
+  }
+
+  /** 整封覆写标签集（空数组 = 清空）；返回受影响行数。 */
+  static async setMessageLabels(messageId: number, labelIds: number[]): Promise<number> {
+    try {
+      return await jmail.setMessageLabels(messageId, JSON.stringify(labelIds));
+    } catch (e) {
+      throw wrapErr(e);
+    }
+  }
+
+  /** 某封邮件已挂的标签 id 列表。 */
+  static async messageLabels(messageId: number): Promise<number[]> {
+    try {
+      const json = await jmail.messageLabels(messageId);
+      return JSON.parse(json) as object as number[];
+    } catch (e) {
+      throw wrapErr(e);
+    }
+  }
+
+  /** 按标签列邮件（MessageRecord[]）。 */
+  static async listMessagesByLabel(labelId: number, offset: number, limit: number): Promise<MessageDto[]> {
+    try {
+      const json = await jmail.listMessagesByLabel(labelId, offset, limit);
+      return JSON.parse(json) as object as MessageDto[];
+    } catch (e) {
+      throw wrapErr(e);
+    }
+  }
+
+  // ── 稍后处理 ──
+
+  /** 稍后处理（until = UTC epoch ms；到期前会话从列表隐藏）。 */
+  static async snoozeThread(threadId: number, until: number): Promise<void> {
+    try {
+      await jmail.snoozeThread(threadId, until);
+    } catch (e) {
+      throw wrapErr(e);
+    }
+  }
+
+  static async unsnoozeThread(threadId: number): Promise<void> {
+    try {
+      await jmail.unsnoozeThread(threadId);
+    } catch (e) {
+      throw wrapErr(e);
+    }
+  }
+
+  static async listSnoozed(): Promise<SnoozeDto[]> {
+    try {
+      const json = await jmail.listSnoozed();
+      return JSON.parse(json) as object as SnoozeDto[];
+    } catch (e) {
+      throw wrapErr(e);
+    }
+  }
+
+  // ── 同步冲突 ──
+
+  static async listConflicts(offset: number, limit: number): Promise<ConflictDto[]> {
+    try {
+      const json = await jmail.listConflicts(offset, limit);
+      return JSON.parse(json) as object as ConflictDto[];
+    } catch (e) {
+      throw wrapErr(e);
+    }
+  }
+
+  /** 冲突裁决：keepLocal=true 保本地（重推），false 保远端（丢弃本地意图）。 */
+  static async resolveConflict(opId: number, keepLocal: boolean): Promise<boolean> {
+    try {
+      return await jmail.resolveConflict(opId, keepLocal);
+    } catch (e) {
+      throw wrapErr(e);
+    }
+  }
+
+  // ── 发件身份 ──
+
+  static async listIdentities(accountId: number): Promise<IdentityDto[]> {
+    try {
+      const json = await jmail.listIdentities(accountId);
+      return JSON.parse(json) as object as IdentityDto[];
+    } catch (e) {
+      throw wrapErr(e);
+    }
+  }
+
+  static async upsertIdentity(input: IdentityInput): Promise<IdentityDto> {
+    try {
+      const json = await jmail.upsertIdentity(JSON.stringify(input));
+      return JSON.parse(json) as object as IdentityDto;
+    } catch (e) {
+      throw wrapErr(e);
+    }
+  }
+
+  static async deleteIdentity(identityId: number): Promise<void> {
+    try {
+      await jmail.deleteIdentity(identityId);
+    } catch (e) {
+      throw wrapErr(e);
+    }
+  }
+
+  // ── 定时发送 ──
+
+  /** 定时发送（scheduledAt = UTC epoch ms）。 */
+  static async scheduleSend(compose: ComposeInput, scheduledAt: number): Promise<SendReceiptDto> {
+    try {
+      const json = await jmail.scheduleSend(JSON.stringify(compose), scheduledAt);
+      return JSON.parse(json) as object as SendReceiptDto;
+    } catch (e) {
+      throw wrapErr(e);
+    }
+  }
+
+  /** 撤销定时（outbox id 优先，回退草稿 id）。 */
+  static async cancelScheduled(draftId: number): Promise<boolean> {
+    try {
+      return await jmail.cancelScheduled(draftId);
+    } catch (e) {
+      throw wrapErr(e);
+    }
+  }
+
+  static async listScheduled(): Promise<ScheduledDto[]> {
+    try {
+      const json = await jmail.listScheduled();
+      return JSON.parse(json) as object as ScheduledDto[];
+    } catch (e) {
+      throw wrapErr(e);
+    }
+  }
+
+  // ── 附件字节（阅读页下载/预览）──
+
+  /** 附件字节直出（core 读 blob → base64；messageId 与 attachmentId 必须匹配）。 */
+  static async getAttachment(messageId: number, attachmentId: number): Promise<AttachmentPayloadDto> {
+    try {
+      const json = await jmail.getAttachment(messageId, attachmentId);
+      return JSON.parse(json) as object as AttachmentPayloadDto;
+    } catch (e) {
+      throw wrapErr(e);
+    }
+  }
+
+  // ── 过滤规则 CRUD ──
+
+  /** 规则清单（accountId 缺省 = 全局 + 各账号）。 */
+  static async listRules(accountId: number | null): Promise<RuleDto[]> {
+    try {
+      const json = await jmail.listRules(accountId ?? undefined);
+      return JSON.parse(json) as object as RuleDto[];
+    } catch (e) {
+      throw wrapErr(e);
+    }
+  }
+
+  static async createRule(input: RuleInputDto): Promise<RuleDto> {
+    try {
+      const json = await jmail.createRule(JSON.stringify(input));
+      return JSON.parse(json) as object as RuleDto;
+    } catch (e) {
+      throw wrapErr(e);
+    }
+  }
+
+  static async updateRule(ruleId: number, input: RuleInputDto): Promise<RuleDto> {
+    try {
+      const json = await jmail.updateRule(ruleId, JSON.stringify(input));
+      return JSON.parse(json) as object as RuleDto;
+    } catch (e) {
+      throw wrapErr(e);
+    }
+  }
+
+  static async deleteRule(ruleId: number): Promise<void> {
+    try {
+      await jmail.deleteRule(ruleId);
+    } catch (e) {
+      throw wrapErr(e);
+    }
+  }
+
+  /** 启用/停用规则（RuleInput 不含 enabled，启停只能走本接口）。 */
+  static async setRuleEnabled(ruleId: number, enabled: boolean): Promise<boolean> {
+    try {
+      return await jmail.setRuleEnabled(ruleId, enabled);
     } catch (e) {
       throw wrapErr(e);
     }

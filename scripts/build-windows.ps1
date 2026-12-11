@@ -114,10 +114,21 @@ Invoke-Step '5/5 产物收集 + SHA256SUMS' -Body {
     }
     New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
     if (-not $DryRun) {
-        Copy-Item $exe -Destination (Join-Path $OutputDir 'Jmail.exe') -Force
+        $outExe = Join-Path $OutputDir 'Jmail.exe'
+        Copy-Item $exe -Destination $outExe -Force
+        # 产物层脱敏（等长替换）：vendored OpenSSL 的 OPENSSLDIR/ENGINESDIR/MODULESDIR 与
+        # Rust panic location 会把构建期绝对路径烧进 exe，strip 也去不掉，只能在产物层抹平。
+        $desens = Join-Path $ScriptRoot 'desensitize-exe.ps1'
+        if (Test-Path $desens) {
+            & $desens -ExePath $outExe -RepoRoot $RepoRoot
+            if ($LASTEXITCODE -ne 0) { Write-Host '[错误] 产物脱敏未通过（发布强制门禁，docs/08 §7.3）' -ForegroundColor Red; exit 1 }
+        } else {
+            Write-Host '[错误] 缺少 scripts/desensitize-exe.ps1（发布强制脱敏门禁）' -ForegroundColor Red
+            exit 1
+        }
         $sums = Get-ChildItem $OutputDir -File | Where-Object { $_.Name -ne 'SHA256SUMS' } |
             Get-FileHash -Algorithm SHA256 |
-            ForEach-Object { "{0}  {1}" -f $_.Hash.ToLowerInvariant(), $_.Path }
+            ForEach-Object { "{0}  {1}" -f $_.Hash.ToLowerInvariant(), (Split-Path -Leaf $_.Path) }
         $sumsText = ($sums -join "`r`n") + "`r`n"
         [System.IO.File]::WriteAllText((Join-Path $OutputDir 'SHA256SUMS'), $sumsText, (New-Object System.Text.UTF8Encoding $true))
         Write-Host ("[完成] 产物与校验和已就绪：{0}" -f $OutputDir)

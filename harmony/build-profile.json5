@@ -18,16 +18,37 @@
     "products": [
       {
         "name": "default",
+        // 注意（H7 遗留）：本机 .ohos 调试签名 profile 仍绑旧包名 com.jmail.app，
+        // 改 cn.jmail.app 后必须先在 DevEco「Project Structure → Signing Configs → Fix」
+        // （或 AGC 控制台）重新生成 profile，否则 SignHap 报 00303074 bundleName 不匹配。
         "signingConfig": "default",
         // hvigor 6.26.22 格式：API ≥26 用三段式 "26.0.0"（API 10-25 用 "x.y.z(n)" 括号式）。
         // 本机 SDK oh-uni-package.json apiVersion=26 / platformVersion=26.0.1。
         // 06 文档基线 API 12 为兼容性决策；本机 DevEco 6 仅装 API 26 SDK，骨架以 26 构建验证，
         // 代码只用公共 API（06 §8），CI 出包时按 06 文档口径评估降目标 API。
-        // W2 模拟器冒烟：DevEco 模拟器 5.1.0.235 = API 19（hvigor 映射 5.1.1→19）；裸 "5.1.0" 被 hvigor 解析成
-        // compatible=26 → 9568297 older sdk version；5.1.0(19) 不匹配（5.1.0=API18），括号式 5.1.1(19) 才对。
-        "compatibleSdkVersion": "5.1.1(19)",
+        // H7 ④（R-20261211-022）：按 docs/06 §0.1/§272 最低兼容基线 API 12 尝试（"5.0.0(12)"）。
+        // 历史口径：W2 模拟器 5.1.0.235 = API 19（hvigor 映射 5.1.1→19），括号式 "5.1.1(19)" 才对；
+        // 本机若仅装 API 26 SDK 且 hvigor 拒绝 5.0.0(12)，回退 5.1.1(19) 并在波次报告显式记录偏离。
+        "compatibleSdkVersion": "5.0.0(12)",
         // W14 显式补齐（hvigor WARN 提示）：target 与 compatible 同基线 26.0.0，
         // 本机 SDK platformVersion=26.0.1 向下兼容；CI 按 06 口径评估降目标 API 时两处同改。
+        "targetSdkVersion": "26.0.0",
+        "runtimeOS": "HarmonyOS",
+        "buildOption": {
+          "strictMode": {
+            "caseSensitiveCheck": true,
+            "useNormalizedOHMUrl": true
+          }
+        }
+      },
+      {
+        // 本地免签构建档（H7 附带）：包名改 cn.jmail.app 后，本机 .ohos 调试 profile 与
+        // 签名配置不匹配（SignHap 00303074），在 AGC/DevEco 重新下发 profile 之前，
+        // 用本档完成「编译 + 打包」验证：
+        //   hvigorw assembleHap --no-daemon -p product=unsigned
+        // 本档不参与发布（发布仍走 default + 正式签名 profile）。
+        "name": "unsigned",
+        "compatibleSdkVersion": "5.0.0(12)",
         "targetSdkVersion": "26.0.0",
         "runtimeOS": "HarmonyOS",
         "buildOption": {
@@ -55,7 +76,8 @@
         {
           "name": "default",
           "applyToProducts": [
-            "default"
+            "default",
+            "unsigned"
           ]
         }
       ]

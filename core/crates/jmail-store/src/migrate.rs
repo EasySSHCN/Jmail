@@ -10,6 +10,21 @@ pub struct Migration {
     pub version: i64,
     /// 迁移 SQL（多语句批，事务内执行）。
     pub sql: &'static str,
+    /// 列级幂等语句（P1-13）：`column` 已存在 → 只跳过该语句，其余照做。
+    ///
+    /// 用途：`ALTER TABLE … ADD COLUMN` 不可重入——旧实现把 DDL 与
+    /// `PRAGMA user_version` 分成两步，进程在两者之间退出即留下「列已加、
+    /// version 未抬升」的半态，下次启动重跑迁移 → `duplicate column name`
+    /// 直接启动失败。存在性守卫让半态可自愈（列在 → 跳过；version 照抬）。
+    pub guarded: &'static [GuardedColumn],
+}
+
+/// 列级迁移语句（带 `(table, column)` 存在性判据）。
+#[derive(Debug, Clone, Copy)]
+pub struct GuardedColumn {
+    pub table: &'static str,
+    pub column: &'static str,
+    pub sql: &'static str,
 }
 
 /// FTS5 外部内容表 DDL（02 §5.1 形状 + M1 两项变更）：
@@ -239,28 +254,50 @@ INSERT OR REPLACE INTO meta(key, value) VALUES ('created_at', '1');
 
 /// 迁移脚本表（追加式）。
 pub const MIGRATIONS: &[Migration] = &[
-    Migration { version: 1, sql: V1_SQL },
+    Migration { version: 1, sql: V1_SQL, guarded: &[] },
     // R-20261203-018：附件按需下载需要 IMAP BODY[part] 部件路径（raw MIME 不入库，
     // body_text 为解码后文本无法事后重算 part 号）→ attachment 表补 part_path 列；
     // CTE 列：BODY[part] 返回的是编码态字节，下载落地前按部件 CTE 解码。
     Migration {
         version: 2,
-        sql: "ALTER TABLE attachment ADD COLUMN part_path TEXT NOT NULL DEFAULT '';\n\
-              ALTER TABLE attachment ADD COLUMN cte TEXT NOT NULL DEFAULT '';",
+        sql: "",
+        guarded: &[
+            GuardedColumn {
+                table: "attachment",
+                column: "part_path",
+                sql: "ALTER TABLE attachment ADD COLUMN part_path TEXT NOT NULL DEFAULT '';",
+            },
+            GuardedColumn {
+                table: "attachment",
+                column: "cte",
+                sql: "ALTER TABLE attachment ADD COLUMN cte TEXT NOT NULL DEFAULT '';",
+            },
+        ],
     },
     // W12 R-20261204-011：文件夹体系定格——parent_id 支持自定义文件夹嵌套
     // （建 INBOX 之下）；is_protected 标记默认五文件夹（INBOX/Drafts/Sent
     // Messages/Deleted Messages/Spam）删除/改名保护（special_use 绑定仍可编辑）。
     Migration {
         version: 3,
-        sql: "ALTER TABLE folder ADD COLUMN parent_id INTEGER REFERENCES folder(id);\n\
-              ALTER TABLE folder ADD COLUMN is_protected INTEGER NOT NULL DEFAULT 0;",
+        sql: "",
+        guarded: &[
+            GuardedColumn {
+                table: "folder",
+                column: "parent_id",
+                sql: "ALTER TABLE folder ADD COLUMN parent_id INTEGER REFERENCES folder(id);",
+            },
+            GuardedColumn {
+                table: "folder",
+                column: "is_protected",
+                sql: "ALTER TABLE folder ADD COLUMN is_protected INTEGER NOT NULL DEFAULT 0;",
+            },
+        ],
     },
     // R-052 P3⑦（M1-W25）：OpenPGP 联系人公钥存储（独立表——schema 无 contact 表，
     // 按"联系人邮箱唯一键"建表；私钥不落库由用户自管）。source ∈ {manual, autocrypt}。
     Migration {
         version: 4,
-        sql: "CREATE TABLE pgp_key(\n\
+        sql: "CREATE TABLE IF NOT EXISTS pgp_key(\n\
               \x20 id INTEGER PRIMARY KEY,\n\
               \x20 email TEXT NOT NULL UNIQUE,\n\
               \x20 key_armored TEXT NOT NULL,\n\
@@ -269,13 +306,14 @@ pub const MIGRATIONS: &[Migration] = &[
               \x20 created_at INTEGER NOT NULL,\n\
               \x20 updated_at INTEGER NOT NULL\n\
               );\n\
-              CREATE INDEX idx_pgp_key_email ON pgp_key(email);",
+              CREATE INDEX IF NOT EXISTS idx_pgp_key_email ON pgp_key(email);",
+        guarded: &[],
     },
     // R-052 P3⑨（M1-W25）：Pro 设备绑定（VIP 账号 ≤5 台；超出最旧设备失效）。
     // device_id = 客户端生成的稳定设备指纹（ULID）；is_active=0 即被新设备挤下线。
     Migration {
         version: 5,
-        sql: "CREATE TABLE device(\n\
+        sql: "CREATE TABLE IF NOT EXISTS device(\n\
               \x20 id INTEGER PRIMARY KEY,\n\
               \x20 account_id INTEGER NOT NULL REFERENCES account(id),\n\
               \x20 device_id TEXT NOT NULL UNIQUE,\n\
@@ -284,7 +322,8 @@ pub const MIGRATIONS: &[Migration] = &[
               \x20 first_seen INTEGER NOT NULL,\n\
               \x20 last_seen INTEGER NOT NULL\n\
               );\n\
-              CREATE INDEX idx_device_account ON device(account_id, last_seen);",
+              CREATE INDEX IF NOT EXISTS idx_device_account ON device(account_id, last_seen);",
+        guarded: &[],
     },
     // R-052 P3⑦（W25 v1.1 追加）：OpenPGP 完整端到端链路——
     // ① contact 通讯录表（pgp_pubkey/pgp_fingerprint 冗余列：设置页联系人编辑录入
@@ -294,7 +333,7 @@ pub const MIGRATIONS: &[Migration] = &[
     // 合并单迁移（幂等版本化纪律：一个版本一个原子变更单元，重入零操作）。
     Migration {
         version: 6,
-        sql: "CREATE TABLE contact(\n\
+        sql: "CREATE TABLE IF NOT EXISTS contact(\n\
               \x20 id INTEGER PRIMARY KEY,\n\
               \x20 account_id INTEGER NOT NULL REFERENCES account(id),\n\
               \x20 email TEXT NOT NULL,\n\
@@ -305,8 +344,58 @@ pub const MIGRATIONS: &[Migration] = &[
               \x20 updated_at INTEGER NOT NULL,\n\
               \x20 UNIQUE(account_id, email)\n\
               );\n\
-              CREATE INDEX idx_contact_account ON contact(account_id, email);\n\
-              ALTER TABLE pgp_key ADD COLUMN secret_armored TEXT;",
+              CREATE INDEX IF NOT EXISTS idx_contact_account ON contact(account_id, email);",
+        guarded: &[GuardedColumn {
+            table: "pgp_key",
+            column: "secret_armored",
+            sql: "ALTER TABLE pgp_key ADD COLUMN secret_armored TEXT;",
+        }],
+    },
+    // 稍后处理 snooze（core-cap 门面补齐）：`thread.snoozed_until` = 到期 UTC epoch ms。
+    // 语义 = 到期前从会话列表（收件箱视图）隐藏，到期自动回归——list_threads /
+    // count_threads 过滤条件 `snoozed_until IS NULL OR snoozed_until <= now`，
+    // 无需后台任务（读取侧时间闸门，重启/离线口径一致）。
+    Migration {
+        version: 7,
+        sql: "CREATE INDEX IF NOT EXISTS idx_thread_snooze ON thread(account_id, snoozed_until);",
+        guarded: &[GuardedColumn {
+            table: "thread",
+            column: "snoozed_until",
+            sql: "ALTER TABLE thread ADD COLUMN snoozed_until INTEGER;",
+        }],
+    },
+    // P1-14（草稿去重）：`save_draft` 是纯 INSERT，双端防抖保存每次都新增一条 →
+    // 发件箱草稿越存越多。修法是门面新增 `update_draft(draft_id, compose)`「同 id
+    // 覆盖」，而旧 draft 表只存 subject/body_ref/recipients_json —— cc/bcc/
+    // scheduled_at/encrypt 无处落 → 本迁移补齐四列（保存--更新--重开 App 后草稿
+    // 内容仍完整）。`account_id`/`identity_id`/`created_at` 保持不动（归属不变）。
+    // 注：`attachments` 不入草稿行——`ComposeInput` 没有附件字段（附件随
+    // `send_mail_with_attachments` 单独传入），故无可持久化的草稿附件语义。
+    Migration {
+        version: 8,
+        sql: "",
+        guarded: &[
+            GuardedColumn {
+                table: "draft",
+                column: "cc_json",
+                sql: "ALTER TABLE draft ADD COLUMN cc_json TEXT;",
+            },
+            GuardedColumn {
+                table: "draft",
+                column: "bcc_json",
+                sql: "ALTER TABLE draft ADD COLUMN bcc_json TEXT;",
+            },
+            GuardedColumn {
+                table: "draft",
+                column: "scheduled_at",
+                sql: "ALTER TABLE draft ADD COLUMN scheduled_at INTEGER;",
+            },
+            GuardedColumn {
+                table: "draft",
+                column: "encrypt",
+                sql: "ALTER TABLE draft ADD COLUMN encrypt INTEGER NOT NULL DEFAULT 0;",
+            },
+        ],
     },
 ];
 
@@ -315,7 +404,56 @@ pub fn current_version(conn: &Connection) -> rusqlite::Result<i64> {
     conn.query_row("PRAGMA user_version", [], |r| r.get(0))
 }
 
-/// 按序执行缺失迁移；返回本次实际应用的版本号列表。每条迁移在单事务内执行。
+/// 迁移链最终版本（`PRAGMA user_version` 的目标值）。
+/// 备份清单 `schema_version` 与恢复时的「备份版本」校验都以**真实迁移版本**为准
+/// （`jmail_model::SCHEMA_VERSION` 是契约常量，按既有惯例不随迁移递增——
+/// v2~v7 均未 bump，故不能用作跨版本互导判据）。
+pub fn migration_target_version() -> i64 {
+    MIGRATIONS.last().map(|m| m.version).unwrap_or(0)
+}
+
+/// 列是否已存在（`pragma_table_info` 表值函数；SQLite ≥3.16）。
+pub fn column_exists(conn: &Connection, table: &str, column: &str) -> rusqlite::Result<bool> {
+    let n: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM pragma_table_info(?1) WHERE name = ?2",
+        rusqlite::params![table, column],
+        |r| r.get(0),
+    )?;
+    Ok(n > 0)
+}
+
+/// 单条迁移：DDL + `PRAGMA user_version` 抬升 **同一事务**（P1-13）。
+///
+/// 两条纪律同时满足：
+/// ① 原子性——`user_version` 与 DDL 在同一 `BEGIN…COMMIT` 内，进程中断只会整体
+///    回滚，不会留下「列已加、version 仍旧」的半态；
+/// ② 自愈——存量半态（历史版本已落地这种不一致）由 `guarded` 的列存在性守卫
+///    逐条跳过，重跑只补缺失列并抬 version，不再 `duplicate column name` 崩启动。
+fn apply_one(conn: &Connection, m: &Migration) -> rusqlite::Result<()> {
+    let mut prelude = String::new();
+    for g in m.guarded {
+        if !column_exists(conn, g.table, g.column)? {
+            prelude.push_str(g.sql);
+            prelude.push('\n');
+        }
+    }
+    let batch = format!(
+        "BEGIN;\n{prelude}{sql}\nPRAGMA user_version = {version};\nCOMMIT;",
+        sql = m.sql,
+        version = m.version
+    );
+    match conn.execute_batch(&batch) {
+        Ok(()) => Ok(()),
+        Err(e) => {
+            // 事务可能仍开着（批内失败）→ 显式回滚，保持连接可用
+            let _ = conn.execute_batch("ROLLBACK;");
+            Err(e)
+        }
+    }
+}
+
+/// 按序执行缺失迁移；返回本次实际应用的版本号列表。每条迁移在单事务内执行
+/// （DDL 与 `user_version` 同事务，P1-13）。
 /// W8 修复：`current` 必须随迁移推进——旧实现循环外只读一次，单迁移时代不可见；
 /// 两条及以上时第二脚本误判「断档」（v0→v2）拒绝迁移。
 pub fn run_migrations(conn: &Connection) -> rusqlite::Result<Vec<i64>> {
@@ -331,8 +469,7 @@ pub fn run_migrations(conn: &Connection) -> rusqlite::Result<Vec<i64>> {
                 m.version
             )));
         }
-        conn.execute_batch(&format!("BEGIN; {} COMMIT;", m.sql))?;
-        conn.pragma_update(None, "user_version", m.version)?;
+        apply_one(conn, m)?;
         current = m.version;
         applied.push(m.version);
     }
@@ -362,9 +499,11 @@ mod tests {
         // W12 R-20261204-011：迁移链现为 v1→v2→v3（v2 = attachment 部件列；
         // v3 = folder.parent_id + folder.is_protected）；
         // W25 R-052：迁移链现为 v1→…→v6（v4 = pgp_key 联系人公钥表；
-        // v5 = device Pro 设备绑定表；v6 = contact 通讯录 + pgp_key.secret_armored）。
-        assert_eq!(applied, vec![1, 2, 3, 4, 5, 6]);
-        assert_eq!(current_version(&conn).unwrap(), 6);
+        // v5 = device Pro 设备绑定表；v6 = contact 通讯录 + pgp_key.secret_armored）；
+        // core-cap：v7 = thread.snoozed_until（稍后处理）。
+        // P1-14：v8 = draft.cc_json/bcc_json/scheduled_at/encrypt（草稿覆盖更新）。
+        assert_eq!(applied, vec![1, 2, 3, 4, 5, 6, 7, 8]);
+        assert_eq!(current_version(&conn).unwrap(), 8);
         for t in TABLES_V1 {
             let n: i64 = conn
                 .query_row("SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?1", [&t], |r| r.get(0))

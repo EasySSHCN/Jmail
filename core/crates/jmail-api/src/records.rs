@@ -205,6 +205,8 @@ pub struct MessageRecord {
     pub safe_html: Option<String>,
     /// 反钓鱼风险位（R-20261203-019：整封级风险标记随详情出 FFI，前端链接确认框警示）。
     pub risk_flags: i64,
+    /// `Authentication-Results` 头原文（core-cap：反钓鱼判定依据出 FFI，前端「验证详情」可展示）。
+    pub auth_results: Option<String>,
     /// R-20261203-026：邮件总大小（解码后总字节 = 正文 UTF-8 字节 + 附件解码字节和；
     /// message_record_from 投影为正文字节，get_message 叠加附件 size——阅读窗/
     /// 原文按钮左侧与附件区标题右侧展示口径）。
@@ -280,6 +282,9 @@ pub struct SyncReport {
     pub pulled_new: i64,
     pub flags_updated: i64,
     pub orphaned: i64,
+    /// 同步收尾时库内待处理的冲突操作总数（core-cap；`list_conflicts` 同口径，
+    /// 前端「N 项冲突待处理」入口数据面）。
+    pub conflict_count: i64,
 }
 
 /// 同步进度回调（Kotlin/ArkTS 侧实现注入；Rust 测试亦可实现）。
@@ -311,7 +316,8 @@ pub struct RuleActionSpec {
 }
 
 /// 规则新建/更新入参（create_rule / update_rule 共用）。
-#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+#[serde(rename_all = "camelCase")]
 pub struct RuleInput {
     /// None = 全局规则（rule.account_id NULL）。
     pub account_id: Option<i64>,
@@ -329,7 +335,8 @@ pub struct RuleInput {
 }
 
 /// 规则投影（list_rules / create_rule / update_rule / get_rule 返回）。
-#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+#[serde(rename_all = "camelCase")]
 pub struct RuleRecord {
     pub id: i64,
     pub account_id: Option<i64>,
@@ -463,6 +470,188 @@ pub struct PgpRecipientCheck {
     pub missing: Vec<String>,
 }
 
+// ── core-cap 新增：按需取正文 / 标签 / 稍后处理 / 冲突 / 身份 / 定时 / 备份 ──
+
+/// 按需补拉后的正文投影（`get_message_body`）。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+#[serde(rename_all = "camelCase")]
+pub struct SanitizedBody {
+    pub message_id: i64,
+    /// 纯文本正文（已过存量源文修复 / CSS 残留清洗投影）。
+    pub body_text: String,
+    /// 净化后 HTML（ammonia 白名单；无 HTML part = None）。
+    pub safe_html: Option<String>,
+    /// 拉取后的抓取状态（full = 已补拉成功；header_only = 仅头部）。
+    pub fetch_state: FetchState,
+    /// 邮件总大小（正文字节 + 附件解码字节和，R-026 同口径）。
+    pub total_size: i64,
+}
+
+/// 标签投影（`list_labels` / `create_label`）。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+#[serde(rename_all = "camelCase")]
+pub struct LabelRecord {
+    pub id: i64,
+    pub account_id: i64,
+    pub name: String,
+    pub color: Option<String>,
+}
+
+/// 稍后处理记录（`list_snoozed`）。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+#[serde(rename_all = "camelCase")]
+pub struct SnoozeRecord {
+    pub thread_id: i64,
+    pub account_id: i64,
+    /// 到期 UTC epoch ms（到期自动回归会话列表）。
+    pub snoozed_until: i64,
+    pub subject: String,
+    pub from_text: String,
+    pub message_count: i64,
+    pub unread_count: i64,
+}
+
+/// 冲突操作投影（`list_conflicts`）。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+#[serde(rename_all = "camelCase")]
+pub struct ConflictRecord {
+    /// sync_op rowid（`resolve_conflict(op_id, …)` 的键）。
+    pub op_id: i64,
+    pub account_id: i64,
+    pub folder_id: Option<i64>,
+    pub message_id: Option<i64>,
+    /// flags | move | delete | append。
+    pub op_type: String,
+    /// 本地意图载荷（JSON 原文，前端展示「本地值 vs 远端值」依据）。
+    pub payload_json: String,
+    pub attempts: i64,
+    pub created_at: i64,
+}
+
+/// 冲突裁决侧（本地 / 远端）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum KeepSide {
+    /// 保本地：op 重置 pending，下次同步以本地意图重推。
+    Local,
+    /// 保远端：op 标记 done，丢弃本地意图（服务端状态为准）。
+    Remote,
+}
+
+/// 发件身份投影（`list_identities` / `upsert_identity`）。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+#[serde(rename_all = "camelCase")]
+pub struct IdentityRecord {
+    pub id: i64,
+    pub account_id: i64,
+    pub email: String,
+    pub display_name: Option<String>,
+    pub reply_to: Option<String>,
+    pub signature_html: Option<String>,
+    pub signature_text: Option<String>,
+    pub is_default: bool,
+}
+
+/// 身份新建/更新入参（`id = None` → 新建）。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+#[serde(rename_all = "camelCase")]
+pub struct IdentityInput {
+    pub id: Option<i64>,
+    pub account_id: i64,
+    pub email: String,
+    pub display_name: Option<String>,
+    pub reply_to: Option<String>,
+    pub signature_html: Option<String>,
+    pub signature_text: Option<String>,
+    /// true = 置为该账号默认身份（同账号其他身份自动降级）。
+    pub is_default: bool,
+}
+
+/// 定时发送项投影（`list_scheduled`）。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+#[serde(rename_all = "camelCase")]
+pub struct ScheduledRecord {
+    /// outbox rowid（`cancel_scheduled` 键）。
+    pub outbox_id: i64,
+    pub account_id: i64,
+    /// 主题（从落盘 MIME 头段解析；解析不到 = None）。
+    pub subject: Option<String>,
+    pub recipients: Vec<String>,
+    pub scheduled_at: i64,
+    /// queued | retrying。
+    pub state: String,
+    pub attempts: i64,
+}
+
+/// 草稿投影（`list_drafts`，R-20261211-008 core 侧）。
+///
+/// draft 表只存 `body_ref`（正文在 blobs，逐文件 AEAD，D-04a）与
+/// `recipients_json`/`cc_json`/`bcc_json`（地址数组的 JSON 串）——没有正文字段。
+/// 因此本投影由门面组装：`body_text` 从 blob 读回（与 `get_message` 的
+/// `body_html_ref` 读法同源）、收件人三态从 JSON 反序列化（与 `save_draft` /
+/// `update_draft` 写入口径严格对称）。UI 侧不再需要二次读 blob。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+#[serde(rename_all = "camelCase")]
+pub struct DraftRecord {
+    pub id: i64,
+    pub account_id: i64,
+    /// 发件身份（None = 账号默认身份）。
+    pub identity_id: Option<i64>,
+    pub subject: Option<String>,
+    /// 纯文本正文（body_ref → blobs 读出；无正文或 blob 缺失/损坏 = 空串）。
+    pub body_text: String,
+    pub to: Vec<String>,
+    pub cc: Vec<String>,
+    pub bcc: Vec<String>,
+    /// 最后编辑时间（UTC epoch ms；列表按此倒序）。
+    pub updated_at: i64,
+    pub created_at: i64,
+}
+
+/// 备份清单里的单表条目数。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupItemCount {
+    pub table: String,
+    pub count: i64,
+}
+
+/// 备份清单（manifest.json 的 FFI 投影）。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupManifest {
+    /// 生成备份时的 schema 版本（restore 时严格比对）。
+    pub schema_version: i64,
+    /// 生成备份时的 core 版本（`env!("CARGO_PKG_VERSION")`）。
+    pub core_version: String,
+    /// 生成时间（UTC epoch ms）。
+    pub created_at: i64,
+    /// 各表条目数（item counts）。
+    pub counts: Vec<BackupItemCount>,
+}
+
+/// 恢复回执（`restore`）。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+#[serde(rename_all = "camelCase")]
+pub struct RestoreReport {
+    /// 备份清单（恢复来源）。
+    pub manifest: BackupManifest,
+    /// 恢复的 blob 文件数。
+    pub blobs_restored: i64,
+    /// 恢复后库内邮件行数（校验用）。
+    pub messages: i64,
+    /// true = 中途失败已回滚到恢复前状态（此时其余字段为回滚后的现状）。
+    /// 注意：**仅当 `rollback_errors` 为空**时回滚才算完整；回滚本身失败时
+    /// `restore` 直接返回 Err（fatal），不会以 `rolled_back = true` 伪装成功。
+    pub rolled_back: bool,
+    /// 回滚过程中逐步收集的错误（P1-3：旧实现 `let _ =` 全吞）。空 = 干净回滚。
+    pub rollback_errors: Vec<String>,
+    /// 明确错误码（P1-5 折衷路径）：`cross_device_unsupported` = 备份包内的库
+    /// 不是本机 db_key 加密的（疑似跨设备/跨平台备份）。None = 无此类错误。
+    pub error_code: Option<String>,
+    /// 错误码对应的人读文案（仅 `error_code` 非空时有值）。
+    pub error_message: Option<String>,
+}
+
 // ── 转换 ────────────────────────────────────────────────
 
 /// 存量数据读取兜底（R-20261203-006 ③）：W5 修复前入库的 encoded-word 原文
@@ -563,6 +752,7 @@ pub fn message_record_from(m: jmail_model::Message) -> MessageRecord {
         orphaned: m.orphaned,
         safe_html: None,
         risk_flags: m.risk_flags,
+        auth_results: m.auth_results,
         // R-20261203-026：列表级投影附件为空 → 此处为正文字节；get_message
         // 在填入 attachments 后叠加附件 size 得全量口径。
         total_size: body_bytes,

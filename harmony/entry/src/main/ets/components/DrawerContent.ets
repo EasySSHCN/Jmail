@@ -21,6 +21,55 @@ export struct DrawerContent {
   @Param folders: FolderDto[] = [];
   @Param onNavigate: (dest: string) => void = (dest: string) => {
   };
+  /** 分组折叠态（本地 UI 状态，不落盘；跨形态保活——sm/md 抽屉与 lg 常驻树共用本组件） */
+  @Local accountsCollapsed: boolean = false;
+  @Local foldersCollapsed: boolean = false;
+
+  /** 分组头行：可折叠（▾ 展开 / ▸ 收起）。参数只收值（group 字符串），
+   *  折叠态回派到 toggleGroup —— @Builder 收函数参数会转译出非法语句（ArkTS 限制）。 */
+  @Builder
+  groupRow(icon: string, label: ResourceStr, count: string, collapsed: boolean, group: string) {
+    Row({ space: 10 }) {
+      Text(icon)
+        .fontSize(16)
+        .width(24)
+        .textAlign(TextAlign.Center)
+        .fontColor($r('app.color.c_text'))
+      Text(label)
+        .fontSize(14)
+        .fontWeight(600)
+        .fontColor($r('app.color.c_text'))
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+      Blank()
+      if (count !== '') {
+        Text(count)
+          .fontSize(12)
+          .fontColor($r('app.color.c_text_secondary'))
+      }
+      Text(collapsed ? '▸' : '▾')
+        .fontSize(12)
+        .fontColor($r('app.color.c_text_secondary'))
+        .width(16)
+        .textAlign(TextAlign.Center)
+    }
+    .width('100%')
+    .height(DRAWER_ROW_H)
+    .padding({ left: 16, right: 16 })
+    .backgroundColor(Color.Transparent)
+    .onClick(() => this.toggleGroup(group))
+  }
+
+  /** 分组折叠开关（'accounts' | 'folders'）。 */
+  private toggleGroup(group: string): void {
+    if (group === 'accounts') {
+      this.accountsCollapsed = !this.accountsCollapsed;
+      return;
+    }
+    if (group === 'folders') {
+      this.foldersCollapsed = !this.foldersCollapsed;
+    }
+  }
 
   @Builder
   drawerRow(icon: string, label: ResourceStr, dest: string, count: string, indented: boolean, groupHeader: boolean) {
@@ -108,20 +157,25 @@ export struct DrawerContent {
           // 聚合收件箱（默认选中）
           this.drawerRow('◉', $r('app.string.drawer_aggregate'), 'aggregate', '', false, false)
 
-          // 账户分组（真数据；空态引导向导）
-          this.drawerRow('👥', $r('app.string.drawer_accounts'), 'accounts_group',
-            this.accounts.length.toString(), false, true)
-          ForEach(this.accounts, (a: AccountDto) => {
-            this.drawerRow('✉', a.displayName !== null && a.displayName !== '' ? a.displayName : a.email,
-              `account:${a.id}`, '', false, false)
-          }, (a: AccountDto) => `account-${a.id}`)
+          // 账户分组（可折叠；M3-W3 修复：旧实现 dest=accounts_group 在 Index.navigateDrawer
+          // 无分支 → 分组头点击完全无反应；现改为本地折叠开关，状态留在本组件 @Local）
+          this.groupRow('👥', $r('app.string.drawer_accounts'), this.accounts.length.toString(),
+            this.accountsCollapsed, 'accounts')
+          if (!this.accountsCollapsed) {
+            ForEach(this.accounts, (a: AccountDto) => {
+              this.drawerRow('✉', a.displayName !== null && a.displayName !== '' ? a.displayName : a.email,
+                `account:${a.id}`, '', false, false)
+            }, (a: AccountDto) => `account-${a.id}`)
+          }
 
-          // 当前账户文件夹树（真数据；specialUse 图标）
+          // 当前账户文件夹树（可折叠；specialUse 图标）
           if (this.folders.length > 0) {
-            this.drawerRow('📁', $r('app.string.drawer_folders'), 'folders_group', '', false, true)
-            ForEach(this.folders, (f: FolderDto) => {
-              this.drawerRow(this.folderIcon(f), f.displayName, `folder:${f.id}`, '', true, false)
-            }, (f: FolderDto) => `folder-${f.id}`)
+            this.groupRow('📁', $r('app.string.drawer_folders'), '', this.foldersCollapsed, 'folders')
+            if (!this.foldersCollapsed) {
+              ForEach(this.folders, (f: FolderDto) => {
+                this.drawerRow(this.folderIcon(f), f.displayName, `folder:${f.id}`, '', true, false)
+              }, (f: FolderDto) => `folder-${f.id}`)
+            }
           }
 
           // 添加账户入口（向导）

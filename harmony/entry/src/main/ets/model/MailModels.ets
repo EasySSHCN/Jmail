@@ -1,6 +1,6 @@
 /**
- * Jmail 鸿蒙 M3 骨架占位数据模型（M3-W1~W2）。
- * 红线：占位数据全部虚构（演示口径，无真实人名/地址/邮件）；真实数据 M3-W5+ 经 commons/core（NAPI）接入，
+ * Jmail 鸿蒙会话列表 UI 模型（M3-W3 起承载真数据：Index 由 ThreadDto 映射）。
+ * 红线：演示数据全部虚构（演示口径，无真实人名/地址/邮件）；真实数据经 commons/core（NAPI）接入，
  * UI 层零协议零 SQL（AGENTS.md 架构红线 2）。
  */
 
@@ -13,9 +13,21 @@ export class ThreadItem {
   unreadCount: number = 0;
   avatarText: string = '';
   avatarColor: ResourceColor = $r('app.color.c_primary');
+  /** 核心 threadId（批量勾选、动作分发按此定位，不依赖列表下标）。 */
+  threadId: number = -1;
+  /** 归属账户 id（聚合态行内色标 / 动作路由用）。 */
+  accountId: number = -1;
+  /** 归属账户色标（AccountDto.color，缺失时按账户索引取 AVATAR_COLORS）。 */
+  accountColor: ResourceColor = $r('app.color.c_primary');
+  /** 会话内邮件封数（线程条「N 封」）。 */
+  messageCount: number = 1;
+  /** 星标态（FLAGGED 位投影）。 */
+  starred: boolean = false;
 
   constructor(from: string, subject: string, snippet: string, time: string,
-    unread: boolean, unreadCount: number, avatarText: string, avatarColor: ResourceColor) {
+    unread: boolean, unreadCount: number, avatarText: string, avatarColor: ResourceColor,
+    threadId: number = -1, accountId: number = -1, accountColor: ResourceColor = $r('app.color.c_primary'),
+    messageCount: number = 1, starred: boolean = false) {
     this.from = from;
     this.subject = subject;
     this.snippet = snippet;
@@ -24,10 +36,22 @@ export class ThreadItem {
     this.unreadCount = unreadCount;
     this.avatarText = avatarText;
     this.avatarColor = avatarColor;
+    this.threadId = threadId;
+    this.accountId = accountId;
+    this.accountColor = accountColor;
+    this.messageCount = messageCount;
+    this.starred = starred;
+  }
+
+  /** 拷贝并覆写星标/未读（数据源单行刷新用，保持 LazyForEach 键稳定）。 */
+  withFlags(unread: boolean, unreadCount: number, starred: boolean): ThreadItem {
+    return new ThreadItem(this.from, this.subject, this.snippet, this.time, unread, unreadCount,
+      this.avatarText, this.avatarColor, this.threadId, this.accountId, this.accountColor,
+      this.messageCount, starred);
   }
 }
 
-/** 虚构演示数据：10 条会话（3 未读 + 7 已读），仅骨架走查用。 */
+/** 虚构演示数据：10 条会话（3 未读 + 7 已读），仅骨架走查与离线预览用。 */
 export function demoThreads(): ThreadItem[] {
   const list: ThreadItem[] = [];
   list.push(new ThreadItem('张三', 'Re: 合同评审第3稿', '合同要点已按你意见修改，详见附件标注部分，请复核。',

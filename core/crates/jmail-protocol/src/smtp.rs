@@ -4,7 +4,7 @@
 //! 重试状态机：attempts ≤ 5，退避 1m/5m/15m/1h/6h（`smtp_retry_delay_ms`），由门面
 //! outbox 循环驱动；发送失败原因映射用户可读文案由 UI 层做（last_error 存原始响应）。
 
-use crate::{proxy_tunnel::dial_with_proxy, sasl_plain, ProtocolError};
+use crate::{proxy_tunnel::dial_with_proxy, sasl_plain, sasl_xoauth2, ProtocolError};
 use crate::imap::Stream;
 use jmail_model::Security;
 use jmail_platform::ProxyTarget;
@@ -15,6 +15,11 @@ use tokio_rustls::TlsConnector;
 
 /// 上推重试上限（07 §5：退避 ≤5 次后 failed + 通知）。
 pub const SMTP_MAX_ATTEMPTS: i64 = 5;
+
+/// 无 SIZE 扩展时的大附件预警线（07 §11「发：限额探测」：EHLO `SIZE` 扩展取上限；
+/// **无 SIZE 扩展按 25MB 预警**——主流服务商实际上限 15~50MB 不等，RFC 1870 的
+/// SIZE 是可选扩展，大量中小型/自建 SMTP 不宣告）。
+pub const SMTP_UNKNOWN_SIZE_WARN_BYTES: usize = 25 * 1024 * 1024;
 
 /// 重试退避（毫秒）：attempt 从 1 计 → 1m/5m/15m/1h/6h。
 pub fn smtp_retry_delay_ms(attempt: i64) -> i64 {
@@ -52,7 +57,7 @@ pub enum AuthMech {
     Plain,
     /// RFC 4954 AUTH LOGIN 状态机（QQ 等服务器仅支持此机制）。
     Login,
-    /// RFC 7628 XOAUTH2（M1.5 OAuth；分支预留，当前不支持）。
+    /// RFC 7628 XOAUTH2（OAuth 账户；R-20261211-021 起真发，07 §6）。
     Xoauth2,
     /// RFC 2195 CRAM-MD5（识别但不实现）。
     CramMd5,
@@ -142,8 +147,9 @@ pub fn parse_ehlo_extensions(lines: &[String]) -> SmtpCaps {
 }
 
 /// AUTH 机制选择策略（ADR 建议 v0.1o 输入）：交集中 **LOGIN 优先于 PLAIN**（QQ 场景）；
-/// 仅宣告 XOAUTH2/CRAM-MD5 → Unsupported（分支预留）；未宣告任何 AUTH → Auth 结构化错误
-/// （带 EHLO 扩展清单原文）。
+/// 仅宣告 XOAUTH2 → `Xoauth2`（R-20261211-021 起真发，`auth()` 会把 secret 当
+/// access token 送 RFC 7628 载荷）；仅 CRAM-MD5 → Unsupported；未宣告任何 AUTH →
+/// Auth 结构化错误（带 EHLO 扩展清单原文）。
 pub fn negotiate_auth_mech(server_mechs: &[AuthMech], ehlo_extensions: &[String]) -> Result<AuthMech, ProtocolError> {
     if server_mechs.contains(&AuthMech::Login) {
         return Ok(AuthMech::Login);
@@ -151,10 +157,13 @@ pub fn negotiate_auth_mech(server_mechs: &[AuthMech], ehlo_extensions: &[String]
     if server_mechs.contains(&AuthMech::Plain) {
         return Ok(AuthMech::Plain);
     }
+    if server_mechs.contains(&AuthMech::Xoauth2) {
+        return Ok(AuthMech::Xoauth2);
+    }
     if !server_mechs.is_empty() {
         let list = server_mechs.iter().map(|m| m.as_str()).collect::<Vec<_>>().join(" ");
         return Err(ProtocolError::Unsupported(format!(
-            "服务器仅宣告暂不支持的 AUTH 机制（{list}）；XOAUTH2 分支预留，CRAM-MD5 未实现"
+            "服务器仅宣告暂不支持的 AUTH 机制（{list}）；CRAM-MD5 未实现"
         )));
     }
     Err(ProtocolError::Auth(format!(
@@ -361,15 +370,71 @@ impl SmtpClient {
         Ok(())
     }
 
+    /// AUTH XOAUTH2（RFC 7628 §3.2；07 §6 OAuth 账户真发，R-20261211-021）：
+    /// 单行 initial response `AUTH XOAUTH2 <base64("user=<email>\x01auth=Bearer <tok>\x01\x01")>`。
+    ///
+    /// 成功码 235。失败两态都覆盖：
+    /// - 直接 `535` → `Auth`（服务器原文上浮）；
+    /// - `334 <base64 错误 JSON>`（RFC 7628 §3.2.3 规定的失败形态）→ 必须先回**空行**
+    ///   终止 SASL 交换，再读最终失败码；错误详情随文案上浮（07 §5 `last_error`
+    ///   存原始响应），并做 token 脱敏（07 §6 token 不落日志）。
+    pub async fn auth_xoauth2(
+        &mut self,
+        username: &str,
+        access_token: &str,
+    ) -> Result<(), ProtocolError> {
+        if !self.caps.auth_mechs.contains(&AuthMech::Xoauth2) {
+            return Err(ProtocolError::Auth(
+                "服务器未宣告 AUTH XOAUTH2（OAuth 账户无法认证；password 账户请用 AUTH LOGIN/PLAIN）"
+                    .into(),
+            ));
+        }
+        let b64 = sasl_xoauth2(username, access_token);
+        self.write_line(&format!("AUTH XOAUTH2 {b64}")).await?;
+        let r = self.read_reply().await?;
+        if r.code == 235 {
+            return Ok(());
+        }
+        if r.code == 334 {
+            let detail = r
+                .lines
+                .first()
+                .map(|l| {
+                    use base64::Engine as _;
+                    let dec = base64::engine::general_purpose::STANDARD
+                        .decode(l.trim())
+                        .unwrap_or_default();
+                    String::from_utf8_lossy(&dec).into_owned()
+                })
+                .unwrap_or_default();
+            // RFC 7628：失败后客户端必须送空行结束 SASL 交换，服务器再回最终失败码
+            self.write_line("").await?;
+            let fin = self.read_reply().await?;
+            return Err(ProtocolError::Auth(crate::oauth2::redact(
+                &format!(
+                    "认证失败: {fin}（XOAUTH2 详情: {}）",
+                    if detail.is_empty() { "（空）".to_string() } else { detail }
+                ),
+                &[access_token],
+            )));
+        }
+        Err(ProtocolError::Auth(crate::oauth2::redact(
+            &format!("认证失败: {r}"),
+            &[access_token],
+        )))
+    }
+
     /// AUTH 机制协商入口（门面 send/test_connection 统一走这里）：
-    /// 交集中 LOGIN 优先于 PLAIN；XOAUTH2-only / CRAM-MD5-only → Unsupported（分支预留）；
+    /// 交集中 LOGIN 优先于 PLAIN；XOAUTH2 已在 R-20261211-021 真发（OAuth 账户的
+    /// secret 位即 access token）；CRAM-MD5 → Unsupported；
     /// 服务器未宣告任何 AUTH 扩展 → Auth 结构化错误（含 EHLO 扩展清单）。
     pub async fn auth(&mut self, username: &str, password: &str) -> Result<(), ProtocolError> {
         let mech = negotiate_auth_mech(&self.caps.auth_mechs, &self.caps.ehlo_extensions)?;
         match mech {
             AuthMech::Login => self.auth_login(username, password).await,
             AuthMech::Plain => self.auth_plain(username, password).await,
-            AuthMech::Xoauth2 | AuthMech::CramMd5 => Err(ProtocolError::Unsupported(format!(
+            AuthMech::Xoauth2 => self.auth_xoauth2(username, password).await,
+            AuthMech::CramMd5 => Err(ProtocolError::Unsupported(format!(
                 "AUTH {} 分支预留，当前不支持",
                 mech.as_str()
             ))),
@@ -395,6 +460,17 @@ impl SmtpClient {
                     data.len()
                 )));
             }
+        } else if data.len() > SMTP_UNKNOWN_SIZE_WARN_BYTES {
+            // R-20261211-021 子项（07 §11「无 SIZE 扩展按 25MB 预警」）：服务器未
+            // 宣告 SIZE（RFC 1870 可选）→ 本地无从取上限，按 25MB 预警线拦下，
+            // 与「宣告 SIZE 且超限」同族 `Limit` 错误（outbox 状态机/前端提示同
+            // 一条通道）；文案指引改走链接/网盘（Jmail 不做云中转）。
+            // 位置与上分支一致：**线上不发送任何字节**（早于 MAIL FROM）。
+            return Err(ProtocolError::Limit(format!(
+                "邮件 {}B 超过 25MB 预警线，且该服务器未宣告 SIZE 上限：大附件极可能被拒收。\
+                 请改用网盘/文件链接方式发送（Jmail 不做云中转）",
+                data.len()
+            )));
         }
         self.write_line(&format!("MAIL FROM:<{from}>")).await?;
         let r = self.read_reply().await?;
@@ -551,9 +627,13 @@ mod tests {
     }
 
     #[test]
-    fn negotiate_xoauth2_and_crammd5_only_unsupported() {
-        let err = negotiate_auth_mech(&[AuthMech::Xoauth2], &["AUTH XOAUTH2".into()]).unwrap_err();
-        assert!(matches!(err, ProtocolError::Unsupported(_)), "实际: {err:?}");
+    fn negotiate_xoauth2_now_supported_crammd5_still_unsupported() {
+        // R-20261211-021：XOAUTH2 已真发 → 仅宣告 XOAUTH2 时协商到 Xoauth2（不再 Unsupported）
+        let m = negotiate_auth_mech(&[AuthMech::Xoauth2], &["AUTH XOAUTH2".into()]).unwrap();
+        assert_eq!(m, AuthMech::Xoauth2);
+        // 仍有 LOGIN/PLAIN 时优先口令机制（OAuth 账户由门面直接走 auth_xoauth2）
+        let m = negotiate_auth_mech(&[AuthMech::Xoauth2, AuthMech::Plain], &[]).unwrap();
+        assert_eq!(m, AuthMech::Plain);
         let err2 = negotiate_auth_mech(&[AuthMech::CramMd5], &["AUTH CRAM-MD5".into()]).unwrap_err();
         assert!(matches!(err2, ProtocolError::Unsupported(_)), "实际: {err2:?}");
     }
@@ -571,5 +651,47 @@ mod tests {
         let plain = sasl_plain("me@qq.test", "authcode");
         let dec2 = base64::engine::general_purpose::STANDARD.decode(plain).unwrap();
         assert_eq!(dec2, b"\x00me@qq.test\x00authcode");
+    }
+
+    // ── T3（R-20261211-021 子项）：无 SIZE 扩展 → 25MB 本地预警 ──────────────
+
+    /// `send` 的 SIZE 检查发生在**任何线上写之前**（早于 MAIL FROM）——因此
+    /// 不建连接即可直测本地拦截分支：`caps.size_max = None`（服务器未宣告
+    /// SIZE）+ >25MB → 同族 `Limit` 错误且文案含网盘指引；≤25MB 越过后才会
+    /// 触碰 socket（无连接 → 非 Limit 的 Proto/io 错误）。宣告 SIZE 时既有
+    /// 「超过服务器附件限额」语义零变化（回归锁）。
+    #[tokio::test]
+    async fn size_probe_unknown_extension_warns_at_25mb() {
+        let cfg = SmtpConfig::new("SMTP_HOST", 465, Security::Tls);
+        let mut client = SmtpClient::new(cfg);
+        let rcpt = vec!["to@local.test".to_string()];
+
+        // ① 无 SIZE 扩展 + 超 25MB → Limit（文案指引链接/网盘，中文原文）
+        client.caps.size_max = None;
+        let big = vec![b'x'; SMTP_UNKNOWN_SIZE_WARN_BYTES + 1];
+        let err = client.send("me@local.test", &rcpt, &big).await.unwrap_err();
+        assert!(matches!(err, ProtocolError::Limit(_)), "实际: {err:?}");
+        let msg = err.to_string();
+        assert!(msg.contains("25MB"), "须标注预警线: {msg}");
+        assert!(msg.contains("网盘") || msg.contains("链接"), "须指引链接/网盘: {msg}");
+        assert_eq!(SMTP_UNKNOWN_SIZE_WARN_BYTES, 25 * 1024 * 1024);
+
+        // ② 无 SIZE 扩展 + 未超线 → 不本地拦截（进入线上流程：无连接即失败，
+        //    但**不是** Limit——证明预警线不误伤正常邮件）
+        let small = vec![b'x'; 1024 * 1024];
+        let err2 = client.send("me@local.test", &rcpt, &small).await.unwrap_err();
+        assert!(!matches!(err2, ProtocolError::Limit(_)), "正常邮件不得被预警线拦下: {err2:?}");
+
+        // ③ 宣告 SIZE 且超限 → 原语义（服务器限额），与 25MB 预警互不影响
+        client.caps.size_max = Some(4096);
+        let err3 = client.send("me@local.test", &rcpt, &vec![b'x'; 8192]).await.unwrap_err();
+        let msg3 = err3.to_string();
+        assert!(matches!(err3, ProtocolError::Limit(_)), "实际: {err3:?}");
+        assert!(msg3.contains("服务器附件限额") && msg3.contains("4096"), "{msg3}");
+
+        // ④ 宣告 SIZE 且未超限 → 原语义（不拦截）
+        client.caps.size_max = Some(1_000_000);
+        let err4 = client.send("me@local.test", &rcpt, &vec![b'x'; 2048]).await.unwrap_err();
+        assert!(!matches!(err4, ProtocolError::Limit(_)), "实际: {err4:?}");
     }
 }

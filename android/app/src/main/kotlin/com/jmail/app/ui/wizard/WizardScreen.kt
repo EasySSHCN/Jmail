@@ -1,25 +1,35 @@
 package com.jmail.app.ui.wizard
 
+import androidx.compose.foundation.background
+import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,12 +38,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.jmail.app.R
+import com.jmail.app.data.CoreError
+import com.jmail.app.data.DiagLog
 import com.jmail.app.data.MailRepository
+import com.jmail.app.data.PrefsStore
+import com.jmail.app.ui.mail.SyncChipRow
 import com.jmail.app.ui.theme.JmailTokens
 import kotlinx.coroutines.launch
 import uniffi.jmail_api.AccountConfig
@@ -42,14 +58,74 @@ import uniffi.jmail_model.AuthType
 import uniffi.jmail_model.Provider
 import uniffi.jmail_model.Security
 
+/** 首同步窗口三档（docs/05 §5.1 口径扩展：30 / 90 / 全量）。 */
+private enum class SyncWindow(val days: Long) {
+    D30(30L),
+    D90(90L),
+    ALL(PrefsStore.SYNC_WINDOW_ALL),
+}
+
+/**
+ * 向导「提供方 + 认证方式」三档预设（R-20261211-021 ③）。
+ *
+ * 为什么用**组合预设**而不是两个独立下拉：`Provider` 与 `AuthType` 的部分组合 core 不支持
+ * （如 POP3+OAuth2、JMAP+密码），让用户随便拼是给自己造 reject。三档正是 docs/07 §6 里
+ * 真实存在的三条路径，标签直接写"谁能用"。
+ */
+private enum class WizardPreset(
+    val provider: Provider,
+    val authType: AuthType,
+    @StringRes val labelRes: Int,
+    @StringRes val hintRes: Int,
+    /**
+     * 是否在向导里露出。
+     *
+     * 收窄不迁移（lead 2026-12-11 裁定）：POP3 协议客户端与同步引擎在 core 已实现并有测试，
+     * 但 `jmail-model::Account` **没有 pop3_host/pop3_port/pop3_security 列**（需 schema v8 迁移，
+     * 本版不做）。若此刻露出该档，端口会被写进 imap_*，core 必报「账户缺 imap_host」——
+     * 与其给用户一个必然失败的入口，不如先藏起来，等 v8 迁移落地后再 `exposed = true` 放开。
+     */
+    val exposed: Boolean = true,
+) {
+    /** ① IMAP + 应用专用密码：QQ / 163 / 126 等（07 §6.3 主力路径）。 */
+    IMAP_APP_PASSWORD(
+        Provider.IMAP,
+        AuthType.APP_PASSWORD,
+        R.string.wizard_preset_imap,
+        R.string.wizard_preset_imap_hint,
+    ),
+
+    /** ② POP3 + 密码：只收（发信仍走 SMTP），兼容老旧服务器（07 §4）。**本版不露出**（见 exposed）。 */
+    POP3_PASSWORD(
+        Provider.POP3,
+        AuthType.PASSWORD,
+        R.string.wizard_preset_pop3,
+        R.string.wizard_preset_pop3_hint,
+        exposed = false,
+    ),
+
+    /** ③ OAuth2：Gmail / Outlook（07 §6.1/§6.2）；客户端未接 CLIENT_ID 前由 core 明确拒绝。 */
+    OAUTH2(
+        Provider.IMAP,
+        // 注意：uniffi 生成的 Kotlin 枚举名是 O_AUTH2（Rust `OAuth2` → UPPER_SNAKE）
+        AuthType.O_AUTH2,
+        R.string.wizard_preset_oauth2,
+        R.string.wizard_preset_oauth2_hint,
+    ),
+}
+
 /**
  * 账户向导（docs/10 §5.8 内测口径：手动 IMAP/SMTP + 授权码；L3 全屏推栈）：
- * 字段校验浮出（required/email/port）→「测试连接」testConnection（IMAP/SMTP 分探，
- * 结果两行展示）→「添加并同步」addAccount → syncNow → popBack。
+ * 字段校验浮出（required/email/port）→「测试连接」testConnection（IMAP/SMTP 分探，结果两行展示）
+ * →「添加并同步」addAccount → **立即 syncAccount 并展示进度（复用 SyncChipRow）** → 成功返回；
+ * 失败给明确原文 + 「重试同步」（账户已落库，只重试同步，不重复添加）。
+ *
+ * 首同步窗口（本波新增）：30 / 90 / 全量 三档分段控件，写入 PrefsStore（向导默认值 + 账户级值），
+ * 与「账户设置」区块可随时改；core 的 `AccountConfig.syncWindowDays` 只在 addAccount 时落库，
+ * 存量账户无 update 门面 → UI 明示「新账户生效」语义（见交付报告 core 缺口）。
+ *
  * SSL on = 993/465 + TLS，off = 143/25 + STARTTLS（端口可改）。
- * W5-W6 冒烟接缝（仅 debug 构建）：「明文测试（本地 fixture）」开关 → Security.NONE
- * （core「仅测试场景」明文口；release 构建该行不出现、逻辑回落 STARTTLS，零影响）。
- * OAuth（Gmail/Outlook）内测波后置——brief 内测可用口径仅授权码通道。
+ * W5-W6 冒烟接缝（仅 debug 构建）：「明文测试（本地 fixture）」开关 → Security.NONE。
  */
 @Composable
 fun WizardScreen(
@@ -58,6 +134,8 @@ fun WizardScreen(
 ) {
     val scope = rememberCoroutineScope()
     val scheme = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val state by repo.state.collectAsState()
 
     var displayName by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
@@ -68,6 +146,25 @@ fun WizardScreen(
     var smtpHost by rememberSaveable { mutableStateOf("") }
     var smtpPort by rememberSaveable { mutableStateOf("465") }
     var secret by rememberSaveable { mutableStateOf("") }
+
+    // ===== 提供方 / 认证方式（R-20261211-021 ③）=====
+    // 原实现把 `provider = Provider.IMAP` / `authType = AuthType.APP_PASSWORD` 写死，
+    // POP3 账户与 OAuth2 通道在移动端**根本无法配置**（core 枚举早就支持）。
+    // 现在三档预设（组合语义固定，避免用户拼出 core 不支持的组合）：
+    //   ① IMAP + 应用专用密码（QQ/163/126，07 §6.3 主力路径）
+    //   ② POP3 + 密码（只收不发信走 SMTP，历史服务器兼容）
+    //   ③ OAuth2（Gmail/Outlook，07 §6.1/§6.2）：需要 CLIENT_ID 与浏览器授权流程，
+    //      客户端侧未接入前由 core 明确拒绝 —— 这里把 **reject 原文上浮**，不假装成功。
+    var preset by rememberSaveable { mutableStateOf(WizardPreset.IMAP_APP_PASSWORD) }
+
+    // 首同步窗口（默认值来自偏好；添加账户时落 AccountConfig + 账户级偏好）
+    var windowIndex by rememberSaveable {
+        mutableStateOf(
+            SyncWindow.entries.indexOfFirst {
+                it.days == PrefsStore.defaultSyncWindowDays(context)
+            }.coerceAtLeast(0),
+        )
+    }
 
     // 校验错误浮出（提交/测试时刷新）
     var emailErr by rememberSaveable { mutableStateOf(false) }
@@ -81,11 +178,24 @@ fun WizardScreen(
     // ConnectionTestRecord 非 Bundle 类型：瞬态 UI 态用 remember（rememberSaveable 会崩，真机实证）
     var testResult by remember { mutableStateOf<ConnectionTestRecord?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
+    var syncing by rememberSaveable { mutableStateOf(false) }
+    // 已添加账户（同步失败重试锚点；-1 = 尚未添加成功）
+    var addedAccountId by rememberSaveable { mutableStateOf(-1L) }
+    var syncError by remember { mutableStateOf<CoreError?>(null) }
+    // 账户设置区块刷新令牌（PrefsStore 非可观察源，改偏好后自增触发重组）
+    var windowVersion by remember { mutableStateOf(0) }
 
-    // SSL 开关切默认端口（993/465 ↔ 143/25；端口字段随时可改）
+    // SSL 开关切默认端口（接收端口随 preset：IMAP 993/143 ↔ POP3 995/110；SMTP 恒 465/25）
     val onSslChange: (Boolean) -> Unit = { checked ->
         ssl = checked
-        if (imapPort == "993" || imapPort == "143") imapPort = if (checked) "993" else "143"
+        val recvPorts = setOf("993", "143", "995", "110")
+        val recvDefault = when {
+            preset == WizardPreset.POP3_PASSWORD && checked -> "995"
+            preset == WizardPreset.POP3_PASSWORD -> "110"
+            checked -> "993"
+            else -> "143"
+        }
+        if (imapPort in recvPorts) imapPort = recvDefault
         if (smtpPort == "465" || smtpPort == "25") smtpPort = if (checked) "465" else "25"
         testResult = null
     }
@@ -98,7 +208,8 @@ fun WizardScreen(
         val sp = smtpPort.toIntOrNull()
         imapPortErr = ip == null || ip !in 1..65535
         smtpPortErr = sp == null || sp !in 1..65535
-        secretErr = secret.isBlank()
+        // OAuth2 没有口令概念（走授权码换 token），secret 非必填；其余两种模式必须填
+        secretErr = secret.isBlank() && preset != WizardPreset.OAUTH2
         if (emailErr || imapHostErr || smtpHostErr || imapPortErr || smtpPortErr || secretErr) return null
         val imapSecurity = when {
             ssl -> Security.TLS
@@ -106,8 +217,9 @@ fun WizardScreen(
             else -> Security.STARTTLS
         }
         return AccountConfig(
-            provider = Provider.IMAP,
-            authType = AuthType.APP_PASSWORD,
+            // 提供方/认证方式按预设组合（core 枚举：Provider.IMAP/POP3/GMAIL + AuthType）
+            provider = preset.provider,
+            authType = preset.authType,
             email = email.trim(),
             displayName = displayName.trim().takeIf { it.isNotEmpty() },
             color = null,
@@ -117,8 +229,56 @@ fun WizardScreen(
             smtpHost = smtpHost.trim(),
             smtpPort = sp!!.toLong(),
             smtpSecurity = imapSecurity,
-            syncWindowDays = 30,
+            syncWindowDays = SyncWindow.entries[windowIndex].days,
         )
+    }
+
+    /** 添加 + 立即同步（P0：原实现只 addAccount，用户看不到首封）。 */
+    fun addAndSync() {
+        val cfg = buildConfig() ?: return
+        adding = true
+        syncError = null
+        scope.launch {
+            val id = runCatching { repo.addAccount(cfg, secret) }.getOrElse { t ->
+                adding = false
+                DiagLog.add("Wizard", "添加账户失败 ${t.javaClass.simpleName}: ${t.message}")
+                repo.notifyFailure(t)
+                return@launch
+            }
+            addedAccountId = id
+            PrefsStore.setSyncWindowDays(context, id, cfg.syncWindowDays)
+            adding = false
+            syncing = true
+            val ok = repo.syncAccountNow(id)
+            syncing = false
+            if (ok) {
+                DiagLog.add("Wizard", "账户 $id 添加并首同步成功")
+                repo.notify(R.string.wizard_added_ok)
+                onDone()
+            } else {
+                syncError = (repo.state.value.sync as? MailRepository.SyncUiState.Failed)?.error
+                    ?: CoreError(R.string.err_generic, "")
+                DiagLog.add("Wizard", "账户 $id 首同步失败，等待用户重试")
+            }
+        }
+    }
+
+    fun retrySync() {
+        val id = addedAccountId
+        if (id <= 0) return
+        syncing = true
+        syncError = null
+        scope.launch {
+            val ok = repo.syncAccountNow(id)
+            syncing = false
+            if (ok) {
+                repo.notify(R.string.wizard_added_ok)
+                onDone()
+            } else {
+                syncError = (repo.state.value.sync as? MailRepository.SyncUiState.Failed)?.error
+                    ?: CoreError(R.string.err_generic, "")
+            }
+        }
     }
 
     Column(
@@ -148,6 +308,45 @@ fun WizardScreen(
             modifier = Modifier.padding(horizontal = JmailTokens.gutterEdge),
             verticalArrangement = Arrangement.spacedBy(JmailTokens.spacingMd),
         ) {
+            // 提供方 + 认证方式（三档预设；改档即清测试结果，避免旧结果误导）
+            Text(
+                text = stringResource(R.string.wizard_provider_title),
+                style = MaterialTheme.typography.labelLarge,
+                color = scheme.onSurfaceVariant,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(JmailTokens.spacingSm),
+            ) {
+                // 只渲染 exposed 档（收窄不迁移：POP3 暂藏，见 WizardPreset.exposed 注释）。
+                WizardPreset.entries.filter { it.exposed }.forEach { option ->
+                    OutlinedButton(
+                        onClick = {
+                            preset = option
+                            testResult = null
+                            if (option == WizardPreset.POP3_PASSWORD &&
+                                (imapPort == "993" || imapPort == "143")
+                            ) {
+                                // POP3 端口惯例 995（TLS）/110（STARTTLS）：切档时顺手纠正常见误填
+                                imapPort = if (ssl) "995" else "110"
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(
+                            text = stringResource(option.labelRes),
+                            color = if (preset == option) scheme.primary else scheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+            Text(
+                text = stringResource(preset.hintRes),
+                style = MaterialTheme.typography.labelMedium,
+                color = scheme.onSurfaceVariant,
+            )
             OutlinedTextField(
                 value = displayName,
                 onValueChange = { displayName = it },
@@ -248,18 +447,43 @@ fun WizardScreen(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth(),
             )
-            OutlinedTextField(
-                value = secret,
-                onValueChange = { secret = it; secretErr = false; testResult = null },
-                label = { Text(stringResource(R.string.wizard_secret)) },
-                isError = secretErr,
-                supportingText = if (secretErr) {
-                    { Text(stringResource(R.string.wizard_field_required), color = scheme.error) }
-                } else null,
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                modifier = Modifier.fillMaxWidth(),
+            // OAuth2 走浏览器授权换 token，没有"口令/授权码"输入（core 未接客户端前必被拒绝，
+            // 这里不摆一个填了也没用的输入框，改为说明 + 让 reject 原文在测试连接里浮出）
+            if (preset != WizardPreset.OAUTH2) {
+                OutlinedTextField(
+                    value = secret,
+                    onValueChange = { secret = it; secretErr = false; testResult = null },
+                    label = {
+                        Text(
+                            stringResource(
+                                if (preset == WizardPreset.IMAP_APP_PASSWORD) R.string.wizard_secret_app
+                                else R.string.wizard_secret,
+                            ),
+                        )
+                    },
+                    isError = secretErr,
+                    supportingText = if (secretErr) {
+                        { Text(stringResource(R.string.wizard_field_required), color = scheme.error) }
+                    } else null,
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            // 首同步窗口（30 / 90 / 全量）
+            Text(
+                text = stringResource(R.string.wizard_window_title),
+                style = MaterialTheme.typography.labelLarge,
+                color = scheme.onSurfaceVariant,
+            )
+            SyncWindowSegmented(
+                selectedIndex = windowIndex,
+                onSelect = { idx ->
+                    windowIndex = idx
+                    PrefsStore.setDefaultSyncWindowDays(context, SyncWindow.entries[idx].days)
+                },
             )
 
             // 测试结果两行（IMAP/SMTP 分探；detail 原文直出）
@@ -280,7 +504,27 @@ fun WizardScreen(
                 )
             }
 
-            // 动作区：测试连接 + 添加并同步（添加中状态切换）
+            // 首同步进度（复用邮箱页同步芯片行）
+            SyncChipRow(repo = repo)
+
+            // 同步失败：原文 + 重试（账户已落库，不重复添加）
+            syncError?.let { err ->
+                Text(
+                    text = stringResource(err.titleRes) + " · " + err.detail,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = scheme.error,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(JmailTokens.spacingSm)) {
+                    TextButton(onClick = { retrySync() }, enabled = !syncing && !adding) {
+                        Text(stringResource(R.string.wizard_retry_sync))
+                    }
+                    TextButton(onClick = onDone) {
+                        Text(stringResource(R.string.wizard_finish_later))
+                    }
+                }
+            }
+
+            // 动作区：测试连接 + 添加并同步（添加中/同步中状态切换）
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(JmailTokens.spacingMd),
@@ -288,7 +532,6 @@ fun WizardScreen(
                 Button(
                     onClick = {
                         val cfg = buildConfig() ?: return@Button
-                        if (cfg == null) return@Button
                         testing = true
                         scope.launch {
                             testResult = runCatching { repo.testConnection(cfg, secret) }
@@ -298,7 +541,7 @@ fun WizardScreen(
                             testing = false
                         }
                     },
-                    enabled = !testing && !adding,
+                    enabled = !testing && !adding && !syncing,
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(
@@ -308,27 +551,117 @@ fun WizardScreen(
                     )
                 }
                 Button(
-                    onClick = {
-                        val cfg = buildConfig() ?: return@Button
-                        if (cfg == null) return@Button
-                        adding = true
-                        scope.launch {
-                            runCatching { repo.addAccount(cfg, secret) }
-                                .onSuccess { onDone() }
-                                .onFailure { r -> repo.notifyFailure(r) }
-                            adding = false
-                        }
-                    },
-                    enabled = !testing && !adding,
+                    onClick = { addAndSync() },
+                    enabled = !testing && !adding && !syncing,
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(
-                        text = if (adding) stringResource(R.string.wizard_adding) else stringResource(R.string.wizard_add_sync),
+                        text = when {
+                            adding -> stringResource(R.string.wizard_adding)
+                            syncing -> stringResource(R.string.wizard_syncing)
+                            else -> stringResource(R.string.wizard_add_sync)
+                        },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
+
+            // ===== 账户设置：已有账户的首同步窗口（core 无 update 门面 → 新账户生效，UI 明示）=====
+            if (state.accounts.isNotEmpty()) {
+                Spacer(Modifier.height(JmailTokens.spacingLg))
+                HorizontalDivider(color = scheme.outlineVariant)
+                Spacer(Modifier.height(JmailTokens.spacingSm))
+                Text(
+                    text = stringResource(R.string.wizard_account_settings),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = scheme.primary,
+                )
+                Text(
+                    text = stringResource(R.string.wizard_account_window_hint),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = scheme.onSurfaceVariant,
+                )
+                state.accounts.forEach { acc ->
+                    // windowVersion 参与 remember key：改偏好后自增即触发本行刷新（PrefsStore 非可观察源）
+                    val current = remember(windowVersion, acc.id) {
+                        PrefsStore.syncWindowDays(context, acc.id)
+                    }
+                    val label = acc.displayName?.takeIf { it.isNotBlank() } ?: acc.email
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(JmailTokens.settingRowHeight)
+                            .clickable {
+                                val next = when (current) {
+                                    30L -> 90L
+                                    90L -> PrefsStore.SYNC_WINDOW_ALL
+                                    else -> 30L
+                                }
+                                PrefsStore.setSyncWindowDays(context, acc.id, next)
+                                DiagLog.add("Wizard", "账户 ${acc.id} 首同步窗口偏好改为 $next 天")
+                                windowVersion += 1
+                            },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = scheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(JmailTokens.spacingSm))
+                        Text(
+                            text = windowLabel(current),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = scheme.primary,
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(JmailTokens.spacingXl))
+        }
+    }
+}
+
+/** 窗口天数值 → 四语文案。 */
+@Composable
+private fun windowLabel(days: Long): String = when (days) {
+    30L -> stringResource(R.string.wizard_window_30)
+    90L -> stringResource(R.string.wizard_window_90)
+    else -> stringResource(R.string.wizard_window_all)
+}
+
+/** 三档分段控件（自绘：colorScheme/tokens 取值，零新色值）。 */
+@Composable
+private fun SyncWindowSegmented(selectedIndex: Int, onSelect: (Int) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(JmailTokens.spacingSm),
+    ) {
+        SyncWindow.entries.forEachIndexed { idx, window ->
+            val selected = idx == selectedIndex
+            Text(
+                text = windowLabel(window.days),
+                style = MaterialTheme.typography.labelLarge,
+                color = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .background(
+                        if (selected) scheme.primary else scheme.surfaceVariant,
+                        RoundedCornerShape(JmailTokens.radiusMd),
+                    )
+                    .clickable { onSelect(idx) }
+                    .padding(
+                        horizontal = JmailTokens.spacingSm,
+                        vertical = JmailTokens.spacingMd,
+                    ),
+            )
         }
     }
 }

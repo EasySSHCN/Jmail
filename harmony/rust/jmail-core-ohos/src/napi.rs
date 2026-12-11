@@ -91,6 +91,8 @@ extern "C" {
     fn napi_create_promise(env: napi_env, deferred: *mut napi_deferred, promise: *mut napi_value) -> napi_status;
     fn napi_resolve_deferred(env: napi_env, deferred: napi_deferred, resolution: napi_value) -> napi_status;
     fn napi_reject_deferred(env: napi_env, deferred: napi_deferred, rejection: napi_value) -> napi_status;
+    // core-cap：boolean 入参读取（resolveConflict 的 keepLocal）
+    fn napi_get_value_bool(env: napi_env, value: napi_value, result: *mut bool) -> napi_status;
     fn napi_create_error(
         env: napi_env,
         code: napi_value,
@@ -452,6 +454,21 @@ pub unsafe fn arg_i64(env: napi_env, v: napi_value) -> Option<i64> {
     }
     let mut out: i64 = 0;
     napi_get_value_int64(env, v, &mut out);
+    Some(out)
+}
+
+/// 可选 boolean（null/undefined/缺位 → None；`resolveConflict` 的 keepLocal 用）。
+pub unsafe fn arg_optional_bool(env: napi_env, args: &CbArgs, idx: usize) -> Option<bool> {
+    if idx >= args.argv.len() {
+        return None;
+    }
+    let mut ty: napi_valuetype = NAPI_UNDEFINED;
+    napi_typeof(env, args.argv[idx], &mut ty);
+    if ty != NAPI_BOOLEAN {
+        return None;
+    }
+    let mut out: bool = false;
+    napi_get_value_bool(env, args.argv[idx], &mut out);
     Some(out)
 }
 

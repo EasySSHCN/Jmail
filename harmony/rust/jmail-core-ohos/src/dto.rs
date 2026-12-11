@@ -430,3 +430,38 @@ pub fn parse_attachments(json: &str) -> Result<Vec<MailAttachment>, String> {
         .map(|a| MailAttachment { filename: a.filename, mime_type: a.mime_type, data_b64: a.data_b64 })
         .collect())
 }
+
+// ── core-cap 新增 Record 的 JSON 跨界（Record 自身 derive Serialize/Deserialize）──
+
+/// 单个 Record → JSON 字符串（失败回落 `null`，由 ArkTS 侧判空）。
+pub fn json_of<T: Serialize>(v: &T) -> String {
+    serde_json::to_string(v).unwrap_or_else(|_| "null".into())
+}
+
+/// Record 列表 → JSON 数组字符串。
+pub fn json_list<T: Serialize>(v: &[T]) -> String {
+    serde_json::to_string(v).unwrap_or_else(|_| "[]".into())
+}
+
+/// `getMessageBody` 的 Option 语义：None → JSON `null`（ArkTS `JSON.parse("null") === null`）。
+pub fn optional_json<T: Serialize>(v: &Option<T>) -> String {
+    match v {
+        Some(x) => json_of(x),
+        None => "null".into(),
+    }
+}
+
+/// 身份入参 JSON → IdentityInput（camelCase 键）。
+pub fn parse_identity_input(json: &str) -> Result<jmail_api::IdentityInput, String> {
+    serde_json::from_str(json).map_err(|e| format!("identityInput JSON 解析失败: {e}"))
+}
+
+/// i64 数组 JSON（`[1,2,3]`）→ Vec<i64>（setMessageLabels / exportEml 入参）。
+pub fn parse_i64_list(json: &str) -> Result<Vec<i64>, String> {
+    serde_json::from_str(json).map_err(|e| format!("id 列表 JSON 解析失败: {e}"))
+}
+
+/// 规则入参 JSON → RuleInput（camelCase；conditions/actions 内层同 camelCase）。
+pub fn parse_rule_input(json: &str) -> Result<jmail_api::RuleInput, String> {
+    serde_json::from_str(json).map_err(|e| format!("ruleJson 解析失败: {e}"))
+}

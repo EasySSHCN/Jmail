@@ -7,6 +7,9 @@ lifecycle = "2.8.7"
 activityCompose = "1.11.0"
 composeBom = "2026.09.00"     # Compose BOM 稳定线（映射 Compose 1.10 / Material3 1.4）
 navigationCompose = "2.9.6"   # Navigation Compose 稳定线（M2 W1-2 导航骨架，docs/10 §10）
+workRuntime = "2.9.1"         # WorkManager（05 §5.1 周期同步底座）——2.10.0 的 WorkDatabase_Impl 按 Room 2.7 生成，与依赖树锁定的 room 2.6.1 不兼容，启动期反射 NoSuchMethodException；降 2.9.1 与传递 room 2.5.0 自洽（2026-12-11 真机+dexdump 双证）
+biometric = "1.1.0"           # androidx.biometric（05 §6 应用锁 BiometricPrompt）
+fragment = "1.8.5"            # FragmentActivity（BiometricPrompt 宿主要求）
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -21,6 +24,9 @@ androidx-compose-material3 = { group = "androidx.compose.material3", name = "mat
 androidx-compose-material-window = { group = "androidx.compose.material3", name = "material3-window-size-class" }
 androidx-compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
 androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigationCompose" }
+androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "workRuntime" }
+androidx-biometric = { group = "androidx.biometric", name = "biometric", version.ref = "biometric" }
+androidx-fragment-ktx = { group = "androidx.fragment", name = "fragment-ktx", version.ref = "fragment" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

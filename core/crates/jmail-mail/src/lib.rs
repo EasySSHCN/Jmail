@@ -129,6 +129,403 @@ pub fn is_dangerous_attachment(filename: &str) -> bool {
     lower.rsplit('.').next().map_or(false, |ext| DANGEROUS_ATTACHMENT_EXT.contains(&ext))
 }
 
+// ── 反钓鱼风险位真实计算（07 §12 五信号；core-cap 落地）──────────────────────
+//
+// 位定义见本模块 `risk`：①SPOOFED_DISPLAY ②REPLYTO_MISMATCH ③AUTH_RESULTS_FAIL
+// ④LINK_TEXT_MISMATCH ⑤DANGEROUS_ATTACHMENT。评估时机 = 邮件入库（sync/import）
+// 与正文落库（update_message_body），结果落 `message.risk_flags`（单调累积）。
+
+/// 风险评估输入（一封信一次性喂入；缺项按「无法判定 = 不计位」处理）。
+pub struct RiskInput<'a> {
+    /// `Name <a@b>` / `a@b`（message.from_text 同源）。
+    pub from_text: &'a str,
+    /// `message.reply_to_json`（`[{"name":..,"email":..}]`）。
+    pub reply_to_json: Option<&'a str>,
+    /// `Authentication-Results` 头原文（message.auth_results）。
+    pub auth_results: Option<&'a str>,
+    /// 原始 HTML 正文（可选；用于链接文字/目标不一致判定——纯文本无法判定）。
+    pub html: Option<&'a str>,
+    /// 附件文件名清单（message 入库时附件行可能为空，按可用为准）。
+    pub attachment_names: &'a [String],
+}
+
+/// 一封邮件的风险位计算（返回位或值；0 = 未发现风险）。
+pub fn analyze_risk(input: &RiskInput<'_>) -> i64 {
+    let mut flags: i64 = 0;
+    let (display, from_addr) = split_display_address(input.from_text);
+    let from_domain = from_addr.as_deref().and_then(domain_of);
+    // ① 显示名仿冒：显示名含邮箱地址 / 显示名域名与 From 域不一致 / From 域 punycode
+    if let Some(d) = display.as_deref() {
+        if display_name_has_foreign_address(d, from_domain.as_deref()) {
+            flags |= risk::SPOOFED_DISPLAY;
+        }
+    }
+    if from_domain.as_deref().map(is_punycode_domain).unwrap_or(false) {
+        flags |= risk::SPOOFED_DISPLAY;
+    }
+    // ② Reply-To 域与 From 域不一致
+    if let Some(json) = input.reply_to_json {
+        if let Ok(addrs) = serde_json::from_str::<Vec<jmail_model::Address>>(json) {
+            let mismatch = addrs.iter().any(|a| {
+                let rd = domain_of(&a.email);
+                match (&from_domain, &rd) {
+                    (Some(f), Some(r)) => f != r,
+                    (None, Some(_)) => true,
+                    _ => false,
+                }
+            });
+            if mismatch {
+                flags |= risk::REPLYTO_MISMATCH;
+            }
+        }
+    }
+    // ③ Authentication-Results：SPF/DKIM/DMARC 任一 fail（softfail 同计——同属未通过）
+    if let Some(ar) = input.auth_results {
+        if auth_results_has_failure(ar) {
+            flags |= risk::AUTH_RESULTS_FAIL;
+        }
+    }
+    // ④ 链接文字是 URL 且与 href 目标域不一致
+    if let Some(html) = input.html {
+        if html_has_link_text_mismatch(html) {
+            flags |= risk::LINK_TEXT_MISMATCH;
+        }
+    }
+    // ⑤ 危险附件扩展名
+    if input.attachment_names.iter().any(|n| is_dangerous_attachment(n)) {
+        flags |= risk::DANGEROUS_ATTACHMENT;
+    }
+    flags
+}
+
+/// 展示串 → (显示名, 邮箱地址)（小写邮箱；`Name <a@b>` / `a@b`）。
+pub fn split_display_address(text: &str) -> (Option<String>, Option<String>) {
+    let t = text.trim();
+    if let (Some(lt), Some(gt)) = (t.rfind('<'), t.rfind('>')) {
+        if gt > lt {
+            let addr = t[lt + 1..gt].trim().to_ascii_lowercase();
+            let name = t[..lt].trim().trim_matches('"').trim().to_string();
+            return (
+                if name.is_empty() { None } else { Some(name) },
+                if addr.contains('@') { Some(addr) } else { None },
+            );
+        }
+    }
+    if t.contains('@') {
+        return (None, Some(t.to_ascii_lowercase()));
+    }
+    (if t.is_empty() { None } else { Some(t.to_string()) }, None)
+}
+
+/// 邮箱地址 → 域名（小写；无 `@` = None）。
+pub fn domain_of(email: &str) -> Option<String> {
+    let e = email.trim().to_ascii_lowercase();
+    let (_, d) = e.rsplit_once('@')?;
+    let d = d.trim_end_matches('>').trim();
+    if d.is_empty() {
+        None
+    } else {
+        Some(d.to_string())
+    }
+}
+
+/// Punycode 混淆域（`xn--` 标签：同形字钓鱼的常见载体）。
+pub fn is_punycode_domain(domain: &str) -> bool {
+    domain
+        .to_ascii_lowercase()
+        .split('.')
+        .any(|label| label.starts_with("xn--"))
+}
+
+/// 显示名是否含「他人地址」或「与 From 域不一致的域名」。
+fn display_name_has_foreign_address(display: &str, from_domain: Option<&str>) -> bool {
+    let d = display.trim();
+    if d.is_empty() {
+        return false;
+    }
+    // 显示名里直接塞邮箱地址（`paypal@secure-verify.com` 形态）
+    if d.contains('@') {
+        return true;
+    }
+    for tok in d.split(|c: char| c.is_whitespace() || matches!(c, '(' | ')' | '[' | ']' | ',' | ';' | '"' | '\'')) {
+        let Some(dom) = domain_like_token(tok) else { continue };
+        match from_domain {
+            Some(f) if f == dom => {}
+            // 显示名出现的域名与实际发件域不一致 → 仿冒信号
+            _ => return true,
+        }
+    }
+    false
+}
+
+/// 词 → 域名形态（`example.com` / `xn--abc.com`）；非域名词返回 None。
+fn domain_like_token(tok: &str) -> Option<String> {
+    let t = tok.trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '.' && c != '-');
+    if !t.contains('.') || t.contains("..") {
+        return None;
+    }
+    let parts: Vec<&str> = t.split('.').collect();
+    if parts.len() < 2 {
+        return None;
+    }
+    let tld = parts.last()?;
+    if tld.len() < 2 || tld.len() > 24 || !tld.chars().all(|c| c.is_ascii_alphabetic()) {
+        return None;
+    }
+    if !parts
+        .iter()
+        .all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
+    {
+        return None;
+    }
+    Some(t.to_ascii_lowercase())
+}
+
+/// `Authentication-Results` 原文是否含 SPF/DKIM/DMARC 失败。
+pub fn auth_results_has_failure(raw: &str) -> bool {
+    let low = raw.to_ascii_lowercase();
+    ["spf=", "dkim=", "dmarc="].iter().any(|k| {
+        low.match_indices(k).any(|(i, _)| {
+            let rest = &low[i + k.len()..];
+            rest.starts_with("fail") || rest.starts_with("softfail") || rest.starts_with("permerror")
+        })
+    })
+}
+
+/// HTML 中 `<a href>` 链接文字与目标域不一致（文字本身是 URL/域名的场景）。
+pub fn html_has_link_text_mismatch(html: &str) -> bool {
+    for (href, text) in collect_anchors(html) {
+        let Some(href_domain) = url_domain(&href) else { continue };
+        let text_t = text.trim();
+        let Some(text_domain) = url_domain(text_t).or_else(|| domain_like_token(text_t)) else {
+            continue;
+        };
+        if !same_registrable(&href_domain, &text_domain) {
+            return true;
+        }
+    }
+    false
+}
+
+/// 粗略锚点扫描：返回 (href, 链接文字) 对（无闭合标签/无 href 的锚点跳过）。
+fn collect_anchors(html: &str) -> Vec<(String, String)> {
+    let low = html.to_ascii_lowercase();
+    let mut out = Vec::new();
+    let mut cursor = 0usize;
+    while let Some(rel) = low[cursor..].find("<a ") {
+        let start = cursor + rel;
+        let Some(gt_rel) = low[start..].find('>') else { break };
+        let tag_end = start + gt_rel + 1;
+        let tag = &html[start..tag_end];
+        let close = low[tag_end..]
+            .find("</a>")
+            .map(|r| tag_end + r)
+            .unwrap_or(html.len());
+        let text = &html[tag_end..close];
+        if let Some(href) = attr_value(tag, "href") {
+            out.push((href, html_unescape_basic(text)));
+        }
+        cursor = (close + 4).min(low.len());
+        if cursor >= low.len() {
+            break;
+        }
+    }
+    out
+}
+
+/// 标签内取属性值（`href = "x"` / `href='x'`；大小写不敏感）。
+/// 索引在 ASCII 小写副本上计算（`to_ascii_lowercase` 不改变字节长度，位置可直接复用）。
+fn attr_value(tag: &str, name: &str) -> Option<String> {
+    let low = tag.to_ascii_lowercase();
+    let mut from = 0usize;
+    while let Some(rel) = low[from..].find(name) {
+        let i = from + rel;
+        let after = &low[i + name.len()..];
+        let trimmed = after.trim_start();
+        let ws = after.len() - trimmed.len();
+        if trimmed.starts_with('=') {
+            let rest_after_eq = &low[i + name.len() + ws + 1..];
+            let lead = rest_after_eq.len() - rest_after_eq.trim_start().len();
+            let val_start = i + name.len() + ws + 1 + lead;
+            if val_start >= tag.len() {
+                return None;
+            }
+            let first = tag.as_bytes()[val_start] as char;
+            if first == '"' || first == '\'' {
+                let body_start = val_start + 1;
+                let body = &low[body_start..];
+                let end = body.find(first)?;
+                return Some(tag[body_start..body_start + end].trim().to_string());
+            }
+            let body = &low[val_start..];
+            let end = body
+                .find(|c: char| c.is_whitespace() || c == '>')
+                .unwrap_or(body.len());
+            return Some(tag[val_start..val_start + end].trim().to_string());
+        }
+        from = i + name.len();
+    }
+    None
+}
+
+/// 基础 HTML 实体还原（链接文字判定用：`&amp;` 等不影响域名，仅需处理歧义字符）。
+fn html_unescape_basic(s: &str) -> String {
+    s.replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+}
+
+/// URL/裸域名 → 主机域（小写；`http://a.b/c` → a.b；`mailto:`/`javascript:` → None）。
+pub fn url_domain(raw: &str) -> Option<String> {
+    let t = raw.trim();
+    let t = t
+        .strip_prefix("http://")
+        .or_else(|| t.strip_prefix("https://"))
+        .or_else(|| t.strip_prefix("//"))
+        .unwrap_or(t);
+    if t.starts_with("mailto:") || t.starts_with("javascript:") || t.starts_with("data:") {
+        return None;
+    }
+    let host = t.split(['/', '?', '#']).next()?.trim();
+    let host = host.rsplit('@').next()?.trim();
+    let host = host.split(':').next()?.trim();
+    if host.is_empty() || !host.contains('.') {
+        return None;
+    }
+    Some(host.to_ascii_lowercase())
+}
+
+/// 同注册域判定（`www.a.com` 与 `a.com` 视为同域；保守：末两级相同）。
+fn same_registrable(a: &str, b: &str) -> bool {
+    fn tail2(d: &str) -> String {
+        let parts: Vec<&str> = d.split('.').collect();
+        let n = parts.len();
+        if n >= 2 {
+            format!("{}.{}", parts[n - 2], parts[n - 1])
+        } else {
+            d.to_string()
+        }
+    }
+    tail2(a) == tail2(b)
+}
+
+/// 原始头段字节 → 指定头的**全部实例**（折叠已展开，按出现顺序）。
+/// `raw` 可为完整 RFC822 或仅头段；头段以首个空行结束（`\n\n` / `\r\n\r\n`）。
+///
+/// 多实例语义（P1-8 修复基础）：`Authentication-Results` / `Received` 这类头
+/// RFC 5322 §3.6 允许重复出现，且**顺序有语义**——接收链每跳各追加一条，
+/// 发信方伪造的实例只能出现在最前，本地/可信 MTA 的实例在最后。
+pub fn header_values(raw: &[u8], name: &str) -> Vec<String> {
+    let text = String::from_utf8_lossy(raw);
+    let want = name.to_ascii_lowercase();
+    let mut out: Vec<String> = Vec::new();
+    let mut cur: Option<String> = None;
+    for line in text.split('\n') {
+        let line = line.strip_suffix('\r').unwrap_or(line);
+        if line.is_empty() {
+            break; // 头段结束
+        }
+        if line.starts_with(' ') || line.starts_with('\t') {
+            if let Some(v) = cur.as_mut() {
+                v.push(' ');
+                v.push_str(line.trim());
+            }
+            continue;
+        }
+        // 新头行：此前收集中的实例收尾
+        if let Some(v) = cur.take() {
+            out.push(v);
+        }
+        if let Some((k, v)) = line.split_once(':') {
+            if k.trim().eq_ignore_ascii_case(&want) {
+                cur = Some(v.trim().to_string());
+            }
+        }
+    }
+    if let Some(v) = cur {
+        out.push(v);
+    }
+    out
+}
+
+/// 原始头段字节 → 指定头的（折叠已展开的）**首个**实例值；缺失 → None。
+pub fn header_value(raw: &[u8], name: &str) -> Option<String> {
+    header_values(raw, name).into_iter().next()
+}
+
+/// 原始头段字节 → 指定头的**最后一个**实例值；缺失 → None。
+/// P1-8：`Authentication-Results` 判定只信末实例（本地 MTA 追加在最后）。
+pub fn header_value_last(raw: &[u8], name: &str) -> Option<String> {
+    header_values(raw, name).pop()
+}
+
+/// 去掉括号注释（RFC 5322 CFWS 的 `(…)`；支持一层嵌套）。
+fn strip_parenthesized(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut depth = 0usize;
+    for c in s.chars() {
+        match c {
+            '(' => depth += 1,
+            ')' => depth = depth.saturating_sub(1),
+            _ if depth == 0 => out.push(c),
+            _ => {}
+        }
+    }
+    out
+}
+
+/// 解析 `Authentication-Results` 的 authserv-id（RFC 8601：首个 `;` 之前的 value
+/// 首个 token，忽略注释/引号/CVS 版本号）。无法解析 → None。
+pub fn authserv_id_of(ar: &str) -> Option<String> {
+    let head = ar.split(';').next().unwrap_or("");
+    let cleaned = strip_parenthesized(head);
+    let token = cleaned
+        .split_whitespace()
+        .next()
+        .unwrap_or("")
+        .trim_matches('"')
+        .trim()
+        .to_ascii_lowercase();
+    if token.is_empty() || token.contains('=') || !token.contains('.') {
+        return None;
+    }
+    Some(token)
+}
+
+/// P1-8：③ 号风险信号（认证失败）的**信任口径**——只认头段最后一个
+/// `Authentication-Results` 实例，且其 authserv-id（可解析时）必须与本机
+/// **接收域**后缀一致（`mx.qq.com` 对 `qq.com` 成立；`evil.example` 不成立）。
+///
+/// 返回 None 的语义 = 该头**不参与判定**：既不置 `AUTH_RESULTS_FAIL`，也不会
+/// 用它去抑制任何其他信号（调用方拿到 None 即视为「无可信认证结果」）。
+/// 攻击面：发信方可自建一条 `spf=pass` 头骗过「取首个」的旧实现；末实例口径
+/// + authserv-id 校验把信任边界收回到本地接收链。
+pub fn trusted_auth_results(raw: &[u8], receiver_domains: &[String]) -> Option<String> {
+    let ar = header_value_last(raw, "Authentication-Results")?;
+    let Some(id) = authserv_id_of(&ar) else {
+        // authserv-id 不可解析 → 不施加域名约束（仍只认末实例）
+        return Some(ar);
+    };
+    // 无接收域信息（测试态/无账号域）→ 不施加域名约束
+    if receiver_domains.is_empty() {
+        return Some(ar);
+    }
+    let ok = receiver_domains.iter().any(|d| {
+        let d = d.trim().trim_start_matches('.').to_ascii_lowercase();
+        if d.is_empty() {
+            return false;
+        }
+        id == d || id.ends_with(&format!(".{d}"))
+    });
+    if ok {
+        Some(ar)
+    } else {
+        None
+    }
+}
+
 /// R-20261203-017：Deny 块预剥离（净化前预处理）。
 ///
 /// 根因（YG W7 包 NamePool 邮件实测）：ammonia 对 Deny 标签是 **unwrap 语义**——
@@ -1098,7 +1495,7 @@ fn head_has_disposition_attachment(head_lines: &[&[u8]]) -> bool {
 /// 原实现只剥标签不剥子文本，仅 text/html 部件邮件的 `<style>` CSS 全文随
 /// html→text 提取泄漏进 body_text（纯文本视图显示样式源码的根因；sanitize
 /// 路径 W8 已修，提取路径漏接）。style/script/head/注释整块移除后再去标签。
-fn html_to_text(html: &str) -> String {
+pub fn html_to_text(html: &str) -> String {
     let html = &strip_denied_blocks(html);
     let mut out = String::with_capacity(html.len());
     let mut chars = html.chars().peekable();
@@ -1979,6 +2376,272 @@ mod tests {
         assert_eq!(risk::DANGEROUS_ATTACHMENT, 16);
     }
 
+    // ── 反钓鱼风险位真实计算（core-cap：①显示名仿冒 ②Reply-To ③认证失败
+    //    ④链接文字不一致 ⑤危险附件）────────────────────────────────────────
+
+    fn names(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+
+    /// 干净邮件：五个位全不计（避免误报）。
+    #[test]
+    fn risk_clean_message_has_zero_flags() {
+        let empty: Vec<String> = Vec::new();
+        let flags = analyze_risk(&RiskInput {
+            from_text: "Alice <alice@example.com>",
+            reply_to_json: Some(r#"[{"name":"Alice","email":"alice@example.com"}]"#),
+            auth_results: Some("mx.example.com; spf=pass smtp.mailfrom=alice@example.com; dkim=pass"),
+            html: Some(r#"<a href="https://example.com/a">点此查看</a>"#),
+            attachment_names: &empty,
+        });
+        assert_eq!(flags, 0, "误报: {flags:b}");
+    }
+
+    /// ① 显示名塞他人邮箱 / 显示名域名与 From 域不一致 / From 域 punycode。
+    #[test]
+    fn risk_spoofed_display_variants() {
+        let empty: Vec<String> = Vec::new();
+        let mk = |from: &str| {
+            analyze_risk(&RiskInput {
+                from_text: from,
+                reply_to_json: None,
+                auth_results: None,
+                html: None,
+                attachment_names: &empty,
+            })
+        };
+        // 显示名含邮箱地址
+        assert_ne!(mk("support@paypal.com <evil@secure-verify.top>") & risk::SPOOFED_DISPLAY, 0);
+        // 显示名含与实际域不一致的域名
+        assert_ne!(mk("paypal.com 安全中心 <notice@secure-verify.top>") & risk::SPOOFED_DISPLAY, 0);
+        // 显示名域名与 From 域一致 → 不计位
+        assert_eq!(mk("paypal.com <notice@paypal.com>") & risk::SPOOFED_DISPLAY, 0);
+        // punycode 混淆域
+        assert_ne!(mk("Apple <no-reply@xn--ppl-9ma.com>") & risk::SPOOFED_DISPLAY, 0);
+        // 纯地址无显示名 → 不计位
+        assert_eq!(mk("notice@secure-verify.top") & risk::SPOOFED_DISPLAY, 0);
+    }
+
+    /// ② Reply-To 域与 From 域不一致（同域/缺头不计位）。
+    #[test]
+    fn risk_replyto_mismatch() {
+        let empty: Vec<String> = Vec::new();
+        let mk = |reply: Option<&str>| {
+            analyze_risk(&RiskInput {
+                from_text: "Bank <service@bank.example>",
+                reply_to_json: reply,
+                auth_results: None,
+                html: None,
+                attachment_names: &empty,
+            }) & risk::REPLYTO_MISMATCH
+        };
+        assert_ne!(mk(Some(r#"[{"name":"","email":"collect@evil.top"}]"#)), 0);
+        assert_eq!(mk(Some(r#"[{"name":"","email":"help@bank.example"}]"#)), 0);
+        assert_eq!(mk(None), 0);
+        assert_eq!(mk(Some("[]")), 0);
+    }
+
+    /// ③ Authentication-Results：spf/dkim/dmarc 任一 fail（含 softfail）计位。
+    #[test]
+    fn risk_auth_results_failure() {
+        let empty: Vec<String> = Vec::new();
+        let mk = |ar: &str| {
+            analyze_risk(&RiskInput {
+                from_text: "a@example.com",
+                reply_to_json: None,
+                auth_results: Some(ar),
+                html: None,
+                attachment_names: &empty,
+            }) & risk::AUTH_RESULTS_FAIL
+        };
+        assert_ne!(mk("mx; spf=fail smtp.mailfrom=a@example.com"), 0);
+        assert_ne!(mk("mx; dkim=fail header.d=example.com"), 0);
+        assert_ne!(mk("mx; dmarc=fail header.from=example.com"), 0);
+        assert_ne!(mk("mx; spf=softfail"), 0);
+        assert_eq!(mk("mx; spf=pass dkim=pass dmarc=pass"), 0);
+        // 词形不得误命中（failed 之外的前缀语义仅 fail/softfail/permerror）
+        assert_eq!(mk("mx; spf=neutral"), 0);
+    }
+
+    /// ④ 链接文字是 URL/域名且与 href 目标域不一致（同域/纯文字链接不计位）。
+    #[test]
+    fn risk_link_text_mismatch() {
+        let empty: Vec<String> = Vec::new();
+        let mk = |html: &str| {
+            analyze_risk(&RiskInput {
+                from_text: "a@example.com",
+                reply_to_json: None,
+                auth_results: None,
+                html: Some(html),
+                attachment_names: &empty,
+            }) & risk::LINK_TEXT_MISMATCH
+        };
+        assert_ne!(mk(r#"<a href="https://evil.top/login">https://bank.example/login</a>"#), 0);
+        assert_ne!(mk(r#"<a href="https://evil.top">bank.example</a>"#), 0);
+        // 子域同注册域 → 不计位
+        assert_eq!(mk(r#"<a href="https://www.bank.example/a">https://bank.example/a</a>"#), 0);
+        // 链接文字非 URL → 不计位
+        assert_eq!(mk(r#"<a href="https://evil.top">点击这里</a>"#), 0);
+        // mailto/javascript 不参与域比较
+        assert_eq!(mk(r#"<a href="mailto:a@b.c">a@b.c</a>"#), 0);
+    }
+
+    /// ⑤ 危险附件扩展名（大小写不敏感；安全扩展名不计位）。
+    #[test]
+    fn risk_dangerous_attachment() {
+        let empty: Vec<String> = Vec::new();
+        let mk = |names_v: &[String]| {
+            analyze_risk(&RiskInput {
+                from_text: "a@example.com",
+                reply_to_json: None,
+                auth_results: None,
+                html: None,
+                attachment_names: names_v,
+            }) & risk::DANGEROUS_ATTACHMENT
+        };
+        assert_ne!(mk(&names(&["invoice.pdf.exe"])), 0);
+        assert_ne!(mk(&names(&["REPORT.XLSM"])), 0);
+        assert_eq!(mk(&names(&["invoice.pdf", "photo.png"])), 0);
+    }
+
+    /// 五信号叠加：位或全中（一次评估一封信）。
+    #[test]
+    fn risk_all_signals_or_together() {
+        let atts = names(&["setup.js"]);
+        let flags = analyze_risk(&RiskInput {
+            from_text: "paypal.com <x@secure-verify.top>",
+            reply_to_json: Some(r#"[{"name":"","email":"y@evil.top"}]"#),
+            auth_results: Some("mx; dmarc=fail"),
+            html: Some(r#"<a href="https://evil.top">https://paypal.com</a>"#),
+            attachment_names: &atts,
+        });
+        let want = risk::SPOOFED_DISPLAY
+            | risk::REPLYTO_MISMATCH
+            | risk::AUTH_RESULTS_FAIL
+            | risk::LINK_TEXT_MISMATCH
+            | risk::DANGEROUS_ATTACHMENT;
+        assert_eq!(flags, want, "实际 {flags:b} 期望 {want:b}");
+    }
+
+    /// 头部取值：折叠行展开；大小写不敏感；缺头 None。
+    #[test]
+    fn header_value_unfolds_and_is_case_insensitive() {
+        let raw = b"From: a@b.c\r\nAuthentication-Results: mx.example.com;\r\n spf=fail; dkim=pass\r\nSubject: hi\r\n\r\nbody";
+        let v = header_value(raw, "authentication-results").expect("头存在");
+        assert!(v.contains("spf=fail"), "{v}");
+        assert!(v.contains("dkim=pass"), "{v}");
+        assert!(!v.contains("Subject"), "不得越界吞后续头: {v}");
+        assert!(header_value(raw, "x-missing").is_none());
+    }
+
+    /// P1-8②：头段多实例按序返回；首个/末个各自可取（末实例 = 本地 MTA 追加）。
+    #[test]
+    fn header_values_returns_every_instance_in_order() {
+        let raw = b"Authentication-Results: evil.example; spf=pass\r\n\
+                    Subject: hi\r\n\
+                    Authentication-Results: mx.qq.com;\r\n\tspf=pass dkim=pass\r\n\
+                    Authentication-Results: mx.qq.com; dmarc=fail\r\n\r\nbody";
+        let all = header_values(raw, "authentication-results");
+        assert_eq!(all.len(), 3, "三条实例全收: {all:?}");
+        assert!(all[0].contains("evil.example"));
+        assert!(all[1].contains("dkim=pass"), "折叠行已拼接: {}", all[1]);
+        assert!(header_value(raw, "authentication-results").unwrap().contains("evil.example"));
+        let last = header_value_last(raw, "authentication-results").unwrap();
+        assert!(last.contains("dmarc=fail") && !last.contains("evil"), "末实例: {last}");
+        assert!(header_value_last(raw, "x-missing").is_none());
+        assert!(header_values(raw, "x-missing").is_empty());
+    }
+
+    /// P1-8：authserv-id 解析（注释/CVS 版本/引号形态；无点/含 `=` → None）。
+    #[test]
+    fn authserv_id_parsing() {
+        assert_eq!(authserv_id_of("mx.qq.com; spf=pass").as_deref(), Some("mx.qq.com"));
+        assert_eq!(
+            authserv_id_of("MX.QQ.COM (Postfix) 1; spf=pass").as_deref(),
+            Some("mx.qq.com")
+        );
+        assert_eq!(authserv_id_of("\"mx.qq.com\"; spf=fail").as_deref(), Some("mx.qq.com"));
+        assert_eq!(authserv_id_of("localhost; spf=fail"), None, "无点的不当地域名");
+        assert_eq!(authserv_id_of("spf=pass"), None, "无 authserv-id");
+        assert_eq!(authserv_id_of(""), None);
+    }
+
+    /// P1-8 主用例①：伪造首头 pass + 末头 fail → 必须置 AUTH_RESULTS_FAIL。
+    #[test]
+    fn spoofed_first_auth_results_pass_last_fail_sets_risk_bit() {
+        let raw = b"From: paypal <notice@secure-verify.top>\r\n\
+                    Authentication-Results: mx.secure-verify.top; spf=pass dkim=pass dmarc=pass\r\n\
+                    Authentication-Results: mx.qq.com; spf=fail dkim=fail dmarc=fail\r\n\r\nbody";
+        let domains = vec!["qq.com".to_string()];
+        let trusted = trusted_auth_results(raw, &domains).expect("末实例可信");
+        assert!(trusted.contains("dmarc=fail"), "{trusted}");
+        let flags = analyze_risk(&RiskInput {
+            from_text: "paypal <notice@secure-verify.top>",
+            reply_to_json: None,
+            auth_results: Some(&trusted),
+            html: None,
+            attachment_names: &[],
+        });
+        assert_ne!(flags & risk::AUTH_RESULTS_FAIL, 0, "末实例 fail 必须置位");
+        // 反向对照：旧「取首个」口径会读到 pass（本用例锁定回归）
+        let first = header_value(raw, "Authentication-Results").unwrap();
+        assert!(!auth_results_has_failure(&first), "首实例是伪造的 pass");
+    }
+
+    /// P1-8 主用例②：只有伪造首头（authserv-id 不属本接收域）→ 不置位也不抑制。
+    #[test]
+    fn forged_auth_results_outside_receiver_domain_is_ignored() {
+        let domains = vec!["qq.com".to_string()];
+        // 伪造 fail：不得置位（头不可信）
+        let forged_fail = b"Authentication-Results: evil.example; spf=fail dkim=fail dmarc=fail\r\n\r\n";
+        assert_eq!(trusted_auth_results(forged_fail, &domains), None, "不可信 → 不参与判定");
+        let flags = analyze_risk(&RiskInput {
+            from_text: "Alice <alice@example.com>",
+            reply_to_json: None,
+            auth_results: trusted_auth_results(forged_fail, &domains).as_deref(),
+            html: None,
+            attachment_names: &[],
+        });
+        assert_eq!(flags & risk::AUTH_RESULTS_FAIL, 0, "伪造头不得置位");
+        // 伪造 pass：同样不可信 → 拿不到值，自然也不"抑制"任何后续判定
+        let forged_pass = b"Authentication-Results: evil.example; spf=pass dkim=pass dmarc=pass\r\n\r\n";
+        assert_eq!(trusted_auth_results(forged_pass, &domains), None);
+        // 对照：本域末实例 pass → 可参与判定且不计位
+        let genuine_pass = b"Authentication-Results: mx.qq.com; spf=pass dkim=pass dmarc=pass\r\n\r\n";
+        let v = trusted_auth_results(genuine_pass, &domains).expect("本域可信");
+        let flags = analyze_risk(&RiskInput {
+            from_text: "Alice <alice@example.com>",
+            reply_to_json: None,
+            auth_results: Some(&v),
+            html: None,
+            attachment_names: &[],
+        });
+        assert_eq!(flags & risk::AUTH_RESULTS_FAIL, 0, "pass 不计位");
+    }
+
+    /// 外发 MIME：identity Reply-To 生效（紧随 From），附件/正文不受影响。
+    #[test]
+    fn build_outgoing_injects_reply_to() {
+        let built = build_outgoing(
+            "Me <me@example.com>",
+            Some("reply@example.com"),
+            &["to@example.com".to_string()],
+            &[],
+            "主题",
+            "正文",
+            &[],
+        );
+        let text = String::from_utf8_lossy(&built.bytes).into_owned();
+        assert!(text.contains("Reply-To: reply@example.com\r\n"), "{text}");
+        let from_pos = text.find("From: ").unwrap();
+        let reply_pos = text.find("Reply-To: ").unwrap();
+        let subject_pos = text.find("Subject: ").unwrap();
+        assert!(from_pos < reply_pos && reply_pos < subject_pos, "Reply-To 紧随 From");
+        // 无 Reply-To 时不产生该头（原字节口径不变）
+        let plain = build_outgoing("Me <me@example.com>", None, &["t@e.com".to_string()], &[], "s", "b", &[]);
+        assert!(!String::from_utf8_lossy(&plain.bytes).contains("Reply-To:"));
+    }
+
     #[test]
     fn sanitize_html_strips_scripts_events_and_remote_images() {
         let dirty = r#"<p onclick="evil()">你好 <b>加粗</b></p><script>alert(1)</script>\
@@ -2548,6 +3211,41 @@ pub fn build_mime_with_attachments(
     }
     out.push_str(&format!("--{boundary}--\r\n"));
     BuiltMime { bytes: out.into_bytes(), message_id: msg_id }
+}
+
+/// 外发 MIME 构造（identity 口径：From 展示名 + Reply-To + 附件）。
+///
+/// 与 `build_simple_mime` / `build_mime_with_attachments` 同字节口径，仅在
+/// `reply_to` 非空时于 `From:` 之后插入 `Reply-To:` 头（RFC 5322 §3.6.2 推荐序，
+/// 收件方回信走该地址）。既有两函数签名不变（壳侧/测试调用点零改动）。
+pub fn build_outgoing(
+    from_header: &str,
+    reply_to: Option<&str>,
+    to: &[String],
+    cc: &[String],
+    subject: &str,
+    text_body: &str,
+    attachments: &[OutAttachment],
+) -> BuiltMime {
+    let built = build_mime_with_attachments(from_header, to, cc, subject, text_body, attachments);
+    let Some(rt) = reply_to.map(str::trim).filter(|s| !s.is_empty()) else {
+        return built;
+    };
+    let text = String::from_utf8_lossy(&built.bytes).into_owned();
+    // 在首个头行（From: …）之后插入 Reply-To（找不到 From 则退化为前置）
+    let mut out = String::with_capacity(text.len() + rt.len() + 16);
+    let mut injected = false;
+    for (i, line) in text.split_inclusive("\r\n").enumerate() {
+        out.push_str(line);
+        if !injected && i == 0 && line.to_ascii_lowercase().starts_with("from:") {
+            out.push_str(&format!("Reply-To: {rt}\r\n"));
+            injected = true;
+        }
+    }
+    if !injected {
+        out.insert_str(0, &format!("Reply-To: {rt}\r\n"));
+    }
+    BuiltMime { bytes: out.into_bytes(), message_id: built.message_id }
 }
 
 /// 解析完整 raw MIME 的首个 text/plain 正文。

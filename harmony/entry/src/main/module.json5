@@ -28,6 +28,17 @@
           "abilities": ["EntryAbility"],
           "when": "always"
         }
+      },
+      {
+        // 离线态判定（M3-W3，docs/10 §5.7 D2）：@kit.NetworkKit connection 订阅默认网络变化
+        // （netAvailable/netLost + getDefaultNetSync）需 GET_NETWORK_INFO（normal 级，无弹窗）。
+        // 仅读取网络连通性，不采集任何网络内容。
+        "name": "ohos.permission.GET_NETWORK_INFO",
+        "reason": "$string:perm_netinfo",
+        "usedScene": {
+          "abilities": ["EntryAbility"],
+          "when": "always"
+        }
       }
     ],
     "abilities": [
@@ -40,12 +51,27 @@
         "startWindowIcon": "$media:icon",
         "startWindowBackground": "$color:start_window_background",
         "exported": true,
+        // 长时任务（docs/06 §5.2）：同步期间 DATA_TRANSFER 连续任务，系统常驻通知「正在收取邮件」。
+        // 需与 ohos.permission.KEEP_BACKGROUND_RUNNING 同时具备，缺一不可。
+        "backgroundModes": ["dataTransfer"],
         "skills": [
           {
             "entities": ["entity.system.home"],
             "actions": ["action.system.home"]
           }
         ]
+      }
+    ],
+    "extensionAbilities": [
+      {
+        // 周期兜底收信（docs/06 §5.1 三层调度第 ② 层）：workScheduler 到点拉起本扩展跑一次增量同步。
+        // 非导出（仅系统调度拉起），不影响应用商店可见性。
+        "name": "SyncWorkAbility",
+        "srcEntry": "./ets/workability/SyncWorkAbility.ets",
+        "description": "$string:workability_desc",
+        "label": "$string:workability_label",
+        "type": "workScheduler",
+        "exported": false
       }
     ]
   }

@@ -10,6 +10,23 @@
 
 ## 发布记录
 
+### v0.8.0（2026-12-11 · 移动端能力补齐：收信/通知/附件/草稿/安全/运维 22 条）
+
+三端同步升版（版本四处一致 PASS），本波按 LB「逐条核实手机版」指令把移动端从骨架推到可用：
+
+- **鸿蒙凭据持久化贯通**：新增 `CredentialVault`（Asset Store 存主密码 + Preferences 降级链），冷启不再退化成内存库；设置→关于显示 `keystoreKind` 实值，术语真值可见
+- **鸿蒙全链互动补齐**：设置页九行（账户管理/外观/发件箱/关于/语言/通知/标签/规则/备份诊断）、列表 ⋯ 六动作、阅读页五动作（回复预填+`Re:`/`Fwd:` 去重+引用）、断点 sm/md/lg 顶层三态、LazyForEach+下拉刷新+触底加载、聚合收件箱跨账户+账户色标、手势四件套/长按多选/批量条/撤销 5s/离线横幅
+- **反钓鱼三态横幅（双端）**：core `risk_flags` 五信号真算真下发（显示名与域名仿冒/Reply-To 不一致/认证失败/链接文字不符/危险附件），移动端按危险·可疑·提示三档呈现并可展开命中项
+- **双端安全收口**：图片代理接线（放行后经 core 取字节内联 `data:`，`blockNetworkImage` 恒开、CSP 只放 data、`shouldInterceptRequest` 兜底，取不到一律清空 URL）；鸿蒙/Android 首启隐私门（同意前零 init 零联网零调度）；Android 主密码 KEK 入 AndroidKeyStore、`master.pass` 退役并覆写擦除、release 明文残留 fail-closed；应用锁 + FLAG_SECURE
+- **收信与通知**：Android 三级后台收信（WorkManager + dataSync 前台服务 + Android 15 `onTimeout` 降级）+ 五渠道通知 + 按会话折叠 + 深链 + Action（标记已读/归档）；鸿蒙长时任务 + workScheduler + 通知按 threadId 并存、关闭实时收信释放 IDLE、冷启恢复
+- **附件与草稿**：双端选取→发送→阅读页附件条→保存→**系统打开**全链；草稿箱改读 core 草稿表（首存 INSERT、后续 `update_draft`，不再堆重复行），支持续写与删除
+- **整理与运维**：规则 CRUD 页（Android 新增）、标签/稍后在默认手势配置下可达、稍后处理（snooze）三档；备份/恢复（含回滚提示）、EML/MBOX 导出、**诊断包（邮箱地址打码，零凭据）**
+- **core 能力面**：草稿 FFI（`list_drafts`/`delete_draft`）、收信窗口 `sync_window_days` 真正生效（`UID SEARCH SINCE` + 封数窗口取交集，增量不裁剪）、SMTP 无 SIZE 扩展时 25MB 本地预警、标签账号归属校验；**新增 POP3 客户端与同步引擎**（隐式 TLS/STLS、UIDL/TOP/RETR、dot-unstuffing）与 **OAuth2 授权码+PKCE**、SMTP/IMAP **XOAUTH2**
+- **发布门禁真实化**：`verify-mobile-matrix.ps1` 重写为 39 项（剔除注释防假绿、per-ABI APK ≤30MB、禁 universal、搜索语法断言指向真实符号），接入构建与发布链；Android 绑定再生成（`RestoreReport` 补 3 字段、新增 `DraftRecord`）并以「生成物 sha256 + 输入摘要」双签 fail-closed；ci-core integration job 停用并写明恢复条件
+- **合规**：隐私政策 v1.1（新增「应用锁/生物识别」「本机备份包」两行数据清单）；D-22 第三方 SDK 集合零变化（仅 AndroidX 官方基础库）；跨端备份口径按 **ADR v0.3a** 收窄为「同设备可互导 + 跨端待备份口令方案」
+
+产物：`Jmail-0.8.0.exe`（Windows 单文件）· `Jmail-0.8.0-cn-arm64.apk`（25.01MB）· `Jmail-0.8.0-cn-armv7.apk`（19.87MB）· `Jmail-0.8.0-harmony-signed.hap`（`versionCode=9`，最低兼容 API 12）· SHA256 见 `SHA256SUMS.txt`；归档 `releases/v0.8.0/`
+
 ### v0.7.0（2026-12-10 · 需求池全量收口版）
 
 工程里程碑：需求池 165 条全量清零（完成发布 149 / 已关闭 16 / 非终态 0），jmail.vip 站点样式统一：

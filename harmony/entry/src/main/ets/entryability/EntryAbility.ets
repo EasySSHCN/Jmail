@@ -1,11 +1,17 @@
 import { AbilityConstant, UIAbility, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
+import { emitter } from '@kit.BasicServicesKit';
 import { JmailRepository } from '../commons/core/JmailRepository';
+import { CredentialVault } from '../commons/CredentialVault';
+import { PrivacyPrefs } from '../components/PrivacyGate';
 import { LocalePrefs } from '../commons/LocalePrefs';
+import { ThemePrefs } from '../commons/ThemePrefs';
 
 const DOMAIN: number = 0x0000;
 const TAG: string = 'EntryAbility';
+/** 与 pages/Index 的 DEEP_LINK_EVENT 保持一致（应用存活时的通知深链）。 */
+const DEEP_LINK_EVENT: string = 'jmail.deepLink.thread';
 
 /**
  * Jmail（捷妹儿）HAP 入口 Ability（Stage 模型，D-11）。
@@ -20,12 +26,31 @@ export default class EntryAbility extends UIAbility {
     const lang = LocalePrefs.getSync(this.context);
     LocalePrefs.applyToSystem(lang);
     hilog.info(DOMAIN, TAG, 'app preferred language = %{public}s', lang);
+    // 外观偏好（M3-W3 设置-外观子页）：loadContent 之前应用应用级 ColorMode，
+    // 保证首帧即目标主题（resources/dark 限定符整体切换，品牌区四色随之切换）。
+    const theme = ThemePrefs.publishSync(this.context);
+    ThemePrefs.applyTheme(this.context, theme.themeMode);
+    hilog.info(DOMAIN, TAG, 'theme = %{public}s, font = %{public}s, density = %{public}s',
+      theme.themeMode, theme.fontScale, theme.density);
+    // 通知深链（M3-W4）：通知点击带入 jmailThreadId → 写 AppStorage，Index 列表就绪后消费打开
+    this.captureDeepLink(want);
     // 核心初始化（M3 W1~W2）：libjmail_core_ohos.so 加载 + JmailCore::new（06 §4.3/§4.4）。
-    // dataDir = filesDir/jmail；masterPassword 不传 → 门面内存档口径（v0.1 开发降级，
-    // 便携主密码 UI 通道随 W3+ 波次）。init 异步自愈：失败时 Index 侧可重试并展示错误。
+    // dataDir = filesDir/jmail；masterPassword 由 CredentialVault 持久化提供（H1 /
+    // R-20261211-004）——传主密码后 core 走 PortableStore + secrets.enc + 持久 SQLCipher 库
+    // （keystoreKind="portable-master-password"），冷启不再丢数据。
+    // init 异步自愈：失败时 Index 侧可重试并展示错误。
     const dataDir = this.context.filesDir + '/jmail';
     AppStorage.setOrCreate('jmailDataDir', dataDir);
-    JmailRepository.init(dataDir).then(() => {
+    // H7 / R-20261211-022：首启未同意隐私说明前**不初始化核心**（Index 会先渲染全屏同意层，
+    // 同意后由 Index.bootstrap 完成 init）。这里必须同步判一次，否则能力先于同意就开了库。
+    if (!PrivacyPrefs.isAccepted(this.context)) {
+      hilog.info(DOMAIN, TAG, 'privacy not accepted yet: defer core init to Index.bootstrap');
+      return;
+    }
+    CredentialVault.ensure(this.context).then((pw: string) => {
+      hilog.info(DOMAIN, TAG, 'master password ready kind=%{public}s', CredentialVault.kindLabel());
+      return JmailRepository.init(dataDir, pw);
+    }).then(() => {
       hilog.info(DOMAIN, TAG, 'JmailRepository init ok');
     }).catch((e: Error) => {
       hilog.error(DOMAIN, TAG, 'JmailRepository init failed: %{public}s', e.message);
@@ -34,6 +59,47 @@ export default class EntryAbility extends UIAbility {
 
   onDestroy(): void {
     hilog.info(DOMAIN, TAG, 'onDestroy');
+  }
+
+  /** 应用已在运行时点通知：系统走 onNewWant（不重建 Ability），这里同样接深链参数。 */
+  onNewWant(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    hilog.info(DOMAIN, TAG, 'onNewWant');
+    this.captureDeepLink(want);
+  }
+
+  /**
+   * 通知深链解析：notification 的 wantAgent 带 parameters.jmailThreadId →
+   * 写入 AppStorage['jmailOpenThreadId']，由 Index.pickPendingThread 消费并复位。
+   * 非法/缺失参数不抛错（普通启动路径同样走本方法）。
+   */
+  private captureDeepLink(want: Want): void {
+    try {
+      const params = want.parameters;
+      if (params === undefined || params === null) {
+        return;
+      }
+      const raw: Object = params['jmailThreadId'];
+      if (typeof raw === 'number' && raw >= 0) {
+        // 冷启动：写 AppStorage（Index.aboutToAppear 的 pickPendingThread 消费）；
+        // 应用已存活：emitter 立刻推给 UI（Index 订阅后直接跳会话，复审 P1-4）
+        AppStorage.setOrCreate('jmailOpenThreadId', raw);
+        this.emitDeepLink(raw);
+        hilog.info(DOMAIN, TAG, 'notification deep link threadId=%{public}d', raw);
+      }
+    } catch (e) {
+      // 参数形状异常不影响启动（深链只是可选增强）
+      hilog.warn(DOMAIN, TAG, 'captureDeepLink failed: %{public}s', JSON.stringify(e));
+    }
+  }
+
+  /** 应用存活时把 threadId 推给页面（Index 订阅 DEEP_LINK_EVENT 后立即打开会话）。 */
+  private emitDeepLink(threadId: number): void {
+    try {
+      const payload: Record<string, Object> = { 'threadId': threadId };
+      emitter.emit(DEEP_LINK_EVENT, { data: payload });
+    } catch (e) {
+      hilog.warn(DOMAIN, TAG, 'emitDeepLink failed: %{public}s', JSON.stringify(e));
+    }
   }
 
   onWindowStageCreate(windowStage: window.WindowStage): void {
