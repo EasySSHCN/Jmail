@@ -1,0 +1,82 @@
+{
+    "schema":  "jmail-build-manifest/1",
+    "product":  "Jmail",
+    "version":  "0.8.0",
+    "channel":  "stable",
+    "releaseDate":  "2026-12-11",
+    "commit":  "f1cb14ebf91ebf7d15c14827136fff6907839145",
+    "commitShort":  "f1cb14e",
+    "tag":  "v0.8.0",
+    "builtAt":  "2026-12-11T17:36:27+08:00",
+    "toolchain":  {
+                      "rust":  "stable (host: x86_64-pc-windows-msvc)",
+                      "cargoNdk":  "4.1.2",
+                      "ndk":  "android-ndk-r27c",
+                      "jdk":  "17",
+                      "gradle":  "8.x (wrapper)",
+                      "hvigor":  "DevEco Studio 5.x",
+                      "node":  "v24.22.2"
+                  },
+    "nativeLibs":  {
+                       "note":  "libjmail_api.so 为构建产物，按 .gitignore:30 不入库；同源性由本清单的 commit↔so 映射 + 符号自证 + 真机 JmailCore.init 复验保证",
+                       "ignoredBy":  ".gitignore:30 android/app/src/main/jniLibs/*/libjmail_api.so",
+                       "abis":  {
+                                    "arm64-v8a":  {
+                                                      "sha256":  "658b58aaaee23cf4044181c58c9b2089f8d1f494bbdf08093b64c5b3120bec8c",
+                                                      "file":  "android/app/src/main/jniLibs/arm64-v8a/libjmail_api.so",
+                                                      "bytes":  20110008
+                                                  },
+                                    "armeabi-v7a":  {
+                                                        "sha256":  "37982a02c1392d1c0e7cdfe485696febff78468a55a79ae7bde8a00dd51b18ed",
+                                                        "file":  "android/app/src/main/jniLibs/armeabi-v7a/libjmail_api.so",
+                                                        "bytes":  14831076
+                                                    }
+                                },
+                       "x86_64":  "未重建（release 不产出该 ABI；仅 debug/模拟器需要时另补）"
+                   },
+    "bindings":  {
+                     "core/bindings/android/uniffi/jmail_api/jmail_api.kt":  "17cecec6b5e02445b38d214ff5ba2bce40d856938b9cd492de59c9f560e425b7",
+                     "core/bindings/android/uniffi/jmail_model/jmail_model.kt":  "3c8be2f7661969afc0caec7959f1cb4c1b1c99fc3bfd2bb9ffc7b147802e504c"
+                 },
+    "artifacts":  {
+                      "Jmail-0.8.0.exe":  {
+                                              "bytes":  20765184,
+                                              "sha256":  "a673698e8bdf5b6d0452ff0d99866d1dfb74d573ee5aa5dfd496d0a58e98c477"
+                                          },
+                      "Jmail-0.8.0-cn-arm64.apk":  {
+                                                       "bytes":  25587774,
+                                                       "sha256":  "af76011086c7f5e914199e1fe710eb9badbe178b3b0cd8a19d743096e38c4af8"
+                                                   },
+                      "Jmail-0.8.0-cn-armv7.apk":  {
+                                                       "bytes":  20266252,
+                                                       "sha256":  "a1c1b3809811d4f6ba1761332120d109eebb74fd120a74de27e5252a7ab51d2d"
+                                                   },
+                      "Jmail-0.8.0-harmony-signed.hap":  {
+                                                             "bytes":  39727288,
+                                                             "sha256":  "be8352e8fc09e043d6a653ab10e78cb8cf7ba65276c60f9a66bf05df5962e3b3"
+                                                         }
+                  },
+    "rebuild":  {
+                    "env":  [
+                                "LIBCLANG_PATH=\u003cNDK\u003e/toolchains/llvm/prebuilt/windows-x86_64/bin",
+                                "OPENSSL_NO_VENDOR=1",
+                                "OPENSSL_DIR=\u003crepo\u003e/core/.tools/openssl-build/\u003cabi\u003e"
+                            ],
+                    "command":  "cargo ndk -t \u003cabi\u003e -o ../android/app/src/main/jniLibs build --release -p jmail-api --lib",
+                    "pitfalls":  [
+                                     "--lib 必加，否则连带编 dev bin（DpapiStore::with_provider 为 #[cfg(windows)] → 交叉编译 E0599）",
+                                     "libsqlite3-sys bindgen 缺 bindgen.rs 时，用每 ABI 独立 CARGO_TARGET_DIR 从零构建"
+                                 ]
+                },
+    "verification":  {
+                         "soSymbols":  [
+                                           "uniffi_jmail_api_checksum_method_jmailcore_backup",
+                                           "uniffi_jmail_api_fn_method_jmailcore_start_idle",
+                                           "uniffi_jmail_api_checksum_method_jmailcore_update_draft"
+                                       ],
+                         "soSymbolHitsPerAbi":  15,
+                         "apkInnerSoEqualsJniLibs":  true,
+                         "matrix":  "41/41 PASS",
+                         "deviceSmoke":  "Mate 40 Pro：冷启 343ms，JmailCore.init 未 panic（无「核心初始化失败」），logcat -b crash 零命中，向导仅 IMAP 档"
+                     }
+}
