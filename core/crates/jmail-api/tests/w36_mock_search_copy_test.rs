@@ -1,4 +1,4 @@
-﻿//! W36 F2 线（W35 ⑤⑥⑪修复遗留建议）：mock server 补全后的全链回归——
+//! W36 F2 线（W35 ⑤⑥⑪修复遗留建议）：mock server 补全后的全链回归——
 //! ① `UID SEARCH HEADER Message-ID` 真实表匹配/零命中/命中表注入（直连）；
 //! ② stale 复核命中 → 改真实 uid 重试 COPY 全链（复现 jmail-api
 //!    `decide_stale_recovery`：COPY 被拒 → SEARCH 复核命中 → 重试成功 →
@@ -46,6 +46,9 @@ fn account_cfg(imap_port: u16, smtp_port: u16) -> AccountConfig {
         smtp_host: Some("127.0.0.1".into()),
         smtp_port: Some(smtp_port as i64),
         smtp_security: Some(Security::None),
+        pop3_host: None,
+        pop3_port: None,
+        pop3_security: None,
         sync_window_days: 90,
     }
 }

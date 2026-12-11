@@ -346,7 +346,7 @@ fn r018w8_migration_v2_adds_attachment_part_path() {
     // 不影响 attachment 列升级验证）；core-cap：v7 = thread.snoozed_until（同样
     // 是纯加列迁移，attachment 列升级链不受影响）；P1-14：v8 = draft.cc_json/
     // bcc_json/scheduled_at/encrypt（草稿覆盖更新，同样不碰 attachment）。
-    assert_eq!(applied, vec![2, 3, 4, 5, 6, 7, 8], "v1 → v8 连跳");
+    assert_eq!(applied, vec![2, 3, 4, 5, 6, 7, 8, 9], "v1 → v9 连跳");
     // 存量行 part_path/cte 默认 ''
     let p: String = conn.query_row("SELECT part_path FROM attachment WHERE id = 1", [], |r| r.get(0)).unwrap();
     assert_eq!(p, "");

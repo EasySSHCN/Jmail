@@ -77,6 +77,7 @@
     <string name="wizard_title">新增帳戶</string>
     <string name="wizard_display_name">顯示名稱（可選）</string>
     <string name="wizard_email">電子郵件地址</string>
+    <string name="wizard_pop3">POP3 伺服器</string>
     <string name="wizard_imap">IMAP 伺服器</string>
     <string name="wizard_smtp">SMTP 伺服器</string>
     <string name="wizard_ssl">SSL 加密</string>

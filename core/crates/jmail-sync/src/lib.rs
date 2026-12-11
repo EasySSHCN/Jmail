@@ -10,6 +10,8 @@ use jmail_model::{OpState, SyncOp};
 
 pub mod engine;
 pub use engine::{Db, LoginCreds, SyncEngine, SyncError, SyncEvent, SyncEventKind};
+// R-20261211-026：POP3 分支与分流表由门面使用（方案 §2.1 账户/同步两行）。
+pub use engine::{sync_plan, Pop3SyncEngine, Pop3SyncStats, SyncBranch};
 
 /// 一批回放的上限（02 §5.2 批次 500）。
 pub const BATCH_SIZE: usize = 500;

@@ -429,8 +429,8 @@ impl Store {
             "INSERT INTO account(uuid, provider, auth_type, email, display_name, color, \
              oauth_provider, oauth_subject, imap_host, imap_port, imap_security, \
              smtp_host, smtp_port, smtp_security, cred_ref, sync_window_days, is_enabled, \
-             last_sync_at, extra) \
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,1,?17,'{}')",
+             last_sync_at, extra, pop3_host, pop3_port, pop3_security) \
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,1,?17,'{}',?18,?19,?20)",
             params![
                 n.uuid,
                 n.provider.as_str(),
@@ -448,7 +448,10 @@ impl Store {
                 n.smtp_security.as_ref().map(|s| s.as_str()),
                 n.cred_ref,
                 n.sync_window_days,
-                n.last_sync_at
+                n.last_sync_at,
+                n.pop3_host,
+                n.pop3_port,
+                n.pop3_security.as_ref().map(|s| s.as_str())
             ],
         )?;
         Ok(self.conn.last_insert_rowid())
@@ -461,7 +464,8 @@ impl Store {
                 "SELECT id, uuid, provider, auth_type, email, display_name, color, \
                  oauth_provider, oauth_subject, imap_host, imap_port, imap_security, \
                  smtp_host, smtp_port, smtp_security, cred_ref, sync_window_days, is_enabled, \
-                 last_sync_at, extra FROM account WHERE id = ?1",
+                 last_sync_at, extra, pop3_host, pop3_port, pop3_security \
+                 FROM account WHERE id = ?1",
                 [id],
                 |r| {
                     Ok(Account {
@@ -485,6 +489,9 @@ impl Store {
                         is_enabled: r.get::<_, i64>(17)? != 0,
                         last_sync_at: r.get(18)?,
                         extra: r.get(19)?,
+                        pop3_host: r.get(20)?,
+                        pop3_port: r.get(21)?,
+                        pop3_security: r.get::<_, Option<String>>(22)?.and_then(|s| Security::from_db(&s)),
                     })
                 },
             )
@@ -2037,41 +2044,49 @@ impl Store {
         offset: i64,
         limit: i64,
     ) -> Result<Vec<ThreadSummary>, StoreError> {
-        // ① 命中流（上限 5000，防失控）
+        // R-20261211-028（M2 硬指标「搜索 ≤200ms」）：旧实现在 Rust 侧去重后**逐条**
+        // 执行 `SELECT account_id = ?2 FROM thread WHERE id = ?1`——最坏 5000 次 N+1
+        // 查询，是实测 p95=382ms 的主因。改为：
+        //   ① 账户过滤下推进 SQL（`idx_thread_account` 直接可用，JOIN 一次完成）；
+        //   ② 命中流 LIMIT 从固定 5000 改为 `(offset+limit)*8`（去重余量，夹在 64~5000），
+        //      小页查询不再把整库命中拉出来再做内存排序。
+        let fetch_cap: i64 = ((offset + limit.max(1)) * 8).clamp(64, 5000);
         let mut stmt = self.conn.prepare(
             "SELECT m.id, m.thread_id, m.received_at \
-             FROM message_fts JOIN message AS m ON m.id = message_fts.rowid \
+             FROM message_fts \
+             JOIN message AS m ON m.id = message_fts.rowid \
+             JOIN thread AS t ON t.id = m.thread_id \
              WHERE message_fts MATCH ?1 AND m.orphaned = 0 \
-             ORDER BY m.received_at DESC, m.id DESC LIMIT 5000",
+               AND (?2 IS NULL OR t.account_id = ?2) \
+             ORDER BY m.received_at DESC, m.id DESC LIMIT ?3",
         )?;
         let hits: Vec<(i64, i64, i64)> = stmt
-            .query_map([match_expr], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .query_map(params![match_expr, account_id, fetch_cap], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+            })?
             .collect::<rusqlite::Result<_>>()?;
         // W14 R-044：附件名命中并入（全字段；rat 用当前时间占位——去重序由 FTS 主流先行）
         let now = jmail_model::now_epoch_ms();
         let mut merged: Vec<(i64, i64, i64)> = hits;
-        for (mid, tid) in self.attachment_name_hits(match_expr) {
+        // R-20261211-028：`attachment_name_hits` 是 `LIKE '%词%'` 全表扫描（无法走索引），
+        // 仅在 FTS 命中不足以凑满一页时才补扫——常见场景不再为附件名付全表代价。
+        let need_fill = merged.len() < ((offset + limit).max(1) as usize);
+        for (mid, tid) in if need_fill {
+            self.attachment_name_hits(match_expr)
+        } else {
+            Vec::new()
+        } {
             merged.push((mid, tid, now));
         }
         merged.sort_by(|a, b| b.2.cmp(&a.2).then(b.0.cmp(&a.0)));
 
-        // ② 按会话去重（保持最新命中序）+ 账户过滤 + 分页
+        // ② 按会话去重 + 分页（账户过滤已在 SQL 内完成，循环内不再逐条查询）
         let mut seen = std::collections::HashSet::new();
         let mut page: Vec<(i64, i64)> = Vec::new();
         let mut skipped = 0i64;
         for (mid, tid, _rat) in merged {
             if !seen.insert(tid) {
                 continue;
-            }
-            if let Some(acc) = account_id {
-                let ok: bool = self
-                    .conn
-                    .query_row("SELECT account_id = ?2 FROM thread WHERE id = ?1", params![tid, acc], |r| r.get(0))
-                    .optional()?
-                    .unwrap_or(false);
-                if !ok {
-                    continue;
-                }
             }
             if skipped < offset {
                 skipped += 1;
@@ -2082,7 +2097,6 @@ impl Store {
                 break;
             }
         }
-
         // ③ 投影 + snippet
         let mut out = Vec::with_capacity(page.len());
         for (mid, tid) in page {
@@ -3516,6 +3530,10 @@ pub struct NewAccountInput {
     pub smtp_host: Option<String>,
     pub smtp_port: Option<i64>,
     pub smtp_security: Option<Security>,
+    /// POP3 接收侧（schema v9，R-20261211-026）
+    pub pop3_host: Option<String>,
+    pub pop3_port: Option<i64>,
+    pub pop3_security: Option<Security>,
     pub cred_ref: String,
     pub sync_window_days: i64,
     pub last_sync_at: Option<i64>,

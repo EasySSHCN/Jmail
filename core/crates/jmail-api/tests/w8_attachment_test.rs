@@ -75,6 +75,9 @@ fn account_cfg(imap_port: u16) -> AccountConfig {
         smtp_host: Some("SMTP_HOST".into()),
         smtp_port: Some(465),
         smtp_security: Some(Security::None),
+        pop3_host: None,
+        pop3_port: None,
+        pop3_security: None,
         sync_window_days: 90,
     }
 }

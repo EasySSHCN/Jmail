@@ -983,6 +983,8 @@ internal open class UniffiVTableCallbackInterfaceSyncProgressCallback(
 
 
 
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -1015,7 +1017,7 @@ internal interface UniffiLib : Library {
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_append_sent_copy(`ptr`: Pointer,`accountId`: Long,`outboxId`: Long,
     ): Long
-    fun uniffi_jmail_api_fn_method_jmailcore_backup(`ptr`: Pointer,`dir`: RustBuffer.ByValue,
+    fun uniffi_jmail_api_fn_method_jmailcore_backup(`ptr`: Pointer,`dir`: RustBuffer.ByValue,`masterPassword`: RustBuffer.ByValue,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_cancel_outbox_item(`ptr`: Pointer,`outboxId`: Long,
     ): Long
@@ -1177,7 +1179,7 @@ internal interface UniffiLib : Library {
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_resolve_conflict(`ptr`: Pointer,`opId`: Long,`keep`: RustBuffer.ByValue,
     ): Long
-    fun uniffi_jmail_api_fn_method_jmailcore_restore(`ptr`: Pointer,`zipPath`: RustBuffer.ByValue,
+    fun uniffi_jmail_api_fn_method_jmailcore_restore(`ptr`: Pointer,`zipPath`: RustBuffer.ByValue,`masterPassword`: RustBuffer.ByValue,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_retry_outbox_item(`ptr`: Pointer,`outboxId`: Long,
     ): Long
@@ -1214,6 +1216,8 @@ internal interface UniffiLib : Library {
     fun uniffi_jmail_api_fn_method_jmailcore_stop_idle(`ptr`: Pointer,`accountId`: Long,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_sync_account(`ptr`: Pointer,`accountId`: Long,`cb`: Long,
+    ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_sync_account_pop3(`ptr`: Pointer,`accountId`: Long,`cb`: Long,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_test_connection(`ptr`: Pointer,`cfg`: RustBuffer.ByValue,`secret`: RustBuffer.ByValue,
     ): Long
@@ -1555,6 +1559,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_sync_account(
     ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_sync_account_pop3(
+    ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_test_connection(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_unsnooze_thread(
@@ -1604,7 +1610,7 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_append_sent_copy() != 42092.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_jmail_api_checksum_method_jmailcore_backup() != 24451.toShort()) {
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_backup() != 16030.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_cancel_outbox_item() != 23796.toShort()) {
@@ -1847,7 +1853,7 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_resolve_conflict() != 33784.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_jmail_api_checksum_method_jmailcore_restore() != 53907.toShort()) {
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_restore() != 62147.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_retry_outbox_item() != 55710.toShort()) {
@@ -1902,6 +1908,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_sync_account() != 44769.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_sync_account_pop3() != 21766.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_test_connection() != 10779.toShort()) {
@@ -2366,7 +2375,7 @@ public interface JmailCoreInterface {
     /**
      * 备份库到 `dir`（zip：`jmail.db` + `blobs/` 全树 + `manifest.json`）。返回备份包绝对路径。
      */
-    suspend fun `backup`(`dir`: kotlin.String): kotlin.String
+    suspend fun `backup`(`dir`: kotlin.String, `masterPassword`: kotlin.String?): kotlin.String
     
     /**
      * W15 R-W4#3：单条取消（queued/retrying → failed「用户取消」；已发送/
@@ -2846,7 +2855,7 @@ public interface JmailCoreInterface {
     /**
      * 从备份包恢复（同 schema 校验；任何一步失败 → 回滚到恢复前状态）。
      */
-    suspend fun `restore`(`zipPath`: kotlin.String): RestoreReport
+    suspend fun `restore`(`zipPath`: kotlin.String, `masterPassword`: kotlin.String?): RestoreReport
     
     /**
      * W15 R-W4#3：单条重试（queued/retrying → 立即 attempt_send 一轮；
@@ -2970,6 +2979,14 @@ public interface JmailCoreInterface {
      * （M1-W3 缺口 #7：W1 为完成后回放，现改 mpsc → 转发任务即时回调）。
      */
     suspend fun `syncAccount`(`accountId`: kotlin.Long, `cb`: SyncProgressCallback): SyncReport
+    
+    /**
+     * POP3 分支的首轮/增量同步（`sync_plan == SyncBranch::Pop3`）。
+     *
+     * 语义与 IMAP 分支的差异（07 §4）：以 UIDL 去重、`TOP 0` 预检、`RETR` 拉全量体，
+     * 无 IDLE、无 \Flagged 回写；`orphaned`（服务端已删）语义不适用于 POP3 → 恒 0。
+     */
+    suspend fun `syncAccountPop3`(`accountId`: kotlin.Long, `cb`: SyncProgressCallback): SyncReport
     
     /**
      * 测试连接（缺口 #2：壳侧桥接升为门面正规用例。IMAP/SMTP **分探**，各 20s 超时；
@@ -3172,12 +3189,12 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
      */
     @Throws(JmailException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
-    override suspend fun `backup`(`dir`: kotlin.String) : kotlin.String {
+    override suspend fun `backup`(`dir`: kotlin.String, `masterPassword`: kotlin.String?) : kotlin.String {
         return uniffiRustCallAsync(
         callWithPointer { thisPtr ->
             UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_backup(
                 thisPtr,
-                FfiConverterString.lower(`dir`),
+                FfiConverterString.lower(`dir`),FfiConverterOptionalString.lower(`masterPassword`),
             )
         },
         { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_rust_buffer(future, callback, continuation) },
@@ -5148,12 +5165,12 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
      */
     @Throws(JmailException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
-    override suspend fun `restore`(`zipPath`: kotlin.String) : RestoreReport {
+    override suspend fun `restore`(`zipPath`: kotlin.String, `masterPassword`: kotlin.String?) : RestoreReport {
         return uniffiRustCallAsync(
         callWithPointer { thisPtr ->
             UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_restore(
                 thisPtr,
-                FfiConverterString.lower(`zipPath`),
+                FfiConverterString.lower(`zipPath`),FfiConverterOptionalString.lower(`masterPassword`),
             )
         },
         { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_rust_buffer(future, callback, continuation) },
@@ -5639,6 +5656,33 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
+     * POP3 分支的首轮/增量同步（`sync_plan == SyncBranch::Pop3`）。
+     *
+     * 语义与 IMAP 分支的差异（07 §4）：以 UIDL 去重、`TOP 0` 预检、`RETR` 拉全量体，
+     * 无 IDLE、无 \Flagged 回写；`orphaned`（服务端已删）语义不适用于 POP3 → 恒 0。
+     */
+    @Throws(JmailException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `syncAccountPop3`(`accountId`: kotlin.Long, `cb`: SyncProgressCallback) : SyncReport {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_sync_account_pop3(
+                thisPtr,
+                FfiConverterLong.lower(`accountId`),FfiConverterTypeSyncProgressCallback.lower(`cb`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeSyncReport.lift(it) },
+        // Error FFI converter
+        JmailException.ErrorHandler,
+    )
+    }
+
+    
+    /**
      * 测试连接（缺口 #2：壳侧桥接升为门面正规用例。IMAP/SMTP **分探**，各 20s 超时；
      * 单边失败不影响另一边，结果互不掩盖——向导在账户入库前调用）。
      * M1-W34（R-20261204-102）：全走当前代理配置（None=直连；System=WinINET 探测；
@@ -5891,6 +5935,13 @@ data class AccountConfig (
     var `smtpHost`: kotlin.String?, 
     var `smtpPort`: kotlin.Long?, 
     var `smtpSecurity`: Security?, 
+    /**
+     * POP3 接收侧（schema v9，R-20261211-026）：`provider = POP3` 时必填；
+     * 其余提供方留 `None`。与 imap/smtp 独立，避免端口混用。
+     */
+    var `pop3Host`: kotlin.String?, 
+    var `pop3Port`: kotlin.Long?, 
+    var `pop3Security`: Security?, 
     var `syncWindowDays`: kotlin.Long
 ) {
     
@@ -5914,6 +5965,9 @@ public object FfiConverterTypeAccountConfig: FfiConverterRustBuffer<AccountConfi
             FfiConverterOptionalString.read(buf),
             FfiConverterOptionalLong.read(buf),
             FfiConverterOptionalTypeSecurity.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalLong.read(buf),
+            FfiConverterOptionalTypeSecurity.read(buf),
             FfiConverterLong.read(buf),
         )
     }
@@ -5930,6 +5984,9 @@ public object FfiConverterTypeAccountConfig: FfiConverterRustBuffer<AccountConfi
             FfiConverterOptionalString.allocationSize(value.`smtpHost`) +
             FfiConverterOptionalLong.allocationSize(value.`smtpPort`) +
             FfiConverterOptionalTypeSecurity.allocationSize(value.`smtpSecurity`) +
+            FfiConverterOptionalString.allocationSize(value.`pop3Host`) +
+            FfiConverterOptionalLong.allocationSize(value.`pop3Port`) +
+            FfiConverterOptionalTypeSecurity.allocationSize(value.`pop3Security`) +
             FfiConverterLong.allocationSize(value.`syncWindowDays`)
     )
 
@@ -5945,6 +6002,9 @@ public object FfiConverterTypeAccountConfig: FfiConverterRustBuffer<AccountConfi
             FfiConverterOptionalString.write(value.`smtpHost`, buf)
             FfiConverterOptionalLong.write(value.`smtpPort`, buf)
             FfiConverterOptionalTypeSecurity.write(value.`smtpSecurity`, buf)
+            FfiConverterOptionalString.write(value.`pop3Host`, buf)
+            FfiConverterOptionalLong.write(value.`pop3Port`, buf)
+            FfiConverterOptionalTypeSecurity.write(value.`pop3Security`, buf)
             FfiConverterLong.write(value.`syncWindowDays`, buf)
     }
 }

@@ -20,8 +20,8 @@ env:
   # 生成物提交仓库（core/bindings/android/uniffi/**）变更时，本清单必须同步更新：
   # (1) 重新生成绑定 → (2) sha256sum 取新值 → (3) 更新本清单 → (4) 同一提交内入库。
   # 名实相符的「漂移」定义：仓库绑定物与清单不一致，或与 jmail-api 重新生成物不一致。
-  BINDINGS_JMAIL_API_SHA256: '17cecec6b5e02445b38d214ff5ba2bce40d856938b9cd492de59c9f560e425b7'
-  BINDINGS_JMAIL_MODEL_SHA256: '3c8be2f7661969afc0caec7959f1cb4c1b1c99fc3bfd2bb9ffc7b147802e504c'
+  BINDINGS_JMAIL_API_SHA256: 'bca89453fd282cd4d412ca7373baaafcff287580dda3238e6473b267cd6372fb'
+  BINDINGS_JMAIL_MODEL_SHA256: '54b21903b897e0317cf458c33d5407d22b4915aefdd3ab4aff6939e275baa072'
   # 双签清单（签 B）：绑定生成物的**输入摘要**（jmail-api/jmail-model 的 src/*.rs + 两个 Cargo.toml，
   # 先做 CR 归一化再摘要，故 Windows CRLF 工作树与 ubuntu LF checkout 等价）。
   # 语义：输入变 ⇒ 必须重新生成绑定（签 A 变）并在**同一提交**内同步三值。

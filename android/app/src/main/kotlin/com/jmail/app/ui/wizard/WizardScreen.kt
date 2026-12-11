@@ -95,19 +95,19 @@ private enum class WizardPreset(
         R.string.wizard_preset_imap_hint,
     ),
 
-    /** ② POP3 + 密码：只收（发信仍走 SMTP），兼容老旧服务器（07 §4）。**本版不露出**（见 exposed）。 */
+    /** ② POP3 + 密码：只收（发信仍走 SMTP），兼容老旧服务器（07 §4）。R-20261211-026 起开放。 */
     POP3_PASSWORD(
         Provider.POP3,
         AuthType.PASSWORD,
         R.string.wizard_preset_pop3,
         R.string.wizard_preset_pop3_hint,
-        exposed = false,
     ),
 
     /**
      * ③ OAuth2：Gmail / Outlook（07 §6.1/§6.2）。**本版不露出**：
      * 门面尚未接线 `login_with_oauth`（auth_type=oauth2 的登录流）与 `sync_plan(provider)` 分流，
-     * 露出即「选了必然同步失败」。等 CLIENT_ID 就绪 + 门面接线完成后再 `exposed = true`
+     * R-20261211-026：门面已接 `login_with_oauth` 与 `sync_plan` 分流；仍需用户自备
+     * CLIENT_ID 完成授权（否则 core 会明确报错），但入口本身不再隐藏。
      * （与 POP3 档同口径：不给用户必然失败的入口）。见池 R-20261211-025。
      */
     OAUTH2(
@@ -116,7 +116,6 @@ private enum class WizardPreset(
         AuthType.O_AUTH2,
         R.string.wizard_preset_oauth2,
         R.string.wizard_preset_oauth2_hint,
-        exposed = false,
     ),
 }
 
@@ -235,6 +234,11 @@ fun WizardScreen(
             smtpHost = smtpHost.trim(),
             smtpPort = sp!!.toLong(),
             smtpSecurity = imapSecurity,
+            // R-20261211-026 / schema v9：POP3 档把「接收服务器」写进 pop3_*（不再混用 imap_*）。
+            // 非 POP3 档留 null —— core 侧 pop3_params 仅在 provider=POP3 时读取这三列。
+            pop3Host = if (preset.provider == Provider.POP3) imapHost.trim() else null,
+            pop3Port = if (preset.provider == Provider.POP3) ip!!.toLong() else null,
+            pop3Security = if (preset.provider == Provider.POP3) imapSecurity else null,
             syncWindowDays = SyncWindow.entries[windowIndex].days,
         )
     }
@@ -324,7 +328,7 @@ fun WizardScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(JmailTokens.spacingSm),
             ) {
-                // 只渲染 exposed 档（收窄不迁移：POP3 暂藏，见 WizardPreset.exposed 注释）。
+                // 只渲染 exposed 档（R-20261211-026 起三档全部放开；exposed 保留为未来灰度开关）。
                 WizardPreset.entries.filter { it.exposed }.forEach { option ->
                     OutlinedButton(
                         onClick = {
@@ -375,7 +379,16 @@ fun WizardScreen(
             OutlinedTextField(
                 value = imapHost,
                 onValueChange = { imapHost = it; testResult = null },
-                label = { Text(stringResource(R.string.wizard_imap)) },
+                // R-20261211-029：POP3 档显示「POP3 服务器」——此前硬编码 IMAP 文案，
+                // 数据面已写 pop3_*（core 侧 pop3_params 读三列），只有标签错。
+                label = {
+                    Text(
+                        stringResource(
+                            if (preset.provider == Provider.POP3) R.string.wizard_pop3
+                            else R.string.wizard_imap
+                        )
+                    )
+                },
                 isError = imapHostErr,
                 supportingText = if (imapHostErr) {
                     { Text(stringResource(R.string.wizard_field_required), color = scheme.error) }
@@ -386,7 +399,14 @@ fun WizardScreen(
             OutlinedTextField(
                 value = imapPort,
                 onValueChange = { imapPort = it.filter { c -> c.isDigit() }; testResult = null },
-                label = { Text(stringResource(R.string.wizard_imap) + " · Port") },
+                label = {
+                    Text(
+                        stringResource(
+                            if (preset.provider == Provider.POP3) R.string.wizard_pop3
+                            else R.string.wizard_imap
+                        ) + " · Port"
+                    )
+                },
                 isError = imapPortErr,
                 supportingText = if (imapPortErr) {
                     { Text(stringResource(R.string.wizard_field_port), color = scheme.error) }

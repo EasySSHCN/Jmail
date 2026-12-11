@@ -49,6 +49,9 @@ async fn seed_account(core: &JmailCore, email: &str, imap_port: i64) -> i64 {
                 smtp_host: Some("127.0.0.1".into()),
                 smtp_port: Some(imap_port),
                 smtp_security: Some(Security::None),
+                pop3_host: None,
+                pop3_port: None,
+                pop3_security: None,
                 sync_window_days: 90,
             },
             "pw-test".into(),
@@ -837,7 +840,7 @@ async fn backup_restore_roundtrip() {
 
     let backup_dir = std::path::Path::new(&dir).join("backups");
     let zip_path = core
-        .backup(backup_dir.to_string_lossy().into_owned())
+        .backup(backup_dir.to_string_lossy().into_owned(), None)
         .await
         .unwrap();
     assert!(std::path::Path::new(&zip_path).exists(), "备份包落盘: {zip_path}");
@@ -872,7 +875,7 @@ async fn backup_restore_roundtrip() {
     );
 
     // 恢复
-    let report = core.restore(zip_path.clone()).await.unwrap();
+    let report = core.restore(zip_path.clone(), None).await.unwrap();
     assert!(!report.rolled_back, "恢复成功不回滚");
     assert_eq!(report.messages, messages_before, "条目数一致");
     assert_eq!(report.manifest.schema_version, target_version);
@@ -907,7 +910,7 @@ async fn backup_restore_roundtrip() {
         ],
     )
     .unwrap();
-    let err = core.restore(bad_zip.to_string_lossy().into_owned()).await;
+    let err = core.restore(bad_zip.to_string_lossy().into_owned(), None).await;
     assert!(err.is_err(), "schema 不匹配须拒绝");
     let msg = format!("{:?}", err.unwrap_err());
     assert!(msg.contains("schema"), "{msg}");
@@ -947,7 +950,7 @@ async fn backup_restore_roundtrip() {
     )
     .unwrap();
     let v6_report = core
-        .restore(v6_zip.to_string_lossy().into_owned())
+        .restore(v6_zip.to_string_lossy().into_owned(), None)
         .await
         .expect("低版本备份必须接受（向前迁移）");
     assert_eq!(v6_report.manifest.schema_version, 6, "回执如实反映备份版本");
@@ -1043,6 +1046,9 @@ async fn idle_start_stop_with_mock_server() {
                 smtp_host: Some("127.0.0.1".into()),
                 smtp_port: Some(imap.addr.port() as i64),
                 smtp_security: Some(Security::None),
+                pop3_host: None,
+                pop3_port: None,
+                pop3_security: None,
                 sync_window_days: 90,
             },
             "pw123".into(),

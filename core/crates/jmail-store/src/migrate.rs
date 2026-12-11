@@ -397,6 +397,32 @@ pub const MIGRATIONS: &[Migration] = &[
             },
         ],
     },
+    // R-20261211-026（方案 §2.1「账户 IMAP/POP3/SMTP」M2/M3 = ✅）：POP3 账户存储补齐。
+    // 之前 `Account` 无 pop3_* 列，POP3 档只能靠 UI 隐藏（R-025 收窄）；本迁移把
+    // 接收侧协议配置独立成列，使 POP3 账户可真实落库并被 `Pop3SyncEngine` 使用。
+    // `pop3_security` 语义与 imap/smtp 一致（tls/starttls/none），缺省 NULL 表示
+    // 「非 POP3 账户」，读取方需按 provider 判定而非仅看 NULL。
+    Migration {
+        version: 9,
+        sql: "",
+        guarded: &[
+            GuardedColumn {
+                table: "account",
+                column: "pop3_host",
+                sql: "ALTER TABLE account ADD COLUMN pop3_host TEXT;",
+            },
+            GuardedColumn {
+                table: "account",
+                column: "pop3_port",
+                sql: "ALTER TABLE account ADD COLUMN pop3_port INTEGER;",
+            },
+            GuardedColumn {
+                table: "account",
+                column: "pop3_security",
+                sql: "ALTER TABLE account ADD COLUMN pop3_security TEXT;",
+            },
+        ],
+    },
 ];
 
 /// 当前库版本（未迁移库 = 0）。
@@ -502,8 +528,9 @@ mod tests {
         // v5 = device Pro 设备绑定表；v6 = contact 通讯录 + pgp_key.secret_armored）；
         // core-cap：v7 = thread.snoozed_until（稍后处理）。
         // P1-14：v8 = draft.cc_json/bcc_json/scheduled_at/encrypt（草稿覆盖更新）。
-        assert_eq!(applied, vec![1, 2, 3, 4, 5, 6, 7, 8]);
-        assert_eq!(current_version(&conn).unwrap(), 8);
+        // R-20261211-026：v9 = account.pop3_host/pop3_port/pop3_security（POP3 档落库）。
+        assert_eq!(applied, vec![1, 2, 3, 4, 5, 6, 7, 8, 9]);
+        assert_eq!(current_version(&conn).unwrap(), 9);
         for t in TABLES_V1 {
             let n: i64 = conn
                 .query_row("SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?1", [&t], |r| r.get(0))

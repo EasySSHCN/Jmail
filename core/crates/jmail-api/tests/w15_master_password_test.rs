@@ -18,6 +18,9 @@ fn cfg() -> AccountConfig {
         smtp_host: Some("smtp.jmail.test".into()),
         smtp_port: Some(465),
         smtp_security: Some(Security::Tls),
+        pop3_host: None,
+        pop3_port: None,
+        pop3_security: None,
         sync_window_days: 90,
     }
 }

@@ -17,6 +17,11 @@ pub struct AccountConfig {
     pub smtp_host: Option<String>,
     pub smtp_port: Option<i64>,
     pub smtp_security: Option<Security>,
+    /// POP3 接收侧（schema v9，R-20261211-026）：`provider = POP3` 时必填；
+    /// 其余提供方留 `None`。与 imap/smtp 独立，避免端口混用。
+    pub pop3_host: Option<String>,
+    pub pop3_port: Option<i64>,
+    pub pop3_security: Option<Security>,
     pub sync_window_days: i64,
 }
 

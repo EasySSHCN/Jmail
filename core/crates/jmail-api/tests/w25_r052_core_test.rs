@@ -26,6 +26,9 @@ fn account_cfg() -> AccountConfig {
         smtp_host: Some("127.0.0.1".into()),
         smtp_port: Some(1),
         smtp_security: Some(Security::None),
+        pop3_host: None,
+        pop3_port: None,
+        pop3_security: None,
         sync_window_days: 90,
     }
 }

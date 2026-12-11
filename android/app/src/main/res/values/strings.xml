@@ -80,6 +80,7 @@
     <string name="wizard_title">添加账户</string>
     <string name="wizard_display_name">显示名（可选）</string>
     <string name="wizard_email">邮箱地址</string>
+    <string name="wizard_pop3">POP3 服务器</string>
     <string name="wizard_imap">IMAP 服务器</string>
     <string name="wizard_smtp">SMTP 服务器</string>
     <string name="wizard_ssl">SSL 加密</string>
