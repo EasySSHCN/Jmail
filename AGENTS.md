@@ -301,3 +301,33 @@ eleases-backup/（或云归档）留副本。
 - 装 debug 包测试前，**先卸载 release 包**（`adb uninstall` / `hdc uninstall`）；测完收尾时把 release 装回。
 - 收尾回读判据增加第 4 步：**`pm list packages | grep jmail` / `bm dump -a | grep jmail` 必须只命中一个包**。
 - 事故记录：2026-12-12 CH-A 与 CH-B 上各留了 `cn.jmail.app` + `cn.jmail.app.debug` 两个包，被 LB 亲自卸载并纠正。
+## Compose 无障碍修法（2026-12-12 真机验证，v0.8.1）
+
+**结论：`contentDescription` 必须挂在「可点击 item 的 modifier」上，只挂 `icon` 不生效。**
+
+### 证据（v0.8.1 CH-A 实测 dump 原文）
+```
+修复前：text='设置' bounds=[0,0][0,0] clickable=false   ← 点不进设置页
+修复后：text='设置' bounds=[0,0][0,0] clickable=false   ← label 文本节点仍为 0（正常）
+        desc='设置' bounds=[784,2136][1152,2256]         ← 挂在 item 上的语义节点有真实 bounds
+行为：input tap 968 2196（desc 节点中心）→ 成功进入设置页
+```
+
+### 为什么
+Material3 `NavigationBarItem` 的 label 与 icon 在无障碍树里被**语义合并**，坐标挂到合并后的可点击节点上。只给 `icon` 设 `contentDescription` 时，语义仍归到 icon，item 本身拿不到 bounds。
+
+### 正确写法
+```kotlin
+val labelSettings = stringResource(R.string.tab_settings)   // 先在 @Composable 作用域取值
+NavigationBarItem(
+    icon = { Icon(Icons.Filled.Settings, contentDescription = labelSettings) },
+    label = { Text(labelSettings) },
+    modifier = Modifier
+        .testTag("tab_settings")
+        .semantics { contentDescription = labelSettings },  // ★ 关键：挂在 item 上
+)
+```
+注意：`semantics {}` 内**不能调用 `@Composable`**（`stringResource` 会编译失败），必须先取变量。
+
+### 判据设计建议（供 rubric 用）
+无障碍判据应验「**可点击节点的 bounds 非零 + 行为可达**」，**不要验"文本节点 bounds 非零"**——后者在当前 Compose 实现下做不到，且不是缺陷。
