@@ -44,10 +44,10 @@ A+B 可用率      M2  25/26 = 96.2%       M3  22/27 = 81.5%
 
 | 编号 | 内容 | 验证方式 |
 |---|---|---|
-| **R-20261211-032** | POP3 账户不再同时写 `imap_host/imap_port/imap_security`（此前 `WizardScreen.kt:232` 无条件赋值，POP3 账户带着 imap_* 参数，属埋雷） | 真机日志：`provider=POP3 authType=PASSWORD imapHost=null pop3Host=pop3.example.invalid pop3Port=995 pop3Security=TLS` |
+| **R-20261211-032** | POP3 账户不再同时写 `imap_host/imap_port/imap_security`（此前 `WizardScreen.kt:232` 无条件赋值，POP3 账户带着 imap_* 参数，属埋雷） | **代码级**：`r026_schema_v9_test` 断言 `pop3_host/port/security` 落库且 `imap_host` 为 NULL。**真机观测**于 2026-12-11 21:26–21:36（CH-A）窗打出 `addAccount id=1 provider=POP3 authType=PASSWORD imapHost=null pop3Host=pop3.example.invalid pop3Port=995 pop3Security=TLS`，但**该日志未落盘为证据文件**（如实标注，不计为已取证） |
 | **R-20261211-033** | OAuth2 凭据从「值判空」升级为「来源校验」：`OAUTH2_TOKEN_PREFIX = "oauth2:"`，`add_account` 阶段即拒绝手填密码 | `r030_oauth2_error_semantics_test` 3 项通过（拒绝手填 / POP3+OAuth2 同拒 / **带前缀 token 被接受**） |
-| **F-20261211-28** | 向导填表后输入法弹出把「添加并同步」顶出可视区，用户点不到保存入口 → 加 `imePadding` | 真机：滚动后按钮 `bounds=[740,2173][935,2219]` 可点击，保存成功（account id=1 落库） |
-| **R-20261211-029** | POP3 档字段标签显示「IMAP 服务器」→ 改为按 provider 分支（四语言 `wizard_pop3`） | 真机截图：POP3 档显示「POP3 服务器」/「POP3 服务器 · Port」，端口 995 |
+| **F-20261211-28**（池号 R-20261211-031） | 向导填表后输入法弹出把「添加并同步」顶出可视区，用户点不到保存入口 → 加 `imePadding` | **真机观测**于同一 CH-A 窗：滚动后「添加并同步」`bounds=[740,2173][935,2219]` 可点击并成功保存（account id=1 落库），**截图未落盘**（如实标注） |
+| **R-20261211-029**（池号同） | POP3 档字段标签显示「IMAP 服务器」→ 改为按 provider 分支（四语言 `wizard_pop3`） | **真机截图**：`docs/evidence/r029-pop3-label.png`（POP3 档显示「POP3 服务器」/「POP3 服务器 · Port」，端口 995） |
 
 ### 4.2 能力补齐
 
@@ -77,24 +77,24 @@ A+B 可用率      M2  25/26 = 96.2%       M3  22/27 = 81.5%
 
 | 产物 | SHA256 | 字节 | 时间 |
 |---|---|---|---|
-| Windows exe | | | |
-| Android APK arm64 | | | |
-| Android APK armv7 | | | |
-| 鸿蒙 HAP | de6e9244…（完整 sha 见 BUILD-MANIFEST） | 43,714,925 | 2026-12-12 01:40:13 |
+| Windows exe | 5476b12be63c0938b3165bd03effadda6fc516c85f80a654dc862782ed237b54 | 20,878,848 | 2026-12-12 04:04:30 |
+| Android APK arm64 | 4628fb526dae6b703cab9d363f7a29e22c681f75a900d44725982c568f2760ac | 25,722,102 | 2026-12-12 03:40:40 |
+| Android APK armv7 | cf2f6a6e7a8e54bf3bc278569432be5153797f291b2c433fc719adf2df0c855f | 20,367,812 | 2026-12-12 03:40:40 |
+| 鸿蒙 HAP | 2e8c32c399ec9153f4f010821b27beae656cc319b3380cad5e3470047db0362f | 23,938,573 | 2026-12-12 03:41:23 |
 ---
 
 ## 七、鸿蒙侧 v0.8.1 交付与取证状态（不写"全部通过"）
 
 ### 7.1 产物（同一提交构建）
 ```
-HAP        de6e9244fe76dd1eb7af9dea1fb3caf5ff8d7bcc65f7e5d8e1fc623590ed987d
-           43,714,925B  2026-12-12 01:40:13
-签名前 so   7075cb144807b516c8efb947de145d4bd56bbd4ec5c937c4a53752fd37c50e0f
-           22,021,592B  2026-12-12 01:39:27
-HAP 内 so   87d232eb6ce8199df146bd1760b8dcf68dc1aae85cecfbe6a95a5c981749594f
-           22,021,352B  2026-12-12 01:40:05（hvigor 打包前 strip，故与签名前 so 不同 sha）
+HAP        2e8c32c399ec9153f4f010821b27beae656cc319b3380cad5e3470047db0362f
+           23,938,573B  2026-12-12 03:41:23
+签名前 so   65742a205f8bf86e001d6e61d8607088462004d2d92ec58c9a6b60dd17ce130b
+           22,021,736B  2026-12-12 03:39:08
+HAP 内 so   ba3488409a6e3b4ac60acabb6cd9a1e4787c8f56fc6abfcd85f9c363164838de
+           22,021,496B  2026-12-12 03:41:03（hvigor 打包前 strip，故与签名前 so 不同 sha）
 ```
-**同源判据（strip 口径）**：签名前 so mtime `01:39:27` **晚于** `core/crates/jmail-api/src/records.rs` `21:51:08`；HAP 内 so 与 `stripped_native_libs` 中那一份**逐字节相等**（sha256 均为 `87d232eb…`），且 stripped 生成于 `01:40:05`（晚于签名前 so）。→ 同一构建链，非陈旧包。
+**同源判据（strip 口径）**：签名前 so mtime `03:39:08` **晚于** `core/crates/jmail-api/src/records.rs` `2026-12-11 21:51:08`；HAP 内 so 与 `stripped_native_libs` 中那一份**逐字节相等**（sha256 均为 `ba348840…`），且 stripped 生成于 `03:41:03`（晚于签名前 so）。→ 同一构建链，非陈旧包。
 
 ### 7.2 逐项交付状态
 
@@ -111,3 +111,17 @@ HAP 内 so   87d232eb6ce8199df146bd1760b8dcf68dc1aae85cecfbe6a95a5c981749594f
 | **F-37/F-38 真机行为** | ⚠️ **未取证** | 同上窗口：语言菜单连续打开两次、通知页 4 个开关呈椭圆滑拨 |
 
 > 结论：鸿蒙侧**代码与产物已就绪且同源可证**，但**冷启与两项 UI 修复的真机取证尚未完成**，故本节不作"全部通过"表述。
+---
+
+## 八、编号映射（内部编号 ↔ 需求池单号）
+
+| 内部编号 | 池单号 | 内容 |
+|---|---|---|
+| F-28 / F-20261211-28 | **R-20261211-031** | 向导「添加并同步」被输入法顶出可视区不可达（`imePadding`） |
+| F-37 / F-20261212-37 | **R-20261212-001** | 鸿蒙语言菜单第二次点击无效（`bindSheet` 单向绑定） |
+| F-38 / F-20261212-38 | **R-20261212-002** | 鸿蒙通知开关呈圆点（`Toggle` 被 `height(44)` 拉伸） |
+| R-20261211-032 | 同 | POP3 账户不再写 `imap_*` |
+| R-20261211-033 | 同 | OAuth2 凭据须为授权流令牌 |
+| R-2026111-036 | 同 | 鸿蒙 NAPI so 在 Windows 重建（lto=thin + 8.3 短路径） |
+
+> 说明：F-xx 是开发过程中使用的内部跟踪号，池以 R-日期-序号 为准。本节消除两套编号的歧义。

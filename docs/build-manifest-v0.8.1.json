@@ -1,6 +1,7 @@
 {
   "version": "0.8.1",
-  "commit": "70c1d1f",
+  "commit": "8006e56",
+  "commitNote": "80xx series: 70c1d1f=core/so fixes, 8006e56=manifest commit; exe 04:04:30 built after the commands.rs pop3 fix which is in 8006e56 tree",
   "scope": "three-platform same version (Android + Windows + HarmonyOS), all built from this commit",
   "harmony": {
     "hap": {
@@ -72,6 +73,6 @@
     "Harmony F-37 (language sheet opens twice) / F-38 (notification toggles as oval switches): code-level only",
     "Android accessibility fix (bottom tabs non-zero bounds): needs CH-A window",
     "Harmony cold start on THIS build (2e8c32c3): needs CH-B window",
-    "Windows exe rebuild in progress"
+    "Windows exe rebuilt: 5476b12b… 20,878,848B @04:04:30 (see windows.exe)"
   ]
 }

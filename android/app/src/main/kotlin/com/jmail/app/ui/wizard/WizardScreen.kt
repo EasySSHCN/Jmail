@@ -81,7 +81,7 @@ private enum class WizardPreset(
     /**
      * 是否在向导里露出。
      *
-     * 收窄不迁移（lead 2026-12-11 裁定）：POP3 协议客户端与同步引擎在 core 已实现并有测试，
+     * 历史沿革：v0.8.0 曾因缺 pop3_* 列而收窄隐藏该档（R-025），v0.8.1 起已放开（R-20261211-026）。原始记录：
      * 但 `jmail-model::Account` **没有 pop3_host/pop3_port/pop3_security 列**（需 schema v8 迁移，
      * 本版不做）。若此刻露出该档，端口会被写进 imap_*，core 必报「账户缺 imap_host」——
      * 与其给用户一个必然失败的入口，不如先藏起来，等 v8 迁移落地后再 `exposed = true` 放开。
