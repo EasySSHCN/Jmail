@@ -6351,6 +6351,13 @@ data class ComposeInput (
     var `subject`: kotlin.String?, 
     var `bodyText`: kotlin.String, 
     /**
+     * **HTML 正文（R-034）**：`Some` 且非空白 → 发送走 `multipart/alternative`
+     * （text/plain = `body_text` 兜底，text/html = 本字段）；`None`/空白 = 纯文本
+     * 发送（原字节口径不变）。草稿同存（draft.body_html_ref → blobs）。
+     * 注：撰写页切 HTML 模式时 `body_text` 仍必须给（去标签兜底），core 不做反向填充。
+     */
+    var `bodyHtml`: kotlin.String?, 
+    /**
      * 定时发送（R-052 P1①）：UTC epoch ms；None = 立即发送（原语义）。
      * Some(t) 时 send_mail 只入队不投递（process_outbox 到点才发）。
      */
@@ -6379,6 +6386,7 @@ public object FfiConverterTypeComposeInput: FfiConverterRustBuffer<ComposeInput>
             FfiConverterSequenceString.read(buf),
             FfiConverterOptionalString.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
             FfiConverterOptionalLong.read(buf),
             FfiConverterBoolean.read(buf),
         )
@@ -6392,6 +6400,7 @@ public object FfiConverterTypeComposeInput: FfiConverterRustBuffer<ComposeInput>
             FfiConverterSequenceString.allocationSize(value.`bcc`) +
             FfiConverterOptionalString.allocationSize(value.`subject`) +
             FfiConverterString.allocationSize(value.`bodyText`) +
+            FfiConverterOptionalString.allocationSize(value.`bodyHtml`) +
             FfiConverterOptionalLong.allocationSize(value.`scheduledAt`) +
             FfiConverterBoolean.allocationSize(value.`encrypt`)
     )
@@ -6404,6 +6413,7 @@ public object FfiConverterTypeComposeInput: FfiConverterRustBuffer<ComposeInput>
             FfiConverterSequenceString.write(value.`bcc`, buf)
             FfiConverterOptionalString.write(value.`subject`, buf)
             FfiConverterString.write(value.`bodyText`, buf)
+            FfiConverterOptionalString.write(value.`bodyHtml`, buf)
             FfiConverterOptionalLong.write(value.`scheduledAt`, buf)
             FfiConverterBoolean.write(value.`encrypt`, buf)
     }
@@ -6718,6 +6728,10 @@ data class DraftRecord (
      * 纯文本正文（body_ref → blobs 读出；无正文或 blob 缺失/损坏 = 空串）。
      */
     var `bodyText`: kotlin.String, 
+    /**
+     * HTML 正文（R-034；draft.body_html_ref → blobs 读出；None = 纯文本草稿）。
+     */
+    var `bodyHtml`: kotlin.String?, 
     var `to`: List<kotlin.String>, 
     var `cc`: List<kotlin.String>, 
     var `bcc`: List<kotlin.String>, 
@@ -6742,6 +6756,7 @@ public object FfiConverterTypeDraftRecord: FfiConverterRustBuffer<DraftRecord> {
             FfiConverterOptionalLong.read(buf),
             FfiConverterOptionalString.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
             FfiConverterSequenceString.read(buf),
             FfiConverterSequenceString.read(buf),
             FfiConverterSequenceString.read(buf),
@@ -6756,6 +6771,7 @@ public object FfiConverterTypeDraftRecord: FfiConverterRustBuffer<DraftRecord> {
             FfiConverterOptionalLong.allocationSize(value.`identityId`) +
             FfiConverterOptionalString.allocationSize(value.`subject`) +
             FfiConverterString.allocationSize(value.`bodyText`) +
+            FfiConverterOptionalString.allocationSize(value.`bodyHtml`) +
             FfiConverterSequenceString.allocationSize(value.`to`) +
             FfiConverterSequenceString.allocationSize(value.`cc`) +
             FfiConverterSequenceString.allocationSize(value.`bcc`) +
@@ -6769,6 +6785,7 @@ public object FfiConverterTypeDraftRecord: FfiConverterRustBuffer<DraftRecord> {
             FfiConverterOptionalLong.write(value.`identityId`, buf)
             FfiConverterOptionalString.write(value.`subject`, buf)
             FfiConverterString.write(value.`bodyText`, buf)
+            FfiConverterOptionalString.write(value.`bodyHtml`, buf)
             FfiConverterSequenceString.write(value.`to`, buf)
             FfiConverterSequenceString.write(value.`cc`, buf)
             FfiConverterSequenceString.write(value.`bcc`, buf)

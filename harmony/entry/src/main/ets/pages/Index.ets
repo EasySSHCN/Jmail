@@ -53,6 +53,7 @@ import { DiagnosticsPane } from '../components/DiagnosticsPane';
 import { BackupPane, LabelsPane } from '../components/DataPanes';
 import { RulesPane } from '../components/RulesPane';
 import { baseName, fileSize, mimeOf, openSavedFile, pickFiles, readBase64, saveBytesAs } from '../commons/FilePickers';
+import { EffectiveLimit, formatQuota, isProviderBound, resolveSendLimit } from '../commons/SendQuota';
 
 const HILOG_DOMAIN: number = 0x0000;
 const HILOG_TAG: string = 'Index';
@@ -68,7 +69,9 @@ const QUOTE_PREVIEW_CHARS: number = 200; // 引用原文前 200 字（回应/转
 const PARTICIPANT_MAX: number = 3; // 线程条头像堆叠上限
 /** 通知深链事件（EntryAbility.onNewWant 发出；应用存活时由 Index 消费）。 */
 const DEEP_LINK_EVENT: string = 'jmail.deepLink.thread';
-/** 附件上限（与 core sendMail 校验同口径）：单封 10MB / 合计 20MB / 最多 9 个。 */
+/** 附件上限（与 core sendMail 校验同口径）：单封 10MB / 合计 20MB / 最多 9 个。
+ *  注意：这是**客户端**上限；服务商配额（Gmail 25MB / 163 20MB …）见 commons/SendQuota.ets，
+ *  实际生效上限取两者较小值（审计 P0：此前只提示客户端上限，服务商配额 0 信号）。 */
 const MAX_ATTACH_BYTES: number = 10 * 1024 * 1024;
 const MAX_ATTACH_TOTAL_BYTES: number = 20 * 1024 * 1024;
 const MAX_ATTACH_COUNT: number = 9;
@@ -1477,7 +1480,68 @@ struct Index {
     }
   }
 
-  /** 添加附件：picker 选文件 → 读字节 → base64（单 10MB / 合计 20MB 上限，超限可见报错）。 */
+  /** 撰写账户的发件地址（配额归因用；账户尚未加载/聚合态回空串 → 走默认 25MB 口径）。 */
+  private composeFromEmail(): string {
+    const id = this.composeAccountId >= 0 ? this.composeAccountId : this.currentAccountId;
+    for (const a of this.accounts) {
+      if (a.id === id) {
+        return a.email;
+      }
+    }
+    return '';
+  }
+
+  /** 单封生效上限 = min(客户端 10MB, 服务商配额)。 */
+  private perFileLimit(): EffectiveLimit {
+    return resolveSendLimit(MAX_ATTACH_BYTES, this.composeFromEmail());
+  }
+
+  /** 合计生效上限 = min(客户端 20MB, 服务商配额)。 */
+  private totalLimit(): EffectiveLimit {
+    return resolveSendLimit(MAX_ATTACH_TOTAL_BYTES, this.composeFromEmail());
+  }
+
+  /** 上限说明（撰写页常显：服务商配额 vs 应用上限，差异可见而非只能发送失败才知道）。 */
+  private attachQuotaNote(): string {
+    const per = this.perFileLimit();
+    const total = this.totalLimit();
+    return this.resStr($r('app.string.compose_quota_note_fmt'), per.providerLabel,
+      formatQuota(per.providerBytes), formatQuota(per.bytes), formatQuota(total.bytes));
+  }
+
+  /** 单封超限文案：服务商配额与应用上限分别措辞（指明被突破的是哪一条）。 */
+  private attachTooLargeText(name: string, lim: EffectiveLimit): string {
+    if (isProviderBound(lim)) {
+      return this.resStr($r('app.string.compose_attach_provider_fmt'), name, lim.providerLabel,
+        formatQuota(lim.bytes));
+    }
+    return this.resStr($r('app.string.compose_attach_too_large_fmt'), name, formatQuota(lim.bytes));
+  }
+
+  /** 合计超限文案（同上，两分支）。 */
+  private attachTotalTooLargeText(lim: EffectiveLimit): string {
+    if (isProviderBound(lim)) {
+      return this.resStr($r('app.string.compose_attach_total_provider_fmt'), lim.providerLabel,
+        formatQuota(lim.bytes));
+    }
+    return this.resStr($r('app.string.compose_attach_total_fmt'), formatQuota(lim.bytes));
+  }
+
+  /** 发送前置校验：附件合计 vs min(客户端合计上限, 服务商配额)。
+   *  回空串表示通过；超限回可直接展示的文案（不投递，避免 SMTP 阶段才失败）。 */
+  private sendQuotaError(): string {
+    if (this.composeAttachSizes.length === 0) {
+      return '';
+    }
+    const lim = this.totalLimit();
+    if (this.totalAttachBytes() > lim.bytes) {
+      return this.attachTotalTooLargeText(lim);
+    }
+    return '';
+  }
+
+  /** 添加附件：picker 选文件 → 读字节 → base64。上限取 min(客户端上限, 服务商配额)，
+   *  超限可见报错并指明被突破的那一条（改动见 docs/audit-harmony-m3.md 附件 P0 项）。 */
   private async addAttachments(): Promise<void> {
     const ctx = this.getUIContext().getHostContext();
     if (ctx === undefined) {
@@ -1488,19 +1552,19 @@ struct Index {
     if (paths.length === 0) {
       return;
     }
+    const perLimit = this.perFileLimit();
+    const totalLimit = this.totalLimit();
     let total = this.totalAttachBytes();
     for (const path of paths) {
       const name = baseName(path);
       try {
         const size = fileSize(path);
-        if (size > MAX_ATTACH_BYTES) {
-          this.composeAttachError = this.resStr($r('app.string.compose_attach_too_large_fmt'), name,
-            formatBytes(MAX_ATTACH_BYTES));
+        if (size > perLimit.bytes) {
+          this.composeAttachError = this.attachTooLargeText(name, perLimit);
           continue;
         }
-        if (total + size > MAX_ATTACH_TOTAL_BYTES) {
-          this.composeAttachError = this.resStr($r('app.string.compose_attach_total_fmt'),
-            formatBytes(MAX_ATTACH_TOTAL_BYTES));
+        if (total + size > totalLimit.bytes) {
+          this.composeAttachError = this.attachTotalTooLargeText(totalLimit);
           continue;
         }
         const b64 = readBase64(path, MAX_ATTACH_BYTES);
@@ -1560,6 +1624,13 @@ struct Index {
     if (accountId < 0 || this.composeBusy) {
       return;
     }
+    // 发送前置校验：合计超 min(客户端上限, 服务商配额) 时不入队（否则只能等 SMTP 阶段失败）
+    const quotaErr = this.sendQuotaError();
+    if (quotaErr !== '') {
+      this.composeTip = quotaErr;
+      toast(quotaErr);
+      return;
+    }
     this.composeBusy = true;
     this.composeTip = '';
     try {
@@ -1590,6 +1661,13 @@ struct Index {
   private async scheduleCompose(option: string): Promise<void> {
     const accountId = this.composeAccountId >= 0 ? this.composeAccountId : this.currentAccountId;
     if (accountId < 0 || this.composeBusy) {
+      return;
+    }
+    // 定时同样过配额闸：入队的是超限邮件，到点投递也只会失败
+    const quotaErr = this.sendQuotaError();
+    if (quotaErr !== '') {
+      this.composeTip = quotaErr;
+      toast(quotaErr);
       return;
     }
     const now = new Date();
@@ -2294,7 +2372,7 @@ struct Index {
                 this.composeBody = v;
               })
 
-            // 附件（单 10MB / 合计 20MB；超限可见报错）
+            // 附件（上限取 min(客户端 10MB/20MB, 服务商配额)；超限可见报错并指明是哪一条）
             Row({ space: 8 }) {
               Text($r('app.string.compose_attach'))
                 .fontSize(13)
@@ -2311,6 +2389,11 @@ struct Index {
                 })
             }
             .width('100%')
+            // 配额说明（服务商 vs 应用上限；两者取较小值，差异在选附件前就可见）
+            Text(this.attachQuotaNote())
+              .fontSize(11)
+              .fontColor($r('app.color.c_text_secondary'))
+              .width('100%')
             if (this.composeAttachNames.length > 0) {
               ForEach(this.composeAttachNames, (n: string, i: number) => {
                 Row({ space: 8 }) {
@@ -2926,13 +3009,13 @@ struct Index {
         this.applyWidth(w);
       }
     })
-    .bindSheet(this.moveSheetVisible, this.moveSheet(), {
+    .bindSheet($$this.moveSheetVisible, this.moveSheet(), {
       height: $r('app.float.mobile_lang_sheet_height'),
       dragBar: true,
       showClose: true,
       backgroundColor: $r('app.color.c_surface')
     })
-    .bindSheet(this.extraSheetVisible, this.extraSheet(), {
+    .bindSheet($$this.extraSheetVisible, this.extraSheet(), {
       height: $r('app.float.mobile_lang_sheet_height'),
       dragBar: true,
       showClose: true,

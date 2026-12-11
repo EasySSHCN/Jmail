@@ -47,6 +47,7 @@ pub struct ThreadSummaryRecord {
     pub has_attachments: bool,
     /// R-20261203-026：最新邮件总大小（解码后总字节 = 正文 + 附件；列表项展示）。
     pub total_size: i64,
+
 }
 
 /// 文件夹投影。
@@ -240,6 +241,11 @@ pub struct ComposeInput {
     pub bcc: Vec<String>,
     pub subject: Option<String>,
     pub body_text: String,
+    /// **HTML 正文（R-034）**：`Some` 且非空白 → 发送走 `multipart/alternative`
+    /// （text/plain = `body_text` 兜底，text/html = 本字段）；`None`/空白 = 纯文本
+    /// 发送（原字节口径不变）。草稿同存（draft.body_html_ref → blobs）。
+    /// 注：撰写页切 HTML 模式时 `body_text` 仍必须给（去标签兜底），core 不做反向填充。
+    pub body_html: Option<String>,
     /// 定时发送（R-052 P1①）：UTC epoch ms；None = 立即发送（原语义）。
     /// Some(t) 时 send_mail 只入队不投递（process_outbox 到点才发）。
     pub scheduled_at: Option<i64>,
@@ -604,6 +610,9 @@ pub struct DraftRecord {
     pub subject: Option<String>,
     /// 纯文本正文（body_ref → blobs 读出；无正文或 blob 缺失/损坏 = 空串）。
     pub body_text: String,
+    /// HTML 正文（R-034；draft.body_html_ref → blobs 读出；None = 纯文本草稿）。
+    #[serde(default)]
+    pub body_html: Option<String>,
     pub to: Vec<String>,
     pub cc: Vec<String>,
     pub bcc: Vec<String>,

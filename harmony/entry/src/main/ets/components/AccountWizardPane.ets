@@ -49,6 +49,14 @@ const FIELD_IMAP_PORT: string = 'imapPort';
 const FIELD_SMTP_HOST: string = 'smtpHost';
 const FIELD_SMTP_PORT: string = 'smtpPort';
 
+/** 认证方式取值（与 core `AuthType` 的 JSON 字面量一致：`app_password` / `oauth2`）。
+ *  此前恒写死 `app_password`（审计 B 档 `AccountWizardPane.ets:105`），core/NAPI 侧的
+ *  `oauth2` 分支因此永远接不到——本页改成随用户选择变化。 */
+const AUTH_APP_PASSWORD: string = 'app_password';
+const AUTH_OAUTH2: string = 'oauth2';
+/** Radio 分组名（同组才能互斥；固定字面量，不随语言变化）。 */
+const AUTH_RADIO_GROUP: string = 'wizardAuthType';
+
 @ComponentV2
 export struct AccountWizardPane {
   /** 完成回调（账户已入库 + 首同步完成/跳过）→ 宿主刷新账户列表。 */
@@ -60,6 +68,8 @@ export struct AccountWizardPane {
   /** 放弃填写二次确认（M3-W3：全屏推栈页此前无返回按钮，填一半无可见出口）。 */
   @Local confirmDiscard: boolean = false;
   @Local presetIdx: number = 0;
+  /** 认证方式（应用专用密码 / OAuth2）：决定 buildConfig().authType，并决定密码框是否出现。 */
+  @Local authType: string = AUTH_APP_PASSWORD;
   @Local email: string = '';
   @Local secret: string = '';
   @Local imapHost: string = '';
@@ -102,7 +112,7 @@ export struct AccountWizardPane {
   private buildConfig(): AccountConfigInput {
     return {
       provider: 'imap',
-      authType: 'app_password',
+      authType: this.authType,
       email: this.email,
       displayName: undefined,
       color: undefined,
@@ -116,9 +126,39 @@ export struct AccountWizardPane {
     } as AccountConfigInput;
   }
 
+  /** OAuth2 档：需要浏览器授权 + core 注入的 CLIENT_ID，凭据必须是 `oauth2:` 前缀 token
+   *  （core `jmail-api` OAUTH2_TOKEN_PREFIX 校验），本页无授权码交换回填 → 保存必然被 core 拒绝。 */
+  private isOauth2(): boolean {
+    return this.authType === AUTH_OAUTH2;
+  }
+
+  /** 切换认证方式：清掉上一档的连接测试结论，避免「密码测过 OK」被 OAuth2 档继承。 */
+  private setAuthType(next: string): void {
+    if (this.authType === next) {
+      return;
+    }
+    this.authType = next;
+    this.testResult = '';
+    this.testOk = false;
+    this.errorText = '';
+  }
+
+  /** 保存前的 OAuth2 拦截提示（按钮禁用之外的第二道闸：防状态竞态/未来接线遗漏）。 */
+  private oauth2BlockText(): string {
+    return this.resStr($r('app.string.wizard_oauth2_hint'));
+  }
+
   private inputValid(): boolean {
-    return this.email.includes('@') && this.secret.length > 0 && this.imapHost.length > 0
+    // OAuth2 档无密码可填（凭据来自浏览器授权换取的 token），只校验地址与服务器；
+    // 应用专用密码档保持原口径（密码必填）。
+    const secretOk = this.isOauth2() ? true : this.secret.length > 0;
+    return this.email.includes('@') && secretOk && this.imapHost.length > 0
       && this.smtpHost.length > 0 && !isNaN(Number(this.imapPort)) && !isNaN(Number(this.smtpPort));
+  }
+
+  /** 入库可用性（OAuth2 档恒不可用：core 现在会拒绝无 `oauth2:` 前缀的凭据）。 */
+  private canSubmit(): boolean {
+    return this.inputValid() && this.testOk && !this.adding && !this.isOauth2();
   }
 
   private async runTest(): Promise<void> {
@@ -142,6 +182,11 @@ export struct AccountWizardPane {
   }
 
   private async runAddAndSync(): Promise<void> {
+    // OAuth2 档保存前置拦截（不落库、不打 core，提示直出说明文案）
+    if (this.isOauth2()) {
+      this.errorText = this.oauth2BlockText();
+      return;
+    }
     this.adding = true;
     this.errorText = '';
     this.syncProgress = '';
@@ -237,6 +282,57 @@ export struct AccountWizardPane {
     this.confirmDiscard = true;
   }
 
+  /** 认证方式行（应用专用密码 / OAuth2）：Radio 分组互斥，选中即改写 buildConfig().authType；
+   *  OAuth2 档下密码框由调用点隐藏（token 不再由用户手填）。 */
+  @Builder
+  authTypeRow() {
+    Column({ space: 6 }) {
+      Text($r('app.string.wizard_auth_type'))
+        .fontSize(LABEL_SIZE)
+        .constraintSize({ minWidth: LABEL_MIN_WIDTH })
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .fontColor($r('app.color.c_text'))
+        .width('100%')
+      Row({ space: 16 }) {
+        Row({ space: 4 }) {
+          Radio({ value: AUTH_APP_PASSWORD, group: AUTH_RADIO_GROUP })
+            .checked(this.authType === AUTH_APP_PASSWORD)
+            .width(22)
+            .height(22)
+            .radioStyle({ checkedBackgroundColor: $r('app.color.c_primary') })
+            .onChange((isChecked: boolean) => {
+              if (isChecked) {
+                this.setAuthType(AUTH_APP_PASSWORD);
+              }
+            })
+          Text($r('app.string.wizard_auth_app_password'))
+            .fontSize(LABEL_SIZE)
+            .fontColor($r('app.color.c_text'))
+        }
+
+        Row({ space: 4 }) {
+          Radio({ value: AUTH_OAUTH2, group: AUTH_RADIO_GROUP })
+            .checked(this.authType === AUTH_OAUTH2)
+            .width(22)
+            .height(22)
+            .radioStyle({ checkedBackgroundColor: $r('app.color.c_primary') })
+            .onChange((isChecked: boolean) => {
+              if (isChecked) {
+                this.setAuthType(AUTH_OAUTH2);
+              }
+            })
+          Text($r('app.string.wizard_auth_oauth2'))
+            .fontSize(LABEL_SIZE)
+            .fontColor($r('app.color.c_text'))
+        }
+      }
+      .width('100%')
+    }
+    .alignItems(HorizontalAlign.Start)
+    .width('100%')
+  }
+
   build() {
     Column() {
       // 顶栏 56vp：← 返回（44 触控）+ 标题
@@ -323,8 +419,17 @@ export struct AccountWizardPane {
           }
           .width('100%')
 
+          this.authTypeRow()
           this.fieldRow($r('app.string.wizard_email'), 'user@example.com', FIELD_EMAIL, false)
-          this.fieldRow($r('app.string.wizard_secret'), $r('app.string.wizard_secret_hint'), FIELD_SECRET, false)
+          // OAuth2 档：隐藏密码框，改为说明文案（同 Android wizard_preset_oauth2_hint 语义）
+          if (this.isOauth2()) {
+            Text(this.oauth2BlockText())
+              .fontSize(12)
+              .fontColor($r('app.color.c_warning'))
+              .width('100%')
+          } else {
+            this.fieldRow($r('app.string.wizard_secret'), $r('app.string.wizard_secret_hint'), FIELD_SECRET, false)
+          }
           this.fieldRow($r('app.string.wizard_imap'), 'imap.example.com', FIELD_IMAP_HOST, false)
           this.fieldRow($r('app.string.wizard_imap_port'), '993', FIELD_IMAP_PORT, true)
           this.fieldRow($r('app.string.wizard_smtp'), 'smtp.example.com', FIELD_SMTP_HOST, false)
@@ -365,13 +470,13 @@ export struct AccountWizardPane {
               this.runTest();
             })
 
-          // 入库 + 首同步
+          // 入库 + 首同步（OAuth2 档禁用：core 现在拒绝无 `oauth2:` 前缀的凭据）
           Button($r('app.string.wizard_add_sync'))
             .width('100%')
             .height($r('app.float.mobile_touch_target_min'))
             .backgroundColor($r('app.color.c_primary'))
             .fontColor($r('app.color.c_on_brand'))
-            .enabled(this.inputValid() && this.testOk && !this.adding)
+            .enabled(this.canSubmit())
             .onClick(() => {
               this.runAddAndSync();
             })

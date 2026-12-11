@@ -102,6 +102,9 @@
     <string name="compose_to">收件人（逗号分隔）</string>
     <string name="compose_subject">主题</string>
     <string name="compose_body_hint">正文…</string>
+    <string name="compose_format_plain">纯文本</string>
+    <string name="compose_format_html">HTML 源码（发送为 HTML 邮件）</string>
+    <string name="compose_format_html_hint">HTML 模式：正文按 HTML 源码邮寄，纯文本客户端看到去标签版本</string>
     <string name="compose_send">发送</string>
     <string name="compose_sending">发送中…</string>
     <string name="compose_sent_toast">已加入发件箱</string>

@@ -570,6 +570,11 @@ impl Store {
             collect("SELECT a.blob_ref FROM attachment a JOIN message m ON a.message_id = m.id \
                      WHERE m.account_id = ?1 AND a.blob_ref != ''")?;
             collect("SELECT body_ref FROM draft WHERE account_id = ?1 AND body_ref IS NOT NULL")?;
+            // R-034：HTML 正文同走内容寻址 blobs，删除账号时须一并纳入引用集，
+            // 否则纯文本 ref 之外的 html blob 会被回收器误判为悬空。
+            collect(
+                "SELECT body_html_ref FROM draft WHERE account_id = ?1 AND body_html_ref IS NOT NULL",
+            )?;
             collect("SELECT mime_ref FROM outbox WHERE account_id = ?1 AND mime_ref != ''")?;
 
             for sql in [
@@ -2511,6 +2516,36 @@ impl Store {
             .prepare("SELECT id, cc_json, bcc_json FROM draft WHERE account_id = ?1")?;
         let rows = stmt.query_map([account_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// R-034（HTML 撰写）：草稿 HTML 正文引用（`body_html_ref`，blobs 内容寻址）。
+    ///
+    /// 与 `list_draft_cc_bcc` 同理由单查询整账号取回（`Draft` 模型只覆盖 v1 八列，
+    /// 迁移 v10 追加列不进模型），返回 (draft_id, body_html_ref)；纯文本草稿为 None。
+    pub fn list_draft_html_refs(
+        &self,
+        account_id: i64,
+    ) -> Result<Vec<(i64, Option<String>)>, StoreError> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, body_html_ref FROM draft WHERE account_id = ?1")?;
+        let rows = stmt.query_map([account_id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// R-034：写/清单份草稿的 HTML 正文引用（`None` = 切回纯文本 → 列置 NULL）。
+    ///
+    /// 独立于 `save_draft_full`/`update_draft_full`（两函数签名与 `@since v8`
+    /// 调用点零改动：先整封覆盖纯文本，再补写 HTML ref），返回受影响行数。
+    pub fn set_draft_body_html_ref(
+        &self,
+        id: i64,
+        html_ref: Option<&str>,
+    ) -> Result<usize, StoreError> {
+        Ok(self.conn.execute(
+            "UPDATE draft SET body_html_ref = ?2 WHERE id = ?1",
+            params![id, html_ref],
+        )?)
     }
 
     /// 发件入队（07 §5 状态机入口；`state` 一般 draft/queued）。

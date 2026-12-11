@@ -496,6 +496,7 @@ async fn secfix_cancel_scheduled_is_exact_outbox_id() {
         bcc: vec![],
         subject: Some(subject.into()),
         body_text: "正文".into(),
+        body_html: None,
         scheduled_at: Some(jmail_model::now_epoch_ms() + 3_600_000),
         encrypt: false,
     };
@@ -597,6 +598,7 @@ async fn secfix_update_draft_keeps_single_row_and_last_content() {
         bcc: vec!["bcc@example.test".into()],
         subject: Some(subject.into()),
         body_text: body.into(),
+        body_html: None,
         scheduled_at: None,
         encrypt,
     };

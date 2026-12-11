@@ -386,6 +386,9 @@ pub struct ComposeInputJson {
     pub subject: Option<String>,
     #[serde(default)]
     pub body_text: String,
+    /// R-034：HTML 正文（Some 且非空白 → core multipart/alternative 发送）
+    #[serde(default)]
+    pub body_html: Option<String>,
     /// UTC epoch ms；None = 立即发送（R-052 P1① 定时发送）
     #[serde(default)]
     pub scheduled_at: Option<i64>,
@@ -403,6 +406,7 @@ impl ComposeInputJson {
             bcc: self.bcc,
             subject: self.subject,
             body_text: self.body_text,
+            body_html: self.body_html,
             scheduled_at: self.scheduled_at,
             encrypt: self.encrypt,
         }

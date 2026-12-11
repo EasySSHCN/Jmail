@@ -261,6 +261,9 @@ pub struct ComposeDto {
     /// W27：PGP 加密发送（RFC 3156 分流）；旧前端不传时缺省 false（serde default 容忍）。
     #[serde(default)]
     pub encrypt: bool,
+    /// R-034：HTML 正文（旧前端不传 = null = 纯文本发送，字节口径不变）。
+    #[serde(default)]
+    pub body_html: Option<String>,
 }
 
 impl ComposeDto {
@@ -273,6 +276,7 @@ impl ComposeDto {
             bcc: self.bcc,
             subject: self.subject,
             body_text: self.body_text,
+            body_html: self.body_html,
             scheduled_at: self.scheduled_at,
             encrypt: self.encrypt,
         }

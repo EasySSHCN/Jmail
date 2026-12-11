@@ -88,6 +88,7 @@ async fn full_facade_flow() {
             bcc: vec![],
             subject: Some("草稿主题".into()),
             body_text: "草稿正文".into(),
+            body_html: None,
             scheduled_at: None,
             encrypt: false,
         })
@@ -105,6 +106,7 @@ async fn full_facade_flow() {
             bcc: vec![],
             subject: Some("发送测试 主题".into()),
             body_text: "正文内容，含中文。".into(),
+            body_html: None,
             scheduled_at: None,
             encrypt: false,
         })
@@ -133,6 +135,7 @@ async fn full_facade_flow() {
             bcc: vec![],
             subject: Some("第二封".into()),
             body_text: "x".into(),
+            body_html: None,
             scheduled_at: None,
             encrypt: false,
         })
@@ -267,6 +270,7 @@ async fn w3_outbox_listing_and_free_limit() {
             bcc: vec![],
             subject: Some("队列可见性".into()),
             body_text: "x".into(),
+            body_html: None,
             scheduled_at: None,
             encrypt: false,
         })
@@ -359,6 +363,7 @@ async fn w15_outbox_page_retry_and_cancel() {
         bcc: vec![],
         subject: Some(subject.into()),
         body_text: "正文".into(),
+        body_html: None,
         scheduled_at: None,
         encrypt: false,
     };

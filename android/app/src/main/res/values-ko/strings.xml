@@ -102,6 +102,9 @@
     <string name="compose_to">받는 사람 (쉼표로 구분)</string>
     <string name="compose_subject">제목</string>
     <string name="compose_body_hint">본문…</string>
+    <string name="compose_format_plain">일반 텍스트</string>
+    <string name="compose_format_html">HTML 소스(HTML 메일로 전송)</string>
+    <string name="compose_format_html_hint">HTML 모드: 본문을 HTML로 전송하며 일반 텍스트 클라이언트에는 태그를 제거한 대체 본문이 표시됩니다</string>
     <string name="compose_send">보내기</string>
     <string name="compose_sending">보내는 중…</string>
     <string name="compose_sent_toast">보낼 편지함에 추가됨</string>

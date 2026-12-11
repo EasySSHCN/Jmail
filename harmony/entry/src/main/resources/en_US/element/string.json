@@ -323,6 +323,13 @@
     { "name": "privacy_gate_item_2", "value": "· Network access is used only for sending/receiving mail, optional image loading and update checks; no usage analytics are collected or uploaded." },
     { "name": "privacy_gate_item_3", "value": "· You can export/restore your data or delete accounts and local mail at any time in Settings - Data and backup." },
     { "name": "privacy_gate_agree", "value": "Agree and continue" },
-    { "name": "privacy_gate_note", "value": "Tapping \"Agree and continue\" confirms that you have read and agree to the above. The consent record stays on this device." }
+    { "name": "privacy_gate_note", "value": "Tapping \"Agree and continue\" confirms that you have read and agree to the above. The consent record stays on this device." },
+    { "name": "wizard_auth_type", "value": "Authentication" },
+    { "name": "wizard_auth_app_password", "value": "App-specific password" },
+    { "name": "wizard_auth_oauth2", "value": "OAuth2" },
+    { "name": "wizard_oauth2_hint", "value": "OAuth2 needs browser consent; without CLIENT_ID configured, core rejects the save" },
+    { "name": "compose_attach_provider_fmt", "value": "Attachment %1$s exceeds the %2$s limit of %3$s" },
+    { "name": "compose_attach_total_provider_fmt", "value": "Attachments exceed the %1$s limit of %2$s" },
+    { "name": "compose_quota_note_fmt", "value": "%1$s allows %2$s per message; the app caps %3$s per file and %4$s in total (the lower applies)" }
   ]
 }
