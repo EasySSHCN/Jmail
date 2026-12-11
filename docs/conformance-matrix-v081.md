@@ -96,6 +96,7 @@ A+B 可用率      M2  25/26 = 96.2%       M3  22/27 = 81.5%
 
 | **新邮件通知**（`NotifyHelper.newMail`） | 代码已接线且**仅在后台通道触发**：`IdleForegroundService.kt:212`（IDLE 实时）+ `SyncWorker.kt:81`（WorkManager 周期，默认 15min）；前台手动同步不弹通知（设计如此）。**真机未取证**——窗口均为前台操作，未走后台通道 |
 | **后台周期同步**（`SyncWorker.doWork`） | 已读实现：隐私门禁 → core 初始化 → 遍历启用账户 syncAccount → 新邮件发通知；失败命中 TLS 关键词发安全提醒。**真机未取证**（需 ≥15min 后台窗口） |
+| **凭据存储（Keystore）** | `KeystoreBridge.kt`：AES-256-GCM + AndroidKeyStore（KEK **不可导出**），落盘 `IV(12B)‖ciphertext‖tag`；`CoreRuntime.kt:20-21`：masterPassword 经 `MasterSecretStore` 封装为 `master.enc`，**旧版明文 `master.pass` 首次启动一次性迁移并删除**，release 无明文路径（Keystore 不可用即 fail-fast）。代码级已核；**真机未取证**（需装包后查私有目录确认 `master.pass` 不存在） |
 ### 5.4 未取证（残余）
 
 
