@@ -8,7 +8,8 @@ members = ["jmail-core-ohos"]
 
 # 发布档与 core/Cargo.toml [profile.release] 对齐（v0.1x LTO=fat 策略 / docs/06 §4.1）
 [profile.release]
-lto = "fat"
+# R-036 临时：lto=fat 在 Windows 上长链接被中断（EXIT=-1），改 thin 以完成构建
+lto = "thin"
 codegen-units = 1
 panic = "abort"
 strip = true
