@@ -112,3 +112,27 @@ powershell -File scripts\publish-v080-finalize.ps1 `
 - 会话级操作对 >500 封会话只处理前 N 封（UI 侧有上限提示）。
 - `dao::latest_scheduled_of_draft` 已成死 API；`save_draft` 旧 blob 无 GC。
 - Windows 冷启动 3.3s（二次 3.3s）仍高于 M1 硬指标 1.5s，属既有差距，未在本波处理。
+
+## 8. 发布结果（2026-12-11 17:00 定稿）
+
+### 8.1 已完成
+| 项 | 结果 |
+|---|---|
+| 三产物定稿 | exe `a673698e…`(20,765,184B) / APK arm64 `c5eb0abf…`(25,587,774B) / APK armv7 `10071272…`(20,266,252B) / HAP `be8352e8…`(39,727,288B) |
+| 门禁 | `publish-v080-finalize.ps1` 第 1 步 so 符号 3/3（双 ABI）+ 第 1b 步四产物同源，全绿后才写盘/部署 |
+| 真机 | CH-A Mate 40 Pro 装 `c5eb0abf`：冷启 **343ms**、`logcat -b crash` **零命中**、首屏无「核心初始化失败」、隐私门与通知权限正常（lead 独立复验 PASS） |
+| 官网 jmail.cn | `download.html`（arm64+armv7 双入口 / 实发 SHA 公示 / 日期 12-11）、`index.html`、`changelog.html`（v0.8.0 卡片 + 十二版 + 新 SHA）、`update/latest.json`=0.8.0 实值、`downloads/` 四产物；线上 7 URL 全 200，线上 exe SHA 与本地逐字节一致 |
+| 归档 | `releases/v0.8.0/`（四产物 + SHA256SUMS.txt + BUILD-MANIFEST.md + COMPLIANCE-CHECK.md） |
+| 版本 | 四处 0.8.0，`verify-version-sync` PASS |
+| 需求池 | 190 条全终态：170 完成发布（含本轮 22 条 releaseVersion=0.8.0）/ 18 已关闭（含 R-023）/ 2 记录（含发布记录 R-024） |
+
+### 8.2 缺口（如实登记）
+1. **GitHub 未推**：`github.com` HTTP 200 可达，但 `git push`（HTTPS 443）连续 15+ 次 `Failed to connect ... after 21s`，`main`/`tag`/`Release` 均未推送；待网络恢复后补推（本地 `main=f7f22cc`、`tag v0.8.0` 已在，Gitee 已同步 `e8d6172`）。
+2. **Gitee Release 未建**：`gitee.com` tag 已推成功，但 Gitee OpenAPI 需 token（环境无 `GITEE_TOKEN`，API 返回 401），发行版页面待有 token 时补建（附件已在 `releases/v0.8.0/` 与官网 downloads）。
+3. **x86_64 so 未重建**：`jniLibs/x86_64/libjmail_api.so` 仍是 12-09 旧产物；release 不产出该 ABI（仅模拟器 debug 用），不影响发布产物。
+4. **真机覆盖范围**：本轮只做「冷启 + 首屏 + 隐私门/权限 + crash 零命中」；设置页 8 子页逐项点击、附件/备份/标签等交互未在真机逐项验证（代码侧有矩阵 41/41 断言与 JVM 单测覆盖）。
+
+### 8.3 事故与纠正（复盘三条）
+1. **so/绑定符号不匹配**：绑定换新而 so 未重建 → 启动即崩；已加「so 符号 + 同源」双前置门禁，并用坏包反证门禁会 `exit 1`。
+2. **借用身份提交**：曾以 `user.name="lead"` 提交并打 tag，已 amend 为 `jmail-executor <executor@jmail.local>` 并强推双仓（`9fbff23`）。
+3. **先发后验**：首轮在真机未验前部署上线，导致公网短暂可下坏包；已回滚并确立"验 → 备 → 发"顺序。
