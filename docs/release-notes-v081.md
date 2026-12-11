@@ -163,3 +163,15 @@ HAP 内 so   ba3488409a6e3b4ac60acabb6cd9a1e4787c8f56fc6abfcd85f9c363164838de
 4. 改定位逻辑前先跑 `python scripts/test_wizard_locate.py`（离线，8 断言）
 
 > 若日后有真实邮件环境（真实 IMAP 账户），上述 mock 环节可整体跳过，直接验五动作。
+### 附：release 包的加密选项清单（回应 R-20261212-007 影响面）
+
+**release 包不包含任何"明文连接"选项**，这是设计而非缺失：
+
+| 选项 | 端口 | 加密行为 |
+|---|---|---|
+| SSL 加密（默认开） | IMAP 993 / SMTP 465 | 隐式 TLS |
+| SSL 加密关闭 | IMAP 143 / SMTP 25 | **STARTTLS**（仍要求 TLS 升级，不是明文） |
+
+- 「明文测试（本地 fixture）」开关**只存在于 debug 包**（源码 `if (com.jmail.app.BuildConfig.DEBUG)` 守卫），release 编译时整段被裁剪
+- 因此 R-20261212-007（`plainFixture` 分支不可达）**只影响 debug 冒烟测试路径**，不改变 release 用户的任何加密行为
+- **release 用户无法选择"无加密"** —— 这是有意的安全约束（方案要求凭据与正文传输不得明文）
