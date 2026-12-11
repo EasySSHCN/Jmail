@@ -45,7 +45,7 @@
 | R-018 | 手势四件套（左滑归档/右滑删除）、长按多选 + 批量条、撤销 5s、离线横幅（NetWatcher） | `ThreadListPane.ets`、`Index.ets` |
 | R-019 | 规则 CRUD/启停、标签 CRUD、稍后处理入口与操作 | `RulesPane.ets`、`DataPanes.ets`、`Index.ets` |
 | R-020 | 备份/恢复（含 rolledBack 提示）、EML/MBOX 导出、**新增诊断包（邮箱打码）** | `DataPanes.ets`、`DiagnosticsPane.ets`（新） |
-| R-021 | 定时发送、身份选择、大附件硬上限提示 | `Index.ets`、`SettingsSubPanes.ets` |
+| R-021 | 定时发送、身份选择、大附件硬上限提示；向导三档（IMAP/POP3/OAuth2），**POP3 档按 lead 裁定「收窄不迁移」隐藏**（缺 pop3_host/port 列，v8 迁移后再放开） | `Index.ets`、`SettingsSubPanes.ets`、`WizardScreen.kt` |
 | R-022 | **首启隐私门（同意前零 init/零联网）**、应用锁行显式挂起、主题入口三态持久、冲突提示；`compatibleSdkVersion=5.0.0(12)` 生效 | `PrivacyGate.ets`（新）、`TabPanes.ets`、`build-profile.json5` |
 
 ### 2.2 Android（R-005~013、019~022 Android 侧）
@@ -81,7 +81,7 @@
 
 ## 3. 明确残留（交接必读）
 
-1. **POP3 账户链路未通**：协议客户端 + 同步引擎已就绪且 39 项测试绿，但 `jmail-model::Account` **没有 pop3_host/pop3_port/pop3_security 列**（需 schema v8 迁移），门面 `sync_account` 也仍只构造 IMAP 引擎。Android 向导已露出 POP3 档（会把端口填进 imap_*），在补完迁移与门面分流前**该档必然失败**——建议发布前临时隐藏该档，或按 `sync_plan(provider)` 先补分流。
+1. **POP3 账户链路未通（已按 lead 裁定「收窄不迁移」处理）**：协议客户端 + 同步引擎已就绪且 39 项测试绿，但 `jmail-model::Account` **没有 pop3_host/pop3_port/pop3_security 列**（需 schema v8 迁移，本版不做），门面 `sync_account` 也仍只构造 IMAP 引擎。**处置：Android 向导的 POP3 档已隐藏**（`WizardPreset.exposed=false` + `entries.filter { it.exposed }`，注释写明依据），core 侧 POP3/OAuth2 代码与测试保留不回滚；v8 迁移落地后把 `exposed` 置回 true 即可放开。
 2. **OAuth2 门面未接线**：`login_with_oauth`/`OAuth2Refresher` 已在 engine 层可用，`sync_account`/SMTP 仍走旧登录分支；真授权还需 Gmail/Outlook CLIENT_ID（占位符纪律）。
 3. **鸿蒙 bundleName 未切 `cn.jmail.app`**：本机调试 profile 绑 `com.jmail.app`，切换会 SignHap `00303074` 阻断 → 本波回退并留注释；待 AGC 重签 profile 时一次性切换（同时改 `Notifier.ets`/`BackgroundSync.ets` 常量与通知 wantAgent）。
 4. **API 12 运行时未验**：`compatibleSdkVersion=5.0.0(12)` 已被 hvigor 接受、产物 `minAPIVersion=50000012`，但无 API 12 设备/镜像（禁 adb/hdc）。
