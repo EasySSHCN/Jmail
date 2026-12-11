@@ -142,3 +142,24 @@ HAP 内 so   ba3488409a6e3b4ac60acabb6cd9a1e4787c8f56fc6abfcd85f9c363164838de
 | 附件打开/保存 | **代码级验证** | 附件条与系统打开意图已接线。**真机未取证**（同上原因） |
 
 > 本节不作"已通过"表述。若后续有带真实邮件的测试环境，建议补做这三项真机回归。
+### 附：阅读页五动作的真机取证进展（截至 2026-12-12 07:10）
+
+**结论：仍在「未取证」，但阻塞点已全部定位，无需再靠试错。**
+
+| 环节 | 状态 | 依据 |
+|---|---|---|
+| 点击系统权限弹窗 | ✅ 已解 | 目标自身 `clickable=true` 时须点自身（原脚本向上找祖先，命中弹窗容器） |
+| 首启三屏 | ✅ 已解 | `PassOnboarding()` 按屏推进；实测 `tap '允许' via self` 一次通过 |
+| 手机连 mock IMAP | ✅ 已验证 | `adb reverse tcp:1143` → 服务端日志 `connection from 127.0.0.1:59914` |
+| 表单字段定位 | ✅ 已解 | EditText 无 `resource-id`/`content-desc`，Compose label 与字段空间重叠（甚至 label 在字段**下方**）→ 改用 y 升序位置映射，离线单测 8 项断言通过 |
+| 含点号字段（`127.0.0.1`） | ✅ 已解 | `input text` 会吃掉 `.`（实测变 `127001`）→ 改按 `.` 分段 + `KEYCODE_PERIOD(56)`，实测回读整串正确 |
+| **密码框为何在提交前不可见** | ✅ 已查清 | **提交前 6 个 EditText、0 个 `password=true`**；补填 SMTP 服务器并提交后，布局展开出现 `password=true` 节点（`bounds=[72,1718][1080,1968]`，helper 文本「应用专用密码 / 授权码」）。fixture：`docs/evidence/fixtures/wizard-imap-after-submit.xml` |
+| 账户建成 → 同步 → 星标/删除 | ❌ **未完成** | 差最后一步：填 SMTP + 密码 + 提交（v5 脚本已就绪 `ec961ec`），尚未在设备上跑通 |
+
+**给后续接手者的最短路径**：
+1. `python scripts/mock_imap.py --port 1143` 起服务
+2. `adb reverse tcp:1143 tcp:1143`
+3. `powershell -File scripts/run-five-actions-test.ps1`（已含全部修正）
+4. 改定位逻辑前先跑 `python scripts/test_wizard_locate.py`（离线，8 断言）
+
+> 若日后有真实邮件环境（真实 IMAP 账户），上述 mock 环节可整体跳过，直接验五动作。
