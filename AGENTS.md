@@ -431,3 +431,24 @@ parent3 class=android.widget.RelativeLayout clickable=true   bounds=[0,667][1152
 
 ### 附带一条：首启流程要"按屏推进"，不要固定顺序
 `PassOnboarding()` 的写法：每轮先 dump 看当前屏有哪些按钮（允许/禁止/同意并继续/稍后），有就点，没有再判定到达目标页。固定顺序点会在"系统弹窗插队"时错位——这也是 2026-12-12 另一处事故（隐私门漏点第二击）的根因。
+## 长脚本执行的输出纪律（2026-12-12，心跳误判教训）
+
+**跑真机/长时脚本时，不要把输出接进 `| Select-String ... | Select-Object` 再丢后台。**
+
+### 为什么
+2026-12-12 第 8 窗跑到一半，LEAD 发来心跳询问「日志停在 onboarding head 已 90 秒无新行，卡在哪一步？」——实际脚本一直在正常推进（装包、过三屏、填表），只是我把命令写成了：
+```powershell
+& $exe -File run-five-actions-test.ps1 2>&1 | Select-String -Pattern 'verify OK|...' | Select-Object -First 40
+```
+**管道会缓冲**：上游还在跑，下游 `Select-Object -First N` 已满足即断开，中间输出既没实时显示、也没写进日志文件。
+
+### 正确做法
+```powershell
+# 1) 脚本内部自己写日志文件（本次脚本已实现：$script:lines + SaveLog）
+# 2) 外部运行时不加过滤，让它自然输出
+& $exe -File run-five-actions-test.ps1 -KeepInstalled
+
+# 3) 要事后筛选，读日志文件，不要筛管道
+Get-Content .\docs\evidence\pending-merge\<the-log>.log | Select-String 'verify (OK|FAIL)'
+```
+**判据**：跑长脚本前先问自己「如果 LEAD 90 秒后问我卡在哪，我能立刻回答吗？答不上就说明输出通道是坏的。」
