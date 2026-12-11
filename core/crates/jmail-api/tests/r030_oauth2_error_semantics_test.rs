@@ -48,27 +48,58 @@ async fn oauth2_account_without_token_reports_clear_error() {
         pop3_security: None,
         sync_window_days: 90,
     };
-    let acc = core.add_account(cfg, String::new()).await.expect("add oauth2 account");
-
-    struct Cb;
-    impl jmail_api::SyncProgressCallback for Cb {
-        fn on_event(&self, _e: jmail_api::SyncEventRecord) {}
-    }
-
+    // R-20261211-033：现在在 **add_account 阶段**即拒绝（不再等到 sync 才炸）
     let err = core
-        .sync_account(acc, Box::new(Cb))
+        .add_account(cfg, String::new())
         .await
-        .expect_err("未授权 OAuth2 账户同步必须报错，而不是静默失败");
+        .expect_err("未授权 OAuth2 账户必须在 add_account 阶段被拒绝");
     let msg = format!("{err:?}");
     assert!(
-        msg.contains("尚未完成授权") || msg.contains("access token"),
-        "错误文案应明确指向「未完成授权/缺 access token」，实际: {msg}"
+        msg.contains("授权") || msg.contains("access token") || msg.contains("令牌"),
+        "错误文案应明确指向「未完成授权/缺访问令牌」，实际: {msg}"
     );
     assert!(
-        msg.contains("CLIENT_ID") || msg.contains("授权"),
+        msg.contains("CLIENT_ID") || msg.contains("授权登录"),
         "错误文案应提示 CLIENT_ID/授权流程，实际: {msg}"
     );
 
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// R-20261211-033 正向：授权流写入的 token（带 `oauth2:` 前缀）应被 add_account 接受。
+#[tokio::test]
+async fn oauth2_account_with_authorized_token_is_accepted() {
+    let (dir, db) = tmp("oauth-ok");
+    let core = JmailCore::new(
+        db.to_string_lossy().into_owned(),
+        dir.to_string_lossy().into_owned(),
+        Some("pw".into()),
+    )
+    .expect("new core");
+
+    let cfg = AccountConfig {
+        provider: jmail_model::Provider::Imap,
+        auth_type: jmail_model::AuthType::OAuth2,
+        email: "oauth-ok@example.com".into(),
+        display_name: None,
+        color: None,
+        imap_host: Some("imap.example.invalid".into()),
+        imap_port: Some(993),
+        imap_security: Some(jmail_model::Security::Tls),
+        smtp_host: Some("smtp.example.invalid".into()),
+        smtp_port: Some(465),
+        smtp_security: Some(jmail_model::Security::Tls),
+        pop3_host: None,
+        pop3_port: None,
+        pop3_security: None,
+        sync_window_days: 90,
+    };
+    // 授权流写入的形态：oauth2:<token>
+    let id = core
+        .add_account(cfg, "oauth2:ya29.fake-access-token".into())
+        .await
+        .expect("带 oauth2: 前缀的 token 应被接受");
+    assert!(id > 0);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -100,17 +131,11 @@ async fn pop3_oauth2_without_token_reports_clear_error() {
         pop3_security: Some(jmail_model::Security::Tls),
         sync_window_days: 90,
     };
-    let acc = core.add_account(cfg, String::new()).await.expect("add pop3 oauth2");
-
-    struct Cb;
-    impl jmail_api::SyncProgressCallback for Cb {
-        fn on_event(&self, _e: jmail_api::SyncEventRecord) {}
-    }
-
+    // POP3+OAuth2 同样在 add_account 阶段拒绝
     let err = core
-        .sync_account(acc, Box::new(Cb))
+        .add_account(cfg, String::new())
         .await
-        .expect_err("POP3+OAuth2 未授权也必须明确报错");
+        .expect_err("POP3+OAuth2 未授权也必须在 add_account 阶段被拒绝");
     let msg = format!("{err:?}");
     assert!(
         !msg.contains("imap_host"),

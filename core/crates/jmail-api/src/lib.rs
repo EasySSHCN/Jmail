@@ -1281,7 +1281,18 @@ impl JmailCore {
             .map_err(JmailError::from)?;
         Ok(())
     }
-pub async fn add_account(&self, cfg: AccountConfig, secret: String) -> Result<i64, JmailError> {        let enabled = self.db_call(|s| s.count_enabled_accounts()).await?;
+    pub async fn add_account(&self, cfg: AccountConfig, secret: String) -> Result<i64, JmailError> {
+        // R-20261211-033（真机判据④挖出）：OAuth2 凭据必须是**授权流写入的访问令牌**，
+        // 不接受手填密码。此前只在 imap_params 里判「secret 是否为空」——填个密码即绕过
+        // （真机实录 addAccount id=2 provider=IMAP authType=O_AUTH2 竟保存成功，直到同步才报 DNS 错误）。
+        // 现在在 add_account 阶段即拒绝，并给明确文案。约定：授权流写 keystore 时加 oauth2: 前缀。
+        if cfg.auth_type == AuthType::OAuth2 && !secret.starts_with(OAUTH2_TOKEN_PREFIX) {
+            return Err(JmailError::Config(
+                "OAuth2 账户必须通过「授权登录」完成浏览器授权（凭据须为授权流写入的访问令牌，不接受手工填写的密码）；若本应用未配置 CLIENT_ID，该通道暂不可用"
+                    .into(),
+            ));
+        }
+        let enabled = self.db_call(|s| s.count_enabled_accounts()).await?;
         if enabled >= FREE_ACCOUNT_LIMIT {
             return Err(JmailError::Config(format!(
                 "免费版最多 {FREE_ACCOUNT_LIMIT} 个账户（当前 {enabled} 个）"
@@ -5230,6 +5241,9 @@ fn restore_impl(
 
 /// P1-5：跨端备份的明确错误码（`RestoreReport.error_code`）。
 const RESTORE_ERR_CROSS_DEVICE: &str = "cross_device_unsupported";
+/// R-20261211-033：OAuth2 访问令牌的 keystore 前缀约定。
+/// 只有带此前缀的凭据才被视为"已完成浏览器授权"，`add_account` 据此拒绝手填密码。
+const OAUTH2_TOKEN_PREFIX: &str = "oauth2:";
 
 /// P1-4：db 锁内一致性快照（回滚副本用；与 `backup` 同口径）。
 fn self_snapshot(db: &Arc<Mutex<Store>>, src: &Path, dest: &Path) -> Result<(), JmailError> {
