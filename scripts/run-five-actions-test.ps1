@@ -95,7 +95,7 @@ function Find-FieldBelow($x, $labelB, [int]$maxGap = 260) {
         if ($eb.Count -lt 4) { continue }
         # EditText top must sit at/after label bottom, within maxGap
         $gap = $eb[1] - $labelB[3]
-        if ($gap -lt -40) { continue }          # allow slight overlap (label inside field)
+        if ($gap -lt -80) { continue }          # allow label sitting almost on top of the field
         if ($gap -gt $maxGap) { continue }
         # x ranges must overlap
         $overlap = ([Math]::Min($eb[2], $labelB[2]) - [Math]::Max($eb[0], $labelB[0]))
@@ -103,6 +103,15 @@ function Find-FieldBelow($x, $labelB, [int]$maxGap = 260) {
         if ($gap -lt $bestGap) { $bestGap = $gap; $best = @{ node = $e; b = $eb } }
     }
     return $best
+}
+
+function Resolve-LabelText($x, [string]$label) {
+    # exact match first, then "contains" fallback (wizard labels vary: 密码 vs 密码（应用专用密码）)
+    $n = $x.SelectNodes("//node[@text=`"$label`"]") | Select-Object -First 1
+    if ($n) { return $label }
+    $cand = @($x.SelectNodes('//node[@class="android.widget.TextView" and @text!=""]') | Where-Object { $_.text -like "*$label*" })
+    if ($cand.Count -gt 0) { return $cand[0].text }
+    return $null
 }
 
 function Set-FieldByLabel([string]$label, [string]$value) {
@@ -118,13 +127,23 @@ function Set-FieldByLabel([string]$label, [string]$value) {
         & $Adb -s $Serial shell input tap $cx $cy | Out-Null
         Start-Sleep -Milliseconds 400
         1..45 | ForEach-Object { & $Adb -s $Serial shell input keyevent KEYCODE_DEL | Out-Null }
-        & $Adb -s $Serial shell input text $value | Out-Null
+# `input text` eats dots on this device (127.0.0.1 -> 127001). Split on '.'
+        # and emit KEYCODE_PERIOD (56) between segments instead.
+        if ($value -match '\.') {
+            $segs = $value -split '\.'
+            for ($si = 0; $si -lt $segs.Count; $si++) {
+                if ($segs[$si] -ne '') { & $Adb -s $Serial shell input text $segs[$si] | Out-Null }
+                if ($si -lt ($segs.Count - 1)) { & $Adb -s $Serial shell input keyevent 56 | Out-Null }
+            }
+        } else {
+            & $Adb -s $Serial shell input text $value | Out-Null
+        }
         Start-Sleep -Milliseconds 400
         & $Adb -s $Serial shell input keyevent 4 | Out-Null
         Start-Sleep -Milliseconds 400
         # verify by re-reading the same labelled field
         $x2 = $u.Dump()
-        $lb2 = Get-LabelBounds $x2 $label
+        $real2 = Resolve-LabelText $x2 $label`r`n        if (-not $real2) { $real2 = $real }`r`n        $lb2 = Get-LabelBounds $x2 $real2
         if (-not $lb2) { Log "  verify: label gone"; continue }
         $f2 = Find-FieldBelow $x2 $lb2.b
         if (-not $f2) { Log "  verify: field gone"; continue }
@@ -182,6 +201,13 @@ SaveLog
 Log "=== 5. submit + sync ==="
 $x = $u.Dump()
 $b = $x.SelectNodes('//node[@text="添加并同步"]') | Select-Object -First 1
+if (-not $b) {
+    Log "  submit not visible -> scrolling to bottom"
+    for ($k = 0; $k -lt 3; $k++) { & $Adb -s $Serial shell input swipe 576 1900 576 900 300 | Out-Null; Start-Sleep -Milliseconds 500 }
+    $x = $u.Dump()
+    $b = $x.SelectNodes('//node[@text="添加并同步"]') | Select-Object -First 1
+    if ($b) { Log "  submit found after scroll" } else { Log "  submit still not found after scroll" }
+}
 if ($b) {
     $bb = [regex]::Matches($b.bounds, '\d+') | ForEach-Object { [int]$_.Value }
     & $Adb -s $Serial shell input tap ([int](($bb[0] + $bb[2]) / 2)) ([int](($bb[1] + $bb[3]) / 2)) | Out-Null
