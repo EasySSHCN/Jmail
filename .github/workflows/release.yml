@@ -154,6 +154,51 @@ jobs:
           ./gradlew :app:assembleCnRelease :app:assembleGlobalRelease
         # Play 上架 AAB + Play App Signing 在商店侧托管（docs/08 §4.3）
 
+      # 2026-12-11 门禁真实化：发布作业此前只构建+上传，不做任何体积/结构断言（审计判为假绿）。
+      # 以下两段与 ci-android.yml **同口径**（30MB/ABI、禁 universal、必须 arm64-v8a+armeabi-v7a、禁 x86_64），
+      # 且都 fail-closed：发布面不允许「超限或整包也能进 Release」。
+      - name: per-ABI 产物结构断言（禁 universal，必须 arm64-v8a/armeabi-v7a）
+        run: |
+          set -euo pipefail
+          root=android/app/build/outputs/apk
+          mapfile -t apks < <(find "$root" -type f -name '*.apk' -path '*release*' | sort)
+          if [ "${#apks[@]}" -eq 0 ]; then
+            echo "::error::未产出 release APK（检查 flavor 名称与 assemble 任务）"
+            exit 1
+          fi
+          printf '%s\n' "${apks[@]}"
+          if printf '%s\n' "${apks[@]}" | grep -qi 'universal'; then
+            echo "::error::检测到 universal APK：splits.abi 的 isUniversalApk 必须为 false（05 §7.1）"
+            exit 1
+          fi
+          for abi in arm64-v8a armeabi-v7a; do
+            if ! printf '%s\n' "${apks[@]}" | grep -q "$abi"; then
+              echo "::error::缺少 $abi 的 per-ABI release APK（05 §7.1 要求 arm64-v8a + armeabi-v7a）"
+              exit 1
+            fi
+          done
+          if printf '%s\n' "${apks[@]}" | grep -q 'x86_64'; then
+            echo "::error::release 不应包含 x86_64 APK（x86_64 仅 debug 与模拟器）"
+            exit 1
+          fi
+          echo "per-ABI 结构断言通过 ✅"
+
+      - name: per-ABI 体积门禁（≤30MB/ABI，05 §7.1）
+        run: |
+          set -euo pipefail
+          limit=$((30*1024*1024))
+          status=0
+          while IFS= read -r apk; do
+            size=$(stat -c%s "$apk")
+            mb=$(awk -v s="$size" 'BEGIN{printf "%.2f", s/1048576}')
+            echo "$apk → ${size} bytes (${mb} MB)"
+            if [ "$size" -gt "$limit" ]; then
+              echo "::error file=$apk::$apk 体积 ${mb}MB 超过 30MB/ABI 门禁（05 §7.1）"
+              status=1
+            fi
+          done < <(find android/app/build/outputs/apk -type f -name '*.apk' -path '*release*' | sort)
+          exit $status
+
       - uses: actions/upload-artifact@v4
         with:
           name: android-apks

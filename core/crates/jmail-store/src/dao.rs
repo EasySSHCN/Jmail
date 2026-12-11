@@ -192,6 +192,40 @@ impl Store {
         Ok(store)
     }
 
+    /// P1-4：**一致性快照**落盘（备份包 / 回滚副本统一口径）。
+    ///
+    /// 缺陷背景：旧实现「`checkpoint_wal_truncate()` 后放开 db 锁再 `fs::read`」——
+    /// 两步之间任何写者都能写入，备份包里的主库因此可能是写中断的中间态（或
+    /// 只拿到旧页而 WAL 内容丢失）。本方法**由调用方持 db 锁**，两种实现：
+    /// ① 首选 `VACUUM INTO '<dest>'`——SQLite 自身保证事务一致快照，且在
+    ///    SQLCipher 下以同密钥重新加密导出（无需外部再加密）；
+    /// ② 退路（构建未支持 VACUUM INTO 时）：TRUNCATE checkpoint 收编 WAL 后
+    ///    在锁内按字节复制主库文件。
+    /// 两条路径都在锁内完成，不会与并发写交错。
+    pub fn snapshot_to(
+        &self,
+        src_db_path: &std::path::Path,
+        dest: &std::path::Path,
+    ) -> Result<(), StoreError> {
+        if dest.exists() {
+            // VACUUM INTO 要求目标文件不存在
+            std::fs::remove_file(dest).map_err(|e| StoreError::Io(e.to_string()))?;
+        }
+        let escaped = dest.to_string_lossy().replace('\'', "''");
+        if self
+            .conn
+            .execute_batch(&format!("VACUUM INTO '{escaped}'"))
+            .is_ok()
+        {
+            return Ok(());
+        }
+        // 退路：WAL 收编 + 字节复制（仍在调用方 db 锁内）
+        let _ = self.checkpoint_wal_truncate();
+        std::fs::copy(src_db_path, dest)
+            .map(|_| ())
+            .map_err(|e| StoreError::Io(e.to_string()))
+    }
+
     /// WAL TRUNCATE checkpoint（R-20261203-013 ②）：把 WAL 内容合并回主库并截断
     /// WAL 文件到 0。返回 (busy, log_pages, checkpointed_pages)。
     /// 调用时机：同步完成（写密集段收尾）与打开时超阈值（见 `open`）。
@@ -1413,6 +1447,17 @@ impl Store {
         } else {
             m.snippet_text.clone()
         };
+        // 反钓鱼风险位（07 §12）：入库即评估并**单调累积**（调用方已算的位不清零）。
+        // 链接文字一致性需要 HTML（store 无 blob 通道）→ 由收信链在 to_new_message
+        // 里带 html 计算后经 m.risk_flags 传入；此处覆盖可用信号（显示名/Reply-To/
+        // Authentication-Results/正文文本）。
+        let risk_flags = m.risk_flags | self.compute_message_risk(
+            &m.from_text,
+            m.reply_to_json.as_deref(),
+            m.auth_results.as_deref(),
+            None,
+            &[],
+        );
         let norm_subj = jmail_mail::normalize_subject(&subject);
         let thread_id = self.thread_for(m.account_id, m.in_reply_to.as_deref(), m.refs_json.as_deref(), &norm_subj)?;
         let now = now_epoch_ms();
@@ -1453,7 +1498,7 @@ impl Store {
                 m.raw_ref,
                 thread_id,
                 m.fetch_state.as_str(),
-                m.risk_flags,
+                risk_flags,
                 m.auth_results,
                 now
             ],
@@ -1461,6 +1506,42 @@ impl Store {
         let id = self.conn.last_insert_rowid();
         self.recompute_thread(thread_id)?;
         Ok(InsertOutcome::Inserted(id))
+    }
+
+    /// 该代（folder_id, uid, uidvalidity）是否已有邮件行（R-20261211-021 POP3 同步预检）。
+    ///
+    /// 与 `insert_message` 的去重谓词**逐字一致**（同代 + 非 orphaned）——POP3 链
+    /// 用它避免对已入库邮件重复 `RETR`（07 §4：POP3 无按需正文，RETR 是全量下载）。
+    /// 只读、单行查询，不改变任何写入语义。
+    pub fn message_uid_exists(
+        &self,
+        folder_id: i64,
+        uid: i64,
+        uidvalidity: i64,
+    ) -> Result<bool, StoreError> {
+        let n: i64 = self.conn.query_row(
+            "SELECT count(*) FROM message WHERE folder_id = ?1 AND uid = ?2 AND uidvalidity = ?3 AND orphaned = 0",
+            params![folder_id, uid, uidvalidity],
+            |r| r.get(0),
+        )?;
+        Ok(n > 0)
+    }
+
+    /// 账户内是否已有该 Message-ID 的邮件（R-20261211-021：POP3 `TOP n 0` 预检）。
+    ///
+    /// POP3 的邮件序号会随服务器侧删除整体前移，Message-ID 是跨会话最可靠的
+    /// 「这封已经收过」信号（与 `insert_message` 的去重互补：后者按 uid 幂等）。
+    /// 只读、单行查询；`message_id` 空串恒 false（无 ID 头不参与预检）。
+    pub fn message_id_exists(&self, account_id: i64, message_id: &str) -> Result<bool, StoreError> {
+        if message_id.trim().is_empty() {
+            return Ok(false);
+        }
+        let n: i64 = self.conn.query_row(
+            "SELECT count(*) FROM message WHERE account_id = ?1 AND message_id = ?2 AND orphaned = 0",
+            params![account_id, message_id],
+            |r| r.get(0),
+        )?;
+        Ok(n > 0)
     }
 
     /// 正文按需补抓（先头后体，02 §5.2）：更新正文/摘要/token，FTS 经 UPDATE 触发器重索引。
@@ -1493,6 +1574,8 @@ impl Store {
             "UPDATE message SET body_text=?2, snippet_text=?3, fts_tokens=?4, fetch_state=?5, updated_at=?6 WHERE id=?1",
             params![id, body_text, snippet, tokens, fetch_state.as_str(), now],
         )?;
+        // 正文落库后重算风险位（正文到位 = 重新评估时机；单调累积不清位）。
+        let _ = self.refresh_message_risk(id)?;
         Ok(())
     }
 
@@ -1636,6 +1719,8 @@ impl Store {
                 &a.cte,
             )?;
         }
+        // 危险附件位（07 §12 ⑤）：附件行是唯一权威来源 → 替换后立即重算并累积。
+        let _ = self.refresh_message_risk(message_id)?;
         Ok(atts.len())
     }
 
@@ -1733,8 +1818,10 @@ impl Store {
                 SELECT id FROM message WHERE thread_id = t.id AND orphaned = 0 {projection_filter} \
                 ORDER BY received_at DESC, id DESC LIMIT 1) \
               WHERE t.account_id = ?1 {folder_filter} \
+                AND (t.snoozed_until IS NULL OR t.snoozed_until <= {now}) \
               ORDER BY t.is_pinned DESC, t.last_at DESC, t.id DESC \
-              LIMIT ?2 OFFSET ?3"
+              LIMIT ?2 OFFSET ?3",
+            now = now_epoch_ms()
         );
         let mut stmt = self.conn.prepare(&sql)?;
         let rows = if let Some(fid) = folder_id {
@@ -1837,7 +1924,9 @@ impl Store {
             ""
         };
         let sql = format!(
-            "SELECT COUNT(*) FROM thread t WHERE t.account_id = ?1 {folder_filter}"
+            "SELECT COUNT(*) FROM thread t WHERE t.account_id = ?1 {folder_filter} \
+               AND (t.snoozed_until IS NULL OR t.snoozed_until <= {now})",
+            now = now_epoch_ms()
         );
         if let Some(fid) = folder_id {
             self.conn
@@ -2045,8 +2134,226 @@ impl Store {
         Ok(out)
     }
 
-    // ── 草稿 / 发件队列 / sync_op / meta ────────────────────
+    /// 字段语法搜索（`compile_search_query` 产物）：FTS 收窄 + 行级谓词过滤。
+    ///
+    /// 与 `search_threads` 同三步走（命中流 → 会话去重/账户过滤/分页 → 投影），
+    /// 差别在：① `from:` / `to:` 在候选行上做 `from_text` / `recipients` 的
+    /// 小写包含判定（两列为 FTS UNINDEXED，无法列搜索——FTS 已按 token 收窄，
+    /// 行级判定只作用于候选集）；② `has:attachment` / `is:unread` 直接进候选 SQL；
+    /// ③ `match_expr = None`（纯谓词查询）→ 走 message 表扫描（仍限 5000 上限）。
+    pub fn search_threads_q(
+        &self,
+        q: &tokenize::CompiledSearch,
+        account_id: Option<i64>,
+        offset: i64,
+        limit: i64,
+    ) -> Result<Vec<ThreadSummary>, StoreError> {
+        let hits = self.search_candidates(q, account_id)?;
+        // ② 会话去重 + 分页
+        let mut seen = std::collections::HashSet::new();
+        let mut page: Vec<(i64, i64)> = Vec::new();
+        let mut skipped = 0i64;
+        for (mid, tid) in hits {
+            if !seen.insert(tid) {
+                continue;
+            }
+            if skipped < offset {
+                skipped += 1;
+                continue;
+            }
+            page.push((mid, tid));
+            if page.len() as i64 >= limit {
+                break;
+            }
+        }
+        // ③ 投影（snippet：有 FTS 表达式时取高亮片段，否则用库内 snippet_text）
+        let mut out = Vec::with_capacity(page.len());
+        for (mid, tid) in page {
+            let Some(thread_row): Option<(i64, i64, bool, bool, i64, i64)> = self
+                .conn
+                .query_row(
+                    "SELECT unread_count, message_count, is_pinned, is_muted, last_at, account_id \
+                     FROM thread WHERE id = ?1",
+                    [tid],
+                    |r| {
+                        Ok((
+                            r.get(0)?,
+                            r.get(1)?,
+                            r.get::<_, i64>(2)? != 0,
+                            r.get::<_, i64>(3)? != 0,
+                            r.get(4)?,
+                            r.get(5)?,
+                        ))
+                    },
+                )
+                .optional()?
+            else {
+                continue;
+            };
+            let sql = format!("SELECT {MESSAGE_COLS} FROM message WHERE id = ?1");
+            let Some(m) = self.conn.query_row(&sql, [mid], message_from_row).optional()? else {
+                continue;
+            };
+            let snippet: String = match q.match_expr.as_deref() {
+                Some(expr) => self
+                    .conn
+                    .query_row(
+                        "SELECT snippet(message_fts, 4, '[', ']', '…', 16) FROM message_fts \
+                         WHERE message_fts MATCH ?1 AND rowid = ?2",
+                        params![expr, mid],
+                        |r| r.get(0),
+                    )
+                    .optional()?
+                    .unwrap_or_else(|| m.snippet_text.clone()),
+                None => m.snippet_text.clone(),
+            };
+            out.push(ThreadSummary {
+                thread_id: tid,
+                account_id: thread_row.5,
+                last_message_id: mid,
+                subject: m.subject,
+                from_text: m.from_text,
+                snippet,
+                last_at: thread_row.4,
+                unread_count: thread_row.0,
+                message_count: thread_row.1,
+                is_pinned: thread_row.2,
+                is_muted: thread_row.3,
+                flags: m.flags,
+                starred: m.flags & jmail_model::msg_flags::FLAGGED != 0,
+                has_attachments: m.has_attachments,
+                total_size: self.message_total_size(m.id, m.body_text.len() as i64)?,
+            });
+        }
+        self.repair_legacy_snippets(&mut out);
+        Ok(out)
+    }
 
+    /// 字段语法搜索命中数（`search_threads_count` 同口径；上限 5000）。
+    pub fn count_search_threads_q(
+        &self,
+        q: &tokenize::CompiledSearch,
+        account_id: Option<i64>,
+    ) -> Result<i64, StoreError> {
+        let hits = self.search_candidates(q, account_id)?;
+        let mut seen = std::collections::HashSet::new();
+        Ok(hits.into_iter().filter(|(_, tid)| seen.insert(*tid)).count() as i64)
+    }
+
+    /// 候选集（FTS 命中或纯谓词扫描）+ 行级谓词过滤；上限 5000 防失控。
+    /// 返回 (message_id, thread_id)，按最新命中序。
+    fn search_candidates(
+        &self,
+        q: &tokenize::CompiledSearch,
+        account_id: Option<i64>,
+    ) -> Result<Vec<(i64, i64)>, StoreError> {
+        const CAP: i64 = 5000;
+        let rows: Vec<(i64, i64, String, String, i64, bool, String)>;
+        match q.match_expr.as_deref() {
+            Some(expr) => {
+                let mut stmt = self.conn.prepare(
+                    "SELECT m.id, m.thread_id, m.from_text, m.recipients, m.flags, m.has_attachments, \
+                            COALESCE(m.subject, '') \
+                     FROM message_fts JOIN message AS m ON m.id = message_fts.rowid \
+                     WHERE message_fts MATCH ?1 AND m.orphaned = 0 \
+                     ORDER BY m.received_at DESC, m.id DESC LIMIT ?2",
+                )?;
+                let it = stmt.query_map(params![expr, CAP], |r| {
+                    Ok((
+                        r.get::<_, i64>(0)?,
+                        r.get::<_, i64>(1)?,
+                        r.get::<_, String>(2)?,
+                        r.get::<_, String>(3)?,
+                        r.get::<_, i64>(4)?,
+                        r.get::<_, i64>(5)? != 0,
+                        r.get::<_, String>(6)?,
+                    ))
+                })?;
+                rows = it.collect::<rusqlite::Result<_>>()?;
+            }
+            None => {
+                let mut sql = String::from(
+                    "SELECT id, thread_id, from_text, recipients, flags, has_attachments, \
+                            COALESCE(subject, '') FROM message \
+                     WHERE orphaned = 0",
+                );
+                if let Some(unread) = q.unread_only {
+                    sql.push_str(if unread {
+                        " AND (flags & 1) = 0"
+                    } else {
+                        " AND (flags & 1) != 0"
+                    });
+                }
+                if let Some(has) = q.has_attachment {
+                    sql.push_str(if has {
+                        " AND has_attachments = 1"
+                    } else {
+                        " AND has_attachments = 0"
+                    });
+                }
+                sql.push_str(" ORDER BY received_at DESC, id DESC LIMIT 5000");
+                let mut stmt = self.conn.prepare(&sql)?;
+                let it = stmt.query_map([], |r| {
+                    Ok((
+                        r.get::<_, i64>(0)?,
+                        r.get::<_, i64>(1)?,
+                        r.get::<_, String>(2)?,
+                        r.get::<_, String>(3)?,
+                        r.get::<_, i64>(4)?,
+                        r.get::<_, i64>(5)? != 0,
+                        r.get::<_, String>(6)?,
+                    ))
+                })?;
+                rows = it.collect::<rusqlite::Result<_>>()?;
+            }
+        }
+        // 行级谓词（FTS 路径同样需要——列限定无法覆盖 UNINDEXED 的 from/recipients，
+        // 且 subject 列对 CJK 是整段单 token，统一以行级判定落地列限定语义）
+        let mut out = Vec::with_capacity(rows.len());
+        for (mid, tid, from_text, recipients, flags, has_att, subject) in rows {
+            if let Some(unread) = q.unread_only {
+                let is_unread = flags & jmail_model::msg_flags::SEEN == 0;
+                if is_unread != unread {
+                    continue;
+                }
+            }
+            if let Some(has) = q.has_attachment {
+                if has_att != has {
+                    continue;
+                }
+            }
+            let from_l = from_text.to_lowercase();
+            if !q.from_terms.iter().all(|t| from_l.contains(t)) {
+                continue;
+            }
+            let to_l = recipients.to_lowercase();
+            if !q.to_terms.iter().all(|t| to_l.contains(t)) {
+                continue;
+            }
+            let subject_l = subject.to_lowercase();
+            if !q.subject_terms.iter().all(|t| subject_l.contains(&t.to_lowercase())) {
+                continue;
+            }
+            if let Some(acc) = account_id {
+                let ok: bool = self
+                    .conn
+                    .query_row(
+                        "SELECT account_id = ?2 FROM message WHERE id = ?1",
+                        params![mid, acc],
+                        |r| r.get(0),
+                    )
+                    .optional()?
+                    .unwrap_or(false);
+                if !ok {
+                    continue;
+                }
+            }
+            out.push((mid, tid));
+        }
+        Ok(out)
+    }
+
+    // ── 草稿 / 发件队列 / sync_op / meta ────────────────────
     pub fn save_draft(
         &self,
         account_id: i64,
@@ -2071,11 +2378,85 @@ impl Store {
         body_ref: Option<&str>,
         recipients_json: Option<&str>,
     ) -> Result<usize, StoreError> {
+        self.update_draft_full(id, subject, body_ref, recipients_json, None, None, None, false)
+    }
+
+    /// P1-14：草稿**新建**（单条 INSERT，含 v8 的四个新列——口径与
+    /// `update_draft_full` 一致，编辑一次即可整封覆盖）。
+    #[allow(clippy::too_many_arguments)]
+    pub fn save_draft_full(
+        &self,
+        account_id: i64,
+        identity_id: Option<i64>,
+        subject: Option<&str>,
+        body_ref: Option<&str>,
+        recipients_json: Option<&str>,
+        cc_json: Option<&str>,
+        bcc_json: Option<&str>,
+        scheduled_at: Option<i64>,
+        encrypt: bool,
+    ) -> Result<i64, StoreError> {
+        let now = now_epoch_ms();
+        self.conn.execute(
+            "INSERT INTO draft(account_id, identity_id, subject, body_ref, recipients_json, \
+             cc_json, bcc_json, scheduled_at, encrypt, updated_at, created_at) \
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?10)",
+            params![
+                account_id,
+                identity_id,
+                subject,
+                body_ref,
+                recipients_json,
+                cc_json,
+                bcc_json,
+                scheduled_at,
+                encrypt as i64,
+                now
+            ],
+        )?;
+        Ok(self.conn.last_insert_rowid())
+    }
+
+    /// P1-14：草稿**整封覆盖**（同 id；迁移 v8 的四个新列一并写入）。
+    ///
+    /// `account_id` / `identity_id` / `created_at` 不变（归属不随编辑漂移）；
+    /// `updated_at` 刷新。返回受影响行数（0 = 该草稿不存在 → 门面报 NotFound）。
+    #[allow(clippy::too_many_arguments)]
+    pub fn update_draft_full(
+        &self,
+        id: i64,
+        subject: Option<&str>,
+        body_ref: Option<&str>,
+        recipients_json: Option<&str>,
+        cc_json: Option<&str>,
+        bcc_json: Option<&str>,
+        scheduled_at: Option<i64>,
+        encrypt: bool,
+    ) -> Result<usize, StoreError> {
         let now = now_epoch_ms();
         Ok(self.conn.execute(
-            "UPDATE draft SET subject=?2, body_ref=?3, recipients_json=?4, updated_at=?5 WHERE id=?1",
-            params![id, subject, body_ref, recipients_json, now],
+            "UPDATE draft SET subject=?2, body_ref=?3, recipients_json=?4, cc_json=?5, \
+             bcc_json=?6, scheduled_at=?7, encrypt=?8, updated_at=?9 WHERE id=?1",
+            params![
+                id,
+                subject,
+                body_ref,
+                recipients_json,
+                cc_json,
+                bcc_json,
+                scheduled_at,
+                encrypt as i64,
+                now
+            ],
         )?)
+    }
+
+    /// 草稿是否存在（P1-14 FFI 更新前的存在性校验；避免"更新 0 行"被当成成功）。
+    pub fn draft_exists(&self, id: i64) -> Result<bool, StoreError> {
+        let n: i64 = self
+            .conn
+            .query_row("SELECT COUNT(*) FROM draft WHERE id = ?1", params![id], |r| r.get(0))?;
+        Ok(n > 0)
     }
 
     pub fn list_drafts(&self, account_id: i64) -> Result<Vec<Draft>, StoreError> {
@@ -2100,6 +2481,22 @@ impl Store {
 
     pub fn delete_draft(&self, id: i64) -> Result<usize, StoreError> {
         Ok(self.conn.execute("DELETE FROM draft WHERE id = ?1", [id])?)
+    }
+
+    /// 草稿抄送/密送原始 JSON（R-20261211-008；`Draft` 模型只覆盖 v1 八列，
+    /// cc_json/bcc_json 是迁移 v8 追加列且**模型未含**）。
+    ///
+    /// 单查询取回整账号映射（`list_drafts` 之后按 draft.id 索引），避免逐行 N+1；
+    /// 返回 (draft_id, cc_json, bcc_json)，未写过的老草稿为 (None, None)。
+    pub fn list_draft_cc_bcc(
+        &self,
+        account_id: i64,
+    ) -> Result<Vec<(i64, Option<String>, Option<String>)>, StoreError> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, cc_json, bcc_json FROM draft WHERE account_id = ?1")?;
+        let rows = stmt.query_map([account_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     /// 发件入队（07 §5 状态机入口；`state` 一般 draft/queued）。
@@ -2510,6 +2907,528 @@ impl Store {
         )?;
         Ok(())
     }
+
+    // ── 反钓鱼风险位（07 §12；core-cap 真实计算）─────────────────────────────
+
+    /// 单封风险位评估（可用信号：显示名/Reply-To/Authentication-Results/HTML/附件名）。
+    /// store 侧无 blob 通道 → html 由调用方传入（收信链用），附件名由
+    /// `replace_attachments` 补算。
+    pub fn compute_message_risk(
+        &self,
+        from_text: &str,
+        reply_to_json: Option<&str>,
+        auth_results: Option<&str>,
+        html: Option<&str>,
+        attachment_names: &[String],
+    ) -> i64 {
+        jmail_mail::analyze_risk(&jmail_mail::RiskInput {
+            from_text,
+            reply_to_json,
+            auth_results,
+            html,
+            attachment_names,
+        })
+    }
+
+    /// 从库内行重算风险位并与既有位取或（单调累积，绝不静默降级已标记邮件）。
+    /// 返回落库后的位。
+    pub fn refresh_message_risk(&self, id: i64) -> Result<i64, StoreError> {
+        let row: Option<(String, Option<String>, Option<String>, i64)> = self
+            .conn
+            .query_row(
+                "SELECT from_text, reply_to_json, auth_results, risk_flags FROM message WHERE id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
+            .optional()?;
+        let Some((from_text, reply_to_json, auth_results, current)) = row else {
+            return Ok(0);
+        };
+        let names: Vec<String> = {
+            let mut stmt = self
+                .conn
+                .prepare_cached("SELECT filename FROM attachment WHERE message_id = ?1")?;
+            let rows = stmt.query_map([id], |r| r.get::<_, String>(0))?;
+            rows.collect::<rusqlite::Result<Vec<_>>>()?
+        };
+        let fresh = self.compute_message_risk(
+            &from_text,
+            reply_to_json.as_deref(),
+            auth_results.as_deref(),
+            None,
+            &names,
+        );
+        let merged = current | fresh;
+        if merged != current {
+            self.conn.execute(
+                "UPDATE message SET risk_flags = ?2, updated_at = ?3 WHERE id = ?1",
+                params![id, merged, now_epoch_ms()],
+            )?;
+        }
+        Ok(merged)
+    }
+
+    // ── 标签（label / message_label；W2 起表已存在，DAO 此前缺位）────────────
+
+    /// 账号标签清单（名称升序；`list_labels`）。
+    pub fn list_labels(&self, account_id: i64) -> Result<Vec<Label>, StoreError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, account_id, name, color FROM label WHERE account_id = ?1 ORDER BY name ASC, id ASC",
+        )?;
+        let rows = stmt.query_map([account_id], |r| {
+            Ok(Label { id: r.get(0)?, account_id: r.get(1)?, name: r.get(2)?, color: r.get(3)? })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// 新建标签（同账号同名幂等：已存在则返回既有 id）。
+    pub fn create_label(
+        &self,
+        account_id: i64,
+        name: &str,
+        color: Option<&str>,
+    ) -> Result<i64, StoreError> {
+        let trimmed = name.trim();
+        if trimmed.is_empty() {
+            return Err(StoreError::Config("标签名不能为空".into()));
+        }
+        if let Some((id,)) = self
+            .conn
+            .query_row(
+                "SELECT id FROM label WHERE account_id = ?1 AND name = ?2",
+                params![account_id, trimmed],
+                |r| Ok((r.get::<_, i64>(0)?,)),
+            )
+            .optional()?
+        {
+            return Ok(id);
+        }
+        self.conn.execute(
+            "INSERT INTO label(account_id, name, color) VALUES (?1, ?2, ?3)",
+            params![account_id, trimmed, color],
+        )?;
+        Ok(self.conn.last_insert_rowid())
+    }
+
+    /// 删除标签（级联清 message_label）；返回删除的关联行数。
+    pub fn delete_label(&self, id: i64) -> Result<usize, StoreError> {
+        let linked = self
+            .conn
+            .execute("DELETE FROM message_label WHERE label_id = ?1", [id])?;
+        self.conn.execute("DELETE FROM label WHERE id = ?1", [id])?;
+        Ok(linked)
+    }
+
+    /// 整封覆写标签集（`set_message_labels`；空集 = 清空）。返回写入行数。
+    ///
+    /// R-20261211-019（安全性）：写入前做**账号归属校验**——标签必须与邮件同账号。
+    /// 此前是「DELETE 全清 + 逐个 INSERT OR IGNORE」直插，跨账号 label id（多账号
+    /// 场景下前端传错/接口被直接调用）会把 A 账号的标签挂到 B 账号的邮件上，
+    /// 且列表按 label_id 反查（`list_messages_by_label` 不校验账号）会串号。
+    /// 语义：邮件或标签不存在 → `NotFound`；归属不一致 → `Config`（中文原文，
+    /// 门面 `friendly_store_err` 原样上浮）。校验在事务前完成，不留半写。
+    pub fn set_message_labels(&self, message_id: i64, label_ids: &[i64]) -> Result<usize, StoreError> {
+        let msg_account: Option<i64> = self
+            .conn
+            .query_row("SELECT account_id FROM message WHERE id = ?1", [message_id], |r| r.get(0))
+            .optional()?;
+        let Some(msg_account) = msg_account else {
+            return Err(StoreError::NotFound(format!("邮件 {message_id}")));
+        };
+        for lid in label_ids {
+            let label_account: Option<i64> = self
+                .conn
+                .query_row("SELECT account_id FROM label WHERE id = ?1", [lid], |r| r.get(0))
+                .optional()?;
+            match label_account {
+                None => return Err(StoreError::NotFound(format!("标签 {lid}"))),
+                Some(acc) if acc != msg_account => {
+                    return Err(StoreError::Config(format!(
+                        "标签 {lid} 属于账号 {acc}，与邮件 {message_id}（账号 {msg_account}）不一致：不允许跨账号打标签"
+                    )))
+                }
+                Some(_) => {}
+            }
+        }
+        let tx = self.conn.unchecked_transaction()?;
+        tx.execute("DELETE FROM message_label WHERE message_id = ?1", [message_id])?;
+        let mut n = 0usize;
+        for lid in label_ids {
+            n += tx.execute(
+                "INSERT OR IGNORE INTO message_label(message_id, label_id) VALUES (?1, ?2)",
+                params![message_id, lid],
+            )?;
+        }
+        tx.commit()?;
+        Ok(n)
+    }
+
+    /// 追加单个标签（规则 add_label 动作用；重复关联幂等）。
+    pub fn add_message_label(&self, message_id: i64, label_id: i64) -> Result<usize, StoreError> {
+        Ok(self.conn.execute(
+            "INSERT OR IGNORE INTO message_label(message_id, label_id) VALUES (?1, ?2)",
+            params![message_id, label_id],
+        )?)
+    }
+
+    /// 某封邮件的标签 id 清单（详情/编辑态回显）。
+    pub fn message_label_ids(&self, message_id: i64) -> Result<Vec<i64>, StoreError> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT label_id FROM message_label WHERE message_id = ?1 ORDER BY label_id")?;
+        let rows = stmt.query_map([message_id], |r| r.get::<_, i64>(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// 按标签列邮件（`list_messages_by_label`；最新序 + 分页，含 orphaned 过滤）。
+    pub fn list_messages_by_label(
+        &self,
+        label_id: i64,
+        offset: i64,
+        limit: i64,
+    ) -> Result<Vec<Message>, StoreError> {
+        let sql = format!(
+            "SELECT {MESSAGE_COLS} FROM message WHERE orphaned = 0 AND id IN \
+             (SELECT message_id FROM message_label WHERE label_id = ?1) \
+             ORDER BY received_at DESC, id DESC LIMIT ?2 OFFSET ?3"
+        );
+        let mut stmt = self.conn.prepare(&sql)?;
+        let rows = stmt.query_map(params![label_id, limit, offset], message_from_row)?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    // ── 稍后处理 snooze（迁移 v7：thread.snoozed_until）──────────────────────
+
+    /// 会话置 snooze：`until` = 到期 UTC epoch ms（到期前从会话列表隐藏）。
+    pub fn snooze_thread(&self, thread_id: i64, until: i64) -> Result<usize, StoreError> {
+        Ok(self.conn.execute(
+            "UPDATE thread SET snoozed_until = ?2 WHERE id = ?1",
+            params![thread_id, until],
+        )?)
+    }
+
+    /// 取消 snooze（立即回归列表）。
+    pub fn unsnooze_thread(&self, thread_id: i64) -> Result<usize, StoreError> {
+        Ok(self.conn.execute(
+            "UPDATE thread SET snoozed_until = NULL WHERE id = ?1",
+            [thread_id],
+        )?)
+    }
+
+    /// 当前仍处于 snooze 中的会话（`list_snoozed`；含未到期者，到期者不再返回）。
+    pub fn list_snoozed(&self, account_id: Option<i64>) -> Result<Vec<SnoozedThread>, StoreError> {
+        let now = now_epoch_ms();
+        let sql = "SELECT t.id, t.account_id, t.snoozed_until, \
+                    COALESCE(m.subject, ''), COALESCE(m.from_text, ''), t.message_count, t.unread_count \
+                   FROM thread t \
+                   LEFT JOIN message m ON m.id = ( \
+                     SELECT id FROM message WHERE thread_id = t.id AND orphaned = 0 \
+                     ORDER BY received_at DESC, id DESC LIMIT 1) \
+                   WHERE t.snoozed_until IS NOT NULL AND t.snoozed_until > ?1 \
+                     AND (?2 IS NULL OR t.account_id = ?2) \
+                   ORDER BY t.snoozed_until ASC, t.id ASC";
+        let mut stmt = self.conn.prepare(sql)?;
+        let rows = stmt.query_map(params![now, account_id], |r| {
+            Ok(SnoozedThread {
+                thread_id: r.get(0)?,
+                account_id: r.get(1)?,
+                snoozed_until: r.get(2)?,
+                subject: r.get(3)?,
+                from_text: r.get(4)?,
+                message_count: r.get(5)?,
+                unread_count: r.get(6)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// 清掉已到期的 snooze 标记（读取侧定时闸门已隐藏，此处仅清理陈旧标记）。
+    pub fn purge_expired_snoozes(&self) -> Result<usize, StoreError> {
+        let now = now_epoch_ms();
+        Ok(self.conn.execute(
+            "UPDATE thread SET snoozed_until = NULL WHERE snoozed_until IS NOT NULL AND snoozed_until <= ?1",
+            [now],
+        )?)
+    }
+
+    // ── 冲突出口（sync_op.state = 'conflict'；D-14 冲突表）────────────────────
+
+    /// 冲突操作清单（`list_conflicts`；按 id 升序分页）。
+    pub fn list_conflicts(&self, offset: i64, limit: i64) -> Result<Vec<SyncOp>, StoreError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, account_id, folder_id, message_id, op_type, payload_json, state, attempts, created_at, applied_at \
+             FROM sync_op WHERE state = 'conflict' ORDER BY id ASC LIMIT ?1 OFFSET ?2",
+        )?;
+        let rows = stmt.query_map(params![limit, offset], |r| {
+            Ok(SyncOp {
+                id: r.get(0)?,
+                account_id: r.get(1)?,
+                folder_id: r.get(2)?,
+                message_id: r.get(3)?,
+                op_type: SyncOpType::from_db(&r.get::<_, String>(4)?).unwrap_or(SyncOpType::Flags),
+                payload_json: r.get(5)?,
+                state: OpState::from_db(&r.get::<_, String>(6)?).unwrap_or(OpState::Conflict),
+                attempts: r.get(7)?,
+                created_at: r.get(8)?,
+                applied_at: r.get(9)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// 冲突总数（SyncReport.conflict_count 数据面）。
+    pub fn count_conflicts(&self) -> Result<i64, StoreError> {
+        Ok(self
+            .conn
+            .query_row("SELECT COUNT(*) FROM sync_op WHERE state = 'conflict'", [], |r| r.get(0))?)
+    }
+
+    /// 冲突裁决：`keep_local` → 重置为 pending（下次回放以本地意图为准）；
+    /// `keep_remote` → 标记 done（丢弃本地意图，服务端状态保持）。返回是否命中冲突行。
+    pub fn resolve_conflict(&self, op_id: i64, keep_local: bool) -> Result<bool, StoreError> {
+        let current: Option<String> = self
+            .conn
+            .query_row("SELECT state FROM sync_op WHERE id = ?1", [op_id], |r| r.get(0))
+            .optional()?;
+        let Some(state) = current else { return Ok(false) };
+        if state != OpState::Conflict.as_str() {
+            return Err(StoreError::Config(format!(
+                "sync_op {op_id} 不是冲突态（当前 {state}）"
+            )));
+        }
+        if keep_local {
+            self.conn.execute(
+                "UPDATE sync_op SET state = 'pending', attempts = 0, applied_at = NULL WHERE id = ?1",
+                [op_id],
+            )?;
+        } else {
+            self.conn.execute(
+                "UPDATE sync_op SET state = 'done', applied_at = ?2 WHERE id = ?1",
+                params![op_id, now_epoch_ms()],
+            )?;
+        }
+        Ok(true)
+    }
+
+    // ── 身份 identity（表 v1 已有；签名/Reply-To 数据源）──────────────────────
+
+    /// 账号身份清单（默认身份优先）。
+    pub fn list_identities(&self, account_id: i64) -> Result<Vec<Identity>, StoreError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, account_id, email, display_name, reply_to, signature_html, signature_text, is_default \
+             FROM identity WHERE account_id = ?1 ORDER BY is_default DESC, id ASC",
+        )?;
+        let rows = stmt.query_map([account_id], |r| {
+            Ok(Identity {
+                id: r.get(0)?,
+                account_id: r.get(1)?,
+                email: r.get(2)?,
+                display_name: r.get(3)?,
+                reply_to: r.get(4)?,
+                signature_html: r.get(5)?,
+                signature_text: r.get(6)?,
+                is_default: r.get::<_, i64>(7)? != 0,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn get_identity(&self, id: i64) -> Result<Option<Identity>, StoreError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, account_id, email, display_name, reply_to, signature_html, signature_text, is_default \
+             FROM identity WHERE id = ?1",
+        )?;
+        Ok(stmt
+            .query_row([id], |r| {
+                Ok(Identity {
+                    id: r.get(0)?,
+                    account_id: r.get(1)?,
+                    email: r.get(2)?,
+                    display_name: r.get(3)?,
+                    reply_to: r.get(4)?,
+                    signature_html: r.get(5)?,
+                    signature_text: r.get(6)?,
+                    is_default: r.get::<_, i64>(7)? != 0,
+                })
+            })
+            .optional()?)
+    }
+
+    /// 新建或更新身份（`id = None` → 新建；`is_default = true` → 同账号其他身份降级）。
+    pub fn upsert_identity(
+        &self,
+        id: Option<i64>,
+        account_id: i64,
+        email: &str,
+        display_name: Option<&str>,
+        reply_to: Option<&str>,
+        signature_html: Option<&str>,
+        signature_text: Option<&str>,
+        is_default: bool,
+    ) -> Result<i64, StoreError> {
+        if email.trim().is_empty() {
+            return Err(StoreError::Config("身份邮箱不能为空".into()));
+        }
+        let tx = self.conn.unchecked_transaction()?;
+        let new_id = match id {
+            Some(existing) => {
+                tx.execute(
+                    "UPDATE identity SET account_id=?2, email=?3, display_name=?4, reply_to=?5, \
+                      signature_html=?6, signature_text=?7, is_default=?8 WHERE id=?1",
+                    params![
+                        existing,
+                        account_id,
+                        email.trim(),
+                        display_name,
+                        reply_to,
+                        signature_html,
+                        signature_text,
+                        is_default as i64
+                    ],
+                )?;
+                existing
+            }
+            None => {
+                tx.execute(
+                    "INSERT INTO identity(account_id, email, display_name, reply_to, signature_html, signature_text, is_default) \
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                    params![
+                        account_id,
+                        email.trim(),
+                        display_name,
+                        reply_to,
+                        signature_html,
+                        signature_text,
+                        is_default as i64
+                    ],
+                )?;
+                tx.last_insert_rowid()
+            }
+        };
+        if is_default {
+            tx.execute(
+                "UPDATE identity SET is_default = 0 WHERE account_id = ?1 AND id != ?2",
+                params![account_id, new_id],
+            )?;
+        }
+        tx.commit()?;
+        Ok(new_id)
+    }
+
+    /// 删除身份（返回删除行数；草稿/队列的 identity_id 引用置空由调用方口径承担）。
+    pub fn delete_identity(&self, id: i64) -> Result<usize, StoreError> {
+        self.conn.execute("UPDATE draft SET identity_id = NULL WHERE identity_id = ?1", [id])?;
+        self.conn.execute("UPDATE outbox SET identity_id = NULL WHERE identity_id = ?1", [id])?;
+        Ok(self.conn.execute("DELETE FROM identity WHERE id = ?1", [id])?)
+    }
+
+    // ── 定时发送（outbox.scheduled_at；R-052 P1①）─────────────────────────────
+
+    /// 待投递的定时邮件（`list_scheduled`；state 未终结且 scheduled_at 非空）。
+    pub fn list_scheduled(&self) -> Result<Vec<OutboxItem>, StoreError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, account_id, identity_id, mime_ref, recipients_json, state, attempts, last_error, \
+                    next_retry_at, scheduled_at, sent_message_id \
+             FROM outbox WHERE scheduled_at IS NOT NULL AND state IN ('queued','retrying') \
+             ORDER BY scheduled_at ASC, id ASC",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok(OutboxItem {
+                id: r.get(0)?,
+                account_id: r.get(1)?,
+                identity_id: r.get(2)?,
+                mime_ref: r.get(3)?,
+                recipients_json: r.get(4)?,
+                state: OutboxState::from_db(&r.get::<_, String>(5)?).unwrap_or(OutboxState::Queued),
+                attempts: r.get(6)?,
+                last_error: r.get(7)?,
+                next_retry_at: r.get(8)?,
+                scheduled_at: r.get(9)?,
+                sent_message_id: r.get(10)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// 撤销定时发送（删除未投递的 outbox 行；已终态返回 false）。
+    pub fn cancel_scheduled(&self, outbox_id: i64) -> Result<bool, StoreError> {
+        let n = self.conn.execute(
+            "DELETE FROM outbox WHERE id = ?1 AND state IN ('queued','retrying')",
+            [outbox_id],
+        )?;
+        Ok(n > 0)
+    }
+
+    /// 按草稿所属账号查找最新一条待投递定时邮件（`cancel_scheduled(draft_id)` 兜底路径）。
+    pub fn latest_scheduled_of_draft(&self, draft_id: i64) -> Result<Option<i64>, StoreError> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT o.id FROM outbox o JOIN draft d ON d.account_id = o.account_id \
+                  WHERE d.id = ?1 AND o.scheduled_at IS NOT NULL AND o.state IN ('queued','retrying') \
+                  ORDER BY o.id DESC LIMIT 1",
+                [draft_id],
+                |r| r.get::<_, i64>(0),
+            )
+            .optional()?)
+    }
+
+    // ── 导出（EML/MBOX）取数 ──────────────────────────────────────────────────
+
+    /// 按 id 批量取邮件（保持传入顺序；缺失的 id 静默跳过）。
+    pub fn messages_by_ids(&self, ids: &[i64]) -> Result<Vec<Message>, StoreError> {
+        let mut out = Vec::with_capacity(ids.len());
+        let mut stmt = self
+            .conn
+            .prepare_cached(&format!("SELECT {MESSAGE_COLS} FROM message WHERE id = ?1"))?;
+        for id in ids {
+            if let Some(m) = stmt.query_row([id], message_from_row).optional()? {
+                out.push(m);
+            }
+        }
+        Ok(out)
+    }
+
+    /// 文件夹内全部邮件（MBOX 导出；received_at 升序 = 邮箱内时间序）。
+    pub fn messages_in_folder(&self, folder_id: i64) -> Result<Vec<Message>, StoreError> {
+        let sql = format!(
+            "SELECT {MESSAGE_COLS} FROM message WHERE folder_id = ?1 AND orphaned = 0 \
+             ORDER BY received_at ASC, id ASC"
+        );
+        let mut stmt = self.conn.prepare(&sql)?;
+        let rows = stmt.query_map([folder_id], message_from_row)?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    // ── 表量统计（备份 manifest 用）───────────────────────────────────────────
+
+    /// 各表行数（备份 manifest `item counts`；表缺席按 0）。
+    pub fn backup_counts(&self) -> Result<Vec<(String, i64)>, StoreError> {
+        let mut out = Vec::new();
+        for t in [
+            "account", "identity", "folder", "thread", "message", "attachment", "label",
+            "message_label", "draft", "outbox", "sync_op", "contact", "pgp_key", "device",
+        ] {
+            let n: i64 = self
+                .conn
+                .query_row(&format!("SELECT COUNT(*) FROM {t}"), [], |r| r.get(0))
+                .unwrap_or(0);
+            out.push((t.to_string(), n));
+        }
+        Ok(out)
+    }
+}
+
+/// 稍后处理会话投影（`list_snoozed` 返回；门面映射 SnoozeRecord）。
+#[derive(Debug, Clone, PartialEq)]
+pub struct SnoozedThread {
+    pub thread_id: i64,
+    pub account_id: i64,
+    pub snoozed_until: i64,
+    pub subject: String,
+    pub from_text: String,
+    pub message_count: i64,
+    pub unread_count: i64,
 }
 
 fn outbox_from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<OutboxItem> {

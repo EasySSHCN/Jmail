@@ -17,9 +17,15 @@ use rand::Rng;
 use rusqlite::Connection;
 use std::path::Path;
 pub use blobstore::BlobStore;
-pub use dao::{InsertOutcome, NewAccountInput, NewMessage, Store, ThreadSummary};
-pub use migrate::{run_migrations, MESSAGE_FTS_DDL, V1_SQL};
-pub use tokenize::{build_fts_tokens, compile_match_query, tokenize_index, tokenize_query};
+pub use dao::{InsertOutcome, NewAccountInput, NewMessage, SnoozedThread, Store, ThreadSummary};
+pub use migrate::{
+    column_exists, current_version, migration_target_version, run_migrations, MIGRATIONS,
+    MESSAGE_FTS_DDL, V1_SQL,
+};
+pub use tokenize::{
+    build_fts_tokens, compile_match_query, compile_search_query, tokenize_index, tokenize_query,
+    CompiledSearch, SearchQueryError,
+};
 /// 本地库层错误。
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {

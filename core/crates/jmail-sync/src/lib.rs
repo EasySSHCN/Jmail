@@ -132,7 +132,7 @@ mod tests {
 mod engine_tests {
     use crate::engine::{outcome::Outcome, LoginCreds, SyncEngine, SyncEvent};
     use jmail_model::{new_ulid, AuthType, Provider, Security};
-    use jmail_store::NewAccountInput; use jmail_protocol::imap::{ImapClient, ImapConfig}; use jmail_protocol::testmock::{default_mock_messages, spawn_mini_imap, MiniImapConfig};
+    use jmail_store::NewAccountInput; use jmail_protocol::imap::{ImapClient, ImapConfig}; use jmail_protocol::testmock::{default_mock_messages, spawn_mini_imap, MiniImapConfig, MockMessage};
     use jmail_protocol::{IdleEvent, MailProvider};
     use jmail_store::{compile_match_query, Store};
     use std::sync::{Arc, Mutex};
@@ -248,7 +248,7 @@ mod engine_tests {
             b64(cow.as_ref()),
             b64("<p>验证码 482913</p>".as_bytes())
         );
-        let new = crate::engine::to_new_message(1, 2, 4242, &fm, Some(section.as_bytes()));
+        let new = crate::engine::to_new_message(1, 2, 4242, &fm, Some(section.as_bytes()), &[]);
         assert_eq!(new.subject, Some("腾讯成功助手".to_string()), "多段 encoded-word 解码+折叠");
         assert_eq!(new.from_text, "腾讯团队 <info8@qq.com>", "发件人显示名解码");
         assert!(new.body_text.contains("验证码是482913"), "multipart 展平入库: {:?}", new.body_text);
@@ -279,8 +279,84 @@ mod engine_tests {
         assert_eq!(second.flags_updated, 0);
     }
 
-    // ── W35-F5（R-103① Bug A）收取管线 flags 保真回归锁 ─────────────────────
-    // 取证（data-w35 冻结库）：id=45（uid=3371 APPEND 无 \Seen）insert 时
+    // ── T2（R-20261211-007）：收信窗口生效（首同步 SINCE 裁剪 / 增量不裁剪）──
+
+    /// 端到端：账户收信窗口 30 天 → 首同步只拉窗口内邮件（mock 的
+    /// `UID SEARCH SINCE` 按 INTERNALDATE 过滤）；第二次 full_sync 走增量，
+    /// **不得**再发任何 SEARCH（窗口只作用于首同步，07 §3.2）。
+    #[tokio::test]
+    async fn sync_window_days_trims_first_sync_but_not_incremental() {
+        let today = jmail_protocol::imap::imap_date_from_days(
+            jmail_model::now_epoch_ms().div_euclid(86_400_000),
+        );
+        let old_day = jmail_protocol::imap::imap_date_from_days(
+            jmail_model::now_epoch_ms().div_euclid(86_400_000) - 400,
+        );
+        let msgs = vec![
+            MockMessage::new(1, "历史存量", "a@old.test", "me@local.test", "旧正文")
+                .with_internaldate(&old_day),
+            MockMessage::new(2, "近期邮件", "b@new.test", "me@local.test", "新正文")
+                .with_internaldate(&today),
+        ];
+        let server = spawn_mini_imap(MiniImapConfig::new("me@local.test", "pw", msgs)).await;
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(
+            Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap(),
+        ));
+        let account_id = account_in(&db.lock().unwrap());
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx);
+        engine.sync_window_days = 30;
+
+        let outcome: Outcome = engine.full_sync().await.expect("full_sync");
+        assert_eq!(outcome.pulled_new, 1, "30 天窗口只放行 1 封（另一封 400 天前）");
+
+        // 线上形状：首同步确实发了 SINCE 检索（窗口真的落到协议层），日期 = 近 30 天
+        let since_day = jmail_protocol::imap::imap_date_from_days(
+            jmail_model::now_epoch_ms().div_euclid(86_400_000) - 30,
+        );
+        let cmds = server.control.commands();
+        let since_cmds: Vec<&String> =
+            cmds.iter().filter(|c| c.to_ascii_uppercase().contains("SEARCH SINCE")).collect();
+        assert!(!since_cmds.is_empty(), "首同步须发 UID SEARCH SINCE，命令序列: {cmds:?}");
+        assert!(
+            since_cmds.iter().all(|c| c.contains(&since_day)),
+            "SINCE 日期须为近 30 天（{since_day}）: {since_cmds:?}"
+        );
+
+        // 库内：只有窗口内那封
+        {
+            let store = db.lock().unwrap();
+            let inbox = store
+                .list_folders(account_id)
+                .unwrap()
+                .into_iter()
+                .find(|f| f.remote_name == "INBOX")
+                .expect("INBOX");
+            let rows = store.list_messages(inbox.id, 0, 10).unwrap();
+            assert_eq!(rows.len(), 1, "窗口外存量不得入库: {:?}",
+                rows.iter().map(|m| m.subject.clone()).collect::<Vec<_>>());
+            assert_eq!(rows[0].subject.as_deref(), Some("近期邮件"));
+        }
+
+        // 增量：第二轮不得再发 SEARCH（只按 last_uid 续拉）
+        let before = server.control.commands().len();
+        let second: Outcome = engine.full_sync().await.expect("second");
+        assert_eq!(second.pulled_new, 0);
+        let tail: Vec<String> = server.control.commands()[before..].to_vec();
+        assert!(
+            !tail.iter().any(|c| c.to_ascii_uppercase().contains("SEARCH")),
+            "增量路径不得被窗口裁剪/再检索: {tail:?}"
+        );
+    }
+
+    // ── W35-F5（R-103① Bug A）收取管线 flags 保真回归锁 ─────────────────────    // 取证（data-w35 冻结库）：id=45（uid=3371 APPEND 无 \Seen）insert 时
     // flags_changed_at=NULL（未读入库），SEEN 于 +10.7min 由 openThread 写入
     //（sync_op #95/#96 吻合）——「入库即置已读」不成立；本组测试锁定保真行为。
 
@@ -331,17 +407,17 @@ mod engine_tests {
     fn w35_f5_to_new_message_flags_mapping_is_faithful() {
         let mut fm = jmail_protocol::FetchedMessage { uid: 1, seq: 1, ..Default::default() };
         fm.flags = vec!["\\Seen".to_string()];
-        let seen = crate::engine::to_new_message(1, 2, 42, &fm, None);
+        let seen = crate::engine::to_new_message(1, 2, 42, &fm, None, &[]);
         assert_eq!(seen.flags, jmail_model::msg_flags::SEEN, "\\Seen → SEEN 位");
         fm.flags = vec!["\\seen".to_string(), "\\Flagged".to_string()];
-        let mixed = crate::engine::to_new_message(1, 2, 42, &fm, None);
+        let mixed = crate::engine::to_new_message(1, 2, 42, &fm, None, &[]);
         assert_eq!(
             mixed.flags,
             jmail_model::msg_flags::SEEN | jmail_model::msg_flags::FLAGGED,
             "小写 \\seen 命中（to_ascii_uppercase 口径）"
         );
         fm.flags = vec![];
-        let unseen = crate::engine::to_new_message(1, 2, 42, &fm, None);
+        let unseen = crate::engine::to_new_message(1, 2, 42, &fm, None, &[]);
         assert_eq!(unseen.flags, 0, "远端未读（FLAGS 缺省空）→ 本地未读");
     }
 
@@ -419,6 +495,135 @@ mod engine_tests {
         });
         let ev = engine.idle_step("INBOX", Duration::from_secs(3)).await.expect("idle_step");
         assert_eq!(ev, IdleEvent::Exists(3));
+    }
+
+    // ── P1-7①：IDLE 循环的停机响应（旧实现最坏等满 29 分钟预算）───────────────
+
+    /// `run_idle_loop` 在途等待期间收到 shutdown → **秒级**返回（不是等满 IDLE 预算）。
+    #[tokio::test]
+    async fn secfix_idle_loop_returns_promptly_on_shutdown() {
+        let server = spawn_mini_imap(MiniImapConfig::new("me@local.test", "pw", default_mock_messages())).await;
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(
+            Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap(),
+        ));
+        let account_id = account_in(&db.lock().unwrap());
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        client.select("INBOX").await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let mut engine = SyncEngine::new(&mut client, db, account_id, tx);
+        engine.creds = Some(LoginCreds {
+            username: "me@local.test".into(),
+            secret: "pw".into(),
+            xoauth2: false,
+        });
+
+        let (shutdown_tx, mut shutdown_rx) = tokio::sync::watch::channel(false);
+        // 150ms 后叫停（此刻循环正处于 29 分钟预算的 IDLE 等待里）
+        let stopper = tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(150)).await;
+            let _ = shutdown_tx.send(true);
+        });
+        let started = std::time::Instant::now();
+        let res = engine.run_idle_loop("INBOX", &mut shutdown_rx).await;
+        let elapsed = started.elapsed();
+        assert!(res.is_ok(), "停机是正常退出: {res:?}");
+        assert!(
+            elapsed < Duration::from_secs(5),
+            "停机后必须秒级返回（旧实现要等满 IDLE 预算），实际 {elapsed:?}"
+        );
+        let _ = stopper.await;
+    }
+
+    /// shutdown 已置位再进入循环 → 立即返回（轮次边界判定不退化）。
+    #[tokio::test]
+    async fn secfix_idle_loop_exits_immediately_when_already_stopped() {
+        let server = spawn_mini_imap(MiniImapConfig::new("me@local.test", "pw", default_mock_messages())).await;
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(
+            Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap(),
+        ));
+        let account_id = account_in(&db.lock().unwrap());
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        client.select("INBOX").await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let mut engine = SyncEngine::new(&mut client, db, account_id, tx);
+        let (shutdown_tx, mut shutdown_rx) = tokio::sync::watch::channel(true);
+        let _ = &shutdown_tx;
+        let started = std::time::Instant::now();
+        let res = engine.run_idle_loop("INBOX", &mut shutdown_rx).await;
+        assert!(res.is_ok());
+        assert!(started.elapsed() < Duration::from_secs(2), "已停机 → 不进入任何等待");
+    }
+
+    // ── P1-8：Authentication-Results 只信末实例 + authserv-id 域校验 ────────────
+
+    /// 伪造首头 pass + 末头 fail（本域 authserv-id）→ `AUTH_RESULTS_FAIL` 置位，
+    /// 且入库的 `auth_results` 原文 = **末实例**（不是被伪造的首实例）。
+    #[test]
+    fn secfix_auth_results_uses_last_instance_with_matching_authserv() {
+        let raw = concat!(
+            "From: paypal <notice@secure-verify.top>\r\n",
+            "Authentication-Results: mx.secure-verify.top; spf=pass dkim=pass dmarc=pass\r\n",
+            "Authentication-Results: mx.qq.com; spf=fail dkim=fail dmarc=fail\r\n",
+            "Subject: 认证头伪造\r\n\r\n",
+            "body\r\n"
+        );
+        let mut fm = jmail_protocol::FetchedMessage { uid: 7, seq: 1, ..Default::default() };
+        fm.header = Some(raw.as_bytes().to_vec());
+        fm.envelope = Some(jmail_protocol::Envelope {
+            subject: Some("认证头伪造".into()),
+            from: vec![jmail_model::Address { name: Some("paypal".into()), email: "notice@secure-verify.top".into() }],
+            to: vec![jmail_model::Address { name: None, email: "me@qq.com".into() }],
+            ..Default::default()
+        });
+        let domains = vec!["qq.com".to_string()];
+        let new = crate::engine::to_new_message(1, 2, 42, &fm, None, &domains);
+        assert_ne!(
+            new.risk_flags & jmail_mail::risk::AUTH_RESULTS_FAIL,
+            0,
+            "末实例 fail 必须置位（首实例是被伪造的 pass）"
+        );
+        let stored = new.auth_results.as_deref().unwrap_or("");
+        assert!(stored.contains("dmarc=fail"), "入库原文取末实例: {stored}");
+        assert!(!stored.contains("secure-verify"), "不得存伪造首实例: {stored}");
+    }
+
+    /// 只有一条**非本域** authserv-id 的头（伪造）→ 该头不参与判定：
+    /// 不置位（即使它自称 fail），也不抑制其它信号。
+    #[test]
+    fn secfix_forged_auth_results_ignored_entirely() {
+        let raw = concat!(
+            "From: Alice <alice@example.com>\r\n",
+            "Authentication-Results: evil.example; spf=fail dkim=fail dmarc=fail\r\n",
+            "\r\nbody\r\n"
+        );
+        let mut fm = jmail_protocol::FetchedMessage { uid: 8, seq: 1, ..Default::default() };
+        fm.header = Some(raw.as_bytes().to_vec());
+        fm.envelope = Some(jmail_protocol::Envelope {
+            subject: Some("伪造认证头".into()),
+            from: vec![jmail_model::Address { name: Some("Alice".into()), email: "alice@example.com".into() }],
+            to: vec![jmail_model::Address { name: None, email: "me@qq.com".into() }],
+            ..Default::default()
+        });
+        let domains = vec!["qq.com".to_string()];
+        let new = crate::engine::to_new_message(1, 2, 42, &fm, None, &domains);
+        assert_eq!(
+            new.risk_flags & jmail_mail::risk::AUTH_RESULTS_FAIL,
+            0,
+            "非本域 authserv-id 的头不得置位"
+        );
+        assert!(new.auth_results.is_none(), "不可信头不入库（不参与任何判定）");
     }
 
     // ── M1-W3：批量正文（缺口 #9）+ HTML part 存储（缺口 #8）────────────────────

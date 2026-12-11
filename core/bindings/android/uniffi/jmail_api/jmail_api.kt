@@ -927,6 +927,62 @@ internal open class UniffiVTableCallbackInterfaceSyncProgressCallback(
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -959,7 +1015,11 @@ internal interface UniffiLib : Library {
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_append_sent_copy(`ptr`: Pointer,`accountId`: Long,`outboxId`: Long,
     ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_backup(`ptr`: Pointer,`dir`: RustBuffer.ByValue,
+    ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_cancel_outbox_item(`ptr`: Pointer,`outboxId`: Long,
+    ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_cancel_scheduled(`ptr`: Pointer,`draftId`: Long,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_cancel_sync(`ptr`: Pointer,`accountId`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
@@ -970,6 +1030,8 @@ internal interface UniffiLib : Library {
     fun uniffi_jmail_api_fn_method_jmailcore_copy_message(`ptr`: Pointer,`messageId`: Long,`targetFolderId`: Long,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_create_folder(`ptr`: Pointer,`accountId`: Long,`parentFolderId`: RustBuffer.ByValue,`displayName`: RustBuffer.ByValue,
+    ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_create_label(`ptr`: Pointer,`accountId`: Long,`name`: RustBuffer.ByValue,`color`: RustBuffer.ByValue,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_create_rule(`ptr`: Pointer,`input`: RustBuffer.ByValue,
     ): Long
@@ -983,13 +1045,23 @@ internal interface UniffiLib : Library {
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_delete_contact(`ptr`: Pointer,`contactId`: Long,
     ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_delete_draft(`ptr`: Pointer,`draftId`: Long,
+    ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_delete_folder(`ptr`: Pointer,`folderId`: Long,
+    ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_delete_identity(`ptr`: Pointer,`identityId`: Long,
+    ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_delete_label(`ptr`: Pointer,`labelId`: Long,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_delete_rule(`ptr`: Pointer,`ruleId`: Long,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_do_send_mail(`ptr`: Pointer,`compose`: RustBuffer.ByValue,`attachments`: RustBuffer.ByValue,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_download_attachment(`ptr`: Pointer,`messageId`: Long,`attachmentId`: Long,`savePath`: RustBuffer.ByValue,
+    ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_export_eml(`ptr`: Pointer,`messageIds`: RustBuffer.ByValue,`dir`: RustBuffer.ByValue,
+    ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_export_mbox(`ptr`: Pointer,`folderId`: Long,`path`: RustBuffer.ByValue,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_fetch_latest_update_json(`ptr`: Pointer,`url`: RustBuffer.ByValue,
     ): Long
@@ -1001,9 +1073,13 @@ internal interface UniffiLib : Library {
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_free_account_limit(`ptr`: Pointer,
     ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_get_attachment_base64(`ptr`: Pointer,`messageId`: Long,`attachmentId`: Long,
+    ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_get_attachment_bytes(`ptr`: Pointer,`messageId`: Long,`attachmentId`: Long,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_get_message(`ptr`: Pointer,`messageId`: Long,
+    ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_get_message_body(`ptr`: Pointer,`messageId`: Long,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_get_outbox_item(`ptr`: Pointer,`outboxId`: Long,
     ): Long
@@ -1011,25 +1087,41 @@ internal interface UniffiLib : Library {
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_import_emls(`ptr`: Pointer,`accountId`: Long,`files`: RustBuffer.ByValue,
     ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_is_idle_running(`ptr`: Pointer,`accountId`: Long,
+    ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_is_syncing(`ptr`: Pointer,`accountId`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
     fun uniffi_jmail_api_fn_method_jmailcore_keystore_kind(`ptr`: Pointer,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_list_accounts(`ptr`: Pointer,
     ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_list_conflicts(`ptr`: Pointer,`offset`: Long,`limit`: Long,
+    ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_list_contacts(`ptr`: Pointer,`accountId`: Long,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_list_devices(`ptr`: Pointer,`accountId`: Long,
     ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_list_drafts(`ptr`: Pointer,`accountId`: Long,
+    ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_list_folders(`ptr`: Pointer,`accountId`: Long,
     ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_list_identities(`ptr`: Pointer,`accountId`: Long,
+    ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_list_labels(`ptr`: Pointer,`accountId`: Long,
+    ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_list_messages(`ptr`: Pointer,`folderId`: Long,`offset`: Long,`limit`: Long,
+    ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_list_messages_by_label(`ptr`: Pointer,`labelId`: Long,`offset`: Long,`limit`: Long,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_list_outbox(`ptr`: Pointer,`accountId`: Long,`offset`: Long,`limit`: Long,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_list_outbox_count(`ptr`: Pointer,`accountId`: Long,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_list_rules(`ptr`: Pointer,`accountId`: RustBuffer.ByValue,
+    ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_list_scheduled(`ptr`: Pointer,
+    ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_list_snoozed(`ptr`: Pointer,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_list_thread_messages(`ptr`: Pointer,`threadId`: Long,`offset`: Long,`limit`: Long,
     ): Long
@@ -1042,6 +1134,8 @@ internal interface UniffiLib : Library {
     fun uniffi_jmail_api_fn_method_jmailcore_mark_folder_unread(`ptr`: Pointer,`folderId`: Long,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_master_password_mode(`ptr`: Pointer,
+    ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_message_labels(`ptr`: Pointer,`messageId`: Long,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_move_message(`ptr`: Pointer,`messageId`: Long,`targetFolderId`: Long,
     ): Long
@@ -1081,6 +1175,10 @@ internal interface UniffiLib : Library {
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_rename_folder(`ptr`: Pointer,`folderId`: Long,`displayName`: RustBuffer.ByValue,
     ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_resolve_conflict(`ptr`: Pointer,`opId`: Long,`keep`: RustBuffer.ByValue,
+    ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_restore(`ptr`: Pointer,`zipPath`: RustBuffer.ByValue,
+    ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_retry_outbox_item(`ptr`: Pointer,`outboxId`: Long,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_save_draft(`ptr`: Pointer,`compose`: RustBuffer.ByValue,
@@ -1103,19 +1201,33 @@ internal interface UniffiLib : Library {
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_set_message_flags(`ptr`: Pointer,`messageId`: Long,`flags`: Long,
     ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_set_message_labels(`ptr`: Pointer,`messageId`: Long,`labelIds`: RustBuffer.ByValue,
+    ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_set_pgp_missing_key_policy(`ptr`: Pointer,`policy`: RustBuffer.ByValue,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_set_rule_enabled(`ptr`: Pointer,`ruleId`: Long,`enabled`: Byte,
+    ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_snooze_thread(`ptr`: Pointer,`threadId`: Long,`until`: Long,
+    ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_start_idle(`ptr`: Pointer,`accountId`: Long,
+    ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_stop_idle(`ptr`: Pointer,`accountId`: Long,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_sync_account(`ptr`: Pointer,`accountId`: Long,`cb`: Long,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_test_connection(`ptr`: Pointer,`cfg`: RustBuffer.ByValue,`secret`: RustBuffer.ByValue,
     ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_unsnooze_thread(`ptr`: Pointer,`threadId`: Long,
+    ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_update_account_secret(`ptr`: Pointer,`accountId`: Long,`newSecret`: RustBuffer.ByValue,
+    ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_update_draft(`ptr`: Pointer,`draftId`: Long,`compose`: RustBuffer.ByValue,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_update_rule(`ptr`: Pointer,`ruleId`: Long,`input`: RustBuffer.ByValue,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_upsert_contact(`ptr`: Pointer,`accountId`: Long,`email`: RustBuffer.ByValue,`displayName`: RustBuffer.ByValue,
+    ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_upsert_identity(`ptr`: Pointer,`input`: RustBuffer.ByValue,
     ): Long
     fun uniffi_jmail_api_fn_init_callback_vtable_syncprogresscallback(`vtable`: UniffiVTableCallbackInterfaceSyncProgressCallback,
     ): Unit
@@ -1243,7 +1355,11 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_append_sent_copy(
     ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_backup(
+    ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_cancel_outbox_item(
+    ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_cancel_scheduled(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_cancel_sync(
     ): Short
@@ -1254,6 +1370,8 @@ internal interface UniffiLib : Library {
     fun uniffi_jmail_api_checksum_method_jmailcore_copy_message(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_create_folder(
+    ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_create_label(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_create_rule(
     ): Short
@@ -1267,13 +1385,23 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_delete_contact(
     ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_delete_draft(
+    ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_delete_folder(
+    ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_delete_identity(
+    ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_delete_label(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_delete_rule(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_do_send_mail(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_download_attachment(
+    ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_export_eml(
+    ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_export_mbox(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_fetch_latest_update_json(
     ): Short
@@ -1285,9 +1413,13 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_free_account_limit(
     ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_get_attachment_base64(
+    ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_get_attachment_bytes(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_get_message(
+    ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_get_message_body(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_get_outbox_item(
     ): Short
@@ -1295,25 +1427,41 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_import_emls(
     ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_is_idle_running(
+    ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_is_syncing(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_keystore_kind(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_list_accounts(
     ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_list_conflicts(
+    ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_list_contacts(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_list_devices(
     ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_list_drafts(
+    ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_list_folders(
     ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_list_identities(
+    ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_list_labels(
+    ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_list_messages(
+    ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_list_messages_by_label(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_list_outbox(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_list_outbox_count(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_list_rules(
+    ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_list_scheduled(
+    ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_list_snoozed(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_list_thread_messages(
     ): Short
@@ -1326,6 +1474,8 @@ internal interface UniffiLib : Library {
     fun uniffi_jmail_api_checksum_method_jmailcore_mark_folder_unread(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_master_password_mode(
+    ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_message_labels(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_move_message(
     ): Short
@@ -1365,6 +1515,10 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_rename_folder(
     ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_resolve_conflict(
+    ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_restore(
+    ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_retry_outbox_item(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_save_draft(
@@ -1387,19 +1541,33 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_set_message_flags(
     ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_set_message_labels(
+    ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_set_pgp_missing_key_policy(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_set_rule_enabled(
+    ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_snooze_thread(
+    ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_start_idle(
+    ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_stop_idle(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_sync_account(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_test_connection(
     ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_unsnooze_thread(
+    ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_update_account_secret(
+    ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_update_draft(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_update_rule(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_upsert_contact(
+    ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_upsert_identity(
     ): Short
     fun uniffi_jmail_api_checksum_constructor_jmailcore_new(
     ): Short
@@ -1436,7 +1604,13 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_append_sent_copy() != 42092.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_backup() != 24451.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_cancel_outbox_item() != 23796.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_cancel_scheduled() != 9986.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_cancel_sync() != 38932.toShort()) {
@@ -1452,6 +1626,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_create_folder() != 12590.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_create_label() != 20342.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_create_rule() != 63858.toShort()) {
@@ -1472,7 +1649,16 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_delete_contact() != 4359.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_delete_draft() != 31145.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_delete_folder() != 10641.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_delete_identity() != 20789.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_delete_label() != 64365.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_delete_rule() != 27968.toShort()) {
@@ -1482,6 +1668,12 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_download_attachment() != 30959.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_export_eml() != 39874.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_export_mbox() != 60502.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_fetch_latest_update_json() != 53141.toShort()) {
@@ -1499,10 +1691,16 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_free_account_limit() != 905.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_get_attachment_base64() != 44125.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_get_attachment_bytes() != 36703.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_get_message() != 4910.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_get_message_body() != 49216.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_get_outbox_item() != 47390.toShort()) {
@@ -1514,6 +1712,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_import_emls() != 30785.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_is_idle_running() != 639.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_is_syncing() != 21568.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1523,16 +1724,31 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_list_accounts() != 36294.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_list_conflicts() != 4076.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_list_contacts() != 37232.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_list_devices() != 18855.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_list_drafts() != 20611.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_list_folders() != 55863.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_list_identities() != 24119.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_list_labels() != 22282.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_list_messages() != 56141.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_list_messages_by_label() != 33412.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_list_outbox() != 39440.toShort()) {
@@ -1542,6 +1758,12 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_list_rules() != 10356.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_list_scheduled() != 52850.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_list_snoozed() != 54124.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_list_thread_messages() != 42981.toShort()) {
@@ -1560,6 +1782,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_master_password_mode() != 32190.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_message_labels() != 30540.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_move_message() != 3596.toShort()) {
@@ -1619,16 +1844,22 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_rename_folder() != 9737.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_resolve_conflict() != 33784.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_restore() != 53907.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_retry_outbox_item() != 55710.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_jmail_api_checksum_method_jmailcore_save_draft() != 40990.toShort()) {
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_save_draft() != 52221.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_schedule_send() != 23185.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_jmail_api_checksum_method_jmailcore_search_threads() != 44183.toShort()) {
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_search_threads() != 33641.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_search_threads_count() != 36435.toShort()) {
@@ -1652,10 +1883,22 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_set_message_flags() != 2931.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_set_message_labels() != 2405.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_set_pgp_missing_key_policy() != 15491.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_set_rule_enabled() != 1264.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_snooze_thread() != 42706.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_start_idle() != 11170.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_stop_idle() != 7351.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_sync_account() != 44769.toShort()) {
@@ -1664,13 +1907,22 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_test_connection() != 10779.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_unsnooze_thread() != 10969.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_update_account_secret() != 38275.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_update_draft() != 50146.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_update_rule() != 60051.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_upsert_contact() != 56384.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_upsert_identity() != 37643.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_constructor_jmailcore_new() != 4964.toShort()) {
@@ -2112,10 +2364,25 @@ public interface JmailCoreInterface {
     suspend fun `appendSentCopy`(`accountId`: kotlin.Long, `outboxId`: kotlin.Long): kotlin.Long
     
     /**
+     * 备份库到 `dir`（zip：`jmail.db` + `blobs/` 全树 + `manifest.json`）。返回备份包绝对路径。
+     */
+    suspend fun `backup`(`dir`: kotlin.String): kotlin.String
+    
+    /**
      * W15 R-W4#3：单条取消（queued/retrying → failed「用户取消」；已发送/
      * 发送中/终态不可取消——SMTP 已投递不可撤回）。
      */
     suspend fun `cancelOutboxItem`(`outboxId`: kotlin.Long)
+    
+    /**
+     * 撤销定时发送。`draft_id` 参数名沿用历史签名，但**语义是 outbox rowid**
+     * （即 `ScheduledRecord.outbox_id`，`list_scheduled()` 的 `outboxId` 字段）。
+     *
+     * P1-11：删除旧实现的「按账号最新一条待投递」兜底——同一账号可能有多条
+     * 定时项，按"最新一条"猜测会把用户想撤销的那封留下、把另一封删掉（id
+     * 二义 = 静默误删）。现在只按 outbox rowid 精确匹配：未命中 → NotFound。
+     */
+    suspend fun `cancelScheduled`(`draftId`: kotlin.Long): kotlin.Boolean
     
     /**
      * W12 R-020：请求取消进行中的同步（安全终止：已拉取数据一致落库）。
@@ -2154,6 +2421,11 @@ public interface JmailCoreInterface {
     suspend fun `createFolder`(`accountId`: kotlin.Long, `parentFolderId`: kotlin.Long?, `displayName`: kotlin.String): FolderRecord
     
     /**
+     * 新建标签（同名幂等：返回既有行）。
+     */
+    suspend fun `createLabel`(`accountId`: kotlin.Long, `name`: kotlin.String, `color`: kotlin.String?): LabelRecord
+    
+    /**
      * 新建规则（条件/动作合法性前置校验：非法 field/op/kind 拒绝落库）。
      */
     suspend fun `createRule`(`input`: RuleInput): RuleRecord
@@ -2187,6 +2459,15 @@ public interface JmailCoreInterface {
     suspend fun `deleteContact`(`contactId`: kotlin.Long)
     
     /**
+     * 删除草稿（R-20261211-008 core 侧）。
+     *
+     * 幂等：草稿已不存在时返回 Ok（双端列表删除与同步清理存在天然竞态，重复删除
+     * 不该给用户报错）。正文 blob 按内容寻址共享（同正文可能被多份草稿/已发邮件
+     * 引用），删除草稿**不动 blob**——悬空引用由既有 blobs 清理路径统一回收。
+     */
+    suspend fun `deleteDraft`(`draftId`: kotlin.Long)
+    
+    /**
      * W12 R-20261204-010：删除文件夹（远端 DELETE 先行 → 本地级联；保护夹拒绝）。
      * R-20261204-091 重排：①plan 只读收集子树（parent_id BFS ∪ 路径前缀补集）；
      * ②远端逐夹 DELETE（父夹必须成功；子夹尽力而为——服务器常随父级联删除，
@@ -2195,6 +2476,16 @@ public interface JmailCoreInterface {
      * ④blob 文件清理（BlobStore::remove）；⑤错误友好化（FK 残留兜底文案）。
      */
     suspend fun `deleteFolder`(`folderId`: kotlin.Long): List<kotlin.Long>
+    
+    /**
+     * 删除身份（草稿/队列引用置空）。
+     */
+    suspend fun `deleteIdentity`(`identityId`: kotlin.Long)
+    
+    /**
+     * 删除标签（级联清关联）。返回清除的邮件关联数。
+     */
+    suspend fun `deleteLabel`(`labelId`: kotlin.Long): kotlin.Long
     
     /**
      * 删除规则。
@@ -2211,6 +2502,17 @@ public interface JmailCoreInterface {
      * 回填 blob（下次离线可下）→ 写 save_path。离线时错误文案明确「需联网」）。
      */
     suspend fun `downloadAttachment`(`messageId`: kotlin.Long, `attachmentId`: kotlin.Long, `savePath`: kotlin.String): AttachmentSaved
+    
+    /**
+     * 导出单封邮件为 .eml 文件（原始 MIME 优先；无 raw 时按字段重建 RFC822）。
+     * 返回实际写出的文件路径（顺序与入参一致；缺失 id 跳过）。
+     */
+    suspend fun `exportEml`(`messageIds`: List<kotlin.Long>, `dir`: kotlin.String): List<kotlin.String>
+    
+    /**
+     * 导出文件夹为 MBOX（mboxrd 转义：正文行首 `From ` → `>From `）。返回条数。
+     */
+    suspend fun `exportMbox`(`folderId`: kotlin.Long, `path`: kotlin.String): kotlin.Long
     
     /**
      * W12 R-20261204-025：升级清单拉取（https GET latest.json 原文；
@@ -2242,6 +2544,17 @@ public interface JmailCoreInterface {
     suspend fun `freeAccountLimit`(): kotlin.Long
     
     /**
+     * 附件 base64 直出（移动端阅读页附件条：返回
+     * `{"name","mime","size","base64"}` JSON）。
+     *
+     * 字节语义与 `get_attachment_bytes` 完全一致（blob 直读优先；未落盘 →
+     * 联网 FETCH BODY[part] + CTE 解码，离线错误文案明确「需联网」）；
+     * `size` = 解码后真实字节数。base64 而非字节数组：ArkTS/JSON 跨端一致，
+     * 与既有 `MailAttachment.data_b64` 入参口径同源。
+     */
+    suspend fun `getAttachmentBase64`(`messageId`: kotlin.Long, `attachmentId`: kotlin.Long): kotlin.String
+    
+    /**
      * 读原邮件附件字节（R-20261204-085③：回复/转发「带原邮件附件」）。
      * blob 直读优先（已回填/已落盘）；未落盘 → 联网 FETCH BODY[part] → CTE 解码
      * （**只读语义**：不回填 blob、不落盘，与 download_attachment 的写路径区分）。
@@ -2256,6 +2569,12 @@ public interface JmailCoreInterface {
     suspend fun `getMessage`(`messageId`: kotlin.Long): MessageRecord
     
     /**
+     * 按需取正文（`FetchState::HeaderOnly` 邮件打开时补拉一次并落库）。
+     * 返回 None = 邮件不存在；联网失败 → Protocol 错误（文案含「需联网」）。
+     */
+    suspend fun `getMessageBody`(`messageId`: kotlin.Long): SanitizedBody?
+    
+    /**
      * 单条发件项（缺口 #6 配套）。
      */
     suspend fun `getOutboxItem`(`outboxId`: kotlin.Long): OutboxRecord
@@ -2267,6 +2586,11 @@ public interface JmailCoreInterface {
      * 附件部件暂不导入——报告注明）。
      */
     suspend fun `importEmls`(`accountId`: kotlin.Long, `files`: List<ImportEmlFile>): ImportEmlsRecord
+    
+    /**
+     * 该账号 IDLE 通道是否仍在运行（自然退出/未启动 → false；启动占位期 → true）。
+     */
+    suspend fun `isIdleRunning`(`accountId`: kotlin.Long): kotlin.Boolean
     
     /**
      * W12 R-020：当前是否有该账号的同步在进行。
@@ -2285,6 +2609,11 @@ public interface JmailCoreInterface {
     suspend fun `listAccounts`(): List<AccountSummaryRecord>
     
     /**
+     * 冲突操作清单（`OpState::Conflict`；按 id 升序分页）。
+     */
+    suspend fun `listConflicts`(`offset`: kotlin.Long, `limit`: kotlin.Long): List<ConflictRecord>
+    
+    /**
      * 联系人清单（has_pgp_key 徽章由 pgp_pubkey 非空驱动；加密就绪一目了然）。
      */
     suspend fun `listContacts`(`accountId`: kotlin.Long): List<ContactRecord>
@@ -2295,15 +2624,41 @@ public interface JmailCoreInterface {
     suspend fun `listDevices`(`accountId`: kotlin.Long): List<DeviceRecord>
     
     /**
+     * 草稿清单（R-20261211-008 core 侧；`updated_at` 倒序 = store 口径）。
+     *
+     * 组装语义：draft 表只存 `body_ref`（正文在 blobs，D-04a）与 `recipients_json`
+     * /`cc_json`/`bcc_json`，故正文在此从 blob 读回、收件人三态反序列化
+     * （`save_draft`/`update_draft` 的写入侧同源）。正文 blob 缺失/损坏 → 空串，
+     * **不因此丢整行**（列表仍需主题/收件人/时间）；cc/bcc 未写过（v8 前老草稿）
+     * 或 JSON 损坏 → 空数组。
+     */
+    suspend fun `listDrafts`(`accountId`: kotlin.Long): List<DraftRecord>
+    
+    /**
      * 文件夹列表。display_name 兜底解码 modified UTF-7（R-20261203-014 存量行；
      * remote_name 永远保留服务器原编码，SELECT/EXAMINE 协议操作不受影响）。
      */
     suspend fun `listFolders`(`accountId`: kotlin.Long): List<FolderRecord>
     
     /**
+     * 账号身份清单（默认身份优先）。
+     */
+    suspend fun `listIdentities`(`accountId`: kotlin.Long): List<IdentityRecord>
+    
+    /**
+     * 标签清单（`list_labels`）。
+     */
+    suspend fun `listLabels`(`accountId`: kotlin.Long): List<LabelRecord>
+    
+    /**
      * 邮件列表（头部级投影，正文不随列表出）。
      */
     suspend fun `listMessages`(`folderId`: kotlin.Long, `offset`: kotlin.Long, `limit`: kotlin.Long): List<MessageRecord>
+    
+    /**
+     * 按标签列邮件（分页；最新序）。
+     */
+    suspend fun `listMessagesByLabel`(`labelId`: kotlin.Long, `offset`: kotlin.Long, `limit`: kotlin.Long): List<MessageRecord>
     
     /**
      * 发件队列列表（缺口 #6：跨重启 outbox 可见，07 §5 完整态）。
@@ -2319,6 +2674,16 @@ public interface JmailCoreInterface {
      * 规则清单（account_id=None = 全局规则 + 各账号规则；引擎按 priority 升序消费）。
      */
     suspend fun `listRules`(`accountId`: kotlin.Long?): List<RuleRecord>
+    
+    /**
+     * 待投递的定时邮件清单（`scheduled_at` 升序）。
+     */
+    suspend fun `listScheduled`(): List<ScheduledRecord>
+    
+    /**
+     * 仍在稍后处理中的会话清单（到期者不再返回）。
+     */
+    suspend fun `listSnoozed`(): List<SnoozeRecord>
     
     /**
      * 会话内邮件列表（缺口 #3：邮件卡堆叠，01 §3.2 完整体；时间正序，排除 orphaned）。
@@ -2356,6 +2721,11 @@ public interface JmailCoreInterface {
      * W15 R-W4#2：当前凭据库模式（"windows-dpapi" | "portable-master-password" | "ephemeral"）。
      */
     suspend fun `masterPasswordMode`(): kotlin.String
+    
+    /**
+     * 某封邮件的标签 id 清单（详情回显）。
+     */
+    suspend fun `messageLabels`(`messageId`: kotlin.Long): List<kotlin.Long>
     
     /**
      * W14 R-048：转移邮件到目标文件夹（远端 UID COPY + 源 \Deleted 标记先行 →
@@ -2468,6 +2838,17 @@ public interface JmailCoreInterface {
     suspend fun `renameFolder`(`folderId`: kotlin.Long, `displayName`: kotlin.String)
     
     /**
+     * 冲突裁决：`KeepSide::Local` → 重置 pending（下次回放以本地为准）；
+     * `KeepSide::Remote` → 标记 done（丢弃本地意图）。返回是否命中冲突行。
+     */
+    suspend fun `resolveConflict`(`opId`: kotlin.Long, `keep`: KeepSide): kotlin.Boolean
+    
+    /**
+     * 从备份包恢复（同 schema 校验；任何一步失败 → 回滚到恢复前状态）。
+     */
+    suspend fun `restore`(`zipPath`: kotlin.String): RestoreReport
+    
+    /**
      * W15 R-W4#3：单条重试（queued/retrying → 立即 attempt_send 一轮；
      * attempts 语义与既有退避同源：成功 sent / 失败按退避回 retrying）。
      */
@@ -2475,6 +2856,10 @@ public interface JmailCoreInterface {
     
     /**
      * 保存草稿（正文 seal 进 blobs，D-04a；草稿态不入 outbox 发送路径）。
+     *
+     * 注意：本方法是**纯 INSERT**（每次调用新增一行）。编辑已有草稿请走
+     * [`Self::update_draft`]——双端撰写页的防抖保存必须用后者，否则发件箱里
+     * 会堆满同一封信的历史快照。
      */
     suspend fun `saveDraft`(`compose`: ComposeInput): kotlin.Long
     
@@ -2486,6 +2871,8 @@ public interface JmailCoreInterface {
     
     /**
      * 全文搜索（会话聚合；CJK bigram 召回，snippet 来自 snippet_text 列）。
+     * core-cap：支持字段语法 `from:` / `to:` / `subject:` / `has:attachment` /
+     * `is:unread`；不支持的键返回明确错误（不再静默当普通词）。
      */
     suspend fun `searchThreads`(`query`: kotlin.String, `accountId`: kotlin.Long?, `offset`: kotlin.Long, `limit`: kotlin.Long): List<ThreadSummaryRecord>
     
@@ -2536,6 +2923,15 @@ public interface JmailCoreInterface {
     suspend fun `setMessageFlags`(`messageId`: kotlin.Long, `flags`: kotlin.Long)
     
     /**
+     * 整封覆写标签集（空集 = 清空）。返回写入关联行数。
+     *
+     * R-20261211-019：store 侧新增**账号归属校验**（标签必须与邮件同账号）。
+     * 拒绝原因属用户可理解语义 → [`friendly_store_err`] 原文上浮（不套
+     * 「存储层: config:」双层前缀）；其余存储故障照旧透传。
+     */
+    suspend fun `setMessageLabels`(`messageId`: kotlin.Long, `labelIds`: List<kotlin.Long>): kotlin.Long
+    
+    /**
      * PGP 缺钥策略（encrypt 发送遇无公钥收件人）："allow_plaintext"（默认）| "reject"。
      */
     suspend fun `setPgpMissingKeyPolicy`(`policy`: kotlin.String)
@@ -2544,6 +2940,30 @@ public interface JmailCoreInterface {
      * 启用/停用（设置页开关；停用规则在引擎侧永不命中）。
      */
     suspend fun `setRuleEnabled`(`ruleId`: kotlin.Long, `enabled`: kotlin.Boolean)
+    
+    /**
+     * 会话置「稍后处理」：`until`（UTC epoch ms）前从会话列表隐藏，到期自动回归。
+     */
+    suspend fun `snoozeThread`(`threadId`: kotlin.Long, `until`: kotlin.Long)
+    
+    /**
+     * 启动该账号的 IDLE 实时通道（内部 spawn：连接 → 登录 → INBOX 29 分钟预算
+     * 循环，断线退避重连）。返回是否**新启动**（已在运行/占位中 → false）。
+     *
+     * P1-7 硬化：
+     * ② 单飞行——「查 + 占位」在同一把锁内完成（先 insert 占位槽再 spawn），
+     * 配置校验失败/被 stop 取消时回滚删除占位，杜绝并发双起；
+     * ③ 与 full_sync 互斥——同账号 full_sync 在跑直接拒绝（明确错误文案）。
+     */
+    suspend fun `startIdle`(`accountId`: kotlin.Long): kotlin.Boolean
+    
+    /**
+     * 停止该账号的 IDLE 通道。返回是否确有通道被停止（含"占位中"的启动流程）。
+     *
+     * P1-7①：置停机信号后 `run_idle_loop` 通过 `tokio::select!` 与在途 IDLE 等待
+     * 竞速 → **秒级**返回（旧实现最坏要等满 29 分钟预算）。
+     */
+    suspend fun `stopIdle`(`accountId`: kotlin.Long): kotlin.Boolean
     
     /**
      * 全量首同步（folders + 最近 N=500 封 + FTS 索引），进度经回调**实时**推送
@@ -2560,12 +2980,28 @@ public interface JmailCoreInterface {
     suspend fun `testConnection`(`cfg`: AccountConfig, `secret`: kotlin.String): ConnectionTestRecord
     
     /**
+     * 取消会话的「稍后处理」（立即回归列表）。
+     */
+    suspend fun `unsnoozeThread`(`threadId`: kotlin.Long)
+    
+    /**
      * 添加账户（手动 IMAP/SMTP 配置 + 口令/授权码；凭据经 KeyStore 落盘）。返回 account_id。
      * 免费档上限 5 账户在 core 权威校验（01 §2.1；M1-W3 缺口 #10 从 UI 上移）。
      * W14 R-093①：重新授权（密码重验证）——读库配置 + 新凭据 test_connection
      * 复用（IMAP/SMTP 分探）→ **成功才**覆盖 KeyStore（失败旧凭据保留）。
      */
     suspend fun `updateAccountSecret`(`accountId`: kotlin.Long, `newSecret`: kotlin.String)
+    
+    /**
+     * 草稿就地更新（P1-14 草稿去重）：**同 id 覆盖** subject / 正文 / to / cc / bcc /
+     * scheduled_at / encrypt，保留 `account_id` / `identity_id` / `created_at`
+     * （归属不随编辑漂移）。草稿不存在 → `NotFound`（不做"悄悄新建"兜底）。
+     *
+     * 为什么要它：双端撰写页的防抖保存调的是 `save_draft`（纯 INSERT），停手前
+     * 每 2 秒一次 → 一封草稿存出 N 行。正确姿势 = 首次 `save_draft` 拿 id，之后
+     * 全部 `update_draft(id, compose)`。
+     */
+    suspend fun `updateDraft`(`draftId`: kotlin.Long, `compose`: ComposeInput): kotlin.Long
     
     /**
      * 更新规则（全字段覆盖；账号维度不可改——改账号=删旧建新；enabled 保留现值，
@@ -2577,6 +3013,11 @@ public interface JmailCoreInterface {
      * 新建/更新联系人（email 账号内唯一；返回投影）。
      */
     suspend fun `upsertContact`(`accountId`: kotlin.Long, `email`: kotlin.String, `displayName`: kotlin.String?): ContactRecord
+    
+    /**
+     * 新建/更新身份（`input.id = None` → 新建；`is_default` → 同账号其他身份降级）。
+     */
+    suspend fun `upsertIdentity`(`input`: IdentityInput): IdentityRecord
     
     companion object
 }
@@ -2727,6 +3168,30 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
+     * 备份库到 `dir`（zip：`jmail.db` + `blobs/` 全树 + `manifest.json`）。返回备份包绝对路径。
+     */
+    @Throws(JmailException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `backup`(`dir`: kotlin.String) : kotlin.String {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_backup(
+                thisPtr,
+                FfiConverterString.lower(`dir`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterString.lift(it) },
+        // Error FFI converter
+        JmailException.ErrorHandler,
+    )
+    }
+
+    
+    /**
      * W15 R-W4#3：单条取消（queued/retrying → failed「用户取消」；已发送/
      * 发送中/终态不可取消——SMTP 已投递不可撤回）。
      */
@@ -2746,6 +3211,35 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
         // lift function
         { Unit },
         
+        // Error FFI converter
+        JmailException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * 撤销定时发送。`draft_id` 参数名沿用历史签名，但**语义是 outbox rowid**
+     * （即 `ScheduledRecord.outbox_id`，`list_scheduled()` 的 `outboxId` 字段）。
+     *
+     * P1-11：删除旧实现的「按账号最新一条待投递」兜底——同一账号可能有多条
+     * 定时项，按"最新一条"猜测会把用户想撤销的那封留下、把另一封删掉（id
+     * 二义 = 静默误删）。现在只按 outbox rowid 精确匹配：未命中 → NotFound。
+     */
+    @Throws(JmailException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `cancelScheduled`(`draftId`: kotlin.Long) : kotlin.Boolean {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_cancel_scheduled(
+                thisPtr,
+                FfiConverterLong.lower(`draftId`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_i8(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_i8(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_i8(future) },
+        // lift function
+        { FfiConverterBoolean.lift(it) },
         // Error FFI converter
         JmailException.ErrorHandler,
     )
@@ -2870,6 +3364,30 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
         { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_rust_buffer(future) },
         // lift function
         { FfiConverterTypeFolderRecord.lift(it) },
+        // Error FFI converter
+        JmailException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * 新建标签（同名幂等：返回既有行）。
+     */
+    @Throws(JmailException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `createLabel`(`accountId`: kotlin.Long, `name`: kotlin.String, `color`: kotlin.String?) : LabelRecord {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_create_label(
+                thisPtr,
+                FfiConverterLong.lower(`accountId`),FfiConverterString.lower(`name`),FfiConverterOptionalString.lower(`color`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeLabelRecord.lift(it) },
         // Error FFI converter
         JmailException.ErrorHandler,
     )
@@ -3026,6 +3544,35 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
+     * 删除草稿（R-20261211-008 core 侧）。
+     *
+     * 幂等：草稿已不存在时返回 Ok（双端列表删除与同步清理存在天然竞态，重复删除
+     * 不该给用户报错）。正文 blob 按内容寻址共享（同正文可能被多份草稿/已发邮件
+     * 引用），删除草稿**不动 blob**——悬空引用由既有 blobs 清理路径统一回收。
+     */
+    @Throws(JmailException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `deleteDraft`(`draftId`: kotlin.Long) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_delete_draft(
+                thisPtr,
+                FfiConverterLong.lower(`draftId`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        JmailException.ErrorHandler,
+    )
+    }
+
+    
+    /**
      * W12 R-20261204-010：删除文件夹（远端 DELETE 先行 → 本地级联；保护夹拒绝）。
      * R-20261204-091 重排：①plan 只读收集子树（parent_id BFS ∪ 路径前缀补集）；
      * ②远端逐夹 DELETE（父夹必须成功；子夹尽力而为——服务器常随父级联删除，
@@ -3048,6 +3595,55 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
         { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_rust_buffer(future) },
         // lift function
         { FfiConverterSequenceLong.lift(it) },
+        // Error FFI converter
+        JmailException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * 删除身份（草稿/队列引用置空）。
+     */
+    @Throws(JmailException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `deleteIdentity`(`identityId`: kotlin.Long) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_delete_identity(
+                thisPtr,
+                FfiConverterLong.lower(`identityId`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        JmailException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * 删除标签（级联清关联）。返回清除的邮件关联数。
+     */
+    @Throws(JmailException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `deleteLabel`(`labelId`: kotlin.Long) : kotlin.Long {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_delete_label(
+                thisPtr,
+                FfiConverterLong.lower(`labelId`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_i64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_i64(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_i64(future) },
+        // lift function
+        { FfiConverterLong.lift(it) },
         // Error FFI converter
         JmailException.ErrorHandler,
     )
@@ -3122,6 +3718,55 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
         { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_rust_buffer(future) },
         // lift function
         { FfiConverterTypeAttachmentSaved.lift(it) },
+        // Error FFI converter
+        JmailException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * 导出单封邮件为 .eml 文件（原始 MIME 优先；无 raw 时按字段重建 RFC822）。
+     * 返回实际写出的文件路径（顺序与入参一致；缺失 id 跳过）。
+     */
+    @Throws(JmailException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `exportEml`(`messageIds`: List<kotlin.Long>, `dir`: kotlin.String) : List<kotlin.String> {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_export_eml(
+                thisPtr,
+                FfiConverterSequenceLong.lower(`messageIds`),FfiConverterString.lower(`dir`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterSequenceString.lift(it) },
+        // Error FFI converter
+        JmailException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * 导出文件夹为 MBOX（mboxrd 转义：正文行首 `From ` → `>From `）。返回条数。
+     */
+    @Throws(JmailException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `exportMbox`(`folderId`: kotlin.Long, `path`: kotlin.String) : kotlin.Long {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_export_mbox(
+                thisPtr,
+                FfiConverterLong.lower(`folderId`),FfiConverterString.lower(`path`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_i64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_i64(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_i64(future) },
+        // lift function
+        { FfiConverterLong.lift(it) },
         // Error FFI converter
         JmailException.ErrorHandler,
     )
@@ -3252,6 +3897,36 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
+     * 附件 base64 直出（移动端阅读页附件条：返回
+     * `{"name","mime","size","base64"}` JSON）。
+     *
+     * 字节语义与 `get_attachment_bytes` 完全一致（blob 直读优先；未落盘 →
+     * 联网 FETCH BODY[part] + CTE 解码，离线错误文案明确「需联网」）；
+     * `size` = 解码后真实字节数。base64 而非字节数组：ArkTS/JSON 跨端一致，
+     * 与既有 `MailAttachment.data_b64` 入参口径同源。
+     */
+    @Throws(JmailException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `getAttachmentBase64`(`messageId`: kotlin.Long, `attachmentId`: kotlin.Long) : kotlin.String {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_get_attachment_base64(
+                thisPtr,
+                FfiConverterLong.lower(`messageId`),FfiConverterLong.lower(`attachmentId`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterString.lift(it) },
+        // Error FFI converter
+        JmailException.ErrorHandler,
+    )
+    }
+
+    
+    /**
      * 读原邮件附件字节（R-20261204-085③：回复/转发「带原邮件附件」）。
      * blob 直读优先（已回填/已落盘）；未落盘 → 联网 FETCH BODY[part] → CTE 解码
      * （**只读语义**：不回填 blob、不落盘，与 download_attachment 的写路径区分）。
@@ -3297,6 +3972,31 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
         { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_rust_buffer(future) },
         // lift function
         { FfiConverterTypeMessageRecord.lift(it) },
+        // Error FFI converter
+        JmailException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * 按需取正文（`FetchState::HeaderOnly` 邮件打开时补拉一次并落库）。
+     * 返回 None = 邮件不存在；联网失败 → Protocol 错误（文案含「需联网」）。
+     */
+    @Throws(JmailException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `getMessageBody`(`messageId`: kotlin.Long) : SanitizedBody? {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_get_message_body(
+                thisPtr,
+                FfiConverterLong.lower(`messageId`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterOptionalTypeSanitizedBody.lift(it) },
         // Error FFI converter
         JmailException.ErrorHandler,
     )
@@ -3374,6 +4074,30 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
+     * 该账号 IDLE 通道是否仍在运行（自然退出/未启动 → false；启动占位期 → true）。
+     */
+    @Throws(JmailException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `isIdleRunning`(`accountId`: kotlin.Long) : kotlin.Boolean {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_is_idle_running(
+                thisPtr,
+                FfiConverterLong.lower(`accountId`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_i8(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_i8(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_i8(future) },
+        // lift function
+        { FfiConverterBoolean.lift(it) },
+        // Error FFI converter
+        JmailException.ErrorHandler,
+    )
+    }
+
+    
+    /**
      * W12 R-020：当前是否有该账号的同步在进行。
      */override fun `isSyncing`(`accountId`: kotlin.Long): kotlin.Boolean {
             return FfiConverterBoolean.lift(
@@ -3437,6 +4161,30 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
+     * 冲突操作清单（`OpState::Conflict`；按 id 升序分页）。
+     */
+    @Throws(JmailException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `listConflicts`(`offset`: kotlin.Long, `limit`: kotlin.Long) : List<ConflictRecord> {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_list_conflicts(
+                thisPtr,
+                FfiConverterLong.lower(`offset`),FfiConverterLong.lower(`limit`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterSequenceTypeConflictRecord.lift(it) },
+        // Error FFI converter
+        JmailException.ErrorHandler,
+    )
+    }
+
+    
+    /**
      * 联系人清单（has_pgp_key 徽章由 pgp_pubkey 非空驱动；加密就绪一目了然）。
      */
     @Throws(JmailException::class)
@@ -3485,6 +4233,36 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
+     * 草稿清单（R-20261211-008 core 侧；`updated_at` 倒序 = store 口径）。
+     *
+     * 组装语义：draft 表只存 `body_ref`（正文在 blobs，D-04a）与 `recipients_json`
+     * /`cc_json`/`bcc_json`，故正文在此从 blob 读回、收件人三态反序列化
+     * （`save_draft`/`update_draft` 的写入侧同源）。正文 blob 缺失/损坏 → 空串，
+     * **不因此丢整行**（列表仍需主题/收件人/时间）；cc/bcc 未写过（v8 前老草稿）
+     * 或 JSON 损坏 → 空数组。
+     */
+    @Throws(JmailException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `listDrafts`(`accountId`: kotlin.Long) : List<DraftRecord> {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_list_drafts(
+                thisPtr,
+                FfiConverterLong.lower(`accountId`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterSequenceTypeDraftRecord.lift(it) },
+        // Error FFI converter
+        JmailException.ErrorHandler,
+    )
+    }
+
+    
+    /**
      * 文件夹列表。display_name 兜底解码 modified UTF-7（R-20261203-014 存量行；
      * remote_name 永远保留服务器原编码，SELECT/EXAMINE 协议操作不受影响）。
      */
@@ -3510,6 +4288,54 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
+     * 账号身份清单（默认身份优先）。
+     */
+    @Throws(JmailException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `listIdentities`(`accountId`: kotlin.Long) : List<IdentityRecord> {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_list_identities(
+                thisPtr,
+                FfiConverterLong.lower(`accountId`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterSequenceTypeIdentityRecord.lift(it) },
+        // Error FFI converter
+        JmailException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * 标签清单（`list_labels`）。
+     */
+    @Throws(JmailException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `listLabels`(`accountId`: kotlin.Long) : List<LabelRecord> {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_list_labels(
+                thisPtr,
+                FfiConverterLong.lower(`accountId`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterSequenceTypeLabelRecord.lift(it) },
+        // Error FFI converter
+        JmailException.ErrorHandler,
+    )
+    }
+
+    
+    /**
      * 邮件列表（头部级投影，正文不随列表出）。
      */
     @Throws(JmailException::class)
@@ -3520,6 +4346,30 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
             UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_list_messages(
                 thisPtr,
                 FfiConverterLong.lower(`folderId`),FfiConverterLong.lower(`offset`),FfiConverterLong.lower(`limit`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterSequenceTypeMessageRecord.lift(it) },
+        // Error FFI converter
+        JmailException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * 按标签列邮件（分页；最新序）。
+     */
+    @Throws(JmailException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `listMessagesByLabel`(`labelId`: kotlin.Long, `offset`: kotlin.Long, `limit`: kotlin.Long) : List<MessageRecord> {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_list_messages_by_label(
+                thisPtr,
+                FfiConverterLong.lower(`labelId`),FfiConverterLong.lower(`offset`),FfiConverterLong.lower(`limit`),
             )
         },
         { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_rust_buffer(future, callback, continuation) },
@@ -3599,6 +4449,54 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
         { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_rust_buffer(future) },
         // lift function
         { FfiConverterSequenceTypeRuleRecord.lift(it) },
+        // Error FFI converter
+        JmailException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * 待投递的定时邮件清单（`scheduled_at` 升序）。
+     */
+    @Throws(JmailException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `listScheduled`() : List<ScheduledRecord> {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_list_scheduled(
+                thisPtr,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterSequenceTypeScheduledRecord.lift(it) },
+        // Error FFI converter
+        JmailException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * 仍在稍后处理中的会话清单（到期者不再返回）。
+     */
+    @Throws(JmailException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `listSnoozed`() : List<SnoozeRecord> {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_list_snoozed(
+                thisPtr,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterSequenceTypeSnoozeRecord.lift(it) },
         // Error FFI converter
         JmailException.ErrorHandler,
     )
@@ -3751,6 +4649,30 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
         { FfiConverterString.lift(it) },
         // Error FFI converter
         UniffiNullRustCallStatusErrorHandler,
+    )
+    }
+
+    
+    /**
+     * 某封邮件的标签 id 清单（详情回显）。
+     */
+    @Throws(JmailException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `messageLabels`(`messageId`: kotlin.Long) : List<kotlin.Long> {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_message_labels(
+                thisPtr,
+                FfiConverterLong.lower(`messageId`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterSequenceLong.lift(it) },
+        // Error FFI converter
+        JmailException.ErrorHandler,
     )
     }
 
@@ -4197,6 +5119,55 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
+     * 冲突裁决：`KeepSide::Local` → 重置 pending（下次回放以本地为准）；
+     * `KeepSide::Remote` → 标记 done（丢弃本地意图）。返回是否命中冲突行。
+     */
+    @Throws(JmailException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `resolveConflict`(`opId`: kotlin.Long, `keep`: KeepSide) : kotlin.Boolean {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_resolve_conflict(
+                thisPtr,
+                FfiConverterLong.lower(`opId`),FfiConverterTypeKeepSide.lower(`keep`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_i8(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_i8(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_i8(future) },
+        // lift function
+        { FfiConverterBoolean.lift(it) },
+        // Error FFI converter
+        JmailException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * 从备份包恢复（同 schema 校验；任何一步失败 → 回滚到恢复前状态）。
+     */
+    @Throws(JmailException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `restore`(`zipPath`: kotlin.String) : RestoreReport {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_restore(
+                thisPtr,
+                FfiConverterString.lower(`zipPath`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeRestoreReport.lift(it) },
+        // Error FFI converter
+        JmailException.ErrorHandler,
+    )
+    }
+
+    
+    /**
      * W15 R-W4#3：单条重试（queued/retrying → 立即 attempt_send 一轮；
      * attempts 语义与既有退避同源：成功 sent / 失败按退避回 retrying）。
      */
@@ -4223,6 +5194,10 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
     
     /**
      * 保存草稿（正文 seal 进 blobs，D-04a；草稿态不入 outbox 发送路径）。
+     *
+     * 注意：本方法是**纯 INSERT**（每次调用新增一行）。编辑已有草稿请走
+     * [`Self::update_draft`]——双端撰写页的防抖保存必须用后者，否则发件箱里
+     * 会堆满同一封信的历史快照。
      */
     @Throws(JmailException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
@@ -4272,6 +5247,8 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
     
     /**
      * 全文搜索（会话聚合；CJK bigram 召回，snippet 来自 snippet_text 列）。
+     * core-cap：支持字段语法 `from:` / `to:` / `subject:` / `has:attachment` /
+     * `is:unread`；不支持的键返回明确错误（不再静默当普通词）。
      */
     @Throws(JmailException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
@@ -4477,6 +5454,34 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
+     * 整封覆写标签集（空集 = 清空）。返回写入关联行数。
+     *
+     * R-20261211-019：store 侧新增**账号归属校验**（标签必须与邮件同账号）。
+     * 拒绝原因属用户可理解语义 → [`friendly_store_err`] 原文上浮（不套
+     * 「存储层: config:」双层前缀）；其余存储故障照旧透传。
+     */
+    @Throws(JmailException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `setMessageLabels`(`messageId`: kotlin.Long, `labelIds`: List<kotlin.Long>) : kotlin.Long {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_set_message_labels(
+                thisPtr,
+                FfiConverterLong.lower(`messageId`),FfiConverterSequenceLong.lower(`labelIds`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_i64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_i64(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_i64(future) },
+        // lift function
+        { FfiConverterLong.lift(it) },
+        // Error FFI converter
+        JmailException.ErrorHandler,
+    )
+    }
+
+    
+    /**
      * PGP 缺钥策略（encrypt 发送遇无公钥收件人）："allow_plaintext"（默认）| "reject"。
      */
     @Throws(JmailException::class)
@@ -4520,6 +5525,88 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
         // lift function
         { Unit },
         
+        // Error FFI converter
+        JmailException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * 会话置「稍后处理」：`until`（UTC epoch ms）前从会话列表隐藏，到期自动回归。
+     */
+    @Throws(JmailException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `snoozeThread`(`threadId`: kotlin.Long, `until`: kotlin.Long) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_snooze_thread(
+                thisPtr,
+                FfiConverterLong.lower(`threadId`),FfiConverterLong.lower(`until`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        JmailException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * 启动该账号的 IDLE 实时通道（内部 spawn：连接 → 登录 → INBOX 29 分钟预算
+     * 循环，断线退避重连）。返回是否**新启动**（已在运行/占位中 → false）。
+     *
+     * P1-7 硬化：
+     * ② 单飞行——「查 + 占位」在同一把锁内完成（先 insert 占位槽再 spawn），
+     * 配置校验失败/被 stop 取消时回滚删除占位，杜绝并发双起；
+     * ③ 与 full_sync 互斥——同账号 full_sync 在跑直接拒绝（明确错误文案）。
+     */
+    @Throws(JmailException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `startIdle`(`accountId`: kotlin.Long) : kotlin.Boolean {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_start_idle(
+                thisPtr,
+                FfiConverterLong.lower(`accountId`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_i8(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_i8(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_i8(future) },
+        // lift function
+        { FfiConverterBoolean.lift(it) },
+        // Error FFI converter
+        JmailException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * 停止该账号的 IDLE 通道。返回是否确有通道被停止（含"占位中"的启动流程）。
+     *
+     * P1-7①：置停机信号后 `run_idle_loop` 通过 `tokio::select!` 与在途 IDLE 等待
+     * 竞速 → **秒级**返回（旧实现最坏要等满 29 分钟预算）。
+     */
+    @Throws(JmailException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `stopIdle`(`accountId`: kotlin.Long) : kotlin.Boolean {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_stop_idle(
+                thisPtr,
+                FfiConverterLong.lower(`accountId`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_i8(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_i8(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_i8(future) },
+        // lift function
+        { FfiConverterBoolean.lift(it) },
         // Error FFI converter
         JmailException.ErrorHandler,
     )
@@ -4579,6 +5666,31 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
+     * 取消会话的「稍后处理」（立即回归列表）。
+     */
+    @Throws(JmailException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `unsnoozeThread`(`threadId`: kotlin.Long) {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_unsnooze_thread(
+                thisPtr,
+                FfiConverterLong.lower(`threadId`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        JmailException.ErrorHandler,
+    )
+    }
+
+    
+    /**
      * 添加账户（手动 IMAP/SMTP 配置 + 口令/授权码；凭据经 KeyStore 落盘）。返回 account_id。
      * 免费档上限 5 账户在 core 权威校验（01 §2.1；M1-W3 缺口 #10 从 UI 上移）。
      * W14 R-093①：重新授权（密码重验证）——读库配置 + 新凭据 test_connection
@@ -4600,6 +5712,36 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
         // lift function
         { Unit },
         
+        // Error FFI converter
+        JmailException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * 草稿就地更新（P1-14 草稿去重）：**同 id 覆盖** subject / 正文 / to / cc / bcc /
+     * scheduled_at / encrypt，保留 `account_id` / `identity_id` / `created_at`
+     * （归属不随编辑漂移）。草稿不存在 → `NotFound`（不做"悄悄新建"兜底）。
+     *
+     * 为什么要它：双端撰写页的防抖保存调的是 `save_draft`（纯 INSERT），停手前
+     * 每 2 秒一次 → 一封草稿存出 N 行。正确姿势 = 首次 `save_draft` 拿 id，之后
+     * 全部 `update_draft(id, compose)`。
+     */
+    @Throws(JmailException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `updateDraft`(`draftId`: kotlin.Long, `compose`: ComposeInput) : kotlin.Long {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_update_draft(
+                thisPtr,
+                FfiConverterLong.lower(`draftId`),FfiConverterTypeComposeInput.lower(`compose`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_i64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_i64(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_i64(future) },
+        // lift function
+        { FfiConverterLong.lift(it) },
         // Error FFI converter
         JmailException.ErrorHandler,
     )
@@ -4649,6 +5791,30 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
         { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_rust_buffer(future) },
         // lift function
         { FfiConverterTypeContactRecord.lift(it) },
+        // Error FFI converter
+        JmailException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * 新建/更新身份（`input.id = None` → 新建；`is_default` → 同账号其他身份降级）。
+     */
+    @Throws(JmailException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `upsertIdentity`(`input`: IdentityInput) : IdentityRecord {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_upsert_identity(
+                thisPtr,
+                FfiConverterTypeIdentityInput.lower(`input`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeIdentityRecord.lift(it) },
         // Error FFI converter
         JmailException.ErrorHandler,
     )
@@ -5024,6 +6190,96 @@ public object FfiConverterTypeAutocryptParsed: FfiConverterRustBuffer<AutocryptP
 
 
 /**
+ * 备份清单里的单表条目数。
+ */
+data class BackupItemCount (
+    var `table`: kotlin.String, 
+    var `count`: kotlin.Long
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeBackupItemCount: FfiConverterRustBuffer<BackupItemCount> {
+    override fun read(buf: ByteBuffer): BackupItemCount {
+        return BackupItemCount(
+            FfiConverterString.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: BackupItemCount) = (
+            FfiConverterString.allocationSize(value.`table`) +
+            FfiConverterLong.allocationSize(value.`count`)
+    )
+
+    override fun write(value: BackupItemCount, buf: ByteBuffer) {
+            FfiConverterString.write(value.`table`, buf)
+            FfiConverterLong.write(value.`count`, buf)
+    }
+}
+
+
+
+/**
+ * 备份清单（manifest.json 的 FFI 投影）。
+ */
+data class BackupManifest (
+    /**
+     * 生成备份时的 schema 版本（restore 时严格比对）。
+     */
+    var `schemaVersion`: kotlin.Long, 
+    /**
+     * 生成备份时的 core 版本（`env!("CARGO_PKG_VERSION")`）。
+     */
+    var `coreVersion`: kotlin.String, 
+    /**
+     * 生成时间（UTC epoch ms）。
+     */
+    var `createdAt`: kotlin.Long, 
+    /**
+     * 各表条目数（item counts）。
+     */
+    var `counts`: List<BackupItemCount>
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeBackupManifest: FfiConverterRustBuffer<BackupManifest> {
+    override fun read(buf: ByteBuffer): BackupManifest {
+        return BackupManifest(
+            FfiConverterLong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterSequenceTypeBackupItemCount.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: BackupManifest) = (
+            FfiConverterLong.allocationSize(value.`schemaVersion`) +
+            FfiConverterString.allocationSize(value.`coreVersion`) +
+            FfiConverterLong.allocationSize(value.`createdAt`) +
+            FfiConverterSequenceTypeBackupItemCount.allocationSize(value.`counts`)
+    )
+
+    override fun write(value: BackupManifest, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`schemaVersion`, buf)
+            FfiConverterString.write(value.`coreVersion`, buf)
+            FfiConverterLong.write(value.`createdAt`, buf)
+            FfiConverterSequenceTypeBackupItemCount.write(value.`counts`, buf)
+    }
+}
+
+
+
+/**
  * 撰写/发送入参。
  */
 data class ComposeInput (
@@ -5090,6 +6346,74 @@ public object FfiConverterTypeComposeInput: FfiConverterRustBuffer<ComposeInput>
             FfiConverterString.write(value.`bodyText`, buf)
             FfiConverterOptionalLong.write(value.`scheduledAt`, buf)
             FfiConverterBoolean.write(value.`encrypt`, buf)
+    }
+}
+
+
+
+/**
+ * 冲突操作投影（`list_conflicts`）。
+ */
+data class ConflictRecord (
+    /**
+     * sync_op rowid（`resolve_conflict(op_id, …)` 的键）。
+     */
+    var `opId`: kotlin.Long, 
+    var `accountId`: kotlin.Long, 
+    var `folderId`: kotlin.Long?, 
+    var `messageId`: kotlin.Long?, 
+    /**
+     * flags | move | delete | append。
+     */
+    var `opType`: kotlin.String, 
+    /**
+     * 本地意图载荷（JSON 原文，前端展示「本地值 vs 远端值」依据）。
+     */
+    var `payloadJson`: kotlin.String, 
+    var `attempts`: kotlin.Long, 
+    var `createdAt`: kotlin.Long
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeConflictRecord: FfiConverterRustBuffer<ConflictRecord> {
+    override fun read(buf: ByteBuffer): ConflictRecord {
+        return ConflictRecord(
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterOptionalLong.read(buf),
+            FfiConverterOptionalLong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ConflictRecord) = (
+            FfiConverterLong.allocationSize(value.`opId`) +
+            FfiConverterLong.allocationSize(value.`accountId`) +
+            FfiConverterOptionalLong.allocationSize(value.`folderId`) +
+            FfiConverterOptionalLong.allocationSize(value.`messageId`) +
+            FfiConverterString.allocationSize(value.`opType`) +
+            FfiConverterString.allocationSize(value.`payloadJson`) +
+            FfiConverterLong.allocationSize(value.`attempts`) +
+            FfiConverterLong.allocationSize(value.`createdAt`)
+    )
+
+    override fun write(value: ConflictRecord, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`opId`, buf)
+            FfiConverterLong.write(value.`accountId`, buf)
+            FfiConverterOptionalLong.write(value.`folderId`, buf)
+            FfiConverterOptionalLong.write(value.`messageId`, buf)
+            FfiConverterString.write(value.`opType`, buf)
+            FfiConverterString.write(value.`payloadJson`, buf)
+            FfiConverterLong.write(value.`attempts`, buf)
+            FfiConverterLong.write(value.`createdAt`, buf)
     }
 }
 
@@ -5314,6 +6638,88 @@ public object FfiConverterTypeDeviceRegisterReport: FfiConverterRustBuffer<Devic
 
 
 /**
+ * 草稿投影（`list_drafts`，R-20261211-008 core 侧）。
+ *
+ * draft 表只存 `body_ref`（正文在 blobs，逐文件 AEAD，D-04a）与
+ * `recipients_json`/`cc_json`/`bcc_json`（地址数组的 JSON 串）——没有正文字段。
+ * 因此本投影由门面组装：`body_text` 从 blob 读回（与 `get_message` 的
+ * `body_html_ref` 读法同源）、收件人三态从 JSON 反序列化（与 `save_draft` /
+ * `update_draft` 写入口径严格对称）。UI 侧不再需要二次读 blob。
+ */
+data class DraftRecord (
+    var `id`: kotlin.Long, 
+    var `accountId`: kotlin.Long, 
+    /**
+     * 发件身份（None = 账号默认身份）。
+     */
+    var `identityId`: kotlin.Long?, 
+    var `subject`: kotlin.String?, 
+    /**
+     * 纯文本正文（body_ref → blobs 读出；无正文或 blob 缺失/损坏 = 空串）。
+     */
+    var `bodyText`: kotlin.String, 
+    var `to`: List<kotlin.String>, 
+    var `cc`: List<kotlin.String>, 
+    var `bcc`: List<kotlin.String>, 
+    /**
+     * 最后编辑时间（UTC epoch ms；列表按此倒序）。
+     */
+    var `updatedAt`: kotlin.Long, 
+    var `createdAt`: kotlin.Long
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDraftRecord: FfiConverterRustBuffer<DraftRecord> {
+    override fun read(buf: ByteBuffer): DraftRecord {
+        return DraftRecord(
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterOptionalLong.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DraftRecord) = (
+            FfiConverterLong.allocationSize(value.`id`) +
+            FfiConverterLong.allocationSize(value.`accountId`) +
+            FfiConverterOptionalLong.allocationSize(value.`identityId`) +
+            FfiConverterOptionalString.allocationSize(value.`subject`) +
+            FfiConverterString.allocationSize(value.`bodyText`) +
+            FfiConverterSequenceString.allocationSize(value.`to`) +
+            FfiConverterSequenceString.allocationSize(value.`cc`) +
+            FfiConverterSequenceString.allocationSize(value.`bcc`) +
+            FfiConverterLong.allocationSize(value.`updatedAt`) +
+            FfiConverterLong.allocationSize(value.`createdAt`)
+    )
+
+    override fun write(value: DraftRecord, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`id`, buf)
+            FfiConverterLong.write(value.`accountId`, buf)
+            FfiConverterOptionalLong.write(value.`identityId`, buf)
+            FfiConverterOptionalString.write(value.`subject`, buf)
+            FfiConverterString.write(value.`bodyText`, buf)
+            FfiConverterSequenceString.write(value.`to`, buf)
+            FfiConverterSequenceString.write(value.`cc`, buf)
+            FfiConverterSequenceString.write(value.`bcc`, buf)
+            FfiConverterLong.write(value.`updatedAt`, buf)
+            FfiConverterLong.write(value.`createdAt`, buf)
+    }
+}
+
+
+
+/**
  * 文件夹投影。
  */
 data class FolderRecord (
@@ -5479,6 +6885,127 @@ public object FfiConverterTypeFolderStatsRecord: FfiConverterRustBuffer<FolderSt
 
 
 /**
+ * 身份新建/更新入参（`id = None` → 新建）。
+ */
+data class IdentityInput (
+    var `id`: kotlin.Long?, 
+    var `accountId`: kotlin.Long, 
+    var `email`: kotlin.String, 
+    var `displayName`: kotlin.String?, 
+    var `replyTo`: kotlin.String?, 
+    var `signatureHtml`: kotlin.String?, 
+    var `signatureText`: kotlin.String?, 
+    /**
+     * true = 置为该账号默认身份（同账号其他身份自动降级）。
+     */
+    var `isDefault`: kotlin.Boolean
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeIdentityInput: FfiConverterRustBuffer<IdentityInput> {
+    override fun read(buf: ByteBuffer): IdentityInput {
+        return IdentityInput(
+            FfiConverterOptionalLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: IdentityInput) = (
+            FfiConverterOptionalLong.allocationSize(value.`id`) +
+            FfiConverterLong.allocationSize(value.`accountId`) +
+            FfiConverterString.allocationSize(value.`email`) +
+            FfiConverterOptionalString.allocationSize(value.`displayName`) +
+            FfiConverterOptionalString.allocationSize(value.`replyTo`) +
+            FfiConverterOptionalString.allocationSize(value.`signatureHtml`) +
+            FfiConverterOptionalString.allocationSize(value.`signatureText`) +
+            FfiConverterBoolean.allocationSize(value.`isDefault`)
+    )
+
+    override fun write(value: IdentityInput, buf: ByteBuffer) {
+            FfiConverterOptionalLong.write(value.`id`, buf)
+            FfiConverterLong.write(value.`accountId`, buf)
+            FfiConverterString.write(value.`email`, buf)
+            FfiConverterOptionalString.write(value.`displayName`, buf)
+            FfiConverterOptionalString.write(value.`replyTo`, buf)
+            FfiConverterOptionalString.write(value.`signatureHtml`, buf)
+            FfiConverterOptionalString.write(value.`signatureText`, buf)
+            FfiConverterBoolean.write(value.`isDefault`, buf)
+    }
+}
+
+
+
+/**
+ * 发件身份投影（`list_identities` / `upsert_identity`）。
+ */
+data class IdentityRecord (
+    var `id`: kotlin.Long, 
+    var `accountId`: kotlin.Long, 
+    var `email`: kotlin.String, 
+    var `displayName`: kotlin.String?, 
+    var `replyTo`: kotlin.String?, 
+    var `signatureHtml`: kotlin.String?, 
+    var `signatureText`: kotlin.String?, 
+    var `isDefault`: kotlin.Boolean
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeIdentityRecord: FfiConverterRustBuffer<IdentityRecord> {
+    override fun read(buf: ByteBuffer): IdentityRecord {
+        return IdentityRecord(
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: IdentityRecord) = (
+            FfiConverterLong.allocationSize(value.`id`) +
+            FfiConverterLong.allocationSize(value.`accountId`) +
+            FfiConverterString.allocationSize(value.`email`) +
+            FfiConverterOptionalString.allocationSize(value.`displayName`) +
+            FfiConverterOptionalString.allocationSize(value.`replyTo`) +
+            FfiConverterOptionalString.allocationSize(value.`signatureHtml`) +
+            FfiConverterOptionalString.allocationSize(value.`signatureText`) +
+            FfiConverterBoolean.allocationSize(value.`isDefault`)
+    )
+
+    override fun write(value: IdentityRecord, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`id`, buf)
+            FfiConverterLong.write(value.`accountId`, buf)
+            FfiConverterString.write(value.`email`, buf)
+            FfiConverterOptionalString.write(value.`displayName`, buf)
+            FfiConverterOptionalString.write(value.`replyTo`, buf)
+            FfiConverterOptionalString.write(value.`signatureHtml`, buf)
+            FfiConverterOptionalString.write(value.`signatureText`, buf)
+            FfiConverterBoolean.write(value.`isDefault`, buf)
+    }
+}
+
+
+
+/**
  * W12 R-20261204-010：导入 .eml 单文件载荷（文件名 + 原始字节）。
  */
 data class ImportEmlFile (
@@ -5549,6 +7076,49 @@ public object FfiConverterTypeImportEmlsRecord: FfiConverterRustBuffer<ImportEml
     override fun write(value: ImportEmlsRecord, buf: ByteBuffer) {
             FfiConverterUInt.write(value.`imported`, buf)
             FfiConverterSequenceString.write(value.`failed`, buf)
+    }
+}
+
+
+
+/**
+ * 标签投影（`list_labels` / `create_label`）。
+ */
+data class LabelRecord (
+    var `id`: kotlin.Long, 
+    var `accountId`: kotlin.Long, 
+    var `name`: kotlin.String, 
+    var `color`: kotlin.String?
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeLabelRecord: FfiConverterRustBuffer<LabelRecord> {
+    override fun read(buf: ByteBuffer): LabelRecord {
+        return LabelRecord(
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: LabelRecord) = (
+            FfiConverterLong.allocationSize(value.`id`) +
+            FfiConverterLong.allocationSize(value.`accountId`) +
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterOptionalString.allocationSize(value.`color`)
+    )
+
+    override fun write(value: LabelRecord, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`id`, buf)
+            FfiConverterLong.write(value.`accountId`, buf)
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterOptionalString.write(value.`color`, buf)
     }
 }
 
@@ -5667,6 +7237,10 @@ data class MessageRecord (
      */
     var `riskFlags`: kotlin.Long, 
     /**
+     * `Authentication-Results` 头原文（core-cap：反钓鱼判定依据出 FFI，前端「验证详情」可展示）。
+     */
+    var `authResults`: kotlin.String?, 
+    /**
      * R-20261203-026：邮件总大小（解码后总字节 = 正文 UTF-8 字节 + 附件解码字节和；
      * message_record_from 投影为正文字节，get_message 叠加附件 size——阅读窗/
      * 原文按钮左侧与附件区标题右侧展示口径）。
@@ -5723,6 +7297,7 @@ public object FfiConverterTypeMessageRecord: FfiConverterRustBuffer<MessageRecor
             FfiConverterBoolean.read(buf),
             FfiConverterOptionalString.read(buf),
             FfiConverterLong.read(buf),
+            FfiConverterOptionalString.read(buf),
             FfiConverterLong.read(buf),
             FfiConverterSequenceTypeAttachmentRecord.read(buf),
             FfiConverterBoolean.read(buf),
@@ -5752,6 +7327,7 @@ public object FfiConverterTypeMessageRecord: FfiConverterRustBuffer<MessageRecor
             FfiConverterBoolean.allocationSize(value.`orphaned`) +
             FfiConverterOptionalString.allocationSize(value.`safeHtml`) +
             FfiConverterLong.allocationSize(value.`riskFlags`) +
+            FfiConverterOptionalString.allocationSize(value.`authResults`) +
             FfiConverterLong.allocationSize(value.`totalSize`) +
             FfiConverterSequenceTypeAttachmentRecord.allocationSize(value.`attachments`) +
             FfiConverterBoolean.allocationSize(value.`isEncrypted`) +
@@ -5780,6 +7356,7 @@ public object FfiConverterTypeMessageRecord: FfiConverterRustBuffer<MessageRecor
             FfiConverterBoolean.write(value.`orphaned`, buf)
             FfiConverterOptionalString.write(value.`safeHtml`, buf)
             FfiConverterLong.write(value.`riskFlags`, buf)
+            FfiConverterOptionalString.write(value.`authResults`, buf)
             FfiConverterLong.write(value.`totalSize`, buf)
             FfiConverterSequenceTypeAttachmentRecord.write(value.`attachments`, buf)
             FfiConverterBoolean.write(value.`isEncrypted`, buf)
@@ -6161,6 +7738,85 @@ public object FfiConverterTypePgpRecipientCheck: FfiConverterRustBuffer<PgpRecip
 
 
 /**
+ * 恢复回执（`restore`）。
+ */
+data class RestoreReport (
+    /**
+     * 备份清单（恢复来源）。
+     */
+    var `manifest`: BackupManifest, 
+    /**
+     * 恢复的 blob 文件数。
+     */
+    var `blobsRestored`: kotlin.Long, 
+    /**
+     * 恢复后库内邮件行数（校验用）。
+     */
+    var `messages`: kotlin.Long, 
+    /**
+     * true = 中途失败已回滚到恢复前状态（此时其余字段为回滚后的现状）。
+     * 注意：**仅当 `rollback_errors` 为空**时回滚才算完整；回滚本身失败时
+     * `restore` 直接返回 Err（fatal），不会以 `rolled_back = true` 伪装成功。
+     */
+    var `rolledBack`: kotlin.Boolean, 
+    /**
+     * 回滚过程中逐步收集的错误（P1-3：旧实现 `let _ =` 全吞）。空 = 干净回滚。
+     */
+    var `rollbackErrors`: List<kotlin.String>, 
+    /**
+     * 明确错误码（P1-5 折衷路径）：`cross_device_unsupported` = 备份包内的库
+     * 不是本机 db_key 加密的（疑似跨设备/跨平台备份）。None = 无此类错误。
+     */
+    var `errorCode`: kotlin.String?, 
+    /**
+     * 错误码对应的人读文案（仅 `error_code` 非空时有值）。
+     */
+    var `errorMessage`: kotlin.String?
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeRestoreReport: FfiConverterRustBuffer<RestoreReport> {
+    override fun read(buf: ByteBuffer): RestoreReport {
+        return RestoreReport(
+            FfiConverterTypeBackupManifest.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: RestoreReport) = (
+            FfiConverterTypeBackupManifest.allocationSize(value.`manifest`) +
+            FfiConverterLong.allocationSize(value.`blobsRestored`) +
+            FfiConverterLong.allocationSize(value.`messages`) +
+            FfiConverterBoolean.allocationSize(value.`rolledBack`) +
+            FfiConverterSequenceString.allocationSize(value.`rollbackErrors`) +
+            FfiConverterOptionalString.allocationSize(value.`errorCode`) +
+            FfiConverterOptionalString.allocationSize(value.`errorMessage`)
+    )
+
+    override fun write(value: RestoreReport, buf: ByteBuffer) {
+            FfiConverterTypeBackupManifest.write(value.`manifest`, buf)
+            FfiConverterLong.write(value.`blobsRestored`, buf)
+            FfiConverterLong.write(value.`messages`, buf)
+            FfiConverterBoolean.write(value.`rolledBack`, buf)
+            FfiConverterSequenceString.write(value.`rollbackErrors`, buf)
+            FfiConverterOptionalString.write(value.`errorCode`, buf)
+            FfiConverterOptionalString.write(value.`errorMessage`, buf)
+    }
+}
+
+
+
+/**
  * 规则动作（设置页入参；落库序列化为 actions_json 数组）。
  */
 data class RuleActionSpec (
@@ -6384,6 +8040,129 @@ public object FfiConverterTypeRuleRecord: FfiConverterRustBuffer<RuleRecord> {
 
 
 /**
+ * 按需补拉后的正文投影（`get_message_body`）。
+ */
+data class SanitizedBody (
+    var `messageId`: kotlin.Long, 
+    /**
+     * 纯文本正文（已过存量源文修复 / CSS 残留清洗投影）。
+     */
+    var `bodyText`: kotlin.String, 
+    /**
+     * 净化后 HTML（ammonia 白名单；无 HTML part = None）。
+     */
+    var `safeHtml`: kotlin.String?, 
+    /**
+     * 拉取后的抓取状态（full = 已补拉成功；header_only = 仅头部）。
+     */
+    var `fetchState`: FetchState, 
+    /**
+     * 邮件总大小（正文字节 + 附件解码字节和，R-026 同口径）。
+     */
+    var `totalSize`: kotlin.Long
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSanitizedBody: FfiConverterRustBuffer<SanitizedBody> {
+    override fun read(buf: ByteBuffer): SanitizedBody {
+        return SanitizedBody(
+            FfiConverterLong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterTypeFetchState.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: SanitizedBody) = (
+            FfiConverterLong.allocationSize(value.`messageId`) +
+            FfiConverterString.allocationSize(value.`bodyText`) +
+            FfiConverterOptionalString.allocationSize(value.`safeHtml`) +
+            FfiConverterTypeFetchState.allocationSize(value.`fetchState`) +
+            FfiConverterLong.allocationSize(value.`totalSize`)
+    )
+
+    override fun write(value: SanitizedBody, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`messageId`, buf)
+            FfiConverterString.write(value.`bodyText`, buf)
+            FfiConverterOptionalString.write(value.`safeHtml`, buf)
+            FfiConverterTypeFetchState.write(value.`fetchState`, buf)
+            FfiConverterLong.write(value.`totalSize`, buf)
+    }
+}
+
+
+
+/**
+ * 定时发送项投影（`list_scheduled`）。
+ */
+data class ScheduledRecord (
+    /**
+     * outbox rowid（`cancel_scheduled` 键）。
+     */
+    var `outboxId`: kotlin.Long, 
+    var `accountId`: kotlin.Long, 
+    /**
+     * 主题（从落盘 MIME 头段解析；解析不到 = None）。
+     */
+    var `subject`: kotlin.String?, 
+    var `recipients`: List<kotlin.String>, 
+    var `scheduledAt`: kotlin.Long, 
+    /**
+     * queued | retrying。
+     */
+    var `state`: kotlin.String, 
+    var `attempts`: kotlin.Long
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeScheduledRecord: FfiConverterRustBuffer<ScheduledRecord> {
+    override fun read(buf: ByteBuffer): ScheduledRecord {
+        return ScheduledRecord(
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ScheduledRecord) = (
+            FfiConverterLong.allocationSize(value.`outboxId`) +
+            FfiConverterLong.allocationSize(value.`accountId`) +
+            FfiConverterOptionalString.allocationSize(value.`subject`) +
+            FfiConverterSequenceString.allocationSize(value.`recipients`) +
+            FfiConverterLong.allocationSize(value.`scheduledAt`) +
+            FfiConverterString.allocationSize(value.`state`) +
+            FfiConverterLong.allocationSize(value.`attempts`)
+    )
+
+    override fun write(value: ScheduledRecord, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`outboxId`, buf)
+            FfiConverterLong.write(value.`accountId`, buf)
+            FfiConverterOptionalString.write(value.`subject`, buf)
+            FfiConverterSequenceString.write(value.`recipients`, buf)
+            FfiConverterLong.write(value.`scheduledAt`, buf)
+            FfiConverterString.write(value.`state`, buf)
+            FfiConverterLong.write(value.`attempts`, buf)
+    }
+}
+
+
+
+/**
  * 发送回执（outbox 状态机当前态）。
  */
 data class SendReceipt (
@@ -6427,6 +8206,64 @@ public object FfiConverterTypeSendReceipt: FfiConverterRustBuffer<SendReceipt> {
             FfiConverterString.write(value.`state`, buf)
             FfiConverterLong.write(value.`messageRowId`, buf)
             FfiConverterString.write(value.`detail`, buf)
+    }
+}
+
+
+
+/**
+ * 稍后处理记录（`list_snoozed`）。
+ */
+data class SnoozeRecord (
+    var `threadId`: kotlin.Long, 
+    var `accountId`: kotlin.Long, 
+    /**
+     * 到期 UTC epoch ms（到期自动回归会话列表）。
+     */
+    var `snoozedUntil`: kotlin.Long, 
+    var `subject`: kotlin.String, 
+    var `fromText`: kotlin.String, 
+    var `messageCount`: kotlin.Long, 
+    var `unreadCount`: kotlin.Long
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSnoozeRecord: FfiConverterRustBuffer<SnoozeRecord> {
+    override fun read(buf: ByteBuffer): SnoozeRecord {
+        return SnoozeRecord(
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: SnoozeRecord) = (
+            FfiConverterLong.allocationSize(value.`threadId`) +
+            FfiConverterLong.allocationSize(value.`accountId`) +
+            FfiConverterLong.allocationSize(value.`snoozedUntil`) +
+            FfiConverterString.allocationSize(value.`subject`) +
+            FfiConverterString.allocationSize(value.`fromText`) +
+            FfiConverterLong.allocationSize(value.`messageCount`) +
+            FfiConverterLong.allocationSize(value.`unreadCount`)
+    )
+
+    override fun write(value: SnoozeRecord, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`threadId`, buf)
+            FfiConverterLong.write(value.`accountId`, buf)
+            FfiConverterLong.write(value.`snoozedUntil`, buf)
+            FfiConverterString.write(value.`subject`, buf)
+            FfiConverterString.write(value.`fromText`, buf)
+            FfiConverterLong.write(value.`messageCount`, buf)
+            FfiConverterLong.write(value.`unreadCount`, buf)
     }
 }
 
@@ -6484,7 +8321,12 @@ public object FfiConverterTypeSyncEventRecord: FfiConverterRustBuffer<SyncEventR
 data class SyncReport (
     var `pulledNew`: kotlin.Long, 
     var `flagsUpdated`: kotlin.Long, 
-    var `orphaned`: kotlin.Long
+    var `orphaned`: kotlin.Long, 
+    /**
+     * 同步收尾时库内待处理的冲突操作总数（core-cap；`list_conflicts` 同口径，
+     * 前端「N 项冲突待处理」入口数据面）。
+     */
+    var `conflictCount`: kotlin.Long
 ) {
     
     companion object
@@ -6499,19 +8341,22 @@ public object FfiConverterTypeSyncReport: FfiConverterRustBuffer<SyncReport> {
             FfiConverterLong.read(buf),
             FfiConverterLong.read(buf),
             FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
         )
     }
 
     override fun allocationSize(value: SyncReport) = (
             FfiConverterLong.allocationSize(value.`pulledNew`) +
             FfiConverterLong.allocationSize(value.`flagsUpdated`) +
-            FfiConverterLong.allocationSize(value.`orphaned`)
+            FfiConverterLong.allocationSize(value.`orphaned`) +
+            FfiConverterLong.allocationSize(value.`conflictCount`)
     )
 
     override fun write(value: SyncReport, buf: ByteBuffer) {
             FfiConverterLong.write(value.`pulledNew`, buf)
             FfiConverterLong.write(value.`flagsUpdated`, buf)
             FfiConverterLong.write(value.`orphaned`, buf)
+            FfiConverterLong.write(value.`conflictCount`, buf)
     }
 }
 
@@ -6781,6 +8626,45 @@ public object FfiConverterTypeJmailError : FfiConverterRustBuffer<JmailException
 
 
 
+/**
+ * 冲突裁决侧（本地 / 远端）。
+ */
+
+enum class KeepSide {
+    
+    /**
+     * 保本地：op 重置 pending，下次同步以本地意图重推。
+     */
+    LOCAL,
+    /**
+     * 保远端：op 标记 done，丢弃本地意图（服务端状态为准）。
+     */
+    REMOTE;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeKeepSide: FfiConverterRustBuffer<KeepSide> {
+    override fun read(buf: ByteBuffer) = try {
+        KeepSide.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: KeepSide) = 4UL
+
+    override fun write(value: KeepSide, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
 
 
 /**
@@ -6926,6 +8810,38 @@ public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?>
         } else {
             buf.put(1)
             FfiConverterString.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeSanitizedBody: FfiConverterRustBuffer<SanitizedBody?> {
+    override fun read(buf: ByteBuffer): SanitizedBody? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeSanitizedBody.read(buf)
+    }
+
+    override fun allocationSize(value: SanitizedBody?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeSanitizedBody.allocationSize(value)
+        }
+    }
+
+    override fun write(value: SanitizedBody?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeSanitizedBody.write(value, buf)
         }
     }
 }
@@ -7112,6 +9028,62 @@ public object FfiConverterSequenceTypeAttachmentRecord: FfiConverterRustBuffer<L
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeBackupItemCount: FfiConverterRustBuffer<List<BackupItemCount>> {
+    override fun read(buf: ByteBuffer): List<BackupItemCount> {
+        val len = buf.getInt()
+        return List<BackupItemCount>(len) {
+            FfiConverterTypeBackupItemCount.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<BackupItemCount>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeBackupItemCount.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<BackupItemCount>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeBackupItemCount.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeConflictRecord: FfiConverterRustBuffer<List<ConflictRecord>> {
+    override fun read(buf: ByteBuffer): List<ConflictRecord> {
+        val len = buf.getInt()
+        return List<ConflictRecord>(len) {
+            FfiConverterTypeConflictRecord.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ConflictRecord>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeConflictRecord.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ConflictRecord>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeConflictRecord.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeContactRecord: FfiConverterRustBuffer<List<ContactRecord>> {
     override fun read(buf: ByteBuffer): List<ContactRecord> {
         val len = buf.getInt()
@@ -7158,6 +9130,34 @@ public object FfiConverterSequenceTypeDeviceRecord: FfiConverterRustBuffer<List<
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeDeviceRecord.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeDraftRecord: FfiConverterRustBuffer<List<DraftRecord>> {
+    override fun read(buf: ByteBuffer): List<DraftRecord> {
+        val len = buf.getInt()
+        return List<DraftRecord>(len) {
+            FfiConverterTypeDraftRecord.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<DraftRecord>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeDraftRecord.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<DraftRecord>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeDraftRecord.write(it, buf)
         }
     }
 }
@@ -7224,6 +9224,34 @@ public object FfiConverterSequenceTypeFolderStatRow: FfiConverterRustBuffer<List
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeIdentityRecord: FfiConverterRustBuffer<List<IdentityRecord>> {
+    override fun read(buf: ByteBuffer): List<IdentityRecord> {
+        val len = buf.getInt()
+        return List<IdentityRecord>(len) {
+            FfiConverterTypeIdentityRecord.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<IdentityRecord>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeIdentityRecord.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<IdentityRecord>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeIdentityRecord.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeImportEmlFile: FfiConverterRustBuffer<List<ImportEmlFile>> {
     override fun read(buf: ByteBuffer): List<ImportEmlFile> {
         val len = buf.getInt()
@@ -7242,6 +9270,34 @@ public object FfiConverterSequenceTypeImportEmlFile: FfiConverterRustBuffer<List
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeImportEmlFile.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeLabelRecord: FfiConverterRustBuffer<List<LabelRecord>> {
+    override fun read(buf: ByteBuffer): List<LabelRecord> {
+        val len = buf.getInt()
+        return List<LabelRecord>(len) {
+            FfiConverterTypeLabelRecord.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<LabelRecord>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeLabelRecord.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<LabelRecord>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeLabelRecord.write(it, buf)
         }
     }
 }
@@ -7438,6 +9494,62 @@ public object FfiConverterSequenceTypeRuleRecord: FfiConverterRustBuffer<List<Ru
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeRuleRecord.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeScheduledRecord: FfiConverterRustBuffer<List<ScheduledRecord>> {
+    override fun read(buf: ByteBuffer): List<ScheduledRecord> {
+        val len = buf.getInt()
+        return List<ScheduledRecord>(len) {
+            FfiConverterTypeScheduledRecord.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ScheduledRecord>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeScheduledRecord.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ScheduledRecord>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeScheduledRecord.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeSnoozeRecord: FfiConverterRustBuffer<List<SnoozeRecord>> {
+    override fun read(buf: ByteBuffer): List<SnoozeRecord> {
+        val len = buf.getInt()
+        return List<SnoozeRecord>(len) {
+            FfiConverterTypeSnoozeRecord.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<SnoozeRecord>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeSnoozeRecord.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<SnoozeRecord>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeSnoozeRecord.write(it, buf)
         }
     }
 }

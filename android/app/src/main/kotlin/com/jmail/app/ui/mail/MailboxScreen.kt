@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.Archive
@@ -28,12 +30,15 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.WifiOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -67,10 +72,14 @@ import com.jmail.app.data.CoreError
 import com.jmail.app.data.MailRepository
 import com.jmail.app.ui.components.JmailEmptyKind
 import com.jmail.app.ui.components.JmailEmptyState
+import com.jmail.app.ui.components.JmailLabelPickerDialog
+import com.jmail.app.ui.components.JmailSnoozeDialog
 import com.jmail.app.ui.components.JmailThreadRow
 import com.jmail.app.ui.theme.JmailTokens
 import com.jmail.app.ui.theme.LocalJmailDarkTheme
 import kotlinx.coroutines.launch
+import uniffi.jmail_api.ConflictRecord
+import uniffi.jmail_api.KeepSide
 import uniffi.jmail_api.ThreadSummaryRecord
 import uniffi.jmail_model.SpecialUse
 
@@ -161,9 +170,10 @@ fun MailboxScreen(
                     JmailEmptyState(kind = JmailEmptyKind.NO_ACCOUNT, onPrimary = onOpenWizard)
                 }
             }
-            // ③/④ 正常列表（离线芯片 + 同步芯片 + 下拉刷新）
+            // ③/④ 正常列表（离线芯片 + 冲突提示 + 同步芯片 + 下拉刷新）
             else -> Column(modifier = Modifier.fillMaxSize()) {
                 if (!online) OfflineChipRow()
+                ConflictsBanner(repo = repo)
                 SyncChipRow(repo = repo)
                 PullToRefreshBox(
                     isRefreshing = state.sync is MailRepository.SyncUiState.Syncing,
@@ -357,7 +367,7 @@ private fun MailboxTopBar(
  * Syncing = 旋转圆环 + 账户/文件夹 detail；Failed = warning 芯片点击重试；Idle/Success 短暂态。
  */
 @Composable
-private fun SyncChipRow(repo: MailRepository) {
+internal fun SyncChipRow(repo: MailRepository) {
     val state by repo.state.collectAsState()
     val scope = rememberCoroutineScope()
     when (val sync = state.sync) {
@@ -409,6 +419,118 @@ private fun SyncChipRow(repo: MailRepository) {
 }
 
 /**
+ * 同步冲突提示卡（core `listConflicts` / `resolveConflict`）：离线操作的 sync_op 回放失败时
+ * 进入冲突队列，列表顶部给一行可见提示 + 明细对话框（逐条「保本地 / 保远端」）。
+ * 无冲突时不占位（零噪声）。
+ */
+@Composable
+private fun ConflictsBanner(repo: MailRepository) {
+    val scope = rememberCoroutineScope()
+    val scheme = MaterialTheme.colorScheme
+    var conflicts by remember { mutableStateOf<List<ConflictRecord>>(emptyList()) }
+    var dialogOpen by remember { mutableStateOf(false) }
+    var busyOp by remember { mutableStateOf(-1L) }
+
+    suspend fun reload() {
+        conflicts = repo.conflicts()
+        if (conflicts.isEmpty()) dialogOpen = false
+    }
+
+    LaunchedEffect(Unit) { reload() }
+
+    if (conflicts.isEmpty()) return
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(JmailTokens.syncChipHeight)
+            .padding(horizontal = JmailTokens.spacingLg)
+            .clickable { dialogOpen = true },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(JmailTokens.spacingSm),
+    ) {
+        Icon(
+            Icons.Filled.Warning,
+            contentDescription = null,
+            tint = scheme.error,
+            modifier = Modifier.size(14.dp),
+        )
+        Text(
+            text = stringResource(R.string.conflicts_banner, conflicts.size),
+            style = MaterialTheme.typography.labelMedium,
+            color = scheme.error,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+
+    if (dialogOpen) {
+        AlertDialog(
+            onDismissRequest = { dialogOpen = false },
+            title = { Text(stringResource(R.string.conflicts_title)) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    conflicts.forEach { conflict ->
+                        Column(modifier = Modifier.padding(vertical = JmailTokens.spacingXs)) {
+                            Text(
+                                text = stringResource(R.string.conflicts_op, conflict.opType) +
+                                    " · #${conflict.opId} · ${conflict.attempts}×",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = scheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = conflict.payloadJson,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = scheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(JmailTokens.spacingSm)) {
+                                TextButton(
+                                    enabled = busyOp != conflict.opId,
+                                    onClick = {
+                                        busyOp = conflict.opId
+                                        scope.launch {
+                                            repo.resolveConflict(conflict.opId, KeepSide.LOCAL)
+                                            reload()
+                                            busyOp = -1L
+                                        }
+                                    },
+                                ) {
+                                    Text(stringResource(R.string.conflicts_keep_local))
+                                }
+                                TextButton(
+                                    enabled = busyOp != conflict.opId,
+                                    onClick = {
+                                        busyOp = conflict.opId
+                                        scope.launch {
+                                            repo.resolveConflict(conflict.opId, KeepSide.REMOTE)
+                                            reload()
+                                            busyOp = -1L
+                                        }
+                                    },
+                                ) {
+                                    Text(stringResource(R.string.conflicts_keep_remote))
+                                }
+                            }
+                        }
+                        HorizontalDivider(color = scheme.outlineVariant)
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { dialogOpen = false }) {
+                    Text(stringResource(R.string.dialog_cancel))
+                }
+            },
+        )
+    }
+}
+
+/**
  * 会话列表：无限滚动（hasMore 且尾部 item 组合即加载下一页）+ 文件夹空态/无网络空态（D4）。
  * 行渲染复用 JmailThreadRow（Mailbox/Search 共用）；手势四件套挂载。
  */
@@ -432,46 +554,22 @@ private fun ThreadList(
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         itemsIndexed(threads, key = { _, it -> it.threadId }) { index, thread ->
             val id = thread.threadId
-            if (gesturesEnabled) {
-                // 手势开：左滑=归档 / 右滑=删除（撤销条路径）；长按 = 进多选
-                SwipeMailRow(
-                    thread = thread,
-                    avatarIndex = index,
-                    selected = multiSelect && id in selectedIds,
-                    focused = !multiSelect && id == focusedId,
-                    onClick = { onSelectThread(id) },
-                    onLongClick = {
-                        vibrateTick(context) // 震动 10ms（§5.1）
-                        onEnterMultiSelect()
-                        if (id !in selectedIds) onToggleSelect(id)
-                    },
-                    onArchive = {
-                        scope.launch {
-                            repo.moveThreads(listOf(id), SpecialUse.ARCHIVE, R.string.undo_archived)
-                        }
-                    },
-                    onDelete = {
-                        scope.launch {
-                            repo.moveThreads(listOf(id), SpecialUse.TRASH, R.string.undo_deleted)
-                        }
-                    },
-                )
-            } else {
-                // 手势关：长按 = 等价动作菜单（§5.1 无障碍冗余：滑动动作均有等价项）
-                MenuMailRow(
-                    thread = thread,
-                    avatarIndex = index,
-                    selected = multiSelect && id in selectedIds,
-                    focused = !multiSelect && id == focusedId,
-                    repo = repo,
-                    onClick = { onSelectThread(id) },
-                    onMultiSelect = {
-                        vibrateTick(context)
-                        onEnterMultiSelect()
-                        if (id !in selectedIds) onToggleSelect(id)
-                    },
-                )
-            }
+            // R-20261211-019 ②：手势开/关**同一个行组件**——长按一律先出菜单，菜单里含「多选」，
+            // 于是「标签」「稍后」在手势开启（默认配置）下也可达；手势滑动仍是快捷路径，不丢。
+            ThreadMailRow(
+                thread = thread,
+                avatarIndex = index,
+                selected = multiSelect && id in selectedIds,
+                focused = !multiSelect && id == focusedId,
+                repo = repo,
+                gesturesEnabled = gesturesEnabled,
+                onClick = { onSelectThread(id) },
+                onMultiSelect = {
+                    vibrateTick(context)
+                    onEnterMultiSelect()
+                    if (id !in selectedIds) onToggleSelect(id)
+                },
+            )
         }
         if (threads.isEmpty() && !loading) {
             item(key = "empty_state") {
@@ -590,27 +688,67 @@ private fun SwipeMailRow(
     }
 }
 
-/** 手势关时长按菜单行：归档/删除（撤销条）/星标切换/标为未读/多选（等价项，§5.1）。 */
+/**
+ * 列表行统一组件（R-20261211-019 ②）：手势开 → 滑动快捷 + 长按菜单；手势关 → 仅长按菜单。
+ *
+ * **为什么改**：原实现二选一 —— 手势开时长按直接进多选（吞掉菜单），于是「标签」「稍后处理」
+ * 在**默认配置（手势开）下完全不可达**，只有手动去设置里关掉手势才能碰到，等于把两个功能藏起来。
+ * 现在长按一律先出菜单（菜单里含「多选」项作为进入批量选择的入口），滑动快捷路径保持不变；
+ * 无障碍冗余（§5.1「每个滑动手势都有等价菜单项」）也因此真正成立。
+ */
 @Composable
-private fun MenuMailRow(
+private fun ThreadMailRow(
     thread: ThreadSummaryRecord,
     avatarIndex: Int,
     selected: Boolean,
     focused: Boolean,
     repo: MailRepository,
+    gesturesEnabled: Boolean,
     onClick: () -> Unit,
     onMultiSelect: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var menuOpen by remember { mutableStateOf(false) }
+    var labelPickerOpen by remember { mutableStateOf(false) }
+    var snoozeOpen by remember { mutableStateOf(false) }
+    fun openMenu() {
+        menuOpen = true
+    }
     Box {
-        JmailThreadRow(
-            thread = thread,
-            avatarIndex = avatarIndex,
-            selected = selected || focused,
-            onClick = onClick,
-            onLongClick = { menuOpen = true },
-        )
+        if (gesturesEnabled) {
+            // 手势开：左滑=归档 / 右滑=删除（撤销条路径）；**长按 = 出菜单**（不直接进多选）
+            SwipeMailRow(
+                thread = thread,
+                avatarIndex = avatarIndex,
+                selected = selected,
+                focused = focused,
+                onClick = onClick,
+                onLongClick = {
+                    vibrateTick(context) // 震动 10ms（§5.1 长按反馈）
+                    openMenu()
+                },
+                onArchive = {
+                    scope.launch {
+                        repo.moveThreads(listOf(thread.threadId), SpecialUse.ARCHIVE, R.string.undo_archived)
+                    }
+                },
+                onDelete = {
+                    scope.launch {
+                        repo.moveThreads(listOf(thread.threadId), SpecialUse.TRASH, R.string.undo_deleted)
+                    }
+                },
+            )
+        } else {
+            // 手势关：同一菜单（无障碍等价路径）
+            JmailThreadRow(
+                thread = thread,
+                avatarIndex = avatarIndex,
+                selected = selected || focused,
+                onClick = onClick,
+                onLongClick = { openMenu() },
+            )
+        }
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.action_archive)) },
@@ -651,6 +789,7 @@ private fun MenuMailRow(
                     }
                 },
             )
+            // 多选入口（手势开时它也在这里，取代原来的「长按即多选」）
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.row_menu_multiselect)) },
                 onClick = {
@@ -658,7 +797,38 @@ private fun MenuMailRow(
                     onMultiSelect()
                 },
             )
+            // 标签（core 标签语义在 message 级；本项对会话内每封应用同一标签集）
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.labels_menu)) },
+                onClick = {
+                    menuOpen = false
+                    labelPickerOpen = true
+                },
+            )
+            // 稍后处理（snoozeThread：1 小时 / 明天 / 下周）
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.snooze_menu)) },
+                onClick = {
+                    menuOpen = false
+                    snoozeOpen = true
+                },
+            )
         }
+    }
+    if (labelPickerOpen) {
+        JmailLabelPickerDialog(
+            repo = repo,
+            accountId = thread.accountId,
+            threadId = thread.threadId,
+            onDismiss = { labelPickerOpen = false },
+        )
+    }
+    if (snoozeOpen) {
+        JmailSnoozeDialog(
+            repo = repo,
+            threadId = thread.threadId,
+            onDismiss = { snoozeOpen = false },
+        )
     }
 }
 

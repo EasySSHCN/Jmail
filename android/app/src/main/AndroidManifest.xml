@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Jmail Android Manifest（05 §5 后台收信三级体系所需权限；05 §2 安全基线） -->
+<!-- Jmail Android Manifest（05 §5 后台收信三级体系所需权限；05 §2 安全基线；05 §6 通知/应用锁） -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- 收发邮件（用户自己的 IMAP/SMTP 服务器） -->
@@ -11,6 +11,9 @@
     <!-- 实时模式前台服务（05 §5.2）：Android 9+ 基础权限 + Android 14+ dataSync 类型权限 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- 应用锁（05 §6）：BiometricPrompt（弱生物识别 / 设备凭据），不用硬件强生物识别 -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <uses-permission android:name="android.permission.USE_FINGERPRINT" />
     <!-- TODO(M2 §5.2)：REQUEST_IGNORE_BATTERY_OPTIMIZATIONS 仅在用户点击"开启实时收信"时定向弹一次，届时按 05 §5.2 声明 -->
 
     <!-- W9 R-20261204-001 LOGO 应用：mipmap-* 五密度 LOGO1 占位已放置
@@ -28,6 +31,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -35,6 +39,27 @@
             </intent-filter>
         </activity>
 
-        <!-- TODO(M2 §5.2)：IdleForegroundService（foregroundServiceType="dataSync"，常驻通知渠道 sync_status IMPORTANCE_MIN） -->
+        <!-- 第 2 级收信：IMAP 实时（dataSync 前台服务，05 §5.2；Android 15 onTimeout 降级） -->
+        <service
+            android:name=".service.IdleForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!-- 通知内联动作（R-20261111-011 ①）：系统通知栏「标记已读 / 归档」→ 显式广播
+             只接受本应用发出的显式 Intent（exported=false），不做隐式 action 匹配 -->
+        <receiver
+            android:name=".notify.NotifyActionReceiver"
+            android:exported="false" />
+
+        <!-- 附件「用系统应用打开」：cacheDir/attachments 经 content:// 授权只读 -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 </manifest>

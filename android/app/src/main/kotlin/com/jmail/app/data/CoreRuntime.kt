@@ -2,13 +2,13 @@ package com.jmail.app.data
 
 import android.content.Context
 import android.util.Log
+import com.jmail.app.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import uniffi.jmail_api.JmailCore
 import java.io.File
-import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -16,9 +16,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - JmailCore(dbPath, dataDir, masterPassword) 三参构造（绑定生成代码唯一业务构造）；
  * - dataDir = noBackupFilesDir/jmail/（05 §4 红线：数据真源 Rust SQLite 落 noBackupFilesDir，
  *   随系统备份排除凭据与库文件）；
- * - masterPassword 内测简化口径（brief D-04a）：首启随机生成持久于 dataDir/master.pass
- *   （应用私有目录，非 root 不可读），Android Keystore AES-256-GCM 桥（D-15）后置 W7——
- *   届时 KEK 换 Keystore、secrets.enc 重包装，本文件只换密钥来源一行；
+ * - masterPassword 走 [MasterSecretStore]（D-15 / 05 §3.2 AndroidKeyStoreBridge 落地）：
+ *   Keystore KEK（AES-256-GCM，不可导出）封装为 `master.enc`；旧版明文 `master.pass` 首次
+ *   启动一次性迁移并删除；release 无明文路径（Keystore 不可用即 fail-fast → 错误卡）；
  * - 所有门面调用固定 Dispatchers.IO（05 §3.2：核心内部 tokio 自管，UI 线程零阻塞）；
  * - so 加载/构造失败 → coreAvailable=false，页面降级错误卡 + 重试（不允许白屏 crash）。
  */
@@ -47,41 +47,38 @@ object CoreRuntime {
             withContext(Dispatchers.IO) {
                 val dataDir = File(context.noBackupFilesDir, "jmail").apply { mkdirs() }
                 val dbPath = File(dataDir, "jmail.db")
-                val master = loadOrCreateMasterPassword(File(dataDir, "master.pass"))
+                val master = MasterSecretStore.loadOrCreate(context, dataDir)
                 _core.value?.close()
                 _core.value = JmailCore(
                     dbPath = dbPath.absolutePath,
                     dataDir = dataDir.absolutePath,
-                    masterPassword = master,
+                    masterPassword = master.value,
                 )
                 _initError.value = null
-                Log.i(TAG, "JmailCore ready: ${dataDir.absolutePath}")
+                Log.i(TAG, "JmailCore ready: ${dataDir.absolutePath} master=${master.source}")
+                DiagLog.add(TAG, "core 就绪（master 来源 ${master.source}）")
             }
             return true
         } catch (t: Throwable) {
             // so 缺失（UnsatisfiedLinkError）与门面构造失败（JmailException）统一降级：
             // JNA Native.load 失败通常被 uniffi 包装为 RuntimeException，一并兜住。
             _core.value = null
-            _initError.value = CoreError.init(t)
+            // 安全存储不可恢复（P0）：给专用文案卡（含「请勿卸载应用 / 重启后重试」指引），
+            // 走同一张错误卡 + 重试按钮；绝不静默、绝不覆盖既有密钥。
+            _initError.value = if (t is MasterSecretStore.SecurityStorageException) {
+                CoreError(
+                    R.string.err_secure_store,
+                    context.getString(R.string.err_secure_store_hint) + " · " + (t.message ?: ""),
+                )
+            } else {
+                CoreError.init(t)
+            }
             Log.w(TAG, "JmailCore init failed: ${t.javaClass.name}: ${t.message}")
+            DiagLog.add(TAG, "core 初始化失败: ${t.javaClass.simpleName}: ${t.message}")
             return false
         } finally {
             initializing.set(false)
         }
-    }
-
-    /**
-     * 便携主密码（portable-master-password 档，绑定注释：非 Windows + Some → Argon2id+XChaCha20）。
-     * 首启随机 UUID 写入 master.pass；后续启动读回。W7 换 Keystore 后此文件退役。
-     */
-    private fun loadOrCreateMasterPassword(file: File): String {
-        if (file.isFile) {
-            val saved = file.readText().trim()
-            if (saved.isNotEmpty()) return saved
-        }
-        val fresh = UUID.randomUUID().toString()
-        file.writeText(fresh)
-        return fresh
     }
 
     /** 门面 suspend 调用统一 IO 调度 + 空核守卫（05 §3.2 约定）。 */

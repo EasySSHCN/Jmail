@@ -18,7 +18,12 @@ pub struct SearchHit {
 
 use serde::{Deserialize, Serialize};
 
-/// 用户查询 → FTS5 MATCH 片段的编译器（M0：引号包裹 + 转义；M1：字段语法 `from:xx subject:yy`）。
+/// 用户查询 → FTS5 MATCH 片段的编译器（引号包裹 + 双引号转义，防 FTS 语法注入）。
+///
+/// 说明：**字段语法**（`from:` / `to:` / `subject:` / `has:attachment` /
+/// `is:unread`）的解析与编译不在本 crate —— 权威实现在
+/// `jmail_store::compile_search_query`（门面 `search_threads` 直接调用），此处
+/// 只提供最底层的短语/AND 组合原语。
 pub struct QueryCompiler;
 
 impl QueryCompiler {

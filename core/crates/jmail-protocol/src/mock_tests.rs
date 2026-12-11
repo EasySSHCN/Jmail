@@ -265,12 +265,48 @@ async fn smtp_auth_login_preferred_over_plain_when_both() {
     );
 }
 
-/// R-20261203-005 附带：XOAUTH2/CRAM-MD5-only 服务器 → Unsupported（分支预留口径）。
+/// R-20261211-021：XOAUTH2-only 服务器 → 协商到 XOAUTH2 并真发（不再是「分支预留」）。
+/// 载荷逐字节校验 + 成功/失败两态（失败走 RFC 7628 §3.2.3 的 334 → 空行 → 535 序列）。
 #[tokio::test]
-async fn smtp_auth_xoauth2_only_reserved_unsupported() {
-    let server = spawn_mini_smtp_with_mechs(None, None, &["XOAUTH2"]).await;
-    let mut c = SmtpClient::new(SmtpConfig::new(server.addr.ip().to_string(), server.addr.port(), Security::None));
+async fn smtp_auth_xoauth2_success_and_failure() {
+    use base64::Engine as _;
+    let server = spawn_mini_smtp_with_mechs(
+        None,
+        Some(("g@gmail.test".into(), "tok-good".into())),
+        &["XOAUTH2"],
+    )
+    .await;
+    let mut c = SmtpClient::new(SmtpConfig::new(
+        server.addr.ip().to_string(),
+        server.addr.port(),
+        Security::None,
+    ));
     c.connect().await.unwrap();
-    let err = c.auth("g@gmail.test", "tok").await.unwrap_err();
-    assert!(matches!(err, ProtocolError::Unsupported(_)), "实际: {err:?}");
+
+    // 成功：AUTH XOAUTH2 <b64> 单行 initial response，235
+    c.auth("g@gmail.test", "tok-good").await.expect("xoauth2 认证成功");
+    let cmds = server.commands();
+    let auth_line = cmds
+        .iter()
+        .find(|l| l.to_ascii_uppercase().starts_with("AUTH XOAUTH2 "))
+        .expect("必须发出 AUTH XOAUTH2 带 initial response");
+    let b64 = auth_line.split_whitespace().nth(2).expect("载荷");
+    assert_eq!(
+        base64::engine::general_purpose::STANDARD.decode(b64).unwrap(),
+        b"user=g@gmail.test\x01auth=Bearer tok-good\x01\x01",
+        "XOAUTH2 载荷须逐字节符合 RFC 7628 §3.2 / 07 §6.1"
+    );
+
+    // 失败：535 上浮 Auth，且 token 不得出现在错误文案（07 §6）
+    let mut c2 = SmtpClient::new(SmtpConfig::new(
+        server.addr.ip().to_string(),
+        server.addr.port(),
+        Security::None,
+    ));
+    c2.connect().await.unwrap();
+    let err = c2.auth("g@gmail.test", "tok-bad").await.expect_err("错 token 必须失败");
+    assert!(matches!(err, ProtocolError::Auth(_)), "实际: {err:?}");
+    let msg = err.to_string();
+    assert!(msg.contains("535"), "须携带服务器最终失败码原文: {msg}");
+    assert!(!msg.contains("tok-bad"), "access token 不得进错误文案: {msg}");
 }

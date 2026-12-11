@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -19,11 +20,14 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MailOutline
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Button
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -38,12 +42,12 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,8 +77,11 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.jmail.app.R
+import com.jmail.app.data.DiagLog
 import com.jmail.app.data.MailRepository
 import com.jmail.app.data.PrefsStore
+import com.jmail.app.data.PrivacyGate
+import com.jmail.app.data.PrivacyState
 import com.jmail.app.ui.components.JmailBatchBar
 import com.jmail.app.ui.components.JmailCommandAction
 import com.jmail.app.ui.components.JmailCommandPalette
@@ -89,10 +96,29 @@ import com.jmail.app.ui.read.ReadThreadContent
 import com.jmail.app.ui.read.threadNeighbors
 import com.jmail.app.ui.search.SearchScreen
 import com.jmail.app.ui.settings.SettingsScreen
+import com.jmail.app.ui.settings.AboutScreen
+import com.jmail.app.ui.settings.AppearanceSettingsScreen
+import com.jmail.app.ui.settings.BackupScreen
+import com.jmail.app.ui.settings.DiagnosticsScreen
+import com.jmail.app.ui.settings.IdentitySettingsScreen
+import com.jmail.app.ui.settings.LabelsScreen
+import com.jmail.app.ui.settings.NotificationSettingsScreen
+import com.jmail.app.ui.settings.OutboxScreen
+import com.jmail.app.ui.settings.RulesScreen
+import com.jmail.app.ui.settings.SnoozeScreen
 import com.jmail.app.ui.theme.JmailTheme
 import com.jmail.app.ui.theme.JmailThemeMode
 import com.jmail.app.ui.theme.JmailTokens
+import com.jmail.app.ui.theme.LocalListDensity
+import com.jmail.app.ui.theme.UiPrefs
 import com.jmail.app.ui.wizard.WizardScreen
+import com.jmail.app.notify.DeepLink
+import com.jmail.app.notify.NotifyHelper
+import com.jmail.app.data.SyncSignals
+import com.jmail.app.security.AppLock
+import com.jmail.app.service.IdleForegroundService
+import com.jmail.app.work.SyncScheduler
+import androidx.fragment.app.FragmentActivity
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import uniffi.jmail_model.SpecialUse
@@ -113,15 +139,33 @@ object JmailRoutes {
     const val SEARCH = "search"
     const val SETTINGS = "settings"
     const val READ = "read/{threadId}"
-    const val COMPOSE = "compose?threadId={threadId}&replyTo={replyTo}&forward={forward}"
+    const val COMPOSE = "compose?threadId={threadId}&replyTo={replyTo}&forward={forward}&draft={draft}"
     const val WIZARD = "wizard"
 
+    // 设置中心子页（L3 全屏推栈；docs/10 §6）
+    const val SETTINGS_NOTIFICATIONS = "settings/notifications"
+    const val SETTINGS_APPEARANCE = "settings/appearance"
+    const val SETTINGS_OUTBOX = "settings/outbox"
+    const val SETTINGS_ABOUT = "settings/about"
+    const val SETTINGS_DIAGNOSTICS = "settings/diagnostics"
+    const val SETTINGS_BACKUP = "settings/backup"
+    const val SETTINGS_LABELS = "settings/labels"
+    const val SETTINGS_SNOOZE = "settings/snooze"
+    const val SETTINGS_RULES = "settings/rules"
+    const val SETTINGS_IDENTITIES = "settings/identities"
+
     fun read(threadId: Long) = "read/$threadId"
-    fun compose(threadId: Long? = null, replyTo: Long? = null, forward: Boolean = false): String {
+    fun compose(
+        threadId: Long? = null,
+        replyTo: Long? = null,
+        forward: Boolean = false,
+        draft: Long? = null,
+    ): String {
         val params = buildList {
             if (threadId != null) add("threadId=$threadId")
             if (replyTo != null) add("replyTo=$replyTo")
             if (forward) add("forward=true")
+            if (draft != null) add("draft=$draft")
         }
         return if (params.isEmpty()) "compose" else "compose?" + params.joinToString("&")
     }
@@ -140,9 +184,49 @@ fun JmailApp(repo: MailRepository) {
     val state by repo.state.collectAsState()
     val undoEntry by repo.undo.collectAsState()
 
-    // 主题三选（跟随系统/浅/深；命令面板「切换主题」驱动；ordinal 持久化经 rememberSaveable）
-    var themeOrdinal by rememberSaveable { mutableIntStateOf(JmailThemeMode.SYSTEM.ordinal) }
-    val themeMode = JmailThemeMode.entries.getOrElse(themeOrdinal) { JmailThemeMode.SYSTEM }
+    // 主题三态 / 字号 / 列表密度：UiPrefs（PrefsStore 落盘 + StateFlow 推流，切档即时生效且重启保留；
+    // 原实现用 rememberSaveable 不持久，重启即丢 —— 本波修）
+    val themeMode by UiPrefs.themeMode.collectAsState()
+    val fontScale by UiPrefs.fontScale.collectAsState()
+    val listDensity by UiPrefs.listDensity.collectAsState()
+
+    // ===== 启动副作用：周期同步注册 / 实时收信前台服务 / 通知点击深链 =====
+    // R-20261211-022：这三件事全部经 PrivacyGate 单一裁决 —— 隐私未同意时
+    // ①不注册 SyncWorker ②不启 IdleForegroundService（原实现只靠通知权限间接挡，
+    // Android 12 以下通知权限恒真 = 形同无门禁）。同意后由隐私弹窗确认回调补一次调度。
+    LaunchedEffect(Unit) {
+        val decision = PrivacyGate.evaluate(
+            privacyAccepted = PrefsStore.privacyAccepted(context),
+            notificationsGranted = NotifyHelper.notificationsGranted(context),
+            realtimeEnabled = PrefsStore.realtimeEnabled(context),
+        )
+        if (decision.allowSyncWorker) {
+            runCatching { SyncScheduler.schedule(context) }
+        } else {
+            DiagLog.add("Nav", "隐私未同意 → 不注册周期同步、不启实时服务")
+        }
+        if (decision.allowIdleService) {
+            // 前台服务在后台态启动会被系统拒绝（API 31+）；此处仅前台上报，失败不阻断 UI
+            runCatching { IdleForegroundService.start(context) }
+        }
+    }
+    // 通知点击深链：MainActivity 把 threadId 塞进 DeepLink，这里消费并推阅读页
+    val deepLinkThreadId by DeepLink.threadId.collectAsState()
+    LaunchedEffect(deepLinkThreadId) {
+        val id = deepLinkThreadId ?: return@LaunchedEffect
+        DeepLink.consume()
+        if (id > 0) {
+            navController.navigate(JmailRoutes.read(id)) { launchSingleTop = true }
+        }
+    }
+    // 后台 IDLE 通道发现新邮件 → 前台列表立即刷新（服务无回调，壳侧用信号广播）
+    LaunchedEffect(Unit) {
+        SyncSignals.onRemoteChange.collect {
+            runCatching { repo.refreshAll() }
+        }
+    }
+    // ===== 首启隐私同意（05 §5.3/§7.3：同意前零推送/零权限申请；同意后才申请通知权限）=====
+    var privacyGate by remember { mutableStateOf(!PrefsStore.privacyAccepted(context)) }
 
     // ===== 选择/键盘/形态状态（rememberSaveable：形态切换不丢状态，UC-1）=====
     var multiSelect by rememberSaveable { mutableStateOf(false) }
@@ -164,6 +248,23 @@ fun JmailApp(repo: MailRepository) {
     }
     fun push(route: String) {
         navController.navigate(route) { launchSingleTop = true }
+    }
+
+    /**
+     * 向导入口拦截（R-20261211-022 ③）：未同意隐私时点「添加账户」不进向导，
+     * 改为提示「请先同意隐私条款」并把隐私弹窗重新拉起（用户此刻就能同意，不用瞎找入口）。
+     * 定义位置在 [push] 之后 —— Kotlin 局部函数不支持前向引用。
+     */
+    fun openWizardGuarded() {
+        if (!PrefsStore.privacyAccepted(context)) {
+            DiagLog.add("Nav", "未同意隐私 → 拦截账户向导入口")
+            privacyGate = true
+            scope.launch {
+                snackbarHostState.showSnackbar(context.getString(R.string.privacy_required_toast))
+            }
+            return
+        }
+        push(JmailRoutes.WIZARD)
     }
 
     fun exitMultiSelect() {
@@ -360,9 +461,10 @@ fun JmailApp(repo: MailRepository) {
         }
         add(
             JmailCommandAction(context.getString(R.string.palette_toggle_theme)) {
-                themeOrdinal =
-                    if (themeMode == JmailThemeMode.DARK) JmailThemeMode.LIGHT.ordinal
-                    else JmailThemeMode.DARK.ordinal
+                UiPrefs.setThemeMode(
+                    context,
+                    if (themeMode == JmailThemeMode.DARK) JmailThemeMode.LIGHT else JmailThemeMode.DARK,
+                )
             },
         )
         add(
@@ -394,8 +496,11 @@ fun JmailApp(repo: MailRepository) {
             }
         }
 
-        CompositionLocalProvider(LocalDesktopEq provides desktopEq) {
-            JmailTheme(themeMode = themeMode) {
+        CompositionLocalProvider(
+            LocalDesktopEq provides desktopEq,
+            LocalListDensity provides listDensity.rowFactor,
+        ) {
+            JmailTheme(themeMode = themeMode, fontScale = fontScale.factor) {
                 ModalNavigationDrawer(
                     drawerState = drawerState,
                     drawerContent = {
@@ -407,7 +512,7 @@ fun JmailApp(repo: MailRepository) {
                             },
                             onOpenWizard = {
                                 scope.launch { drawerState.close() }
-                                push(JmailRoutes.WIZARD)
+                                openWizardGuarded()
                             },
                             onSelectFolder = { folderId ->
                                 scope.launch { drawerState.close() }
@@ -488,7 +593,7 @@ fun JmailApp(repo: MailRepository) {
                                             JmailDrawerTree(
                                                 repo = repo,
                                                 onOpenSettings = { goTab(JmailRoutes.SETTINGS) },
-                                                onOpenWizard = { push(JmailRoutes.WIZARD) },
+                                                onOpenWizard = { openWizardGuarded() },
                                                 onSelectFolder = { folderId ->
                                                     scope.launch { repo.selectFolder(folderId) }
                                                 },
@@ -504,7 +609,7 @@ fun JmailApp(repo: MailRepository) {
                                                 isExpanded = true,
                                                 openDrawer = { scope.launch { drawerState.open() } },
                                                 repo = repo,
-                                                onOpenWizard = { push(JmailRoutes.WIZARD) },
+                                                onOpenWizard = { openWizardGuarded() },
                                                 onOpenThread = { threadId -> expandedReadId = threadId },
                                                 onOpenSearch = { goTab(JmailRoutes.SEARCH) },
                                                 onCompose = { push(JmailRoutes.compose()) },
@@ -537,7 +642,7 @@ fun JmailApp(repo: MailRepository) {
                                         isMedium = isMedium,
                                         openDrawer = { scope.launch { drawerState.open() } },
                                         repo = repo,
-                                        onOpenWizard = { push(JmailRoutes.WIZARD) },
+                                        onOpenWizard = { openWizardGuarded() },
                                         onOpenThread = { threadId -> push(JmailRoutes.read(threadId)) },
                                         onOpenSearch = { goTab(JmailRoutes.SEARCH) },
                                         gesturesEnabled = gesturesEnabled,
@@ -557,7 +662,66 @@ fun JmailApp(repo: MailRepository) {
                                 )
                             }
                             composable(JmailRoutes.SETTINGS) {
-                                SettingsScreen(repo = repo, onOpenWizard = { push(JmailRoutes.WIZARD) })
+                                SettingsScreen(
+                                    repo = repo,
+                                    onOpenWizard = { openWizardGuarded() },
+                                    onOpenNotifications = { push(JmailRoutes.SETTINGS_NOTIFICATIONS) },
+                                    onOpenAppearance = { push(JmailRoutes.SETTINGS_APPEARANCE) },
+                                    onOpenOutbox = { push(JmailRoutes.SETTINGS_OUTBOX) },
+                                    onOpenAbout = { push(JmailRoutes.SETTINGS_ABOUT) },
+                                    onOpenDiagnostics = { push(JmailRoutes.SETTINGS_DIAGNOSTICS) },
+                                    onOpenBackup = { push(JmailRoutes.SETTINGS_BACKUP) },
+                                    onOpenLabels = { push(JmailRoutes.SETTINGS_LABELS) },
+                                    onOpenSnooze = { push(JmailRoutes.SETTINGS_SNOOZE) },
+                                    onOpenRules = { push(JmailRoutes.SETTINGS_RULES) },
+                                    onOpenIdentities = { push(JmailRoutes.SETTINGS_IDENTITIES) },
+                                )
+                            }
+                            composable(JmailRoutes.SETTINGS_NOTIFICATIONS) {
+                                NotificationSettingsScreen(
+                                    repo = repo,
+                                    onBack = { navController.popBackStack() },
+                                )
+                            }
+                            composable(JmailRoutes.SETTINGS_APPEARANCE) {
+                                AppearanceSettingsScreen(onBack = { navController.popBackStack() })
+                            }
+                            composable(JmailRoutes.SETTINGS_OUTBOX) {
+                                OutboxScreen(
+                                    repo = repo,
+                                    onBack = { navController.popBackStack() },
+                                    // R-20261211-008：现在传的是 **core 草稿 rowid**（草稿表），
+                                    // 撰写页据此走 updateDraft 续写同一行（不再每次新建草稿）
+                                    onOpenDraft = { draftId ->
+                                        push(JmailRoutes.compose(draft = draftId))
+                                    },
+                                )
+                            }
+                            composable(JmailRoutes.SETTINGS_ABOUT) {
+                                AboutScreen(onBack = { navController.popBackStack() })
+                            }
+                            composable(JmailRoutes.SETTINGS_DIAGNOSTICS) {
+                                DiagnosticsScreen(repo = repo, onBack = { navController.popBackStack() })
+                            }
+                            composable(JmailRoutes.SETTINGS_BACKUP) {
+                                BackupScreen(repo = repo, onBack = { navController.popBackStack() })
+                            }
+                            composable(JmailRoutes.SETTINGS_LABELS) {
+                                LabelsScreen(repo = repo, onBack = { navController.popBackStack() })
+                            }
+                            composable(JmailRoutes.SETTINGS_SNOOZE) {
+                                SnoozeScreen(repo = repo, onBack = { navController.popBackStack() })
+                            }
+                            // 规则管理（R-20261211-019 ①）
+                            composable(JmailRoutes.SETTINGS_RULES) {
+                                RulesScreen(repo = repo, onBack = { navController.popBackStack() })
+                            }
+                            // 发件身份 CRUD（R-20261211-021 ①）
+                            composable(JmailRoutes.SETTINGS_IDENTITIES) {
+                                IdentitySettingsScreen(
+                                    repo = repo,
+                                    onBack = { navController.popBackStack() },
+                                )
                             }
                             composable(
                                 JmailRoutes.READ,
@@ -582,16 +746,19 @@ fun JmailApp(repo: MailRepository) {
                                     navArgument("threadId") { type = NavType.LongType; defaultValue = -1L },
                                     navArgument("replyTo") { type = NavType.LongType; defaultValue = -1L },
                                     navArgument("forward") { type = NavType.BoolType; defaultValue = false },
+                                    navArgument("draft") { type = NavType.LongType; defaultValue = -1L },
                                 ),
                             ) { entry ->
                                 val threadId = entry.arguments?.getLong("threadId")?.takeIf { it > 0 }
                                 val replyTo = entry.arguments?.getLong("replyTo")?.takeIf { it > 0 }
                                 val forward = entry.arguments?.getBoolean("forward") ?: false
+                                val draft = entry.arguments?.getLong("draft")?.takeIf { it > 0 }
                                 ComposeScreen(
                                     repo = repo,
                                     quoteThreadId = threadId,
                                     quoteMessageId = replyTo,
                                     forwardMode = forward,
+                                    draftMessageId = draft,
                                     onDone = { navController.popBackStack() },
                                 )
                             }
@@ -623,6 +790,134 @@ fun JmailApp(repo: MailRepository) {
         actions = paletteActions,
         onDismiss = { paletteVisible = false },
     )
+
+    // ===== 首启隐私同意（05 §5.3/§7.3：同意前零推送/零权限申请；同意后才申请通知权限）=====
+    if (privacyGate) {
+        AlertDialog(
+            onDismissRequest = { /* 必须明确选择：外部点击不关闭 */ },
+            title = { Text(stringResource(R.string.privacy_title)) },
+            text = { Text(stringResource(R.string.privacy_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    // R-20261211-022：同意 → 落盘 + 刷新 data 层缓存 → **立即补一次调度**
+                    // （首帧那次因门禁被跳过，不能等下次冷启动才联网）
+                    PrivacyState.accept(context)
+                    privacyGate = false
+                    val granted = NotifyHelper.notificationsGranted(context)
+                    runCatching { SyncScheduler.schedule(context) }
+                    if (granted && PrefsStore.realtimeEnabled(context)) {
+                        runCatching { IdleForegroundService.start(context) }
+                    }
+                    context.findHostFragmentActivity()?.let { NotifyHelper.requestPermission(it) }
+                    scope.launch {
+                        snackbarHostState.showSnackbar(context.getString(R.string.privacy_accepted_toast))
+                    }
+                }) {
+                    Text(stringResource(R.string.privacy_agree))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { privacyGate = false }) {
+                    Text(stringResource(R.string.privacy_later))
+                }
+            },
+        )
+    }
+
+    // ===== 应用锁闸门（05 §6）：锁定时整屏遮罩，解锁走 BiometricPrompt（生物识别或设备凭据）=====
+    val locked by AppLock.locked.collectAsState()
+    var lockError by remember { mutableStateOf<String?>(null) }
+    if (locked) {
+        LockGate(
+            onUnlock = {
+                val activity = context.findHostFragmentActivity()
+                if (activity == null) {
+                    lockError = context.getString(R.string.lock_unavailable)
+                } else {
+                    AppLock.prompt(
+                        activity = activity,
+                        onSuccess = { lockError = null },
+                        onError = { msg -> lockError = msg },
+                    )
+                }
+            },
+            errorText = lockError,
+        )
+    }
+}
+
+/** 沿 ContextWrapper 链取宿主 FragmentActivity（BiometricPrompt 必须 FragmentActivity）。 */
+private fun android.content.Context.findHostFragmentActivity(): FragmentActivity? {
+    var cur: android.content.Context = this
+    while (cur is android.content.ContextWrapper) {
+        if (cur is FragmentActivity) return cur
+        cur = cur.baseContext
+    }
+    return null
+}
+
+/**
+ * 应用锁遮罩：用全屏 Dialog 承载（比同级 Surface 更稳）——锁定态不可返回键/外部点击关闭，
+ * 且盖住整个 NavHost，任何邮件内容都不渲染在锁屏之下。
+ */
+@Composable
+private fun LockGate(onUnlock: () -> Unit, errorText: String?) {
+    val scheme = MaterialTheme.colorScheme
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = { /* 锁定态不可关闭 */ },
+        properties = androidx.compose.ui.window.DialogProperties(
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false,
+            usePlatformDefaultWidth = false,
+        ),
+    ) {
+        Surface(modifier = Modifier.fillMaxSize(), color = scheme.background) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(JmailTokens.gutterEdge),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(
+                    Icons.Filled.Lock,
+                    contentDescription = null,
+                    tint = scheme.primary,
+                    modifier = Modifier.size(48.dp),
+                )
+                Spacer(Modifier.height(JmailTokens.spacingLg))
+                Text(
+                    text = stringResource(R.string.lock_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = scheme.onSurface,
+                )
+                Spacer(Modifier.height(JmailTokens.spacingSm))
+                Text(
+                    text = stringResource(R.string.lock_body),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = scheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(JmailTokens.spacingLg))
+                Button(onClick = onUnlock) {
+                    Text(stringResource(R.string.lock_unlock))
+                }
+                errorText?.let { msg ->
+                    Spacer(Modifier.height(JmailTokens.spacingSm))
+                    Text(
+                        text = msg,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = scheme.error,
+                    )
+                }
+                // 仅 debug 构建留自测逃生口（release 无此入口，避免锁死用户）
+                if (com.jmail.app.BuildConfig.DEBUG) {
+                    TextButton(onClick = { AppLock.unlock() }) {
+                        Text(stringResource(R.string.lock_debug_skip))
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** expanded 右阅读窗格：未选中 = 空态 logo 灰阶；选中 = 就地渲染 ReadThreadContent（复用）。 */

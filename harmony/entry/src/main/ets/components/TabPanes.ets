@@ -8,7 +8,11 @@
 
 import { JmailRepository } from '../commons/core/JmailRepository';
 import { LocalePrefs } from '../commons/LocalePrefs';
+import { ThemePrefs } from '../commons/ThemePrefs';
 import { ThreadDto } from '../commons/core/JmailDtos';
+import { EmptyStateColumn } from './ThreadListPane';
+import { toast } from '../commons/Toast';
+import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const SETTING_ROW_ICON_W: number = 44;
 const DEBOUNCE_MS: number = 300;
@@ -25,6 +29,8 @@ export struct SearchPane {
   @Local results: ThreadDto[] = [];
   @Local searching: boolean = false;
   @Local searchedOnce: boolean = false;
+  /** 检索失败原文（不吞异常：旧实现空 catch 会让"无结果"与"查询失败"视觉同形）。 */
+  @Local searchError: string = '';
   private debounceId: number = -1;
 
   /** 300ms 防抖（docs/10 §5.4：流式出结果，P95 ≤200ms 核心侧）。 */
@@ -46,15 +52,31 @@ export struct SearchPane {
   }
 
   private async runSearch(q: string): Promise<void> {
+    this.searchError = '';
     try {
       const rows = await JmailRepository.searchThreads(q, 0, 50, null);
       this.results = rows;
       this.searchedOnce = true;
     } catch (e) {
+      // 失败原文上浮（§5.7 弱网/失败给提示，不静默）
       this.results = [];
       this.searchedOnce = true;
+      this.searchError = (e as Error).message;
     }
     this.searching = false;
+  }
+
+  /** 语法 chip 插入（保证合法语法）：与已有查询之间补一个空格，`key:` 后不留空格
+   *  （光标停在冒号后等用户填 value）；空查询时直接以 chip 起始。
+   *  修复：旧实现直接 `query + tag` 拼接，`from:` 会粘在上一个词尾部成非法语法。 */
+  private insertTag(tag: string): void {
+    const cur = this.query;
+    let next: string = tag;
+    if (cur !== '') {
+      next = cur.charAt(cur.length - 1) === ' ' ? `${cur}${tag}` : `${cur} ${tag}`;
+    }
+    this.query = next;
+    this.scheduleSearch(next);
   }
 
   @Builder
@@ -131,7 +153,7 @@ export struct SearchPane {
             .width('100%')
             .height($r('app.float.mobile_touch_target_min'))
             .backgroundColor($r('app.color.c_surface_alt'))
-            .borderRadius(10)
+            .borderRadius($r('app.float.r_lg'))
             .fontSize(14)
             .onChange((v: string) => {
               this.query = v;
@@ -152,12 +174,11 @@ export struct SearchPane {
               .fontSize(12)
               .fontColor($r('app.color.c_text_secondary'))
               .backgroundColor($r('app.color.c_surface_alt'))
-              .borderRadius(12)
+              .borderRadius($r('app.float.r_pill'))
               .height(24)
               .padding({ left: 10, right: 10 })
               .onClick(() => {
-                this.query = this.query + tag;
-                this.scheduleSearch(this.query);
+                this.insertTag(tag);
               })
           }, (tag: string) => tag)
         }
@@ -185,13 +206,33 @@ export struct SearchPane {
             .height(28)
             .color($r('app.color.c_primary'))
             .margin({ top: 32 })
+        } else if (this.searchError !== '') {
+          // 检索失败：错误原文 + 重试（不吞异常）
+          Column({ space: 10 }) {
+            Text(this.searchError)
+              .fontSize(12)
+              .fontColor($r('app.color.c_danger'))
+              .width('100%')
+              .textAlign(TextAlign.Center)
+            Button($r('app.string.common_retry'))
+              .height($r('app.float.mobile_touch_target_min'))
+              .backgroundColor($r('app.color.c_surface_alt'))
+              .fontColor($r('app.color.c_text'))
+              .fontSize(14)
+              .onClick(() => {
+                this.scheduleSearch(this.query);
+              })
+          }
+          .width('100%')
+          .padding({ top: 32 })
         } else if (this.results.length === 0 && this.searchedOnce) {
-          Text($r('app.string.empty_list'))
-            .fontSize(14)
-            .fontColor($r('app.color.c_text_secondary'))
-            .margin({ top: 32 })
-            .width('100%')
-            .textAlign(TextAlign.Center)
+          EmptyStateColumn({
+            title: $r('app.string.empty_search'),
+            note: $r('app.string.empty_list_note'),
+            actionLabel: '',
+            onAction: (): void => {
+            }
+          })
         } else {
           List({ space: 0 }) {
             ForEach(this.results, (t: ThreadDto) => {
@@ -258,13 +299,59 @@ function formatTime(epochMs: number): string {
 
 @ComponentV2
 export struct SettingsPane {
+  /** 子页跳转（accounts / appearance / outbox / about → Index 的 NavPathStack 推栈）。
+   *  M3-W3 修复：此参数不存在时四行只有语言行有线，其余三行（账户管理/外观/发件箱/关于）
+   *  点击完全无反应（LB 真机实测缺陷根因）。 */
+  @Param onOpenPage: (name: string) => void = (name: string) => {
+  };
+  /** 账户数（账户管理行右侧摘要）。 */
+  @Param accountCount: number = 0;
+  /** 是否渲染自带顶栏（lg 三栏无底部 Tab，设置以推栈页出现时由外层 SubPageHeader 提供返回条）。 */
+  @Param showHeader: boolean = true;
   @Local langSheetVisible: boolean = false;
   @Local currentLang: string = LocalePrefs.SYSTEM;
+  @Local themeLabel: ResourceStr = $r('app.string.appearance_theme_system');
 
   aboutToAppear(): void {
     const ctx = this.getUIContext().getHostContext();
     if (ctx !== undefined) {
       this.currentLang = LocalePrefs.getSync(ctx);
+      this.themeLabel = themeLabelOf(ThemePrefs.readSync(ctx).themeMode);
+    }
+  }
+
+  /**
+   * 应用锁说明弹窗（H7 / R-20261211-022）：本期能力显式挂起，点行给明确说明，
+   * 不留死链、不做假开关。
+   */
+  private showAppLockNote(): void {
+    try {
+      this.getUIContext().showAlertDialog({
+        title: $r('app.string.settings_row_applock'),
+        message: $r('app.string.applock_suspended_note'),
+        confirm: {
+          value: $r('app.string.common_ok'),
+          action: (): void => {
+          }
+        }
+      });
+    } catch (e) {
+      // 弹窗 API 不可用：退回 toast（同为显式说明，不静默）
+      toast(this.resStrOf($r('app.string.applock_suspended_note')));
+      hilog.warn(0x0000, 'SettingsPane', 'showAlertDialog failed: %{public}s', (e as Error).message);
+    }
+  }
+
+  private resStrOf(res: Resource): string {
+    const ctx = this.getUIContext().getHostContext();
+    if (ctx === undefined) {
+      return '';
+    }
+    try {
+      return ctx.resourceManager.getStringSync(res.id);
+    } catch (err) {
+      hilog.warn(0x0000, 'SettingsPane', 'getStringSync failed: %{public}s', JSON.stringify(err));
+      return '';
     }
   }
 
@@ -296,7 +383,7 @@ export struct SettingsPane {
         .width('100%')
         .height($r('app.float.mobile_touch_target_min'))
         .padding({ left: 16, right: 16 })
-        .borderRadius(10)
+        .borderRadius($r('app.float.r_lg'))
         .backgroundColor(this.currentLang === it.tag ? $r('app.color.c_surface_alt') : Color.Transparent)
         .onClick(() => {
           this.langSheetVisible = false;
@@ -326,26 +413,29 @@ export struct SettingsPane {
     // 读取后立即复位为 0（一次性信号），防止残留值在下次冷启误落非邮箱页。
     AppStorage.setOrCreate('jmailInitialTab', SETTINGS_TAB_INDEX);
     this.getUIContext().getRouter().replaceUrl({ url: 'pages/Index' }).catch((e: Error) => {
-      // replaceUrl 失败（页面栈异常）：语言与偏好已生效，冷启后必然呈现目标语言
+      // replaceUrl 失败（页面栈异常）：语言与偏好已生效，冷启后必然呈现目标语言；留痕不静默
+      hilog.warn(0x0000, 'SettingsPane', 'replaceUrl failed: %{public}s', e.message);
     });
   }
 
   build() {
     Column() {
-      Row() {
-        Text($r('app.string.settings_title'))
-          .fontSize(16)
-          .fontWeight(600)
-          .fontColor($r('app.color.c_text'))
-      }
-      .width('100%')
-      .height($r('app.float.mobile_top_bar_height'))
-      .padding({ left: 16, right: 16 })
-      .backgroundColor($r('app.color.c_surface'))
+      if (this.showHeader) {
+        Row() {
+          Text($r('app.string.settings_title'))
+            .fontSize(16)
+            .fontWeight(600)
+            .fontColor($r('app.color.c_text'))
+        }
+        .width('100%')
+        .height($r('app.float.mobile_top_bar_height'))
+        .padding({ left: 16, right: 16 })
+        .backgroundColor($r('app.color.c_surface'))
 
-      Divider()
-        .color($r('app.color.c_border'))
-        .strokeWidth(1)
+        Divider()
+          .color($r('app.color.c_border'))
+          .strokeWidth(1)
+      }
 
       Scroll() {
         Column() {
@@ -356,8 +446,23 @@ export struct SettingsPane {
             .width('100%')
             .padding({ left: 16, top: 12, bottom: 4 })
 
-          SettingsRow({ icon: '👥', label: $r('app.string.settings_row_account') })
-          SettingsRow({ icon: '🎨', label: $r('app.string.settings_row_appearance') })
+          // 五行全部接线（M3-W3：账户管理/外观/发件箱/关于 四行此前缺 onSelectRow → 点击无反应）
+          SettingsRow({
+            icon: '👥',
+            label: $r('app.string.settings_row_account'),
+            summary: this.accountCount > 0 ? `${this.accountCount}` : '',
+            onSelectRow: (): void => {
+              this.onOpenPage('accounts');
+            }
+          })
+          SettingsRow({
+            icon: '🎨',
+            label: $r('app.string.settings_row_appearance'),
+            summary: this.themeLabel,
+            onSelectRow: (): void => {
+              this.onOpenPage('appearance');
+            }
+          })
           SettingsRow({
             icon: '🌐',
             label: $r('app.string.settings_row_language'),
@@ -366,10 +471,67 @@ export struct SettingsPane {
               this.langSheetVisible = true;
             }
           })
-          SettingsRow({ icon: '📤', label: $r('app.string.settings_row_outbox') })
-          SettingsRow({ icon: 'ℹ', label: $r('app.string.settings_row_about') })
+          SettingsRow({
+            icon: '🔔',
+            label: $r('app.string.settings_row_notify'),
+            onSelectRow: (): void => {
+              this.onOpenPage('notify');
+            }
+          })
+          SettingsRow({
+            icon: '📤',
+            label: $r('app.string.settings_row_outbox'),
+            onSelectRow: (): void => {
+              this.onOpenPage('outbox');
+            }
+          })
+          SettingsRow({
+            icon: '🏷',
+            label: $r('app.string.labels_title'),
+            onSelectRow: (): void => {
+              this.onOpenPage('labels');
+            }
+          })
+          SettingsRow({
+            icon: '⚙',
+            label: $r('app.string.rules_title'),
+            onSelectRow: (): void => {
+              this.onOpenPage('rules');
+            }
+          })
+          SettingsRow({
+            icon: '🗄',
+            label: $r('app.string.backup_title'),
+            onSelectRow: (): void => {
+              this.onOpenPage('backup');
+            }
+          })
+          // H6 / R-20261211-020：诊断包入口（bundle/版本/凭据形态/设备/计数/最近错误 + 打码导出）
+          SettingsRow({
+            icon: '🩺',
+            label: $r('app.string.diag_title'),
+            onSelectRow: (): void => {
+              this.onOpenPage('diag');
+            }
+          })
+          // H7 / R-20261211-022：应用锁本期显式挂起（弹说明，不留死链）
+          SettingsRow({
+            icon: '🔒',
+            label: $r('app.string.settings_row_applock'),
+            summary: $r('app.string.settings_row_applock_summary'),
+            onSelectRow: (): void => {
+              this.showAppLockNote();
+            }
+          })
+          SettingsRow({
+            icon: 'ℹ',
+            label: $r('app.string.settings_row_about'),
+            onSelectRow: (): void => {
+              this.onOpenPage('about');
+            }
+          })
 
-          Text($r('app.string.settings_note'))
+          Text($r('app.string.appearance_note'))
             .fontSize(12)
             .fontColor($r('app.color.c_text_secondary'))
             .width('100%')
@@ -427,12 +589,24 @@ function localeLabel(tag: string): ResourceStr {
   return $r('app.string.language_system'); // SYSTEM 及未知档兜底
 }
 
+/** 主题档 → 设置行摘要资源（跟随系统/浅色/深色）。 */
+function themeLabelOf(mode: string): ResourceStr {
+  if (mode === ThemePrefs.LIGHT) {
+    return $r('app.string.appearance_theme_light');
+  }
+  if (mode === ThemePrefs.DARK) {
+    return $r('app.string.appearance_theme_dark');
+  }
+  return $r('app.string.appearance_theme_system');
+}
+
 /** 五档语言选项：按 LocalePrefs.ALL 单一事实源组装（档位增删只改 LocalePrefs，UI 自动跟随，
  *  消除五常量在 UI 侧的平行重复）。 */
 const LOCALE_OPTIONS: LocaleOption[] = LocalePrefs.ALL.map((tag: string): LocaleOption => new LocaleOption(tag, localeLabel(tag)));
 
 /** 设置分组行：行高 56vp（mobile.setting_row_height），触控目标满足 ≥44（UC-3）。
- *  onSelectRow 缺省为空函数：未传的行保持既有静态展示；传入即整行可点（语言行等真实动线）。
+ *  onSelectRow 用 @Require @Param 强制父组件传入（M3-W3 修复：默认空函数会让"忘了传"静默
+ *  退化成死行——账户管理/外观/发件箱/关于四行就是这么失灵的；现在漏传直接编译报错）。
  *  summary 缺省空串不渲染（其他行零影响）；渲染时行内 xs 灰摘要（fontSize 12 + c_text_secondary，
  *  maxLines(1)+Ellipsis），flexShrink(0) 保证不被长标签挤压（Android settings summary 同位）。
  *  （命名避开组件基类 onClick 方法，防 @Param 覆盖冲突。） */
@@ -441,8 +615,8 @@ struct SettingsRow {
   @Param icon: string = '';
   @Param label: ResourceStr = '';
   @Param summary: ResourceStr | string = '';
-  @Param onSelectRow: () => void = () => {
-  };
+  @Require
+  @Param onSelectRow: () => void;
 
   build() {
     Row({ space: 12 }) {

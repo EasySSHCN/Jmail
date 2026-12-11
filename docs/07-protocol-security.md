@@ -280,6 +280,8 @@ SELECT count(*) FROM sqlite_master;       -- 触发首次解密校验，失败�
 
 ## 12. 反钓鱼：SPF / DKIM / DMARC 展示
 
+> **位定义口径提示（2026-12-11 追加）**：本文件位定义为 9 位历史口径，现行实现以 ADR v0.3b 的 5 位口径为准。
+
 ### 12.1 解析与风险位
 
 - 解析 `Authentication-Results:` 头（取首个可信 resolver；无头 = none）：spf / dkim / dmarc → pass | fail | softfail | none | temperror，存 `message.auth_results`（JSON）。

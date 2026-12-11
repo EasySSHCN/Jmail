@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.jmail.app.R
 import com.jmail.app.ui.mail.avatarColor
 import com.jmail.app.ui.theme.JmailTokens
+import com.jmail.app.ui.theme.LocalListDensity
 import com.jmail.app.ui.theme.UnreadSenderTextStyle
 import uniffi.jmail_api.ThreadSummaryRecord
 import java.text.SimpleDateFormat
@@ -68,7 +69,8 @@ fun JmailThreadRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(JmailTokens.threadRowHeight)
+            // 列表密度（设置页两档）：宽松 1.0 / 紧凑 0.85，行高等比缩放
+            .height(JmailTokens.threadRowHeight * LocalListDensity.current)
             .jmailSelectedRow(selected)
             .then(clickModifier)
             .padding(

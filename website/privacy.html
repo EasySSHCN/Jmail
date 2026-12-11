@@ -51,7 +51,7 @@
 <main>
   <section class="section container">
     <h1 style="font-size:32px;" data-i18n="pv.h1">隐私政策</h1>
-    <p class="muted" data-i18n-html="pv.meta.html">版本：v1.0 · 生效日期：<!-- 生效日期占位：待法务复核后替换 --><span>【生效日期占位】</span> · 历史版本永久存档于 <code class="inline">/privacy/v1.0/</code></p>
+    <p class="muted" data-i18n-html="pv.meta.html">版本：v1.1（2026-12-11 新增「应用锁/生物识别」「本机备份包」两行数据清单，与 v0.7.1 实现同步） · 生效日期：<!-- 生效日期占位：待法务复核后替换 --><span>【生效日期占位】</span> · 历史版本永久存档于 <code class="inline">/privacy/v1.0/</code></p>
     <p class="lead" data-i18n-html="pv.lead.html">Jmail 以「本地优先」为产品底线。本政策说明我们对每一类数据的处理方式；核心承诺一句话——<strong>邮件是你的，只存在你的设备里。</strong></p>
   </section>
 
@@ -117,6 +117,18 @@
             <td>—</td>
             <td data-i18n-html="pv.r7c3.html"><strong>opt-in 默认关</strong>，无同意不上传一字节；匿名安装 ID，地址脱敏</td>
             <td data-i18n="pv.r7c4">仅在用户主动开启后 → jmail.cn 自建接收端</td>
+          </tr>
+          <tr>
+            <td data-i18n="pv.r9c1">应用锁 / 生物识别（移动端可选）</td>
+            <td data-i18n="pv.r9c2">仅本机系统生物识别服务（Android Keystore / 系统指纹面容）</td>
+            <td data-i18n="pv.r9c3">校验在本机完成，应用只拿到「通过/未通过」，不接触、不存储生物特征</td>
+            <td data-i18n="pv.r9c4">零出站</td>
+          </tr>
+          <tr>
+            <td data-i18n="pv.r10c1">本机备份包（手动导出）</td>
+            <td data-i18n="pv.r10c2">你选择的保存位置</td>
+            <td data-i18n="pv.r10c3">由本机密钥加密；跨设备恢复需口令方案（待上线），当前仅同设备可恢复</td>
+            <td data-i18n="pv.r10c4">零出站（仅存你指定位置）</td>
           </tr>
           <tr>
             <td data-i18n="pv.r8c1">行为遥测 / 广告数据</td>

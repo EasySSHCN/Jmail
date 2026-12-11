@@ -13,6 +13,9 @@ jmail-mail.workspace = true
 tokio.workspace = true
 thiserror.workspace = true
 serde_json.workspace = true
+# OAuth2 token 刷新来源抽象（07 §6：`TokenRefresher` trait，async 方法需 dyn 兼容）。
+# 与 jmail-protocol 同源的 workspace 既有依赖（不引入新第三方 crate）。
+async-trait.workspace = true
 
 [dev-dependencies]
 # mock server（生产构建不启用）

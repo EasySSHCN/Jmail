@@ -6,6 +6,7 @@ param(
     [string]$RepoRoot,
     [string]$Flavors = 'cn,global',   # 逗号分隔的 flavor 列表
     [switch]$DryRun,
+    [switch]$SkipMatrix,              # 仅限本地排障：跳过功能矩阵门禁（发布链不得使用）
     [switch]$Help
 )
 
@@ -13,8 +14,10 @@ $ScriptRoot = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $My
 if (-not $RepoRoot) { $RepoRoot = (Resolve-Path (Join-Path $ScriptRoot '..')).Path }
 
 if ($Help) {
-    Write-Host "用法：build-android.ps1 [-RepoRoot <仓库根>] [-Flavors cn,global] [-DryRun] [-Help]"
+    Write-Host "用法：build-android.ps1 [-RepoRoot <仓库根>] [-Flavors cn,global] [-DryRun] [-SkipMatrix] [-Help]"
     Write-Host "产物：android\app\build\outputs\apk\<flavor>\release\*.apk（含 per-ABI splits）。"
+    Write-Host "门禁：构建成功后强制跑 scripts\verify-mobile-matrix.ps1 -Scope android（A*/C* 代码形态断言 + per-ABI ≤30MB/无 universal），失败即 exit 1。"
+    Write-Host "  -SkipMatrix 仅限本地排障使用；CI 与发布链不得指定。"
     exit 0
 }
 
@@ -87,6 +90,28 @@ if (Test-Path $outRoot) {
     }
 } else {
     Write-Host "  （outputs\apk 目录不存在——DryRun 或构建未执行）"
+}
+
+# ---------- 功能矩阵门禁（scripts/verify-mobile-matrix.ps1，失败即 fail-closed） ----------
+# 2026-12-11 门禁真实化：矩阵脚本此前全仓无调用方（只有自身注释声称「发布流程第 4 步调用」），
+# 功能断言根本不进门禁。此处接进 Android 构建出口——构建成功 ≠ 可发布，矩阵必须同时 PASS。
+Write-Host ""
+if ($SkipMatrix) {
+    Write-Host "[跳过] -SkipMatrix：未执行功能矩阵门禁（仅限本地排障，发布/CI 不得跳过）。" -ForegroundColor Yellow
+} else {
+    $matrixScript = Join-Path $ScriptRoot 'verify-mobile-matrix.ps1'
+    if (-not (Test-Path $matrixScript)) {
+        Write-Host ("[错误] 功能矩阵门禁脚本缺失：{0}" -f $matrixScript) -ForegroundColor Red
+        exit 1
+    }
+    Write-Host "=== 功能矩阵门禁（-Scope android：A*/C*/H09 NAPI + per-ABI 体积与结构） ==="
+    & $matrixScript -RepoRoot $RepoRoot -Scope android
+    $matrixExit = $LASTEXITCODE
+    if ($matrixExit -ne 0) {
+        Write-Host ("[错误] 功能矩阵门禁未通过（exit {0}）：本次产物不得进入发布链。" -f $matrixExit) -ForegroundColor Red
+        exit 1
+    }
+    Write-Host "[门禁] 功能矩阵 PASS。"
 }
 
 Write-Host ""

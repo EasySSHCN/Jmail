@@ -3,34 +3,36 @@ package com.jmail.app.ui.settings
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AlternateEmail
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material.icons.filled.Label
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,34 +40,76 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Switch
 import com.jmail.app.R
 import com.jmail.app.data.MailRepository
 import com.jmail.app.data.PrefsStore
 import com.jmail.app.data.PrefsStore.AppLanguage
+import com.jmail.app.notify.NotifyHelper
+import com.jmail.app.security.AppLock
+import com.jmail.app.service.IdleForegroundService
+import com.jmail.app.ui.theme.JmailThemeMode
 import com.jmail.app.ui.theme.JmailTokens
+import com.jmail.app.work.SyncScheduler
 
 /**
- * 设置 Tab（docs/10 §4 #13：分组列表形态——行 56dp `mobile.settingRowHeight`、
- * 分组头 600 字重；子页推栈随 W5+ 波）。本波接线：「账户管理」行 → 账户向导（内测口径），
- * 并显示当前账户数摘要；「列表手势」开关行（W5-W6：PrefsStore 持久化，默认开，§5.1）；
- * 「语言」行（四语波：AlertDialog 单选五项，选中即写 PrefsStore + Activity.recreate()，
- * 语言名一律自名键不翻译）。
- * 长度适配（英/韩文长于中文）：右侧 summary 一律 maxLines=1 + Ellipsis（不挤爆 56dp 行）。
+ * 设置 Tab（docs/10 §4 #13：分组列表形态——行 56dp `mobile.settingRowHeight`、分组头 600 字重）。
+ *
+ * 本波把原先**全部无 onClick 的死行**接通（P0 功能缺陷）：
+ * 通知 → [NotificationSettingsScreen]；外观 → [AppearanceSettingsScreen]；
+ * 发件箱 → [OutboxScreen]；关于 → [AboutScreen]；诊断导出 → [DiagnosticsScreen]。
+ * 同时新增「后台与安全」分组：实时收信（前台服务 IDLE）/ 后台同步周期（WorkManager）/ 应用锁 / 防截屏。
+ *
+ * 偏好刷新策略：子页返回时 NavHost 会重建本页组合 → `remember` 重跑即读到最新 PrefsStore
+ * （所有偏好显示值都用 `remember` 而非 `rememberSaveable`，避免返回后仍显示旧值）。
  */
 @Composable
-fun SettingsScreen(repo: MailRepository, onOpenWizard: () -> Unit) {
+fun SettingsScreen(
+    repo: MailRepository,
+    onOpenWizard: () -> Unit,
+    onOpenNotifications: () -> Unit,
+    onOpenAppearance: () -> Unit,
+    onOpenOutbox: () -> Unit,
+    onOpenAbout: () -> Unit,
+    onOpenDiagnostics: () -> Unit,
+    onOpenBackup: () -> Unit = {},
+    onOpenLabels: () -> Unit = {},
+    onOpenSnooze: () -> Unit = {},
+    onOpenRules: () -> Unit = {},
+    onOpenIdentities: () -> Unit = {},
+) {
     val state by repo.state.collectAsState()
     val context = LocalContext.current
     var gesturesOn by remember { mutableStateOf(PrefsStore.gesturesEnabled(context)) }
-    // 语言偏好（四语波）：remember 读 PrefsStore，与 gesturesOn 同风格
     var languagePref by remember { mutableStateOf(PrefsStore.appLanguage(context)) }
     var languageDialogOpen by remember { mutableStateOf(false) }
+    var outboxCount by remember { mutableStateOf(0) }
 
-    // 语言行 summary = 当前语言自名（system 显示「跟随系统」文案）；when 穷尽五档分支
+    // 偏好派生显示值（返回本页即重读）
+    val themeLabel = remember {
+        when (runCatching { JmailThemeMode.valueOf(PrefsStore.themeModeName(context)) }.getOrDefault(JmailThemeMode.SYSTEM)) {
+            JmailThemeMode.SYSTEM -> context.getString(R.string.theme_system)
+            JmailThemeMode.LIGHT -> context.getString(R.string.theme_light)
+            JmailThemeMode.DARK -> context.getString(R.string.theme_dark)
+        }
+    }
+    var notifyOn by remember { mutableStateOf(PrefsStore.notificationsEnabled(context)) }
+    var realtimeOn by remember { mutableStateOf(PrefsStore.realtimeEnabled(context)) }
+    var syncInterval by remember { mutableStateOf(PrefsStore.syncIntervalMinutes(context)) }
+    var appLockOn by remember { mutableStateOf(PrefsStore.appLockEnabled(context)) }
+    var secureOn by remember { mutableStateOf(PrefsStore.secureScreenEnabled(context)) }
+
+    // 发件箱未处理条数（摘要展示；进页刷新一次）
+    LaunchedEffect(state.accounts) {
+        outboxCount = runCatching { repo.outboxItems().count { it.state != "sent" } }.getOrDefault(0)
+    }
+
     val languageSummary = when (languagePref) {
         AppLanguage.SYSTEM -> stringResource(R.string.language_system)
         AppLanguage.ZH_CN -> stringResource(R.string.language_zh_hans)
@@ -89,13 +133,27 @@ fun SettingsScreen(repo: MailRepository, onOpenWizard: () -> Unit) {
     }
 
     LazyColumn(modifier = Modifier.fillMaxSize()) {
-        // ===== 分组：常用（分组头 600）=====
-        item { GroupHeader(stringResource(R.string.settings_group_common)) }
-        item { SettingRow(Icons.Filled.Notifications, stringResource(R.string.settings_row_notifications)) }
-        item { SettingRow(Icons.Filled.Palette, stringResource(R.string.settings_row_appearance)) }
+        // ===== 分组：常用 =====
+        item { JmailGroupHeader(stringResource(R.string.settings_group_common)) }
         item {
-            // 语言行（四语波）：Icons.Filled.Language + 当前语言自名 summary，点击弹单选对话框
-            SettingRow(
+            JmailSettingRow(
+                Icons.Filled.Notifications,
+                stringResource(R.string.settings_row_notifications),
+                summary = if (notifyOn) stringResource(R.string.settings_summary_on)
+                else stringResource(R.string.settings_summary_off),
+                onClick = onOpenNotifications,
+            )
+        }
+        item {
+            JmailSettingRow(
+                Icons.Filled.Palette,
+                stringResource(R.string.settings_row_appearance),
+                summary = themeLabel,
+                onClick = onOpenAppearance,
+            )
+        }
+        item {
+            JmailSettingRow(
                 Icons.Filled.Language,
                 stringResource(R.string.settings_row_language),
                 summary = languageSummary,
@@ -103,60 +161,184 @@ fun SettingsScreen(repo: MailRepository, onOpenWizard: () -> Unit) {
             )
         }
         item {
-            // 列表手势开关（docs/10 §5.1：默认开；关时长按 = 等价动作菜单）
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(JmailTokens.settingRowHeight)
-                    .padding(horizontal = JmailTokens.gutterEdge),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    Icons.Filled.TouchApp,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.width(JmailTokens.spacingLg))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.settings_row_gestures),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = stringResource(R.string.settings_gestures_summary),
-                        style = MaterialTheme.typography.labelMedium, // xs 灰
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1, // 英/韩文摘要长于中文：单行省略防 56dp 行被挤爆
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Switch(
-                    checked = gesturesOn,
-                    onCheckedChange = { v ->
-                        gesturesOn = v
-                        PrefsStore.setGesturesEnabled(context, v)
-                    },
-                )
-            }
+            JmailSwitchRow(
+                icon = Icons.Filled.TouchApp,
+                label = stringResource(R.string.settings_row_gestures),
+                summary = stringResource(R.string.settings_gestures_summary),
+                checked = gesturesOn,
+                onCheckedChange = { v ->
+                    gesturesOn = v
+                    PrefsStore.setGesturesEnabled(context, v)
+                },
+            )
         }
-        item { Divider() }
-        // ===== 分组：账户（真数据摘要：N 个账户；账户管理 → 向导）=====
-        item { GroupHeader(stringResource(R.string.settings_group_account)) }
+        item { JmailSettingDivider() }
+
+        // ===== 分组：账户 =====
+        item { JmailGroupHeader(stringResource(R.string.settings_group_account)) }
         item {
-            SettingRow(
+            JmailSettingRow(
                 Icons.Filled.Person,
                 stringResource(R.string.settings_row_accounts),
                 summary = state.accounts.size.toString(),
                 onClick = onOpenWizard,
             )
         }
-        item { SettingRow(Icons.Filled.Settings, stringResource(R.string.settings_row_outbox)) }
-        item { Divider() }
+        item {
+            JmailSettingRow(
+                Icons.Filled.Inbox,
+                stringResource(R.string.settings_row_outbox),
+                summary = outboxCount.toString(),
+                onClick = onOpenOutbox,
+            )
+        }
+        // 发件身份 CRUD（R-20261211-021 ①：撰写页能切身份，但此前无处新建/改签名/删除）
+        item {
+            JmailSettingRow(
+                Icons.Filled.AlternateEmail,
+                stringResource(R.string.settings_row_identities),
+                summary = stringResource(R.string.settings_identities_summary),
+                onClick = onOpenIdentities,
+            )
+        }
+        item { JmailSettingDivider() }
+
+        // ===== 分组：数据（标签 / 稍后处理 / 规则 / 备份导出）=====
+        item { JmailGroupHeader(stringResource(R.string.settings_group_data)) }
+        item {
+            JmailSettingRow(
+                Icons.Filled.Label,
+                stringResource(R.string.settings_row_labels),
+                onClick = onOpenLabels,
+            )
+        }
+        item {
+            JmailSettingRow(
+                Icons.Filled.Schedule,
+                stringResource(R.string.settings_row_snooze),
+                onClick = onOpenSnooze,
+            )
+        }
+        // 规则（R-20261211-019 ①：core 规则引擎早已在跑，此前 Android 端零 UI）
+        item {
+            JmailSettingRow(
+                Icons.Filled.FilterAlt,
+                stringResource(R.string.settings_row_rules),
+                summary = stringResource(R.string.settings_rules_summary),
+                onClick = onOpenRules,
+            )
+        }
+        item {
+            JmailSettingRow(
+                Icons.Filled.Backup,
+                stringResource(R.string.settings_row_backup),
+                summary = stringResource(R.string.settings_backup_summary),
+                onClick = onOpenBackup,
+            )
+        }
+        item { JmailSettingDivider() }
+
+        // ===== 分组：后台与安全（05 §5 三级收信 + §6 应用锁）=====
+        item { JmailGroupHeader(stringResource(R.string.settings_group_background)) }
+        item {
+            JmailSwitchRow(
+                icon = Icons.Filled.Sync,
+                label = stringResource(R.string.settings_row_realtime),
+                summary = stringResource(R.string.settings_realtime_summary),
+                checked = realtimeOn,
+                onCheckedChange = { v ->
+                    realtimeOn = v
+                    PrefsStore.setRealtimeEnabled(context, v)
+                    if (v) IdleForegroundService.start(context) else IdleForegroundService.stop(context)
+                },
+            )
+        }
+        item {
+            JmailSettingRow(
+                Icons.Filled.Schedule,
+                stringResource(R.string.settings_row_sync_interval),
+                summary = stringResource(R.string.settings_sync_interval_value, syncInterval),
+                onClick = {
+                    val next = when (syncInterval) {
+                        15 -> 30
+                        30 -> 60
+                        else -> 15
+                    }
+                    syncInterval = next
+                    PrefsStore.setSyncIntervalMinutes(context, next)
+                    SyncScheduler.schedule(context)
+                },
+            )
+        }
+        item {
+            JmailSwitchRow(
+                icon = Icons.Filled.Lock,
+                label = stringResource(R.string.settings_row_applock),
+                summary = stringResource(R.string.settings_applock_summary),
+                checked = appLockOn,
+                onCheckedChange = { v ->
+                    appLockOn = v
+                    PrefsStore.setAppLockEnabled(context, v)
+                    // 关闭即清闸门状态；开启不立即上锁（避免在设置页被自己锁住），
+                    // 下一次冷启动/回前台生效（05 §6 时机口径）。
+                    if (!v) AppLock.unlock()
+                },
+            )
+        }
+        item {
+            JmailSwitchRow(
+                icon = Icons.Filled.Lock,
+                label = stringResource(R.string.settings_row_secure_screen),
+                summary = stringResource(R.string.settings_secure_screen_summary),
+                checked = secureOn,
+                enabled = appLockOn,
+                onCheckedChange = { v ->
+                    secureOn = v
+                    PrefsStore.setSecureScreenEnabled(context, v)
+                },
+            )
+        }
+        item { JmailSettingDivider() }
+
+        // ===== 分组：通知权限状态（拒绝时给可见入口指引）=====
+        if (!NotifyHelper.notificationsGranted(context)) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(JmailTokens.settingRowHeight)
+                        .clickable { unwrapActivity(context)?.let { NotifyHelper.requestPermission(it) } }
+                        .padding(horizontal = JmailTokens.gutterEdge),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.notify_perm_rationale),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+
         // ===== 分组：关于 =====
-        item { GroupHeader(stringResource(R.string.settings_group_about)) }
-        item { SettingRow(Icons.Filled.Info, stringResource(R.string.settings_row_about)) }
-        item { SettingRow(Icons.Filled.Notifications, stringResource(R.string.settings_row_diagnostics)) }
+        item { JmailGroupHeader(stringResource(R.string.settings_group_about)) }
+        item {
+            JmailSettingRow(
+                Icons.Filled.Info,
+                stringResource(R.string.settings_row_about),
+                summary = com.jmail.app.BuildConfig.VERSION_NAME,
+                onClick = onOpenAbout,
+            )
+        }
+        item {
+            JmailSettingRow(
+                Icons.Filled.DeleteSweep,
+                stringResource(R.string.settings_row_diagnostics),
+                onClick = onOpenDiagnostics,
+            )
+        }
     }
 
     // 语言选择对话框：五项单选，当前项 RadioButton 高亮；语言名自名键（不翻译）
@@ -232,69 +414,4 @@ private fun LanguageOption(label: String, selected: Boolean, onSelect: () -> Uni
             overflow = TextOverflow.Ellipsis,
         )
     }
-}
-
-@Composable
-private fun GroupHeader(title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleMedium, // base 14 + 600 字重纪律
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(
-                horizontal = JmailTokens.gutterEdge,
-                vertical = JmailTokens.spacingMd,
-            ),
-    )
-}
-
-/** 设置行：高 56dp（settingRowHeight），图标 + 文字 + 右侧摘要/chevron，命中区全行。 */
-@Composable
-private fun SettingRow(
-    icon: ImageVector,
-    label: String,
-    summary: String? = null,
-    onClick: () -> Unit = {},
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(JmailTokens.settingRowHeight)
-            .clickable(onClick = onClick)
-            .padding(horizontal = JmailTokens.gutterEdge),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.width(JmailTokens.spacingLg))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f),
-        )
-        if (summary != null) {
-            Text(
-                text = summary,
-                style = MaterialTheme.typography.labelMedium, // 右侧摘要 xs 灰
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1, // 英/韩文摘要长于中文：单行省略（label weight(1f) 主文本可伸缩）
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.width(JmailTokens.spacingSm))
-        }
-        Icon(
-            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun Divider() {
-    HorizontalDivider(
-        color = MaterialTheme.colorScheme.outlineVariant,
-        modifier = Modifier.padding(horizontal = JmailTokens.gutterEdge),
-    )
 }

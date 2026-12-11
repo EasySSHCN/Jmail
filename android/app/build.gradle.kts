@@ -29,8 +29,8 @@ android {
         applicationId = "com.jmail.app"
         minSdk = 29        // Android 10（05 §2：与 08 §5.2 兼容矩阵 10/12/14/15 对齐）
         targetSdk = 35     // 05 §2：随当期 Play 要求（API 35）
-        versionCode = 70000    // AGENTS.md 红线 5：与 tauri.conf.json/Cargo.toml/app.json5 四处一致
-        versionName = "0.7.0"
+        versionCode = 80000    // AGENTS.md 红线 5：与 tauri.conf.json/Cargo.toml/app.json5 四处一致
+        versionName = "0.8.0"
         // 05 §7.1：versionCode = (major*1_000_000 + minor*1_000 + patch)*10 + channelIdx（M2 打包时启用）
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -84,24 +84,55 @@ android {
         }
     }
 
-    // ===== ABI 拆分（05 §7.1：cn 出 per-ABI APK，global 走 AAB）——M2 打包阶段启用 =====
-    // splits {
-    //     abi {
-    //         isEnable = true
-    //         reset()
-    //         include("arm64-v8a", "armeabi-v7a", "x86_64")
-    //         isUniversalApk = false
-    //     }
-    // }
+    // ===== ABI 拆分（05 §7.1：cn 出 per-ABI APK，global 走 AAB）=====
+    // 门禁真实化（本波）：release 出 arm64-v8a / armeabi-v7a 两个 per-ABI APK，x86_64 仅 debug；
+    // isUniversalApk=false 保证不再产出整包（CI per-ABI 体积断言 ≤30MB 才有意义，见 ci-android.yml）。
+    //
+    // ⚠ AGP 9 硬约束：`splits.abi` 与 `ndk.abiFilters` **互斥**（同时设置直接 fail：
+    // "Conflicting configuration … cannot be present when splits abi filters are set"）。
+    // 因此 release 的 ABI 裁剪只能落在 splits 的 include 上——按本次构建请求的任务集合决定：
+    //   · 全 release 构建（assembleCnRelease / assembleGlobalRelease / assembleRelease）→ 2 ABI（不含 x86_64）
+    //   · 其他（含 debug、混跑）→ 3 ABI（debug 需 x86_64 供模拟器）
+    // 这样 `assembleCnDebug` 出 3 个 debug per-ABI 包、`assembleCnRelease` 出 2 个 release per-ABI 包，
+    // 且不违反 AGP 互斥约束；CI 以 release-only 任务调用（见 ci-android.yml）。
+    val requestedTasks = gradle.startParameter.taskNames
+    val releaseOnlyBuild = requestedTasks.isNotEmpty() &&
+        requestedTasks.all { it.contains("Release", ignoreCase = true) } &&
+        requestedTasks.none { it.contains("Debug", ignoreCase = true) }
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            if (releaseOnlyBuild) {
+                include("arm64-v8a", "armeabi-v7a")
+            } else {
+                include("arm64-v8a", "armeabi-v7a", "x86_64")
+            }
+            isUniversalApk = false
+        }
+    }
 
     // ===== UniFFI 绑定源集挂载（05 §3.1：生成代码提交仓库，勿改绑定文件本身）=====
     // srcDir 指向 core/bindings/android 后 uniffi.jmail_api / uniffi.jmail_model 两包随工程编译；
     // so 已在 app/src/main/jniLibs/<abi>/（默认 jniLibs 目录，无需额外配置）。
     // AGP 9 内置 Kotlin：Kotlin 编译任务只消费 kotlin 源集（java.srcDirs 不再传递），双挂载保险。
+    //
+    // `-PjmailBindingsPath=<相对 android/ 的路径>`：供「绑定物临时不可用」时做壳侧编译验证
+    // （例如 core 线正在重新生成绑定、工作树里是半写状态）；缺省 = 仓库内 core/bindings/android，
+    // CI 与正式出包一律走缺省值。
+    val bindingsPath = (providers.gradleProperty("jmailBindingsPath").orNull
+        ?: "../../core/bindings/android")
     sourceSets {
+        // 注意：srcDirs(...) 是「赋值」不是「追加」——必须把默认源集写全，
+        // 否则应用自身源码（src/main/kotlin）不参与编译，表现为满屏 Unresolved reference。
         getByName("main") {
-            java.srcDirs("../../core/bindings/android")
-            kotlin.srcDirs("../../core/bindings/android")
+            java.srcDirs("src/main/java", "src/main/kotlin", bindingsPath)
+            kotlin.srcDirs("src/main/java", "src/main/kotlin", bindingsPath)
+        }
+        // 单元测试源集（MasterSecretPolicyTest 等纯 JVM 用例）
+        getByName("test") {
+            java.srcDirs("src/test/java", "src/test/kotlin")
+            kotlin.srcDirs("src/test/java", "src/test/kotlin")
         }
     }
 
@@ -138,6 +169,16 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.compose.material.icons.extended)   // 随 Compose BOM 管理版本
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    // ===== 后台收信 / 通知 / 应用锁（05 §5/§6；本波新增依赖）=====
+    // WorkManager 周期同步底座（第 1 级，15/30/60 min）
+    implementation(libs.androidx.work.runtime.ktx)
+    // 应用锁 BiometricPrompt（弱生物识别 + 设备凭据；依赖 FragmentActivity）
+    implementation(libs.androidx.biometric)
+    implementation(libs.androidx.fragment.ktx)
+
+    // ===== 单元测试（P0 主密码决策表回归护栏；纯 JVM，无 Robolectric）=====
+    testImplementation("junit:junit:4.13.2")
 
     // ===== M2 W3-W4 数据接线（05 §3.1/§3.2）=====
     // UniFFI Kotlin 绑定走 JNA（com.sun.jna）；Android 端必须取 @aar 变体

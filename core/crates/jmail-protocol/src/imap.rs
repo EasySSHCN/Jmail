@@ -396,6 +396,22 @@ impl MailProvider for ImapClient {
         Ok(sel)
     }
 
+    /// T2（R-20261211-007）：首同步 `SINCE` 窗口 → 窗口内最小 uid。
+    ///
+    /// **R-20261211-021 补齐接线**：固有实现 `ImapClient::first_uid_since` 早已存在，
+    /// 但此前没有转发到 trait 面 → `MailProvider` 的默认实现恒返回 `Unsupported`，
+    /// 引擎（`apply_since_window`）据此**静默回退**「最近 N 封」口径，收信窗口在
+    /// 真实 IMAP 路径上从未生效（`cargo test -p jmail-protocol` 的 dead_code 警告
+    /// 「method first_uid_since is never used」即该缺口的显影）。此处一行转发修正；
+    /// 未实现该方法的测试替身仍走 trait 默认（向后兼容）。
+    async fn first_uid_since(
+        &mut self,
+        folder: &str,
+        since: &str,
+    ) -> Result<Option<u32>, ProtocolError> {
+        ImapClient::first_uid_since(self, folder, since).await
+    }
+
     async fn fetch_uid_range(
         &mut self,
         folder: &str,
@@ -757,6 +773,80 @@ impl ImapClient {
         }
         Ok(hits)
     }
+
+    /// T2（R-20261211-007 收信窗口）：`UID SEARCH SINCE <d-Mon-yyyy>` → 窗口内
+    /// 最小 UID（`None` = 该文件夹窗口内无邮件）。
+    ///
+    /// 只用于**首同步**裁剪（引擎在非增量路径调用）；增量路径按 last_uid 续拉，
+    /// 不经此处。`since` 已由调用方按 RFC 3501 §9 格式化（英文月缩写恒不本地化），
+    /// 此处再做一次字符白名单校验，杜绝命令拼接注入。
+    async fn first_uid_since(
+        &mut self,
+        folder: &str,
+        since: &str,
+    ) -> Result<Option<u32>, ProtocolError> {
+        self.selected_or_err(folder)?;
+        if since.is_empty() || !since.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+            return Err(ProtocolError::Proto(format!("非法 SINCE 日期: {since:?}")));
+        }
+        let (lines, ok, text) = self.command(&format!("UID SEARCH SINCE {since}")).await?;
+        if !ok {
+            return Err(ProtocolError::Proto(format!("UID SEARCH SINCE 被拒: {text}")));
+        }
+        let mut hits: Vec<u32> = Vec::new();
+        for l in &lines {
+            if let LineKind::Untagged(u) = imap_parser::classify_line(l) {
+                hits.extend(imap_parser::parse_search_response(&u));
+            }
+        }
+        Ok(hits.into_iter().min())
+    }
+}
+
+/// RFC 3501 §9 日期格式的月份缩写（**恒为英文**，不随 locale 变化）。
+const IMAP_MONTHS: [&str; 12] =
+    ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/// UTC epoch **日数** → RFC 3501 §9 日期串 `d-Mon-yyyy`（日不补零）。
+///
+/// `SEARCH SINCE/BEFORE/ON` 的日期参数就是这个格式；用纯整数构日（Howard
+/// Hinnant `civil_from_days`），不引入 chrono 依赖（workspace 选型未被推翻）。
+pub fn imap_date_from_days(days_since_epoch: i64) -> String {
+    let z = days_since_epoch + 719468;
+    let era = if z >= 0 { z } else { z - 146096 } / 146097;
+    let doe = z - era * 146097; // [0, 146096]
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365; // [0, 399]
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100); // [0, 365]
+    let mp = (5 * doy + 2) / 153; // [0, 11]
+    let d = doy - (153 * mp + 2) / 5 + 1; // [1, 31]
+    let m = if mp < 10 { mp + 3 } else { mp - 9 }; // [1, 12]
+    let year = if m <= 2 { y + 1 } else { y };
+    format!("{d}-{}-{year}", IMAP_MONTHS[(m - 1) as usize])
+}
+
+/// RFC 3501 §9 日期串 `d-Mon-yyyy` → UTC epoch **日数**（非法/月名错 = None）。
+/// 与 [`imap_date_from_days`] 互逆；测试 fixture 与 mock 服务端比对用。
+pub fn imap_date_to_days(date: &str) -> Option<i64> {
+    let mut it = date.trim().split('-');
+    let d: i64 = it.next()?.trim().parse().ok()?;
+    let mon = it.next()?.trim();
+    let y: i64 = it.next()?.trim().parse().ok()?;
+    if it.next().is_some() {
+        return None; // 多余段（如带时间戳）→ 不认
+    }
+    if !(1..=31).contains(&d) || !(1970..=9999).contains(&y) {
+        return None;
+    }
+    let m = IMAP_MONTHS.iter().position(|x| x.eq_ignore_ascii_case(mon))? as i64 + 1;
+    // days_from_civil
+    let yy = if m <= 2 { y - 1 } else { y };
+    let era = if yy >= 0 { yy } else { yy - 399 } / 400;
+    let yoe = yy - era * 400; // [0, 399]
+    let mp = if m > 2 { m - 3 } else { m + 9 }; // [0, 11]
+    let doy = (153 * mp + 2) / 5 + d - 1; // [0, 365]
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy; // [0, 146096]
+    Some(era * 146097 + doe - 719468)
 }
 
 #[cfg(test)]

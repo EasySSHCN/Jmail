@@ -261,6 +261,11 @@ fn r007w10_snapshot_get_message_under_50ms() {
     println!("[bench] 目标邮件 id={big_id} body len={len}");
 
     let mut samples: Vec<u128> = Vec::new();
+    // 预热一次（不计入样本）：首调含 SQLite 冷读 + 净化链惰性初始化 + tokio 首次 block_on 的固定开销，
+    // 与 R-007 要回归的「投影自愈后稳态读性能」无关；预热后采样才是该门的真实语义（2026-12-11 修正）。
+    let tw = Instant::now();
+    let _ = rt.block_on(core.get_message(big_id)).expect("warmup");
+    println!("[bench] 预热（不计入）= {}ms", tw.elapsed().as_millis());
     for i in 0..5 {
         let t0 = Instant::now();
         let rec = rt.block_on(core.get_message(big_id)).expect("get_message");

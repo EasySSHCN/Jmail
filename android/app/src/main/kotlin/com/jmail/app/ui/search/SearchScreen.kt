@@ -92,12 +92,14 @@ fun SearchScreen(
         )
         Spacer(Modifier.height(JmailTokens.spacingSm))
 
-        // 语法提示 chips 横滑（点击插入搜索框尾部）
+        // 语法提示 chips 横滑（点击插入搜索框尾部；与 core 支持的字段语法逐一对应：
+        // from: / to: / subject: / has:attachment / is:unread — core 对未知键返回明确错误）
         val chips = listOf(
             stringResource(R.string.search_chip_from),
             stringResource(R.string.search_chip_to),
             stringResource(R.string.search_chip_subject),
             stringResource(R.string.search_chip_attach),
+            stringResource(R.string.search_chip_unread),
         )
         Row(
             modifier = Modifier
