@@ -107,7 +107,7 @@ HAP 内 so   ba3488409a6e3b4ac60acabb6cd9a1e4787c8f56fc6abfcd85f9c363164838de
 | 大附件按服务商配额 | ✅ 代码级 | `SendQuota.ets`（126 行）+ `Index.ets` 8 处接入 |
 | 通知开关改椭圆滑拨（F-38） | ✅ 代码级（hvigor BUILD SUCCESSFUL） | `NotifyPane.ets:283` / `RulesPane.ets:463,572` / `SettingsSubPanes.ets:467` → `.width(40).height(22)` |
 | 语言菜单第二次可打开（F-37） | ✅ 代码级（hvigor BUILD SUCCESSFUL） | `TabPanes.ets:555` `bindSheet($$this.langSheetVisible)`（原单向绑定致状态位不复位） |
-| **真机冷启无 panic（证③）** | ⚠️ **未取证** | 待 CH-B 窗口（`req-mxj9wsh2-offrgs`）：`JmailCore.init` 不 panic + `hilog \| grep -iE 'panic\|undefined symbol\|checksum'` 0 命中 |
+| **真机冷启无 panic（证③）** | ✅ **已取证（本版 2e8c32c3）** | CH-B 04:43–04:49：装当前发布 HAP → `start ability successfully` → 进程存活 → `hilog -x \| grep -iE 'panic\|undefined symbol\|checksum'` **0 命中**；证据 `docs/evidence/v081-harmony-coldstart-hilog.txt`、`docs/evidence/v081-harmony-coldstart.jpeg` |
 | **F-37/F-38 真机行为** | ⚠️ **未取证** | 同上窗口：语言菜单连续打开两次、通知页 4 个开关呈椭圆滑拨 |
 
 > 结论：鸿蒙侧**代码与产物已就绪且同源可证**，但**冷启与两项 UI 修复的真机取证尚未完成**，故本节不作"全部通过"表述。

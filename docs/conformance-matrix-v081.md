@@ -47,7 +47,7 @@ A+B 可用率      M2  25/26 = 96.2%       M3  22/27 = 81.5%
 | M2 | 离线可读/可搜/可写草稿 | — | ✅ | SQLCipher 本地库 + 草稿表 |
 | M2 | 五大商店 + Google Play | — | **未上架**（缺开发者账号与资质） | 外部条件清单 |
 | M3 | 功能对齐 Android | ≥90% | 77.8%（A）/ 81.5%（A+B） | 本表 §一 |
-| M3 | 冷启动 | ≤2s | ⏳ **上一版构建**冷启无 panic（`hilog` 0 命中）；**本版 2e8c32c3 尚未装机验证**；启动耗时未单独计时 | manifest:39-41 |
+| M3 | 冷启动 | ≤2s | ✅ **本版 2e8c32c3 冷启无 panic**（`hilog` 0 命中，进程存活）；启动耗时未单独计时 | `docs/evidence/v081-harmony-coldstart-hilog.txt` + `.jpeg` |
 | M3 | 长时任务 IDLE 保活 ≥4h | — | **未实测** | 需 4 小时窗口 |
 | M3 | 备份包互导（同 schema） | — | ✅ 实现 + 2 项端到端测试 | `r027_cross_device_backup_test` |
 | M3 | API 12 基线下 HAP sideload | — | ⏳ **上一版构建**曾装机通过；本版未装机 | 同上一行 |
@@ -61,6 +61,7 @@ A+B 可用率      M2  25/26 = 96.2%       M3  22/27 = 81.5%
 |---|---|
 | 向导三档可见（IMAP/POP3/OAuth2） | `docs/evidence/r026-wizard-pop3.png` |
 | POP3 档文案为「POP3 服务器」 | `docs/evidence/r029-pop3-label.png` |
+| 鸿蒙本版（2e8c32c3）冷启无 panic | `docs/evidence/v081-harmony-coldstart-hilog.txt`（0 行）+ `docs/evidence/v081-harmony-coldstart.jpeg` |
 
 ### 5.2 真机观测但**未落盘**（如实标注，不计为已取证）
 
@@ -68,7 +69,7 @@ A+B 可用率      M2  25/26 = 96.2%       M3  22/27 = 81.5%
 |---|---|
 | R-032 `imapHost=null` | CH-A 21:26–21:36 窗打出该日志，**但未存为证据文件** |
 | F-28 「添加并同步」按钮可点 | 同窗观测 `bounds=[740,2173][935,2219]` 点击后保存成功，**截图未落盘** |
-| 鸿蒙冷启无 panic（上一版 de6e9244 构建） | manifest 只留 `judgement` 结论串，**无 hilog 原录文件**；且本版 2e8c32c3 **尚未装机** |
+
 | HAP 装机 + 启动成功（上一版构建） | 当时命令输出未落盘；复审实测当前设备 278 包中 jmail = 0（已卸载） |
 
 ### 5.3 仅代码级
