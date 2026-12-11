@@ -80,4 +80,34 @@ A+B 可用率      M2  25/26 = 96.2%       M3  22/27 = 81.5%
 | Windows exe | | | |
 | Android APK arm64 | | | |
 | Android APK armv7 | | | |
-| 鸿蒙 HAP | | | |
+| 鸿蒙 HAP | de6e9244…（完整 sha 见 BUILD-MANIFEST） | 43,714,925 | 2026-12-12 01:40:13 |
+---
+
+## 七、鸿蒙侧 v0.8.1 交付与取证状态（不写"全部通过"）
+
+### 7.1 产物（同一提交构建）
+```
+HAP        de6e9244fe76dd1eb7af9dea1fb3caf5ff8d7bcc65f7e5d8e1fc623590ed987d
+           43,714,925B  2026-12-12 01:40:13
+签名前 so   7075cb144807b516c8efb947de145d4bd56bbd4ec5c937c4a53752fd37c50e0f
+           22,021,592B  2026-12-12 01:39:27
+HAP 内 so   87d232eb6ce8199df146bd1760b8dcf68dc1aae85cecfbe6a95a5c981749594f
+           22,021,352B  2026-12-12 01:40:05（hvigor 打包前 strip，故与签名前 so 不同 sha）
+```
+**同源判据（strip 口径）**：签名前 so mtime `01:39:27` **晚于** `core/crates/jmail-api/src/records.rs` `21:51:08`；HAP 内 so 与 `stripped_native_libs` 中那一份**逐字节相等**（sha256 均为 `87d232eb…`），且 stripped 生成于 `01:40:05`（晚于签名前 so）。→ 同一构建链，非陈旧包。
+
+### 7.2 逐项交付状态
+
+| 项 | 状态 | 证据 |
+|---|---|---|
+| NAPI so 构建链（R-036） | ✅ 已闭环 | 本轮 `cargo build` 3m17s 成功（lto=thin + 8.3 短路径 + 预编译 OpenSSL）；根因链 5 条见提交 b2aa8dc |
+| `backup/restore` 签名适配 | ✅ 代码级 | `harmony/rust/jmail-core-ohos/src/api.rs`（补 `master_password` 参数） |
+| `AccountConfigJson` schema v9 三字段 | ✅ 代码级 | `harmony/rust/jmail-core-ohos/src/dto.rs`（`pop3_host/pop3_port/pop3_security`） |
+| OAuth2 向导接线（认证方式 Radio） | ✅ 代码级 | `AccountWizardPane.ets`（`authType` 由硬编码改 `@Local`，16 处引用） |
+| 大附件按服务商配额 | ✅ 代码级 | `SendQuota.ets`（126 行）+ `Index.ets` 8 处接入 |
+| 通知开关改椭圆滑拨（F-38） | ✅ 代码级（hvigor BUILD SUCCESSFUL） | `NotifyPane.ets:283` / `RulesPane.ets:463,572` / `SettingsSubPanes.ets:467` → `.width(40).height(22)` |
+| 语言菜单第二次可打开（F-37） | ✅ 代码级（hvigor BUILD SUCCESSFUL） | `TabPanes.ets:555` `bindSheet($$this.langSheetVisible)`（原单向绑定致状态位不复位） |
+| **真机冷启无 panic（证③）** | ⚠️ **未取证** | 待 CH-B 窗口（`req-mxj9wsh2-offrgs`）：`JmailCore.init` 不 panic + `hilog \| grep -iE 'panic\|undefined symbol\|checksum'` 0 命中 |
+| **F-37/F-38 真机行为** | ⚠️ **未取证** | 同上窗口：语言菜单连续打开两次、通知页 4 个开关呈椭圆滑拨 |
+
+> 结论：鸿蒙侧**代码与产物已就绪且同源可证**，但**冷启与两项 UI 修复的真机取证尚未完成**，故本节不作"全部通过"表述。
