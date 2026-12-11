@@ -26,7 +26,7 @@ fn enc_conn() -> rusqlite::Connection {
 fn half_state_v7_column_without_version_is_self_healing() {
     let conn = enc_conn();
     let applied = run_migrations(&conn).unwrap();
-    assert_eq!(applied.last().copied(), Some(9));
+    assert_eq!(applied.last().copied(), Some(10));
     // 造半态：删索引 + 抬回 version 6（列保留）
     conn.execute_batch(
         "DROP INDEX IF EXISTS idx_thread_snooze;\nPRAGMA user_version = 6;",
@@ -37,8 +37,8 @@ fn half_state_v7_column_without_version_is_self_healing() {
 
     // 重跑：不得报错，缺的索引补回，version 回到 8
     let again = run_migrations(&conn).expect("半态必须自愈，不得 duplicate column");
-    assert_eq!(again, vec![7, 8, 9], "只应用缺失的 v7/v8/v9");
-    assert_eq!(current_version(&conn).unwrap(), 9);
+    assert_eq!(again, vec![7, 8, 9, 10], "只应用缺失的 v7/v8/v9/v10");
+    assert_eq!(current_version(&conn).unwrap(), 10);
     let idx: i64 = conn
         .query_row(
             "SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='idx_thread_snooze'",
@@ -56,7 +56,7 @@ fn half_state_v2_partial_columns_are_self_healing() {
     let conn = enc_conn();
     // 只跑到 v1
     let applied = run_migrations(&conn).unwrap();
-    assert_eq!(applied, vec![1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    assert_eq!(applied, vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     // 回退到 v1 语义的半态：
     //  ① 删掉 v2~v8 加的列/表/索引，但保留 part_path（模拟「只有 part_path 落地」）
     conn.execute_batch(
@@ -85,8 +85,8 @@ fn half_state_v2_partial_columns_are_self_healing() {
     assert!(!column_exists(&conn, "attachment", "cte").unwrap());
 
     let again = run_migrations(&conn).unwrap();
-    assert_eq!(again, vec![2, 3, 4, 5, 6, 7, 8, 9], "从 v1 续跑");
-    assert_eq!(current_version(&conn).unwrap(), 9);
+    assert_eq!(again, vec![2, 3, 4, 5, 6, 7, 8, 9, 10], "从 v1 续跑");
+    assert_eq!(current_version(&conn).unwrap(), 10);
     assert!(column_exists(&conn, "attachment", "cte").unwrap(), "缺列已补");
     assert!(column_exists(&conn, "attachment", "part_path").unwrap());
     assert!(column_exists(&conn, "folder", "parent_id").unwrap());
@@ -118,7 +118,7 @@ fn every_guarded_migration_is_idempotent_by_version_rollback() {
         {
             let store = Store::open(&path, &key).unwrap();
             let v = current_version(&store.conn).unwrap();
-            assert_eq!(v, 9);
+            assert_eq!(v, 10);
             store.checkpoint_wal_truncate().unwrap();
         }
         // 直接把 version 拍回 m.version - 1（列全在 = 最恶劣半态）
@@ -134,7 +134,7 @@ fn every_guarded_migration_is_idempotent_by_version_rollback() {
         let store = Store::open(&path, &key)
             .unwrap_or_else(|e| panic!("v{} 半态重开失败（duplicate column?）: {e}", m.version));
         let v = current_version(&store.conn).unwrap();
-        assert_eq!(v, 9, "v{} 半态重跑后应回到目标版本", m.version);
+        assert_eq!(v, 10, "v{} 半态重跑后应回到目标版本", m.version);
         drop(store);
         let _ = std::fs::remove_dir_all(&dir);
     }

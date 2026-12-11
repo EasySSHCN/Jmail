@@ -541,8 +541,8 @@ mod tests {
         // core-cap：v7 = thread.snoozed_until（稍后处理）。
         // P1-14：v8 = draft.cc_json/bcc_json/scheduled_at/encrypt（草稿覆盖更新）。
         // R-20261211-026：v9 = account.pop3_host/pop3_port/pop3_security（POP3 档落库）。
-        assert_eq!(applied, vec![1, 2, 3, 4, 5, 6, 7, 8, 9]);
-        assert_eq!(current_version(&conn).unwrap(), 9);
+        assert_eq!(applied, vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+        assert_eq!(current_version(&conn).unwrap(), 10);
         for t in TABLES_V1 {
             let n: i64 = conn
                 .query_row("SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?1", [&t], |r| r.get(0))
