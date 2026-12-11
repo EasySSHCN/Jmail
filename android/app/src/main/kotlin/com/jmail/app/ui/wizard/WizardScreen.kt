@@ -107,7 +107,7 @@ private enum class WizardPreset(
     /**
      * ③ OAuth2：Gmail / Outlook（07 §6.1/§6.2）。**本版不露出**：
      * 门面尚未接线 `login_with_oauth`（auth_type=oauth2 的登录流）与 `sync_plan(provider)` 分流，
-     * R-20261211-026：门面已接 `login_with_oauth` 与 `sync_plan` 分流；仍需用户自备
+     * R-20261211-026：门面已接 `sync_plan(provider)` 分流；**`login_with_oauth` 仍未接**（仍在 `jmail-sync/engine.rs`，审计 2026-12-12 核实）；仍需用户自备
      * CLIENT_ID 完成授权（否则 core 会明确报错），但入口本身不再隐藏。
      * （与 POP3 档同口径：不给用户必然失败的入口）。见池 R-20261211-025。
      */
