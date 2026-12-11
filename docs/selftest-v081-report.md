@@ -1,5 +1,7 @@
 # v0.8.1 自测矩阵报告（只读取证）
 
+> **报告时效声明（2026-12-12 05:0x 追加）**：本报告的产物哈希取证于 12-12 01:40 那一版构建（HAP de6e9244…、stripped 87D232EB（上一版）…、22,021,352（上一版）B）。当时代码未含 v10 迁移断言修正与无障碍加固，**三端产物已于 03:40–04:04 重打**，当前产物哈希见 docs/build-manifest-v0.8.1.json（HAP 2e8c32c3…、stripped a348840…、22,021,496B）。本报告的核心结论（测试矩阵、门禁、strip 同源机制）仍然成立，仅哈希值属上一版。
+
 - 采集时间：2026-12-12 01:43 ~ 02:26（Asia/Shanghai）
 - 仓库：`B:\Users\ZhenAn\Documents\deepseek-harness\default-workspace\Jmail`
 - HEAD：`b2aa8dc`（本轮只读取证期间，工作区被**其它并行会话**改动过：开始时为 `M docs/release-notes-v081.md`，结束时变为 `M AGENTS.md` + `M android/app/src/main/kotlin/com/jmail/app/ui/nav/JmailApp.kt`。这些改动**不是本轮产生的**，本轮只新增了本报告文件。测试结果对应该时间窗内的源码快照）
@@ -206,13 +208,13 @@ PASS  P06   打包源目录唯一（无旧 so 副本）                         
 |---|---|---|---|
 | `android\app\build\outputs\apk\cn\release\app-cn-arm64-v8a-release.apk` → `lib/arm64-v8a/libjmail_api.so` | `android\app\src\main\jniLibs\arm64-v8a\libjmail_api.so` | **相等** | zip `7EFEB211A10ECADB` / local `7EFEB211A10ECADB`（均 20,215,704 B） |
 | `android\app\build\outputs\apk\cn\release\app-cn-armeabi-v7a-release.apk` → `lib/armeabi-v7a/libjmail_api.so` | `android\app\src\main\jniLibs\armeabi-v7a\libjmail_api.so` | **相等** | zip `D360B04A965454E3` / local `D360B04A965454E3`（均 14,908,092 B） |
-| `harmony\entry\build\default\outputs\default\entry-default-signed.hap` → `libs/arm64-v8a/libjmail_core_ohos.so` | `harmony\entry\build\default\intermediates\stripped_native_libs\default\arm64-v8a\libjmail_core_ohos.so` | **相等（strip 口径）** | HAP `ba3488409A6E3B4A（注：此为 12-12 03:41 重建后值；报告原始记录为 87D232EB…，属 01:40 上一版构建）` / strip `ba3488409A6E3B4A（注：此为 12-12 03:41 重建后值；报告原始记录为 87D232EB…，属 01:40 上一版构建）`（均 22,021,496 B） |
+| `harmony\entry\build\default\outputs\default\entry-default-signed.hap` → `libs/arm64-v8a/libjmail_core_ohos.so` | `harmony\entry\build\default\intermediates\stripped_native_libs\default\arm64-v8a\libjmail_core_ohos.so` | **相等（strip 口径）** | HAP `ba3488409A6E3B4A（注：此为 12-12 03:41 重建后值；报告原始记录为 87D232EB（上一版）…，属 01:40 上一版构建）` / strip `ba3488409A6E3B4A（注：此为 12-12 03:41 重建后值；报告原始记录为 87D232EB（上一版）…，属 01:40 上一版构建）`（均 22,021,496 B） |
 
 附加交叉验证（非要求项，用于证明 strip 确实发生、口径未串）：
 
 | 对比 | 相等? | 哈希 / 尺寸 |
 |---|---|---|
-| HAP 内 `.so` vs `intermediates\libs\default\arm64-v8a\libjmail_core_ohos.so`（**未 strip** 中间产物） | **不等**（符合预期） | HAP `ba3488409A6E3B4A（注：此为 12-12 03:41 重建后值；报告原始记录为 87D232EB…，属 01:40 上一版构建）` / 22,021,496 B；libs `7075CB144807B516` / 22,021,592 B（**差 240 B**） |
+| HAP 内 `.so` vs `intermediates\libs\default\arm64-v8a\libjmail_core_ohos.so`（**未 strip** 中间产物） | **不等**（符合预期） | HAP `ba3488409A6E3B4A（注：此为 12-12 03:41 重建后值；报告原始记录为 87D232EB（上一版）…，属 01:40 上一版构建）` / 22,021,496 B；libs `7075CB144807B516` / 22,021,592 B（**差 240 B**） |
 
 结论：两个 ABI 的 APK 内 `libjmail_api.so` 与 `jniLibs` 源**逐字节相等**；HAP 内 `libjmail_core_ohos.so` 与 `stripped_native_libs` **按 strip 口径相等**（与未 strip 的 `intermediates/libs` 差 240 B 属正常 strip 差值，与 `verify-mobile-matrix` P04 独立结论一致）。
 
@@ -227,7 +229,7 @@ PASS  P06   打包源目录唯一（无旧 so 副本）                         
 | 1. core 全量测试 | ❌ FAIL：55 target / 411 passed / **8 failed** / 2 ignored，退出码 1（编译 21m47s，openssl 走静态 PDB 缺失告警，不影响链接） |
 | 2. 新增 5 个测试 | ⚠️ 4 PASS（r028 p95=26ms、r027 2/2、r030 3/3、r034 3/3）+ **1 FAIL**（r026_schema_v9_test：迁移目标 10 ≠ 断言 9） |
 | 3. 门禁 | ✅ verify-mobile-matrix `合计 42 项：PASS 42 / FAIL 0 / SKIP 0`（exit 0）；✅ verify-version-sync `[PASS] 四处版本一致：0.8.0`（exit 0，无合计行） |
-| 4. 产物一致性 | ✅ Android 两 ABI 逐字节相等（`7EFEB211…` / `D360B04A…`）；✅ 鸿蒙 HAP vs stripped_native_libs 相等（`87D232EB…`，与未 strip 差 240 B） |
+| 4. 产物一致性 | ✅ Android 两 ABI 逐字节相等（`7EFEB211…` / `D360B04A…`）；✅ 鸿蒙 HAP vs stripped_native_libs 相等（`87D232EB（上一版）…`，与未 strip 差 240 B） |
 
 ### 阻塞项（按严重度）
 
