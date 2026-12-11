@@ -104,13 +104,19 @@ private enum class WizardPreset(
         exposed = false,
     ),
 
-    /** ③ OAuth2：Gmail / Outlook（07 §6.1/§6.2）；客户端未接 CLIENT_ID 前由 core 明确拒绝。 */
+    /**
+     * ③ OAuth2：Gmail / Outlook（07 §6.1/§6.2）。**本版不露出**：
+     * 门面尚未接线 `login_with_oauth`（auth_type=oauth2 的登录流）与 `sync_plan(provider)` 分流，
+     * 露出即「选了必然同步失败」。等 CLIENT_ID 就绪 + 门面接线完成后再 `exposed = true`
+     * （与 POP3 档同口径：不给用户必然失败的入口）。见池 R-20261211-025。
+     */
     OAUTH2(
         Provider.IMAP,
         // 注意：uniffi 生成的 Kotlin 枚举名是 O_AUTH2（Rust `OAuth2` → UPPER_SNAKE）
         AuthType.O_AUTH2,
         R.string.wizard_preset_oauth2,
         R.string.wizard_preset_oauth2_hint,
+        exposed = false,
     ),
 }
 
