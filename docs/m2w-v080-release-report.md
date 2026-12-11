@@ -154,3 +154,10 @@ powershell -File scripts\publish-v080-finalize.ps1 `
 **重建配方（可复现）**：LIBCLANG_PATH=<NDK>/toolchains/llvm/prebuilt/windows-x86_64/bin、OPENSSL_NO_VENDOR=1 + OPENSSL_DIR=core/.tools/openssl-build/<abi>、cargo ndk -t <abi> -o ../android/app/src/main/jniLibs build --release -p jmail-api --lib；遇 libsqlite3-sys bindgen 缺 indgen.rs 时用每 ABI 独立 CARGO_TARGET_DIR 从零构建。
 
 **顺序**：提交源码+绑定（含 OAuth2 收窄 3cc4290）→ 打附注 tag → 用新 so 打 APK → 归档并回填 SHA 表与 Release。
+
+### 9.1 重建踩坑三条（实测反证，来自 `core/_lead_rebuild_so.cmd` 作者与本人）
+
+1. **不要手删 `target/<triple>/release/build/{openssl-sys,libsqlite3-sys}-*` 目录**：cargo 会复用旧指纹，导致 `error: couldn't find file .../libsqlite3-sys-*/out/bindgen.rs`。正解是 `cargo clean -p openssl-sys --release --target <triple>` 与 `cargo clean -p libsqlite3-sys --release --target <triple>`（连指纹一起清）。
+2. **必须 `--lib`**：不带会连带编 dev 探测 bin，`DpapiStore::with_provider` 为 `#[cfg(windows)]` → 交叉编译 `E0599`。
+3. **openssl 不要走源码 Configure**：设 `OPENSSL_NO_VENDOR=1` + `OPENSSL_DIR=core/.tools/openssl-build/<abi>`（armv7 那份是 no-asm 版）+ `OPENSSL_STATIC=1`；否则 `perl ./Configure ... linux-aarch64` 报 `exit code: 255`。另：`cargo-ndk 4.1.2` 会自动注入 `CARGO_TARGET_<triple>_LINKER`/`CC_<triple>`，**不要手动设**（会被覆盖，且反斜杠路径会被 MSYS sh 吃掉）；只有 openssl 的 Configure/Makefile 需要显式 `CC`/`AR`。
+4. 参考实现：`core/_lead_rebuild_so.cmd`（已入库，`arm64|armv7` 两个参数），产物基准 arm64 `20,110,008B 658b58aa…`、armv7 `14,831,076B 37982a02…`，符号断言用 `nm -D --defined-only | grep uniffi_jmail_api_`。
