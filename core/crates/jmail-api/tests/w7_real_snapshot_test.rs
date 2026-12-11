@@ -274,14 +274,21 @@ fn real_snapshot_get_message_under_50ms() {
 #[test]
 fn projection_clean_body_is_cheap() {
     use jmail_model::Message;
-    let m = Message {
-        body_text: "这是已解析入库的干净正文。".repeat(100),
+    // 第三方审核（2026-12-12）指出：本用例此前无预热，测的是进程内首次调用开销——
+    // 实跑三次结果 416ms 失败 / 0.00s 通过 / 0.01s 通过，用绝对阈值在 --workspace 场景必随机红。
+    // 与同文件 L251 的 real_snapshot_get_message_under_50ms 姊妹用例对齐：先预热，再测稳态。
+    let mk = |n: usize| Message {
+        body_text: "这是已解析入库的干净正文。".repeat(n),
         snippet_text: "这是已解析入库的干净正文。".to_string(),
         ..Default::default()
     };
+    // 预热：让 anything-lazy 初始化（正则/表/分配器热身）在计时之外完成
+    let warm = message_record_from(mk(100));
+    assert!(warm.body_text.contains("干净正文"));
     let t0 = Instant::now();
-    let rec = message_record_from(m);
-    let ms = t0.elapsed().as_millis();
+    let rec = message_record_from(mk(100));
+    let us = t0.elapsed().as_micros();
     assert!(rec.body_text.contains("干净正文"));
-    assert!(ms < 50, "干净正文投影必须快路径（{ms}ms）");
+    // 稳态断言用微秒口径（首次冷启已排除）；50ms 对稳态属极宽松上限
+    assert!(us < 50_000, "干净正文投影必须走快路径（稳态 {us}us，冷启已预热排除）");
 }

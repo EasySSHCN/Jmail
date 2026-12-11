@@ -73,8 +73,8 @@
   },
   "pendingEvidence": [
     "Harmony F-37 (language sheet opens twice) / F-38 (notification toggles as oval switches): code-level only",
-    "Android accessibility fix (bottom tabs non-zero bounds): needs CH-A window",
-    "Harmony cold start on THIS build (2e8c32c3): needs CH-B window",
+    "Android accessibility fix: VERIFIED 04:46-04:58 CH-A (desc=\"设置\" bounds=[784,2136][1152,2256], tap 968 2196 entered settings; evidence docs/evidence/pending-merge/v081-android-regression.log)",
+    "Harmony cold start on THIS build (2e8c32c3): VERIFIED 04:43-04:49 CH-B (see harmony.deviceColdStart.evidence)",
     "Windows exe: 发行副本 f25339b4… (脱敏后) / 构建产物 5476b12b…，均 20,878,848B"
   ]
 }

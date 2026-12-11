@@ -109,10 +109,14 @@ HAP 内 so   ba3488409a6e3b4ac60acabb6cd9a1e4787c8f56fc6abfcd85f9c363164838de
 | 大附件按服务商配额 | ✅ 代码级 | `SendQuota.ets`（126 行）+ `Index.ets` 8 处接入 |
 | 通知开关改椭圆滑拨（F-38） | ✅ 代码级（hvigor BUILD SUCCESSFUL） | `NotifyPane.ets:283` / `RulesPane.ets:463,572` / `SettingsSubPanes.ets:467` → `.width(40).height(22)` |
 | 语言菜单第二次可打开（F-37） | ✅ 代码级（hvigor BUILD SUCCESSFUL） | `TabPanes.ets:555` `bindSheet($$this.langSheetVisible)`（原单向绑定致状态位不复位） |
-| **真机冷启无 panic（证③）** | ✅ **已取证（本版 2e8c32c3）** | CH-B 04:43–04:49：装当前发布 HAP → `start ability successfully` → 进程存活 → `hilog -x \| grep -iE 'panic\|undefined symbol\|checksum'` **0 命中**；证据 `docs/evidence/v081-harmony-coldstart-hilog.txt`、`docs/evidence/v081-harmony-coldstart.jpeg` |
+| **真机冷启无 panic（证③）** | ✅ **已取证（本版 2e8c32c3）** | CH-B 04:43–04:49：装当前发布 HAP → `start ability successfully` → 进程存活 → `hilog -x \| grep -iE 'panic\|undefined symbol\|checksum'` **0 命中**；证据 `docs/evidence/v081-harmony-coldstart-hilog.txt`（**0 字节：grep 无命中即空输出，无法区分“跑了且 0 命中”与“没跑”**）+ `.jpeg`（首屏截图）；结论同时以**进程存活**（ps 计数 1）为据 |
 | **F-37/F-38 真机行为** | ⚠️ **未取证** | 同上窗口：语言菜单连续打开两次、通知页 4 个开关呈椭圆滑拨 |
+| **阅读页五动作（回复/转发/星标/标未读/删除）** | ❌ **未做** | 连续 3 窗（04:46/04:52/05:05 CH-A）因干净测试设备无账户邮件，无法驱动列表项；代码级已验（`ReadScreen.kt` + `MailRepository` + 单测）。池号 `R-20261212-003` |
+| **会话行手势滑动批量选择** | ❌ **未做** | 同上（池号 `R-20261212-004`） |
+| **附件打开/保存** | ❌ **未做** | 同上（池号 `R-20261212-005`） |
+| **IDLE 长连接保活 ≥4h** | ❌ **未测** | 需 4 小时连续驻留，非单次窗口可覆盖（池号 `R-20261212-006`） |
 
-> 结论：鸿蒙侧**代码与产物已就绪且同源可证**，但**冷启与两项 UI 修复的真机取证尚未完成**，故本节不作"全部通过"表述。
+> 结论：鸿蒙侧**代码与产物已就绪且同源可证**；**本版冷启已在 CH-B 04:43–04:49 取证通过**（证据见 §7.2 表）；**F-37/F-38 两项 UI 修复的真机外观仍未取证**，故本节不作"全部通过"表述。
 ---
 
 ## 八、编号映射（内部编号 ↔ 需求池单号）
