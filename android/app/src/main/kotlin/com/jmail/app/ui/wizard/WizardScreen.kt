@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -294,6 +295,10 @@ fun WizardScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            // F-20261211-28（真机实测）：填完表单后输入法弹出，底部「添加并同步」被 IME
+            // 顶到不可见区，用户（与 adb）都点不到保存入口。加 imePadding 让可滚动内容
+            // 让出 IME 高度；同时保留 verticalScroll（原本已有）。
+            .imePadding()
             .verticalScroll(rememberScrollState()),
     ) {
         // 顶栏 56dp：返回 + 标题
