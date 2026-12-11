@@ -415,6 +415,11 @@ pub struct Account {
     pub smtp_host: Option<String>,
     pub smtp_port: Option<i64>,
     pub smtp_security: Option<Security>,
+    /// POP3 接收侧（R-20261211-026 / schema v9）：`provider = POP3` 时使用；
+    /// 非 POP3 账户为 NULL。与 imap/smtp 分离，避免把 POP3 端口写进 `imap_*`。
+    pub pop3_host: Option<String>,
+    pub pop3_port: Option<i64>,
+    pub pop3_security: Option<Security>,
     /// KeyStore 键名（D-15：DB 只存 cred_ref，不存凭据材料）。
     pub cred_ref: String,
     pub sync_window_days: i64,

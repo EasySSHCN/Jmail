@@ -48,6 +48,9 @@ fn account_cfg() -> AccountConfig {
         smtp_host: Some("127.0.0.1".into()),
         smtp_port: Some(1143),
         smtp_security: Some(Security::None),
+        pop3_host: None,
+        pop3_port: None,
+        pop3_security: None,
         sync_window_days: 90,
     }
 }
@@ -170,7 +173,7 @@ async fn secfix_restore_rejects_zip_path_traversal() {
             ],
         )
         .unwrap();
-        let res = core.restore(zip_path.to_string_lossy().into_owned()).await;
+        let res = core.restore(zip_path.to_string_lossy().into_owned(), None).await;
         let err = res.expect_err(&format!("条目 {entry_name} 必须让 restore 失败"));
         let text = format!("{err:?}");
         assert!(
@@ -199,7 +202,7 @@ async fn secfix_backup_snapshot_is_consistent_and_restore_clears_wal() {
     let _ = seed_message(&core, acc, 1, "备份前", "一");
     // 备份后立即写入（WAL 里只有这份数据）：一致性快照必须把它带上
     let zip_path = core
-        .backup(std::path::Path::new(&dir).join("bk").to_string_lossy().into_owned())
+        .backup(std::path::Path::new(&dir).join("bk").to_string_lossy().into_owned(), None)
         .await
         .unwrap();
     let _ = seed_message(&core, acc, 2, "备份后", "二");
@@ -215,7 +218,7 @@ async fn secfix_backup_snapshot_is_consistent_and_restore_clears_wal() {
 
     // 恢复备份 → 回到"备份前"状态（1 封），证明快照点正确
     wipe_messages(&core);
-    let report = core.restore(zip_path.clone()).await.expect("restore");
+    let report = core.restore(zip_path.clone(), None).await.expect("restore");
     assert!(!report.rolled_back, "成功恢复不回滚");
     assert!(report.rollback_errors.is_empty(), "干净路径无回滚错误: {:?}", report.rollback_errors);
     assert_eq!(report.error_code, None, "无错误码");
@@ -273,7 +276,7 @@ async fn secfix_failed_restore_rolls_back_cleanly_with_empty_errors() {
     )
     .unwrap();
 
-    let report = core.restore(zip_path.to_string_lossy().into_owned()).await.expect("干净回滚 = Ok");
+    let report = core.restore(zip_path.to_string_lossy().into_owned(), None).await.expect("干净回滚 = Ok");
     assert!(report.rolled_back, "失败后已回滚");
     assert!(report.rollback_errors.is_empty(), "干净回滚不得有错误: {:?}", report.rollback_errors);
     assert_eq!(report.error_code, None);
@@ -317,7 +320,7 @@ async fn secfix_rollback_failure_surfaces_as_fatal_error() {
     perms.set_readonly(true);
     std::fs::set_permissions(&db_path, perms).unwrap();
 
-    let res = core.restore(zip_path.to_string_lossy().into_owned()).await;
+    let res = core.restore(zip_path.to_string_lossy().into_owned(), None).await;
 
     // 复原只读位（后续清理需要）
     let mut perms = std::fs::metadata(&db_path).map(|m| m.permissions()).unwrap_or_else(|_| {
@@ -374,7 +377,7 @@ async fn secfix_restore_cross_device_backup_reports_error_code() {
     )
     .unwrap();
 
-    let report = core.restore(zip_path.to_string_lossy().into_owned()).await.expect("回执（非 Err）");
+    let report = core.restore(zip_path.to_string_lossy().into_owned(), None).await.expect("回执（非 Err）");
     assert_eq!(
         report.error_code.as_deref(),
         Some("cross_device_unsupported"),

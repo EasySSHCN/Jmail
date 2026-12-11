@@ -80,6 +80,7 @@
     <string name="wizard_title">계정 추가</string>
     <string name="wizard_display_name">표시 이름 (선택)</string>
     <string name="wizard_email">이메일 주소</string>
+    <string name="wizard_pop3">POP3 서버</string>
     <string name="wizard_imap">IMAP 서버</string>
     <string name="wizard_smtp">SMTP 서버</string>
     <string name="wizard_ssl">SSL 암호화</string>

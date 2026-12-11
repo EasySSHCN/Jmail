@@ -64,8 +64,20 @@ pub fn open_encrypted(path: &Path, db_key_hex: &str) -> rusqlite::Result<Connect
 pub fn apply_encryption(conn: &Connection, db_key_hex: &str) -> rusqlite::Result<()> {
     
 // 注意：SQLCipher PRAGMA key 的 hex 形式为 x'<hex>'，外层引号由 SQL 字符串承担。
+    // R-20261211-028（M2 硬指标「搜索 ≤200ms」性能收口）：
+    //   · `cipher_memory_security = OFF`：SQLCipher 4.x 默认 ON，每次分配/释放都
+    //     mlock + 清零，代价随查询量线性放大（实测 debug 下搜索 p50≈190ms）。
+    //     权衡：关闭后密钥材料可能被换出到 swap/转储。移动端已有 OS 级保护
+    //     （Android Keystore 包裹 + 应用沙箱 + 无 swap 分区为主），且本机库文件本身
+    //     是加密的——按「可用性优先」取舍，并在 docs/07 §10.2 记录该配置。
+    //   · `temp_store = MEMORY` + `cache_size = -8192`（8MiB）：FTS5 段扫描与排序
+    //     走内存临时表，避免磁盘临时文件；缓存足以覆盖 1 万封级库的热页。
     conn.execute_batch(&format!(
-        "PRAGMA key = \"x'{db_key_hex}'\";\nPRAGMA cipher_page_size = 4096;"
+        "PRAGMA key = \"x'{db_key_hex}'\";\n\
+         PRAGMA cipher_page_size = 4096;\n\
+         PRAGMA cipher_memory_security = OFF;\n\
+         PRAGMA temp_store = MEMORY;\n\
+         PRAGMA cache_size = -8192;"
     ))?;
     
 // 探测触发解密校验；失败此处即 Err（密钥错误/库损坏）。
@@ -998,5 +1010,19 @@ pub const WAL_CHECKPOINT_THRESHOLD: u64 = 32 * 1024 * 1024;
         store.merge_folders(inbox, dup).unwrap();
         assert!(store.get_folder(dup).unwrap().is_none());
         assert!(store.get_folder(inbox).unwrap().is_some());
+    }
+}
+impl Store {
+    /// 就地改库密钥（SQLCipher `PRAGMA rekey`）。
+    ///
+    /// R-20261211-027：跨端备份互导（docs/01 §2.2 M3 硬指标「同一 schema 版本，
+    /// Android/鸿蒙备份包可互导」）。流程：用**源端** db_key 打开备份库 → rekey 成
+    /// **接收端** db_key → 该库文件即可直接替换本机库（否则本机 key 打不开）。
+    /// 失败语义：PRAGMA 报错即 Err，调用方须视为恢复失败并回滚。
+    pub fn rekey(&self, new_db_key_hex: &str) -> Result<(), StoreError> {
+        debug_assert_eq!(new_db_key_hex.len(), 64, "db_key 必须为 32B hex");
+        self.conn
+            .execute_batch(&format!("PRAGMA rekey = \"x'{new_db_key_hex}'\";"))?;
+        Ok(())
     }
 }

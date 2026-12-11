@@ -826,11 +826,11 @@ class MailRepository(
 
     /** 备份库到 `dirPath`（core 自建 zip），返回备份包绝对路径。 */
     suspend fun backupTo(dirPath: String): String =
-        CoreRuntime.call { it.backup(dirPath) }
+        CoreRuntime.call { it.backup(dirPath, null) }
 
     /** 从备份 zip 恢复（core 内事务 + 失败回滚，见 [RestoreReport.rolledBack]）。 */
     suspend fun restoreFrom(zipPath: String): RestoreReport =
-        CoreRuntime.call { it.restore(zipPath) }
+        CoreRuntime.call { it.restore(zipPath, null) }
 
     /** 导出文件夹为 mbox（返回写入字节数）。 */
     suspend fun exportMbox(folderId: Long, path: String): Long =

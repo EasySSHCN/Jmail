@@ -34,6 +34,9 @@ fn account_cfg(imap_host: String, imap_port: u16, sec: Security) -> AccountConfi
         smtp_host: Some("smtp.local.test".into()),
         smtp_port: Some(465),
         smtp_security: Some(sec),
+        pop3_host: None,
+        pop3_port: None,
+        pop3_security: None,
         sync_window_days: 90,
     }
 }

@@ -1047,6 +1047,16 @@ impl JmailCore {
         let secret = self.keystore().get(&acc.cred_ref).await.map_err(JmailError::from)?;
         let secret = String::from_utf8(secret.as_bytes().to_vec())
             .map_err(|_| JmailError::Crypto("凭据非 UTF-8".into()))?;
+        // R-20261211-030：OAuth2 账户的 access token 由「浏览器授权 → code 换 token」
+        // 流程写入 keystore；若用户只是选了 OAuth2 档却没走授权（凭据为空），必须给
+        // **明确错误**，而不是把空串丢给服务器换取含糊的认证失败。
+        // 这也是真机判据⑤「选 OAuth2 档应报 CLIENT_ID 类明确错误」的落点。
+        if is_oauth && secret.trim().is_empty() {
+            return Err(JmailError::Config(
+                "OAuth2 账户尚未完成授权：缺少 access token（请先完成浏览器授权；若应用未配置 CLIENT_ID，该通道暂不可用）"
+                    .into(),
+            ));
+        }
         // M1-W34：代理注入（None=直连回归；配置非法 → Err 上抛，杜绝静默直连）
         let icfg = ImapConfig::new(host, port, security).with_proxy(self.proxy_target().map_err(JmailError::Config)?);
         Ok((icfg, acc.email.clone(), secret, is_oauth))
@@ -1257,6 +1267,9 @@ impl JmailCore {
             smtp_host: acc.smtp_host.clone(),
             smtp_port: acc.smtp_port,
             smtp_security: acc.smtp_security,
+            pop3_host: acc.pop3_host.clone(),
+            pop3_port: acc.pop3_port,
+            pop3_security: acc.pop3_security,
             sync_window_days: acc.sync_window_days,
         };
         // 先验证（复用既有分探；失败即报错，旧凭据不动）
@@ -1295,6 +1308,9 @@ pub async fn add_account(&self, cfg: AccountConfig, secret: String) -> Result<i6
             smtp_host: cfg.smtp_host.clone(),
             smtp_port: cfg.smtp_port,
             smtp_security: cfg.smtp_security,
+            pop3_host: cfg.pop3_host.clone(),
+            pop3_port: cfg.pop3_port,
+            pop3_security: cfg.pop3_security,
             cred_ref: cred_ref.clone(),
             sync_window_days: cfg.sync_window_days,
             last_sync_at: None,
@@ -1307,6 +1323,95 @@ pub async fn add_account(&self, cfg: AccountConfig, secret: String) -> Result<i6
         Ok(account_id)
     }
 
+
+    /// POP3 分支的首轮/增量同步（`sync_plan == SyncBranch::Pop3`）。
+    ///
+    /// 语义与 IMAP 分支的差异（07 §4）：以 UIDL 去重、`TOP 0` 预检、`RETR` 拉全量体，
+    /// 无 IDLE、无 \Flagged 回写；`orphaned`（服务端已删）语义不适用于 POP3 → 恒 0。
+    async fn sync_account_pop3(
+        &self,
+        account_id: i64,
+        cb: Box<dyn SyncProgressCallback>,
+    ) -> Result<SyncReport, JmailError> {
+        if self.idle_slot_busy(account_id)? {
+            return Err(JmailError::Config(format!(
+                "账号 {account_id} 的 IDLE 实时通道正在运行：POP3 与 IDLE 不可同账号并行"
+            )));
+        }
+        let (pcfg, user, secret, is_oauth) = pop3_params(self, account_id).await?;
+        let window_days = self
+            .db_call(move |s| s.get_account(account_id))
+            .await?
+            .map(|a| a.sync_window_days)
+            .unwrap_or(0);
+        let (tx, mut rx) = mpsc::unbounded_channel::<jmail_sync::SyncEvent>();
+        let db = self.db.clone();
+        let rt = self.rt.clone();
+        let blob = self.blob.clone();
+        let cancel_flag = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        {
+            let mut guard = self
+                .running_syncs
+                .lock()
+                .map_err(|e| JmailError::Config(format!("running_syncs poisoned: {e}")))?;
+            guard.insert(account_id, cancel_flag.clone());
+        }
+        let sync_task = rt.spawn(async move {
+            let mut client = jmail_protocol::pop3::Pop3Client::new(pcfg);
+            client.connect().await?;
+            if is_oauth {
+                client.auth_xoauth2(&user, &secret).await?;
+            } else {
+                client.login(&user, &secret).await?;
+            }
+            let mut engine = jmail_sync::Pop3SyncEngine::new(&mut client, db, account_id, tx);
+            engine.blob = Some(blob);
+            engine.cancel = Some(cancel_flag);
+            engine.sync_window_days = window_days;
+            engine.full_sync().await
+        });
+        let new_mail_ids = Arc::new(Mutex::new(Vec::<i64>::new()));
+        let forward = {
+            let rt = self.rt.clone();
+            let new_mail_ids = Arc::clone(&new_mail_ids);
+            rt.spawn(async move {
+                while let Some(ev) = rx.recv().await {
+                    if let Some(mid) = ev.message_id {
+                        if let Ok(mut v) = new_mail_ids.lock() {
+                            v.push(mid);
+                        }
+                    }
+                    cb.on_event(SyncEventRecord {
+                        account_id: ev.account_id,
+                        kind: format!("{:?}", ev.kind),
+                        folder: ev.folder,
+                        detail: ev.detail,
+                    });
+                }
+            })
+        };
+        let result = sync_task
+            .await
+            .map_err(|e| JmailError::Config(format!("join: {e}")));
+        if let Ok(mut guard) = self.running_syncs.lock() {
+            guard.remove(&account_id);
+        }
+        let stats = result??;
+        let _ = forward.await;
+        let _ = self.db_call(|s| Ok(s.checkpoint_wal_truncate())).await;
+        let ids = new_mail_ids.lock().map(|v| v.clone()).unwrap_or_default();
+        if stats.pulled_new > 0 && !ids.is_empty() {
+            let _ = self.apply_rules_to_new_mail(account_id, &ids).await;
+        }
+        Ok(SyncReport {
+            pulled_new: stats.pulled_new as i64,
+            flags_updated: stats.flags_updated as i64,
+            // POP3 无服务端删除可见性（UIDL 只增）→ orphaned 恒 0
+            orphaned: 0,
+            conflict_count: self.db_call(|s| s.count_conflicts()).await.unwrap_or(0),
+        })
+    }
+
     /// 全量首同步（folders + 最近 N=500 封 + FTS 索引），进度经回调**实时**推送
     /// （M1-W3 缺口 #7：W1 为完成后回放，现改 mpsc → 转发任务即时回调）。
     pub async fn sync_account(
@@ -1314,6 +1419,26 @@ pub async fn add_account(&self, cfg: AccountConfig, secret: String) -> Result<i6
         account_id: i64,
         cb: Box<dyn SyncProgressCallback>,
     ) -> Result<SyncReport, JmailError> {
+        // R-20261211-026（方案 §2.1「账户 IMAP/POP3/SMTP」+「首次同步/增量」）：
+        // 按 `sync_plan(provider)` 显式分流——POP3 的 UIDL/RETR 语义与 IMAP 的
+        // UID 窗口不可互换，硬塞进 full_sync() 会算错增量。
+        let provider = self
+            .db_call(move |s| s.get_account(account_id))
+            .await?
+            .ok_or_else(|| JmailError::NotFound(format!("账户 {account_id}")))?
+            .provider;
+        match jmail_sync::sync_plan(provider) {
+            jmail_sync::SyncBranch::Pop3 => {
+                return self.sync_account_pop3(account_id, cb).await;
+            }
+            jmail_sync::SyncBranch::NotImplemented(what) => {
+                return Err(JmailError::Config(format!(
+                    "{what} 通道尚未落地（sync_plan 分流；当前支持 IMAP/POP3）"
+                )));
+            }
+            jmail_sync::SyncBranch::ImapLike => {}
+        }
+
         // P1-7③ 对称互斥：IDLE 通道在跑时拒绝全量同步（同账号双连接 = 双份增量
         // 拉取/重复入库/状态竞争）。先让调用方 stop_idle。
         if self.idle_slot_busy(account_id)? {
@@ -4303,7 +4428,14 @@ impl JmailCore {
     }
 
     /// 备份库到 `dir`（zip：`jmail.db` + `blobs/` 全树 + `manifest.json`）。返回备份包绝对路径。
-    pub async fn backup(&self, dir: String) -> Result<String, JmailError> {
+    pub async fn backup(
+        &self,
+        dir: String,
+        // R-20261211-027：跨端互导（docs/01 §2.2 M3 硬指标）。给密码时把本机 db_key
+        // 用「密码 → Argon2id KEK」包裹后写入 manifest，另一台设备可用同一密码解出
+        // 源端 db_key 并把备份库 rekey 到自己的 db_key；不给则维持同机恢复。
+        master_password: Option<String>,
+    ) -> Result<String, JmailError> {
         let Some(db_path) = self.db_path.clone() else {
             return Err(JmailError::Config("内存档（ephemeral）不支持备份：无持久库文件".into()));
         };
@@ -4324,11 +4456,39 @@ impl JmailCore {
                 .map(|(table, count)| BackupItemCount { table, count })
                 .collect(),
         };
+        // R-20261211-027：可选跨端封装——把本机 db_key 用密码派生的 KEK 包裹进清单。
+        // 包内 `jmail.db` 仍由本机 db_key 加密；接收端解出 db_key 后对备份库执行
+        // `PRAGMA rekey` 换成自己的密钥，再替换本机库（docs/01 §2.2 M3 硬指标）。
+        let cross_device = match master_password.as_deref() {
+            Some(pw) if !pw.is_empty() => {
+                let seed = generate_db_key();
+                let mut salt = [0u8; 16];
+                salt.copy_from_slice(&seed[..16]);
+                let params = MasterPasswordParams::standard();
+                let kek = jmail_crypto::derive_kek(pw, &salt, params);
+                let db_key_arr: [u8; 32] = self
+                    .db_key
+                    .as_slice()
+                    .try_into()
+                    .map_err(|_| JmailError::Crypto("db_key 长度异常（非 32 字节）".into()))?;
+                let sealed = jmail_crypto::aead_seal(&kek, &db_key_arr).map_err(JmailError::from)?;
+                Some(serde_json::json!({
+                    "kdf": "argon2id",
+                    "salt": hex::encode(salt),
+                    "m_cost_kib": params.m_cost_kib,
+                    "t_cost": params.t_cost,
+                    "p_cost": params.p_cost,
+                    "wrapped_db_key": hex::encode(sealed),
+                }))
+            }
+            _ => None,
+        };
         let manifest_json = serde_json::json!({
             "schema_version": manifest.schema_version,
             "core_version": manifest.core_version,
             "created_at": manifest.created_at,
             "counts": manifest.counts.iter().map(|c| (c.table.clone(), c.count)).collect::<std::collections::BTreeMap<_, _>>(),
+            "cross_device": cross_device,
         })
         .to_string();
         // P1-4：一致性快照**在 db 锁内**产出（`VACUUM INTO`，退路 = checkpoint + 字节
@@ -4365,7 +4525,13 @@ impl JmailCore {
     }
 
     /// 从备份包恢复（同 schema 校验；任何一步失败 → 回滚到恢复前状态）。
-    pub async fn restore(&self, zip_path: String) -> Result<RestoreReport, JmailError> {
+    pub async fn restore(
+        &self,
+        zip_path: String,
+        // R-20261211-027：跨端互导——给密码且备份包内含 cross_device 段时，解出源端
+        // db_key 并把备份库 rekey 到本机密钥；不给/密码错 → 仍返回 cross_device_unsupported。
+        master_password: Option<String>,
+    ) -> Result<RestoreReport, JmailError> {
         let Some(db_path) = self.db_path.clone() else {
             return Err(JmailError::Config("内存档（ephemeral）不支持恢复：无持久库文件".into()));
         };
@@ -4374,7 +4540,7 @@ impl JmailCore {
         let db_key_hex = hex::encode(&self.db_key);
         let path = PathBuf::from(&zip_path);
         self.rt
-            .spawn_blocking(move || restore_impl(&path, &db_path, &data_dir, &db, &db_key_hex))
+            .spawn_blocking(move || restore_impl(&path, &db_path, &data_dir, &db, &db_key_hex, master_password.as_deref()))
             .await
             .map_err(|e| JmailError::Store(format!("join: {e}")))?
     }
@@ -4733,6 +4899,8 @@ fn restore_impl(
     data_dir: &Path,
     db: &Arc<Mutex<Store>>,
     db_key_hex: &str,
+    // R-20261211-027：跨端互导密码（None = 仅同机恢复，行为与 v0.8.0 一致）
+    master_password: Option<&str>,
 ) -> Result<RestoreReport, JmailError> {
     // 1. 解包
     let entries = zipstore::read_zip(zip_path).map_err(JmailError::Store)?;
@@ -4795,32 +4963,94 @@ fn restore_impl(
     // 另一台 Windows 的库）用的是对方 db_key，这里打不开 → 明确返回
     // `cross_device_unsupported`，并且**不动任何本地文件**（旧实现要等到写库
     // 换库之后才在重开步骤炸掉，还必须回滚）。
+    // R-20261211-027：跨端互导——若本机 db_key 打不开备份库，但清单含 `cross_device`
+    // （导出时用密码包裹了源端 db_key）且调用方给了密码，则解出源端 db_key，把备份库
+    // `PRAGMA rekey` 成本机密钥后再走正常换库路径。密码错/缺段 → 仍按 v0.8.0 语义
+    // 返回 cross_device_unsupported（本地零改动）。
+    let mut db_bytes: Vec<u8> = db_entry.data.clone();
     let probe_dir = data_dir.join(format!("restore-probe-{}-{}", jmail_model::now_epoch_ms(), std::process::id()));
     std::fs::create_dir_all(&probe_dir)
         .map_err(|e| JmailError::Store(format!("创建预检目录失败: {e}")))?;
     let probe_db = probe_dir.join("jmail.db");
     let probe_ok = (|| -> bool {
-        if std::fs::write(&probe_db, &db_entry.data).is_err() {
+        if std::fs::write(&probe_db, &db_bytes).is_err() {
             return false;
         }
         Store::open(&probe_db, db_key_hex).is_ok()
     })();
     let _ = std::fs::remove_dir_all(&probe_dir);
     if !probe_ok {
-        // 本地库完全未被触碰（连回滚副本都还没建）→ rolled_back = false
-        return Ok(RestoreReport {
-            manifest,
-            blobs_restored: 0,
-            messages: 0,
-            rolled_back: false,
-            rollback_errors: Vec::new(),
-            error_code: Some(RESTORE_ERR_CROSS_DEVICE.to_string()),
-            error_message: Some(
-                "备份包内的数据库不是用本机 db_key 加密的（疑似来自另一台设备/平台）——\
-                 本版本仅支持同机恢复，跨端互导待 ADR v0.3a 的方案落地；本地库未做任何改动"
-                    .to_string(),
-            ),
+        // R-20261211-027：跨端互导。若清单含 `cross_device`（导出时用密码包裹了源端
+        // db_key）且调用方给了密码 → 解出源端 db_key，把备份库 rekey 成本机密钥，
+        // 然后按正常流程换库。密码错/缺段 → 保持 v0.8.0 语义（本地零改动）。
+        let recovered: Option<String> = master_password.and_then(|pw| {
+            let cd = manifest_json.get("cross_device").filter(|v| !v.is_null())?;
+            (|| -> Option<String> {
+                let salt_vec = hex::decode(cd.get("salt")?.as_str()?).ok()?;
+                if salt_vec.len() != 16 {
+                    return None;
+                }
+                let mut salt = [0u8; 16];
+                salt.copy_from_slice(&salt_vec);
+                let params = MasterPasswordParams {
+                    m_cost_kib: cd.get("m_cost_kib")?.as_u64()? as u32,
+                    t_cost: cd.get("t_cost")?.as_u64()? as u32,
+                    p_cost: cd.get("p_cost")?.as_u64()? as u32,
+                };
+                let kek = jmail_crypto::derive_kek(pw, &salt, params);
+                let sealed = hex::decode(cd.get("wrapped_db_key")?.as_str()?).ok()?;
+                let key = jmail_crypto::aead_open(&kek, &sealed).ok()?;
+                if key.len() != 32 {
+                    return None;
+                }
+                Some(hex::encode(key))
+            })()
         });
+        let Some(src_key_hex) = recovered else {
+            // 本地库完全未被触碰（连回滚副本都还没建）→ rolled_back = false
+            return Ok(RestoreReport {
+                manifest,
+                blobs_restored: 0,
+                messages: 0,
+                rolled_back: false,
+                rollback_errors: Vec::new(),
+                error_code: Some(RESTORE_ERR_CROSS_DEVICE.to_string()),
+                error_message: Some(
+                    "备份包内的数据库不是用本机 db_key 加密的（疑似来自另一台设备/平台）；跨端互导需在导出时提供主密码、恢复时输入同一密码，本次本地库未做任何改动"
+                        .to_string(),
+                ),
+            });
+        };
+        // 用源端 key 打开备份库 → rekey 到本机 key → 重新取字节（之后按同机流程换库）
+        let rk_dir = data_dir.join(format!(
+            "restore-rekey-{}-{}",
+            jmail_model::now_epoch_ms(),
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&rk_dir)
+            .map_err(|e| JmailError::Store(format!("创建 rekey 目录失败: {e}")))?;
+        let rk_db = rk_dir.join("jmail.db");
+        std::fs::write(&rk_db, &db_bytes)
+            .map_err(|e| JmailError::Store(format!("写入 rekey 临时库失败: {e}")))?;
+        let rekey_ok = (|| -> bool {
+            let Ok(s) = Store::open(&rk_db, &src_key_hex) else {
+                return false;
+            };
+            if s.rekey(db_key_hex).is_err() {
+                return false;
+            }
+            drop(s);
+            Store::open(&rk_db, db_key_hex).is_ok()
+        })();
+        if !rekey_ok {
+            let _ = std::fs::remove_dir_all(&rk_dir);
+            return Err(JmailError::Crypto(
+                "跨端恢复失败：主密码不正确，或备份包已损坏（未解密出有效 db_key）".into(),
+            ));
+        }
+        db_bytes = std::fs::read(&rk_db)
+            .map_err(|e| JmailError::Store(format!("读取 rekey 后库失败: {e}")))?;
+        let _ = std::fs::remove_dir_all(&rk_dir);
     }
 
     // 2. 回滚副本（库按一致性快照口径复制 + blobs 目录整体改名）
@@ -4859,7 +5089,7 @@ fn restore_impl(
         }
         // 旧连接已关闭 → 无条件删旧库的边车文件（WAL/SHM 属于旧库）
         remove_sqlite_sidecars(db_path, false);
-        std::fs::write(db_path, &db_entry.data)
+        std::fs::write(db_path, &db_bytes)
             .map_err(|e| JmailError::Store(format!("写回库文件失败: {e}")))?;
         // blobs 落位（保持目录结构；P1-1 已在解包阶段完成逐段校验）
         if !blobs_dir.exists() {
@@ -5380,3 +5610,41 @@ mod tests {
         assert_eq!(actions[0].kind, "mark_read");
     }
 }
+
+/// R-20261211-026：POP3 接收侧参数解析。放在 impl 之外的**自由函数**，
+/// 避免被 `#[uniffi::export]` 当成 FFI 方法（返回元组不可导出）。
+async fn pop3_params(this: &JmailCore, account_id: i64)
+    -> Result<(jmail_protocol::pop3::Pop3Config, String, String, bool), JmailError> {
+        let acc = this
+            .db_call(move |s| s.get_account(account_id))
+            .await?
+            .ok_or_else(|| JmailError::NotFound(format!("账户 {account_id}")))?;
+        let host = acc
+            .pop3_host
+            .clone()
+            .ok_or_else(|| JmailError::Config("账户缺 pop3_host（POP3 账户需在向导填接收服务器）".into()))?;
+        let port = acc
+            .pop3_port
+            .ok_or_else(|| JmailError::Config("账户缺 pop3_port".into()))? as u16;
+        let security = acc
+            .pop3_security
+            .ok_or_else(|| JmailError::Config("账户缺 pop3_security".into()))?;
+        let is_oauth = acc.auth_type == AuthType::OAuth2;
+        if !jmail_protocol::plaintext_allowed(security, is_oauth) {
+            return Err(JmailError::Config(
+                "OAuth 账户禁止明文 POP3（D-16/07 §8.3）".into(),
+            ));
+        }
+        let secret = this.keystore().get(&acc.cred_ref).await.map_err(JmailError::from)?;
+        let secret = String::from_utf8(secret.as_bytes().to_vec())
+            .map_err(|_| JmailError::Crypto("凭据非 UTF-8".into()))?;
+        // R-20261211-030：POP3 侧同语义——未完成 OAuth 授权时给明确错误。
+        if is_oauth && secret.trim().is_empty() {
+            return Err(JmailError::Config(
+                "OAuth2 账户尚未完成授权：缺少 access token（POP3 侧同样需先完成授权流程）"
+                    .into(),
+            ));
+        }
+        let pcfg = jmail_protocol::pop3::Pop3Config::new(host, port, security);
+        Ok((pcfg, acc.email.clone(), secret, is_oauth))
+    }

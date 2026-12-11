@@ -1033,6 +1033,13 @@ data class Account (
     var `smtpPort`: kotlin.Long?, 
     var `smtpSecurity`: Security?, 
     /**
+     * POP3 接收侧（R-20261211-026 / schema v9）：`provider = POP3` 时使用；
+     * 非 POP3 账户为 NULL。与 imap/smtp 分离，避免把 POP3 端口写进 `imap_*`。
+     */
+    var `pop3Host`: kotlin.String?, 
+    var `pop3Port`: kotlin.Long?, 
+    var `pop3Security`: Security?, 
+    /**
      * KeyStore 键名（D-15：DB 只存 cred_ref，不存凭据材料）。
      */
     var `credRef`: kotlin.String, 
@@ -1069,6 +1076,9 @@ public object FfiConverterTypeAccount: FfiConverterRustBuffer<Account> {
             FfiConverterOptionalString.read(buf),
             FfiConverterOptionalLong.read(buf),
             FfiConverterOptionalTypeSecurity.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalLong.read(buf),
+            FfiConverterOptionalTypeSecurity.read(buf),
             FfiConverterString.read(buf),
             FfiConverterLong.read(buf),
             FfiConverterBoolean.read(buf),
@@ -1093,6 +1103,9 @@ public object FfiConverterTypeAccount: FfiConverterRustBuffer<Account> {
             FfiConverterOptionalString.allocationSize(value.`smtpHost`) +
             FfiConverterOptionalLong.allocationSize(value.`smtpPort`) +
             FfiConverterOptionalTypeSecurity.allocationSize(value.`smtpSecurity`) +
+            FfiConverterOptionalString.allocationSize(value.`pop3Host`) +
+            FfiConverterOptionalLong.allocationSize(value.`pop3Port`) +
+            FfiConverterOptionalTypeSecurity.allocationSize(value.`pop3Security`) +
             FfiConverterString.allocationSize(value.`credRef`) +
             FfiConverterLong.allocationSize(value.`syncWindowDays`) +
             FfiConverterBoolean.allocationSize(value.`isEnabled`) +
@@ -1116,6 +1129,9 @@ public object FfiConverterTypeAccount: FfiConverterRustBuffer<Account> {
             FfiConverterOptionalString.write(value.`smtpHost`, buf)
             FfiConverterOptionalLong.write(value.`smtpPort`, buf)
             FfiConverterOptionalTypeSecurity.write(value.`smtpSecurity`, buf)
+            FfiConverterOptionalString.write(value.`pop3Host`, buf)
+            FfiConverterOptionalLong.write(value.`pop3Port`, buf)
+            FfiConverterOptionalTypeSecurity.write(value.`pop3Security`, buf)
             FfiConverterString.write(value.`credRef`, buf)
             FfiConverterLong.write(value.`syncWindowDays`, buf)
             FfiConverterBoolean.write(value.`isEnabled`, buf)

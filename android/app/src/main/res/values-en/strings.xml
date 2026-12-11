@@ -77,6 +77,7 @@
     <string name="wizard_title">Add account</string>
     <string name="wizard_display_name">Display name (optional)</string>
     <string name="wizard_email">Email address</string>
+    <string name="wizard_pop3">POP3 server</string>
     <string name="wizard_imap">IMAP server</string>
     <string name="wizard_smtp">SMTP server</string>
     <string name="wizard_ssl">SSL encryption</string>
