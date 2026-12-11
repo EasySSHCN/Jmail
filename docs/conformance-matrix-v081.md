@@ -64,6 +64,8 @@ A+B 可用率      M2  25/26 = 96.2%       M3  22/27 = 81.5%
 | 鸿蒙本版 2e8c32c3 冷启无 panic | `docs/evidence/v081-harmony-coldstart-hilog.txt`（0 行）+ `v081-harmony-coldstart.jpeg` |
 | 无障碍：底部 Tab desc 节点非零 bounds + 能点进设置页 | `docs/evidence/pending-merge/v081-android-regression.log`（含 dump 原文） |
 | 免费额度 UI「账户管理 → 0/5」 | `docs/evidence/pending-merge/v081-android-settings.png` |
+| **IMAP 读链路端到端**（同步 3 封 → 列表 → 详情渲染） | `docs/evidence/pending-merge/v081-five-actions-window9-read-path-verified.log` + `window10-*.log`（**两次稳定复现**）；mock 侧完整命令序列 `CAPABILITY → LOGIN → LIST → SELECT → UID SEARCH → UID FETCH(ENVELOPE+HEADER) → UID FETCH(TEXT)` |
+| **R-20261212-007 明文开关修复** | `docs/evidence/pending-merge/v081-five-actions-window8-R007-verified.log`：mock 收到 `[mock-imap] LOGIN OK user=test@test.com`（修复前为 `tls: received corrupt message`） |
 
 ### 5.1b 真机观测但**未落盘**（如实标注，不计为已取证）
 
