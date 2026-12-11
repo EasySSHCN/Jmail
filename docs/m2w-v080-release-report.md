@@ -88,8 +88,8 @@ LB 报「鸿蒙上设置页所有功能按钮都点不动」。代码级定位�
 | 产物 | 字节数 | sha256 |
 |---|---:|---|
 | `Jmail-0.8.0.exe` | 20,765,184 | `a673698e8bdf5b6d0452ff0d99866d1dfb74d573ee5aa5dfd496d0a58e98c477` |
-| `Jmail-0.8.0-cn-arm64.apk` | 25,587,774 | `c5eb0abfd0afa26b1ded3b0a94a91b7e3f194e59e0c72ed37fd53b0021df71bb` |
-| `Jmail-0.8.0-cn-armv7.apk` | 20,266,252 | `10071272b0f193f0a01025b6c901db49b878318b9155aca512fea72bd1e82607` |
+| `Jmail-0.8.0-cn-arm64.apk` | 25,587,774 | `af76011086c7f5e914199e1fe710eb9badbe178b3b0cd8a19d743096e38c4af8` |
+| `Jmail-0.8.0-cn-armv7.apk` | 20,266,252 | `a1c1b3809811d4f6ba1761332120d109eebb74fd120a74de27e5252a7ab51d2d` |
 | `Jmail-0.8.0-harmony-signed.hap` | 39,727,288 | `be8352e8fc09e043d6a653ab10e78cb8cf7ba65276c60f9a66bf05df5962e3b3` |
 
 so（不入库，按 sha 绑定）：arm64 `658b58aaaee23cf4044181c58c9b2089f8d1f494bbdf08093b64c5b3120bec8c`（19.2MB）/ armv7 `37982a02c1392d1c…`（14.1MB）。
@@ -118,9 +118,9 @@ powershell -File scripts\publish-v080-finalize.ps1 `
 ### 8.1 已完成
 | 项 | 结果 |
 |---|---|
-| 三产物定稿 | exe `a673698e…`(20,765,184B) / APK arm64 `c5eb0abf…`(25,587,774B) / APK armv7 `10071272…`(20,266,252B) / HAP `be8352e8…`(39,727,288B) |
+| 三产物定稿 | exe `a673698e…`(20,765,184B) / APK arm64 `af760110…`(25,587,774B) / APK armv7 `a1c1b380…`(20,266,252B) / HAP `be8352e8…`(39,727,288B) |
 | 门禁 | `publish-v080-finalize.ps1` 第 1 步 so 符号 3/3（双 ABI）+ 第 1b 步四产物同源，全绿后才写盘/部署 |
-| 真机 | CH-A Mate 40 Pro 装 `c5eb0abf`：冷启 **343ms**、`logcat -b crash` **零命中**、首屏无「核心初始化失败」、隐私门与通知权限正常（lead 独立复验 PASS） |
+| 真机 | CH-A Mate 40 Pro 装 `af760110`：冷启 **343ms**、`logcat -b crash` **零命中**、首屏无「核心初始化失败」、隐私门与通知权限正常（lead 独立复验 PASS） |
 | 官网 jmail.cn | `download.html`（arm64+armv7 双入口 / 实发 SHA 公示 / 日期 12-11）、`index.html`、`changelog.html`（v0.8.0 卡片 + 十二版 + 新 SHA）、`update/latest.json`=0.8.0 实值、`downloads/` 四产物；线上 7 URL 全 200，线上 exe SHA 与本地逐字节一致 |
 | 归档 | `releases/v0.8.0/`（四产物 + SHA256SUMS.txt + BUILD-MANIFEST.md + COMPLIANCE-CHECK.md） |
 | 版本 | 四处 0.8.0，`verify-version-sync` PASS |
