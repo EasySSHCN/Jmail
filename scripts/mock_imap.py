@@ -1,0 +1,335 @@
+#!/usr/bin/env python3
+"""minimal IMAP server for Jmail mobile real-device testing.
+
+Serves a tiny fixed mailbox so the app has real messages to drive
+read-view actions (reply/forward/star/mark-unread/delete) and gestures.
+
+Plain IMAP (no TLS) so the app can be configured as "no encryption".
+Bound to 127.0.0.1 only -- the phone reaches it through `adb reverse`,
+never over the LAN (project red line: do not connect to 192.168.200.25).
+
+Usage:
+    python scripts/mock_imap.py [--port 1143] [--user test@example.invalid] [--pass test123]
+"""
+
+import argparse
+import socket
+import threading
+import time
+
+# ---------------------------------------------------------------- mailbox data
+
+MESSAGES = [
+    {
+        "uid": 1,
+        "subject": "Mock Mail One - action test",
+        "from": "sender1 <sender1@example.invalid>",
+        "to": "test@example.invalid",
+        "date": "Mon, 01 Dec 2026 10:00:00 +0800",
+        "body": "This is the FIRST mock message.\r\nUse it to test reply/forward/star/mark-unread/delete.\r\n",
+        "flags": set(),
+    },
+    {
+        "uid": 2,
+        "subject": "Mock Mail Two - with attachment notice",
+        "from": "sender2 <sender2@example.invalid>",
+        "to": "test@example.invalid",
+        "date": "Tue, 02 Dec 2026 11:30:00 +0800",
+        "body": "This is the SECOND mock message.\r\nSecond line for gesture/batch-select testing.\r\n",
+        "flags": set(),
+    },
+    {
+        "uid": 3,
+        "subject": "Mock Mail Three",
+        "from": "sender3 <sender3@example.invalid>",
+        "to": "test@example.invalid",
+        "date": "Wed, 03 Dec 2026 09:15:00 +0800",
+        "body": "THIRD mock message body.\r\n",
+        "flags": set(),
+    },
+]
+
+
+def build_raw(msg, uid):
+    """Return a complete RFC822 message."""
+    lines = [
+        f"Return-Path: <{msg['from'].split('<')[-1].rstrip('>')}>",
+        f"Delivered-To: {msg['to']}",
+        f"Message-ID: <mock-{uid}@example.invalid>",
+        f"Date: {msg['date']}",
+        f"From: {msg['from']}",
+        f"To: {msg['to']}",
+        f"Subject: {msg['subject']}",
+        "MIME-Version: 1.0",
+        'Content-Type: text/plain; charset="utf-8"',
+        "Content-Transfer-Encoding: 8bit",
+        "",
+        msg["body"],
+    ]
+    return "\r\n".join(lines)
+
+
+def flags_str(msg):
+    if not msg["flags"]:
+        return ""
+    return "FLAGS (" + " ".join(sorted(msg["flags"])) + ")"
+
+
+# ---------------------------------------------------------------- server impl
+
+class Session(threading.Thread):
+    def __init__(self, conn, addr, user, password):
+        super().__init__(daemon=True)
+        self.conn = conn
+        self.addr = addr
+        self.user = user
+        self.password = password
+        self.authed = False
+        self.selected = None
+        self.f = conn.makefile("rwb")
+
+    # -- io helpers
+
+    def send(self, text):
+        self.f.write((text + "\r\n").encode())
+        self.f.flush()
+
+    def readline(self):
+        line = self.f.readline()
+        if not line:
+            return None
+        return line.decode("utf-8", "replace").rstrip("\r\n")
+
+    # -- command loop
+
+    def run(self):
+        try:
+            self.send("* OK [CAPABILITY IMAP4rev1] mock imap ready")
+            while True:
+                line = self.readline()
+                if line is None:
+                    break
+                if not line.strip():
+                    continue
+                try:
+                    self.dispatch(line)
+                except Exception as exc:  # keep serving on per-command errors
+                    tag = line.split(" ", 1)[0]
+                    self.send(f"{tag} NO server error: {exc}")
+        except Exception:
+            pass
+        finally:
+            try:
+                self.f.close()
+            except Exception:
+                pass
+            try:
+                self.conn.close()
+            except Exception:
+                pass
+
+    def dispatch(self, line):
+        parts = line.split(" ")
+        tag = parts[0]
+        cmd = parts[1].upper() if len(parts) > 1 else ""
+
+        if cmd == "CAPABILITY":
+            self.send("* CAPABILITY IMAP4rev1 AUTH=PLAIN")
+            self.send(f"{tag} OK CAPABILITY completed")
+            return
+
+        if cmd == "LOGIN":
+            args = line.split(" ", 2)[2] if len(parts) > 2 else ""
+            toks = self._tokenize(args)
+            if len(toks) >= 2 and toks[0] == self.user and toks[1] == self.password:
+                self.authed = True
+                self.send(f"{tag} OK LOGIN completed")
+            else:
+                self.send(f"{tag} NO [AUTHENTICATIONFAILED] invalid credentials")
+            return
+
+        if cmd == "NOOP":
+            self.send(f"{tag} OK NOOP completed")
+            return
+
+        if cmd == "LOGOUT":
+            self.send("* BYE mock imap logging out")
+            self.send(f"{tag} OK LOGOUT completed")
+            raise SystemExit
+
+        if not self.authed and cmd not in ("CAPABILITY", "NOOP", "LOGOUT"):
+            self.send(f"{tag} NO not authenticated")
+            return
+
+        if cmd == "LIST":
+            self.send('* LIST (\\HasNoChildren) "/" "INBOX"')
+            self.send(f"{tag} OK LIST completed")
+            return
+
+        if cmd in ("SELECT", "EXAMINE"):
+            self.selected = "INBOX"
+            n = len(MESSAGES)
+            self.send(f"* {n} EXISTS")
+            self.send("* 0 RECENT")
+            self.send("* FLAGS (\\Seen \\Answered \\Flagged \\Deleted \\Draft)")
+            self.send("* OK [UIDVALIDITY 1] UIDs valid")
+            self.send(f"* OK [UIDNEXT {n + 1}] Predicted next UID")
+            self.send(f"* OK [PERMANENTFLAGS (\\Seen \\Answered \\Flagged \\Deleted \\Draft \\*)] Limited")
+            self.send(f"{tag} OK [READ-WRITE] {cmd} completed")
+            return
+
+        if cmd in ("FETCH", "UID"):
+            self.handle_fetch(tag, line)
+            return
+
+        if cmd == "SEARCH":
+            nums = " ".join(str(i + 1) for i in range(len(MESSAGES)))
+            self.send(f"* SEARCH {nums}")
+            self.send(f"{tag} OK SEARCH completed")
+            return
+
+        if cmd == "STORE":
+            self.handle_store(tag, line)
+            return
+
+        if cmd == "CLOSE":
+            self.selected = None
+            self.send(f"{tag} OK CLOSE completed")
+            return
+
+        if cmd == "STATUS":
+            n = len(MESSAGES)
+            self.send(f'* STATUS INBOX (MESSAGES {n} UIDNEXT {n + 1} UIDVALIDITY 1 UNSEEN 0)')
+            self.send(f"{tag} OK STATUS completed")
+            return
+
+        self.send(f"{tag} NO unsupported command {cmd}")
+
+    def _tokenize(self, s):
+        """Split on spaces, strip quotes."""
+        out, cur, in_q = [], "", False
+        for ch in s:
+            if ch == '"':
+                in_q = not in_q
+                continue
+            if ch == " " and not in_q:
+                if cur:
+                    out.append(cur)
+                    cur = ""
+                continue
+            cur += ch
+        if cur:
+            out.append(cur)
+        return out
+
+    def handle_fetch(self, tag, line):
+        # supports: FETCH n (BODY[] ...) / UID FETCH n (FLAGS ...) / FETCH 1:* ...
+        upper = line.upper()
+        want_body = "BODY[]" in upper or "RFC822" in upper
+        want_flags = "FLAGS" in upper
+        want_headers = "BODY[HEADER" in upper and "BODY[]" not in upper
+
+        # extract sequence numbers (last token group that looks like digits or *)
+        seqs = self._extract_seqs(line)
+        for seq in seqs:
+            if seq < 1 or seq > len(MESSAGES):
+                continue
+            m = MESSAGES[seq - 1]
+            raw = build_raw(m, m["uid"])
+            parts = []
+            if want_flags:
+                parts.append(flags_str(m) or "FLAGS ()")
+            if want_body:
+                parts.append(f"BODY[] {{{len(raw.encode('utf-8'))}}}")
+                self.send(f"* {seq} FETCH (" + " ".join(parts))
+                self.f.write(raw.encode("utf-8"))
+                self.f.flush()
+                self.send(")")
+            elif want_headers:
+                head = raw.split("\r\n\r\n")[0]
+                parts.append(f"BODY[HEADER] {{{len(head.encode('utf-8'))}}}")
+                self.send(f"* {seq} FETCH (" + " ".join(parts))
+                self.f.write(head.encode("utf-8"))
+                self.f.flush()
+                self.send(")")
+            else:
+                self.send(f"* {seq} FETCH (" + " ".join(parts) if parts else f"* {seq} FETCH (FLAGS ())")
+        self.send(f"{tag} OK FETCH completed")
+
+    def _extract_seqs(self, line):
+        # find the sequence-set token (e.g. "1", "1:*", "1,2,3")
+        toks = line.split(" ")
+        for tok in toks:
+            t = tok.strip("()")
+            if t and all(c.isdigit() or c in ":,*" for c in t):
+                return self._expand(t)
+        return []
+
+    def _expand(self, spec):
+        out = []
+        for part in spec.split(","):
+            if ":" in part:
+                a, b = part.split(":", 1)
+                start = 1 if a == "*" else int(a)
+                end = len(MESSAGES) if b == "*" else int(b)
+                if start > end:
+                    start, end = end, start
+                out.extend(range(start, end + 1))
+            elif part == "*":
+                out.append(len(MESSAGES))
+            elif part.isdigit():
+                out.append(int(part))
+        return out
+
+    def handle_store(self, tag, line):
+        upper = line.upper()
+        seqs = self._extract_seqs(line)
+        silent = "+FLAGS.SILENT" in upper or "-FLAGS.SILENT" in upper
+        add = "+FLAGS" in upper
+        remove = "-FLAGS" in upper
+        # extract flag names from parenthesis
+        flags = []
+        if "(" in line and ")" in line:
+            inner = line[line.index("(") + 1:line.rindex(")")]
+            for tok in inner.replace(",", " ").split():
+                tok = tok.strip()
+                if tok and not tok.isdigit():
+                    flags.append(tok if tok.startswith("\\") else "\\" + tok)
+        for seq in seqs:
+            if seq < 1 or seq > len(MESSAGES):
+                continue
+            m = MESSAGES[seq - 1]
+            if add:
+                for fl in flags:
+                    m["flags"].add(fl)
+            elif remove:
+                for fl in flags:
+                    m["flags"].discard(fl)
+            if not silent:
+                self.send(f"* {seq} FETCH ({flags_str(m) or 'FLAGS ()'})")
+            print(f"[mock-imap] STORE seq={seq} flags={sorted(m['flags'])}", flush=True)
+        self.send(f"{tag} OK STORE completed")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--port", type=int, default=1143)
+    ap.add_argument("--user", default="test@example.invalid")
+    ap.add_argument("--pass", dest="password", default="test123")
+    args = ap.parse_args()
+
+    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    srv.bind(("127.0.0.1", args.port))
+    srv.listen(8)
+    print(f"[mock-imap] listening on 127.0.0.1:{args.port}", flush=True)
+    print(f"[mock-imap] user={args.user} pass={args.password} messages={len(MESSAGES)}", flush=True)
+
+    while True:
+        conn, addr = srv.accept()
+        print(f"[mock-imap] connection from {addr}", flush=True)
+        Session(conn, addr, args.user, args.password).start()
+
+
+if __name__ == "__main__":
+    main()
