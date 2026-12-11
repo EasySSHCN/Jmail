@@ -294,3 +294,10 @@ eleases-backup/（或云归档）留副本。
 4. **与 LEAD 沟通点对点**：结论/进度/卡点/申请/回执一律 roadcast_sessions 直投 LEAD session-60ba8979-3a80-4db5-931e-87fc498d728f；会话间不共享上下文，写在自己会话里的总结 LEAD 看不到。格式：状态 + 证据一行（路径/时间戳/hash）+ 是否释放/阻塞。不要用定时任务延迟投递代替即时回复。
 
 > 教训来源（2026-12-11 整晚）：瓶颈不是通道与算力，而是主会话被具体任务占满（连做 3 次 so 重建、多次 APK 重打）+ 汇报回路不通（LEAD 要靠 LB 截图才知道设备没动）。历史事故另见 §6 与 docs/m2w-v080-release-report.md §8.3。
+## 真机收尾第 4 步（LB 2026-12-12 定，硬规则）
+
+**同一台真机、同一个项目，只允许同时存在一个 APP。**
+
+- 装 debug 包测试前，**先卸载 release 包**（`adb uninstall` / `hdc uninstall`）；测完收尾时把 release 装回。
+- 收尾回读判据增加第 4 步：**`pm list packages | grep jmail` / `bm dump -a | grep jmail` 必须只命中一个包**。
+- 事故记录：2026-12-12 CH-A 与 CH-B 上各留了 `cn.jmail.app` + `cn.jmail.app.debug` 两个包，被 LB 亲自卸载并纠正。

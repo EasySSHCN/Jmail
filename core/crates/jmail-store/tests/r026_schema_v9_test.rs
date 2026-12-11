@@ -30,8 +30,8 @@ fn schema_v9_target_and_columns_exist() {
     let dir = tmp_dir("v9");
     let store = open_store(&dir);
 
-    assert_eq!(current_version(&store.conn).expect("user_version"), 9, "迁移目标应为 v9");
-    assert_eq!(migration_target_version(), 9, "迁移链最终版本应为 9");
+    assert_eq!(current_version(&store.conn).expect("user_version"), 10, "迁移目标应为 v10（v9=POP3 三列，v10=HTML 草稿）");
+    assert_eq!(migration_target_version(), 10, "迁移链最终版本应为 10");
 
     // 三列必须真实存在（用 PRAGMA table_info 而不是凭猜测）
     let mut stmt = store.conn.prepare("PRAGMA table_info(account)").unwrap();
