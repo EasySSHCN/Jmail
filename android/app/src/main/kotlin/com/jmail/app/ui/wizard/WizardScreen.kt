@@ -217,9 +217,14 @@ fun WizardScreen(
         // OAuth2 没有口令概念（走授权码换 token），secret 非必填；其余两种模式必须填
         secretErr = secret.isBlank() && preset != WizardPreset.OAUTH2
         if (emailErr || imapHostErr || smtpHostErr || imapPortErr || smtpPortErr || secretErr) return null
+        // R-20261212-007（真机取证发现）：plainFixture 必须优先于 ssl。
+        // 原顺序 `ssl -> TLS` 在前，而 ssl 默认 true（见 L150），导致 debug 专属的
+        // 「明文测试（本地 fixture）」开关永远无法生效——UI 上 checked 已翻转，
+        // 实际连接仍走 TLS，服务端收到的是 ClientHello，客户端报
+        // `tls: received corrupt message of type InvalidContentType`。
         val imapSecurity = when {
-            ssl -> Security.TLS
             plainFixture -> Security.NONE
+            ssl -> Security.TLS
             else -> Security.STARTTLS
         }
         return AccountConfig(
