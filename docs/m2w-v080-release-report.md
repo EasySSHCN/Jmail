@@ -127,7 +127,7 @@ powershell -File scripts\publish-v080-finalize.ps1 `
 | 需求池 | 190 条全终态：170 完成发布（含本轮 22 条 releaseVersion=0.8.0）/ 18 已关闭（含 R-023）/ 2 记录（含发布记录 R-024） |
 
 ### 8.2 缺口（如实登记）
-1. ~~GitHub 未推~~ → **已补推并完成**（网络恢复后）：`main` `217e5f1..bcd3309`、`tag v0.8.0 → f54ad59`；**Release 已创建** `https://github.com/EasySSHCN/Jmail/releases/tag/v0.8.0`，5 个附件全部上传且 API `digest` 与本地 sha256 逐一一致（exe/apk-arm64/apk-armv7/hap/SHA256SUMS）。
+1. ~~GitHub 未推~~ → **已补推并完成（2026-12-11 17:51 复核）**：`main = bfb06d8`、`tag v0.8.0 = ac7bddb → bfb06d8`（GitHub 与 Gitee 同值）；**Release 已创建** `https://github.com/EasySSHCN/Jmail/releases/tag/v0.8.0`，5 个附件全部上传且 API `digest` 与本地 sha256 逐一一致。期间经历多次 443 超时重试，最终成功。
 2. ~~Gitee Release 未建~~ → **已创建**（用 credential manager 中的 gitee 凭据，token 走内存不落盘）：Release `id=1437738`，5 个附件全部上传（另有平台自动生成 `v0.8.0.zip` / `v0.8.0.tar.gz`）。
 3. **x86_64 so 未重建**：`jniLibs/x86_64/libjmail_api.so` 仍是 12-09 旧产物；release 不产出该 ABI（仅模拟器 debug 用），不影响发布产物。
 4. **真机覆盖范围**：本轮只做「冷启 + 首屏 + 隐私门/权限 + crash 零命中」；设置页 8 子页逐项点击、附件/备份/标签等交互未在真机逐项验证（代码侧有矩阵 41/41 断言与 JVM 单测覆盖）。
