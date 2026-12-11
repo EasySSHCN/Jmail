@@ -408,6 +408,8 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                 format!("文件夹 {}/{}：拉新 {pulled}", i + 1, folder_count),
             );
         }
+        // 探针 P-01（R-008 排查，2026-12-12）：replay 开始
+        eprintln!("[JMAIL-PROBE] replay-start account={} folder_count={}", self.account_id, folder_count);
         // W15 R-W4#1：同步收尾回放 pending sync_op（UID STORE FLAGS 上行；
         // 在 Completed 事件前执行——本轮网络会话即回放，无需等待下一轮）。
         let ops = self.replay_pending_ops().await?;
@@ -973,6 +975,7 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                     db.get_folder(folder_id)?
                 };
                 let Some(f) = folder else {
+                    eprintln!("[JMAIL-PROBE] op-skip-folder op_id={} reason=folder-not-found folder_id={:?}", op.id, op.folder_id);
                     let db = self.lock_db()?;
                     db.update_sync_op_state(
                         op.id,
@@ -985,6 +988,7 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                     continue;
                 };
                 if f.uidvalidity != uidvalidity {
+                    eprintln!("[JMAIL-PROBE] op-skip-uv op_id={} folder_uv={} payload_uv={}", op.id, f.uidvalidity, uidvalidity);
                     // 代变更（UIDVALIDITY generation）→ 目标已不可寻址 → failed
                     let db = self.lock_db()?;
                     db.update_sync_op_state(
