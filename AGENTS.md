@@ -407,3 +407,27 @@ $b = [System.IO.File]::ReadAllBytes($path)
 ### 附带两条
 1. **不要在 PowerShell 命令行里内联中文字符串做替换** —— 参数传递链路也会损坏中文；改用 write 工具整文件写入
 2. **脚本若必须跨 shell 可读，判据输出可考虑英文**（如 `online version=` 而非 `线上 version=`），降低对终端编码的依赖
+## 真机点击解析默认规则（2026-12-12 定，与 EasyRDP cha-connect.ps1 同类问题共用）
+
+**默认规则：目标节点自身 `clickable='true'` 时，点它自己的 bounds 中心；只有自身不可点，才向上找最近的 clickable 祖先。**
+
+### 为什么（v0.8.1 CH-A 事故，2026-12-12 05:59 窗）
+系统通知权限弹窗，「允许」点 6 次全无效。dump 原文：
+```
+ALLOW   class=android.widget.Button         clickable=true   bounds=[589,2184][1068,2256]   <= 自身可点
+parent3 class=android.widget.RelativeLayout clickable=true   bounds=[0,667][1152,2256]      <= 我的脚本爬到了这个
+```
+原实现从"向上找第一个 clickable 祖先"起跳，命中弹窗容器 `RelativeLayout`，点其中心 `(576,1461)`，落在弹窗空白区 —— 6 次全打空。
+
+**同一个坑 EasyRDP 的 `cha-connect.ps1` 也踩过**，属通用缺陷，不是某个项目特有。
+
+### 实现（`scripts/adb-ui.ps1` 的 `ResolveTappable`）
+```
+1. target.clickable=='true' && enabled!='false'  -> 用 target
+2. 否则向上找最近 clickable 祖先（上限 8 层）
+3. 都不满足 -> 打印 "not tappable"，不猜坐标
+```
+并且每次点击打印 `via self` / `via ancestor+N`，便于下次一眼看出走了哪条分支。
+
+### 附带一条：首启流程要"按屏推进"，不要固定顺序
+`PassOnboarding()` 的写法：每轮先 dump 看当前屏有哪些按钮（允许/禁止/同意并继续/稍后），有就点，没有再判定到达目标页。固定顺序点会在"系统弹窗插队"时错位——这也是 2026-12-12 另一处事故（隐私门漏点第二击）的根因。
