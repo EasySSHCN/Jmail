@@ -61,8 +61,6 @@ A+B 可用率      M2  25/26 = 96.2%       M3  22/27 = 81.5%
 |---|---|
 | 向导三档可见（IMAP/POP3/OAuth2） | `docs/evidence/r026-wizard-pop3.png` |
 | POP3 档文案为「POP3 服务器」 | `docs/evidence/r029-pop3-label.png` |
-| 鸿蒙冷启无 panic | `hilog -x \| grep -iE 'panic\|undefined symbol\|checksum'` = 0 命中（命令原录见 manifest） |
-| HAP 装机 + 启动成功 | `install bundle successfully` / `start ability successfully` |
 
 ### 5.2 真机观测但**未落盘**（如实标注，不计为已取证）
 
