@@ -136,3 +136,21 @@ powershell -File scripts\publish-v080-finalize.ps1 `
 1. **so/绑定符号不匹配**：绑定换新而 so 未重建 → 启动即崩；已加「so 符号 + 同源」双前置门禁，并用坏包反证门禁会 `exit 1`。
 2. **借用身份提交**：曾以 `user.name="lead"` 提交并打 tag，已 amend 为 `jmail-executor <executor@jmail.local>` 并强推双仓（`9fbff23`）。
 3. **先发后验**：首轮在真机未验前部署上线，导致公网短暂可下坏包；已回滚并确立"验 → 备 → 发"顺序。
+
+## 9. tag 覆盖面与可复现证据（2026-12-11 定稿）
+
+**tag v0.8.0 只覆盖源码与绑定**；.so 按 .gitignore:30（ndroid/app/src/main/jniLibs/*/libjmail_api.so）不入库，属构建产物：
+
+| 入库项 | 路径 | sha256 |
+|---|---|---|
+| Kotlin 绑定 | core/bindings/android/uniffi/jmail_api/jmail_api.kt | 17cecec6b5e02445b38d214ff5ba2bce40d856938b9cd492de59c9f560e425b7 |
+| Kotlin 绑定 | core/bindings/android/uniffi/jmail_model/jmail_model.kt | 3c8be2f7661969afc0caec7959f1cb4c1b1c99fc3bfd2bb9ffc7b147802e504c |
+
+**不入库的构建产物（APK 是唯一发货载体，其 sha256 进 SHA256SUMS 与 Release 附件）**：
+- arm64-v8a so：20,110,008 B / 658b58aaaee23cf4044181c58c9b2089f8d1f494bbdf08093b64c5b3120bec8c
+- armeabi-v7a so：14,831,076 B / 37982a02c1392d1c0e7cdfe485696febff78468a55a79ae7bde8a00dd51b18ed
+- x86_64 so 未重建（release 不产出该 ABI，仅 debug/模拟器需要时另补）
+
+**重建配方（可复现）**：LIBCLANG_PATH=<NDK>/toolchains/llvm/prebuilt/windows-x86_64/bin、OPENSSL_NO_VENDOR=1 + OPENSSL_DIR=core/.tools/openssl-build/<abi>、cargo ndk -t <abi> -o ../android/app/src/main/jniLibs build --release -p jmail-api --lib；遇 libsqlite3-sys bindgen 缺 indgen.rs 时用每 ABI 独立 CARGO_TARGET_DIR 从零构建。
+
+**顺序**：提交源码+绑定（含 OAuth2 收窄 3cc4290）→ 打附注 tag → 用新 so 打 APK → 归档并回填 SHA 表与 Release。
