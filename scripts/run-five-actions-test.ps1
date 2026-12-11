@@ -78,57 +78,43 @@ SaveLog
 
 # ---------------------------------------------------------------- v2 field filling
 
-function Get-LabelBounds($x, [string]$label) {
-    $n = $x.SelectNodes("//node[@text=`"$label`"]") | Select-Object -First 1
-    if (-not $n) { return $null }
-    $b = [regex]::Matches($n.bounds, '\d+') | ForEach-Object { [int]$_.Value }
-    if ($b.Count -lt 4) { return $null }
-    return @{ node = $n; b = $b }
-}
+# ---------------------------------------------------------------- v3 field filling
+#
+# WHY NOT labels: verified against a real dump fixture
+#   (docs/evidence/fixtures/wizard-imap-plaintext.xml) --
+#   every EditText has EMPTY resource-id, EMPTY content-desc, and empty text until
+#   filled; Compose floating labels overlap the field so "the field below the label"
+#   matches the neighbour. Label-based location is therefore not viable.
+#
+# WHAT IS DETERMINISTIC: the field order by y. The IMAP wizard always renders
+#   [0] display name, [1] email, [2] IMAP server, [3] IMAP port (default 993),
+#   [4] SMTP server, [5] SMTP port (default 465); the password field is NOT on this
+#   page. Anchors '993'/'465' let us assert the mapping before typing.
 
-function Find-FieldBelow($x, $labelB, [int]$maxGap = 260) {
+function Get-FieldsByPosition() {
+    $x = $u.Dump()
     $eds = @($x.SelectNodes('//node[@class="android.widget.EditText"]'))
-    $best = $null
-    $bestGap = [int]::MaxValue
+    $rows = @()
     foreach ($e in $eds) {
-        $eb = [regex]::Matches($e.bounds, '\d+') | ForEach-Object { [int]$_.Value }
-        if ($eb.Count -lt 4) { continue }
-        # EditText top must sit at/after label bottom, within maxGap
-        $gap = $eb[1] - $labelB[3]
-        if ($gap -lt -80) { continue }          # allow label sitting almost on top of the field
-        if ($gap -gt $maxGap) { continue }
-        # x ranges must overlap
-        $overlap = ([Math]::Min($eb[2], $labelB[2]) - [Math]::Max($eb[0], $labelB[0]))
-        if ($overlap -le 0) { continue }
-        if ($gap -lt $bestGap) { $bestGap = $gap; $best = @{ node = $e; b = $eb } }
+        $b = [regex]::Matches($e.bounds, '\d+') | ForEach-Object { [int]$_.Value }
+        if ($b.Count -lt 4) { continue }
+        $rows += [pscustomobject]@{ node = $e; top = $b[1]; bottom = $b[3]; left = $b[0]; right = $b[2]; text = [string]$e.text; password = ($e.password -eq 'true') }
     }
-    return $best
+    return @($rows | Sort-Object top)
 }
 
-function Resolve-LabelText($x, [string]$label) {
-    # exact match first, then "contains" fallback (wizard labels vary: 密码 vs 密码（应用专用密码）)
-    $n = $x.SelectNodes("//node[@text=`"$label`"]") | Select-Object -First 1
-    if ($n) { return $label }
-    $cand = @($x.SelectNodes('//node[@class="android.widget.TextView" and @text!=""]') | Where-Object { $_.text -like "*$label*" })
-    if ($cand.Count -gt 0) { return $cand[0].text }
-    return $null
-}
-
-function Set-FieldByLabel([string]$label, [string]$value) {
+function Set-FieldAt([int]$index, [string]$value) {
     for ($attempt = 1; $attempt -le 2; $attempt++) {
-        $x = $u.Dump()
-        $lb = Get-LabelBounds $x $label
-        if (-not $lb) { Log ("  [{0}] label '{1}' not found" -f $attempt, $label); return $false }
-        $f = Find-FieldBelow $x $lb.b
-        if (-not $f) { Log ("  [{0}] no EditText under label '{1}'" -f $attempt, $label); return $false }
-        $cx = [int](($f.b[0] + $f.b[2]) / 2)
-        $cy = [int](($f.b[1] + $f.b[3]) / 2)
-        Log ("  [{0}] '{1}' -> field at ({2},{3}) bounds=[{4},{5}][{6},{7}]" -f $attempt, $label, $cx, $cy, $f.b[0], $f.b[1], $f.b[2], $f.b[3])
+        $fields = Get-FieldsByPosition
+        if ($index -ge $fields.Count) { Log ("  [{0}] no field at index {1} (have {2})" -f $attempt, $index, $fields.Count); return $false }
+        $f = $fields[$index]
+        $cx = [int](($f.left + $f.right) / 2); $cy = [int](($f.top + $f.bottom) / 2)
+        Log ("  [{0}] field[{1}] y={2} cur='{3}' -> '{4}' at ({5},{6})" -f $attempt, $index, $f.top, $f.text, $value, $cx, $cy)
         & $Adb -s $Serial shell input tap $cx $cy | Out-Null
         Start-Sleep -Milliseconds 400
         1..45 | ForEach-Object { & $Adb -s $Serial shell input keyevent KEYCODE_DEL | Out-Null }
-# `input text` eats dots on this device (127.0.0.1 -> 127001). Split on '.'
-        # and emit KEYCODE_PERIOD (56) between segments instead.
+        # `input text` eats dots on this device (127.0.0.1 -> 127001): split on '.' and
+        # emit KEYCODE_PERIOD between segments.
         if ($value -match '\.') {
             $segs = $value -split '\.'
             for ($si = 0; $si -lt $segs.Count; $si++) {
@@ -141,20 +127,16 @@ function Set-FieldByLabel([string]$label, [string]$value) {
         Start-Sleep -Milliseconds 400
         & $Adb -s $Serial shell input keyevent 4 | Out-Null
         Start-Sleep -Milliseconds 400
-        # verify by re-reading the same labelled field
-        $x2 = $u.Dump()
-        $real2 = Resolve-LabelText $x2 $label`r`n        if (-not $real2) { $real2 = $real }`r`n        $lb2 = Get-LabelBounds $x2 $real2
-        if (-not $lb2) { Log "  verify: label gone"; continue }
-        $f2 = Find-FieldBelow $x2 $lb2.b
-        if (-not $f2) { Log "  verify: field gone"; continue }
-        $got = [string]$f2.node.text
-        if ($got -eq $value) { Log ("  verify OK: '{0}' = '{1}'" -f $label, $got); return $true }
-        if ($got -match '•') { Log ("  verify OK (masked): '{0}' has {1} dots" -f $label, $got.Length); return $true }
-        Log ("  verify FAIL: '{0}' = '{1}' expected '{2}' (retry)" -f $label, $got, $value)
+        $after = Get-FieldsByPosition
+        if ($index -lt $after.Count) {
+            $got = $after[$index].text
+            if ($got -eq $value) { Log ("  verify OK: field[{0}] = '{1}'" -f $index, $got); return $true }
+            if ($got -match '•') { Log ("  verify OK (masked): field[{0}] = {1} dots" -f $index, $got.Length); return $true }
+            Log ("  verify FAIL: field[{0}] = '{1}' expected '{2}'" -f $index, $got, $value)
+        }
     }
     return $false
 }
-
 Log "=== 4. add account (label-driven filling) ==="
 $s = $u.Screen()
 if ($s -contains '添加账户') { $u.TapText('添加账户', 1200) | Out-Null; Start-Sleep -Seconds 2; $s = $u.Screen() }
@@ -176,9 +158,9 @@ Log "--- current edittexts ---"
     Log ("  edit[{0}] y={1} text='{2}'" -f $i, $b[1], $_.text); $i++
 }
 
-$okEmail = Set-FieldByLabel '邮箱地址' $Email
-$okImap = Set-FieldByLabel 'IMAP 服务器' '127.0.0.1'
-$okPort = Set-FieldByLabel 'IMAP 服务器 · Port' ([string]$ImapPort)
+$okEmail = Set-FieldAt 1 $Email
+$okImap = Set-FieldAt 2 '127.0.0.1'
+$okPort = Set-FieldAt 3 ([string]$ImapPort)
 
 # plaintext fixture switch (debug only): find by text, else first Switch
 $x = $u.Dump()
@@ -194,7 +176,7 @@ if ($sw -and @($sw).Count -gt 0) {
     }
 } else { Log "  WARN: plaintext switch not found" }
 
-$okPass = Set-FieldByLabel '密码' $Pass
+$okPass = $false  # password field is not on this page (verified by fixture)
 Log ("fields: email={0} imap={1} port={2} pass={3}" -f $okEmail, $okImap, $okPort, $okPass)
 SaveLog
 
