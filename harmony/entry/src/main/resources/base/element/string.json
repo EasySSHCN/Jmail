@@ -323,6 +323,13 @@
     { "name": "privacy_gate_item_2", "value": "· 联网仅用于收发邮件、可选图片加载与检查更新；不采集、不上报使用行为。" },
     { "name": "privacy_gate_item_3", "value": "· 你可以随时在「设置 · 数据与备份」导出/恢复数据，或删除账户与本地邮件。" },
     { "name": "privacy_gate_agree", "value": "同意并开始" },
-    { "name": "privacy_gate_note", "value": "点击「同意并开始」表示你已阅读并同意上述说明；同意记录仅保存在本机。" }
+    { "name": "privacy_gate_note", "value": "点击「同意并开始」表示你已阅读并同意上述说明；同意记录仅保存在本机。" },
+    { "name": "wizard_auth_type", "value": "认证方式" },
+    { "name": "wizard_auth_app_password", "value": "应用专用密码" },
+    { "name": "wizard_auth_oauth2", "value": "OAuth2" },
+    { "name": "wizard_oauth2_hint", "value": "OAuth2 需浏览器授权；未配置 CLIENT_ID 时 core 会拒绝保存" },
+    { "name": "compose_attach_provider_fmt", "value": "附件 %1$s 超过 %2$s 的 %3$s 上限" },
+    { "name": "compose_attach_total_provider_fmt", "value": "附件合计超过 %1$s 的 %2$s 上限" },
+    { "name": "compose_quota_note_fmt", "value": "服务商 %1$s 单封 %2$s；应用上限单封 %3$s、合计 %4$s（取较小者）" }
   ]
 }

@@ -20,7 +20,7 @@ env:
   # 生成物提交仓库（core/bindings/android/uniffi/**）变更时，本清单必须同步更新：
   # (1) 重新生成绑定 → (2) sha256sum 取新值 → (3) 更新本清单 → (4) 同一提交内入库。
   # 名实相符的「漂移」定义：仓库绑定物与清单不一致，或与 jmail-api 重新生成物不一致。
-  BINDINGS_JMAIL_API_SHA256: 'bca89453fd282cd4d412ca7373baaafcff287580dda3238e6473b267cd6372fb'
+  BINDINGS_JMAIL_API_SHA256: '9c8611f0d8d1f876ce33abe5e3b8139ae34b46112ccb5756d386675525474ff2'
   BINDINGS_JMAIL_MODEL_SHA256: '54b21903b897e0317cf458c33d5407d22b4915aefdd3ab4aff6939e275baa072'
   # 双签清单（签 B）：绑定生成物的**输入摘要**（jmail-api/jmail-model 的 src/*.rs + 两个 Cargo.toml，
   # 先做 CR 归一化再摘要，故 Windows CRLF 工作树与 ubuntu LF checkout 等价）。
@@ -29,10 +29,11 @@ env:
   #   { for f in $(find core/crates/jmail-api/src core/crates/jmail-model/src -type f -name '*.rs' | sort) \
   #       core/crates/jmail-api/Cargo.toml core/crates/jmail-model/Cargo.toml; do \
   #       printf '%s  %s\n' "$(tr -d '\r' < "$f" | sha256sum | awk '{print $1}')" "$f"; done; } | sha256sum | awk '{print $1}'
-  # ⚠ 2026-12-11 状态：工作树内有在途 FFI 扩张（jmail_api.kt +1839 行、新增 zipstore.rs），
-  #   本值取自该在途工作树（提交时若再变，按上面的命令重算）。commit 时必须同时更新本值、
-  #   BINDINGS_JMAIL_API_SHA256（HEAD 现值 4aa4ec52… 已过时）与 BINDINGS_JMAIL_MODEL_SHA256。
-  BINDINGS_SOURCE_DIGEST: '76ab2a0109ca03046fc12e1b650208b37523428a5b58ce4f292b7cc04a0a29b2'
+  # ⚠ 2026-12-11 R-034（HTML 撰写）：ComposeInput 新增 `body_html`、DraftRecord 新增
+  #   `body_html`、draft 表 v10 迁移（`body_html_ref`）→ jmail-api/src/{records,lib}.rs 变更，
+  #   三值（API / MODEL / SOURCE）已按当时工作树重算（API=9c8611f0…、SOURCE=5d2f4092…，
+  #   MODEL 未变）。后续接口再变时按上面的命令重算并同步本清单。
+  BINDINGS_SOURCE_DIGEST: '5d2f40924cdf2f53f5c092fce6d5c53899067d1be32e6ff2e273caa6a97eb793'
 
 jobs:
   bindings-check:

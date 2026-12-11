@@ -283,7 +283,8 @@ export struct NotifyPane {
         Toggle({ type: ToggleType.Switch, isOn: value })
           .selectedColor($r('app.color.c_primary'))
           .switchPointColor($r('app.color.c_on_brand'))
-          .height($r('app.float.mobile_touch_target_min'))
+          .width(40)
+          .height(22)
           .onChange((isOn: boolean) => {
             this.onSwitch(action, isOn);
           })

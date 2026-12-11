@@ -423,6 +423,18 @@ pub const MIGRATIONS: &[Migration] = &[
             },
         ],
     },
+    // R-034（HTML 撰写）：draft 表补 `body_html_ref` —— HTML 正文与纯文本正文
+    // 同走内容寻址 blobs（body_ref 存 text，body_html_ref 存 html），草稿重开后
+    // 「HTML/纯文本」模式与两种正文都能还原。NULL = 纯文本草稿（含全部存量草稿）。
+    Migration {
+        version: 10,
+        sql: "",
+        guarded: &[GuardedColumn {
+            table: "draft",
+            column: "body_html_ref",
+            sql: "ALTER TABLE draft ADD COLUMN body_html_ref TEXT;",
+        }],
+    },
 ];
 
 /// 当前库版本（未迁移库 = 0）。

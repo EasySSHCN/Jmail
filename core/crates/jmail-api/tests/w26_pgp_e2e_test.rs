@@ -43,6 +43,7 @@ fn compose(account_id: i64, to: &str, subject: &str, encrypt: bool) -> ComposeIn
         bcc: vec![],
         subject: Some(subject.into()),
         body_text: "端到端链路正文：机密内容 12345。".into(),
+        body_html: None,
         scheduled_at: None,
         encrypt,
     }

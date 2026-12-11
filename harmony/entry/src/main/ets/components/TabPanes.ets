@@ -552,7 +552,11 @@ export struct SettingsPane {
     .height('100%')
     .backgroundColor($r('app.color.c_bg'))
     .alignItems(HorizontalAlign.Start)
-    .bindSheet(this.langSheetVisible, this.langSheet(), {
+    // F-20261211-37（LB 真机反馈：语言菜单点第二次无效）：原写法是**单向**绑定，
+// 用户拖动 dragBar 或点 showClose 关闭弹层时 ArkUI 只改内部状态、不回写
+// langSheetVisible，于是它永远停在 true —— 再点语言行 `= true` 无状态变化，
+// 弹层不再出现。改为 $$ 双向绑定，关闭时自动复位 false。
+.bindSheet($$this.langSheetVisible, this.langSheet(), {
       height: $r('app.float.mobile_lang_sheet_height'),
       dragBar: true,
       showClose: true,

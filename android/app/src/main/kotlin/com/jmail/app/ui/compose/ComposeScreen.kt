@@ -37,6 +37,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -119,6 +120,12 @@ fun ComposeScreen(
     var to by rememberSaveable { mutableStateOf("") }
     var subject by rememberSaveable { mutableStateOf("") }
     var body by rememberSaveable { mutableStateOf("") }
+    // R-034（HTML 撰写）：编辑模式 = 纯文本 / HTML 源码。切到 HTML 时 `body` 存 HTML 源码，
+    // 下发 `ComposeInput.bodyHtml`（core 走 multipart/alternative），纯文本兜底由
+    // `htmlToPlainFallback` 去标签生成。`htmlSource` 保留上次的 HTML 源码，
+    // 让「HTML → 纯文本 → 又切回 HTML」不丢格式（纯文本阶段编辑的内容以它为准回填）。
+    var bodyIsHtml by rememberSaveable { mutableStateOf(false) }
+    var htmlSource by rememberSaveable { mutableStateOf("") }
     var toErr by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
     var draftJob by remember { mutableStateOf<Job?>(null) }
@@ -174,7 +181,11 @@ fun ComposeScreen(
                 accountId = draft.accountId
                 identityId = draft.identityId ?: -1L
                 subject = draft.subject ?: ""
-                body = draft.bodyText
+                // R-034：存过 HTML 正文 = 上次编辑在 HTML 模式，优先回填 HTML 源码
+                val draftHtml = draft.bodyHtml
+                body = draftHtml ?: draft.bodyText
+                htmlSource = draftHtml ?: ""
+                bodyIsHtml = draftHtml != null
                 to = draft.to.joinToString(", ")
                 quoteApplied = true
             }
@@ -207,7 +218,10 @@ fun ComposeScreen(
         cc = emptyList(),
         bcc = emptyList(),
         subject = subject.takeIf { it.isNotBlank() },
-        bodyText = body,
+        // R-034：HTML 模式下 body 是 HTML 源码 → bodyHtml 带上（core 发
+        // multipart/alternative），bodyText 用去标签兜底（不支持 HTML 的客户端可读）。
+        bodyText = if (bodyIsHtml) htmlToPlainFallback(body) else body,
+        bodyHtml = body.takeIf { bodyIsHtml && it.isNotBlank() },
         scheduledAt = null,
         encrypt = false,
     )
@@ -514,6 +528,48 @@ fun ComposeScreen(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
+            // R-034（HTML 撰写）：纯文本 / HTML 源码切换（最小可用，不做富文本工具栏）。
+            // 切到 HTML 后正文框里就是 HTML 源码原样编辑；发送时 core 组
+            // multipart/alternative（text/html + 去标签 text/plain 兜底）。
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(JmailTokens.spacingXs),
+            ) {
+                FilterChip(
+                    selected = !bodyIsHtml,
+                    onClick = {
+                        if (bodyIsHtml) {
+                            // HTML → 纯文本：留档 HTML 源码，正文换成去标签版本
+                            // （避免把标签当正文发出去；切回 HTML 时再还原源码）
+                            htmlSource = body
+                            body = htmlToPlainFallback(body)
+                            bodyIsHtml = false
+                            scheduleDraft()
+                        }
+                    },
+                    label = { Text(stringResource(R.string.compose_format_plain)) },
+                )
+                FilterChip(
+                    selected = bodyIsHtml,
+                    onClick = {
+                        if (!bodyIsHtml) {
+                            // 纯文本 → HTML：有留档源码就还原，否则把当前正文作为 HTML 起点
+                            if (htmlSource.isNotBlank()) body = htmlSource
+                            bodyIsHtml = true
+                            scheduleDraft()
+                        }
+                    },
+                    label = { Text(stringResource(R.string.compose_format_html)) },
+                )
+            }
+            if (bodyIsHtml) {
+                Text(
+                    text = stringResource(R.string.compose_format_html_hint),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
             OutlinedTextField(
                 value = body,
                 onValueChange = { body = it; scheduleDraft() },
@@ -745,6 +801,33 @@ fun ComposeScreen(
             }
         }
     }
+}
+
+/**
+ * R-034：HTML 源码 → 纯文本兜底（multipart/alternative 的 `text/plain` 部件）。
+ *
+ * 极简实现（不做完整 HTML 解析）：剥 `<style>`/`<script>` 整块 + 注释 → 标签
+ * 换成换行/空格 → 解常用实体 → 压掉连续空行。目的是让不支持 HTML 的客户端
+ * 读到人话，而不是一堆标签源码；HTML 客户端仍读到原始 HTML。
+ */
+internal fun htmlToPlainFallback(html: String): String {
+    var s = html
+    s = Regex("(?is)<(script|style|head)[^>]*>.*?</\\1>").replace(s, "")
+    s = Regex("(?s)<!--.*?-->").replace(s, "")
+    // 块级结束标签 → 换行，其余标签 → 删除（保留标签间的自然文本流）
+    s = Regex("(?i)</(p|div|h[1-6]|li|tr|blockquote|pre)>").replace(s, "\n")
+    s = Regex("(?i)<br\\s*/?>").replace(s, "\n")
+    s = Regex("<[^>]+>").replace(s, "")
+    s = s.replace("&nbsp;", " ")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&amp;", "&")
+    // 每行去行尾空白；连续 3+ 换行压成 2 个（一段空行），首尾空白裁掉
+    s = s.lines().joinToString("\n") { it.trimEnd() }
+    s = Regex("\n{3,}").replace(s, "\n\n")
+    return s.trim()
 }
 
 /** 收件人拆分（逗号/分号/空白分隔 → 规范化列表）。 */

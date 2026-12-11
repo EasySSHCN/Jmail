@@ -98,6 +98,9 @@
     <string name="compose_to">To (comma separated)</string>
     <string name="compose_subject">Subject</string>
     <string name="compose_body_hint">Body…</string>
+    <string name="compose_format_plain">Plain text</string>
+    <string name="compose_format_html">HTML source (sent as HTML mail)</string>
+    <string name="compose_format_html_hint">HTML mode: body is sent as HTML; plain-text clients get a tag-stripped fallback</string>
     <string name="compose_send">Send</string>
     <string name="compose_sending">Sending…</string>
     <string name="compose_sent_toast">Added to outbox</string>

@@ -98,6 +98,9 @@
     <string name="compose_to">收件人（逗號分隔）</string>
     <string name="compose_subject">主旨</string>
     <string name="compose_body_hint">內文…</string>
+    <string name="compose_format_plain">純文字</string>
+    <string name="compose_format_html">HTML 原始碼（以 HTML 郵件寄出）</string>
+    <string name="compose_format_html_hint">HTML 模式：內文以 HTML 寄出，純文字用戶端看到去標籤版本</string>
     <string name="compose_send">傳送</string>
     <string name="compose_sending">傳送中…</string>
     <string name="compose_sent_toast">已加入寄件匣</string>

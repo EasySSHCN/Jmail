@@ -323,6 +323,13 @@
     { "name": "privacy_gate_item_2", "value": "· 連網僅用於收發郵件、可選圖片載入與檢查更新；不蒐集、不上報使用行為。" },
     { "name": "privacy_gate_item_3", "value": "· 你可以隨時在「設定 · 資料與備份」匯出/還原資料，或刪除帳戶與本機郵件。" },
     { "name": "privacy_gate_agree", "value": "同意並開始" },
-    { "name": "privacy_gate_note", "value": "點擊「同意並開始」表示你已閱讀並同意上述說明；同意紀錄僅保存在本機。" }
+    { "name": "privacy_gate_note", "value": "點擊「同意並開始」表示你已閱讀並同意上述說明；同意紀錄僅保存在本機。" },
+    { "name": "wizard_auth_type", "value": "認證方式" },
+    { "name": "wizard_auth_app_password", "value": "應用程式專用密碼" },
+    { "name": "wizard_auth_oauth2", "value": "OAuth2" },
+    { "name": "wizard_oauth2_hint", "value": "OAuth2 需瀏覽器授權；未設定 CLIENT_ID 時 core 會拒絕儲存" },
+    { "name": "compose_attach_provider_fmt", "value": "附件 %1$s 超過 %2$s 的 %3$s 上限" },
+    { "name": "compose_attach_total_provider_fmt", "value": "附件合計超過 %1$s 的 %2$s 上限" },
+    { "name": "compose_quota_note_fmt", "value": "服務商 %1$s 單封 %2$s；應用上限單封 %3$s、合計 %4$s（取較小者）" }
   ]
 }

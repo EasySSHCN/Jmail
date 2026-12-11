@@ -2045,6 +2045,8 @@ impl JmailCore {
     pub async fn save_draft(&self, compose: ComposeInput) -> Result<i64, JmailError> {
         let body_ref =
             self.blob.write(compose.account_id, compose.body_text.as_bytes()).map_err(JmailError::from)?;
+        // R-034：HTML 正文独立 write 一个 blob（内容寻址共享；None/空白 = 纯文本草稿）
+        let html_ref = write_html_blob_ref(&self.blob, compose.account_id, &compose.body_html)?;
         let recipients =
             serde_json::to_string(&compose.to).map_err(|e| JmailError::Store(e.to_string()))?;
         let cc_json = serde_json::to_string(&compose.cc).map_err(|e| JmailError::Store(e.to_string()))?;
@@ -2052,7 +2054,7 @@ impl JmailCore {
         self.db_call(move |s| {
             // 单条 INSERT 一次写全（含 cc/bcc/scheduled_at/encrypt——旧实现只存
             // subject/body/to，草稿重开后抄送与定时信息丢失）
-            s.save_draft_full(
+            let id = s.save_draft_full(
                 compose.account_id,
                 compose.identity_id,
                 compose.subject.as_deref(),
@@ -2062,10 +2064,16 @@ impl JmailCore {
                 Some(&bcc_json),
                 compose.scheduled_at,
                 compose.encrypt,
-            )
+            )?;
+            // R-034：body_html_ref 是迁移 v10 追加列（不进 v1 的 Draft 模型/INSERT），
+            // 故同事务内补写一次；
+            s.set_draft_body_html_ref(id, html_ref.as_deref())?;
+            Ok(id)
         })
         .await
     }
+
+
     
     /// 草稿就地更新（P1-14 草稿去重）：**同 id 覆盖** subject / 正文 / to / cc / bcc /
     /// scheduled_at / encrypt，保留 `account_id` / `identity_id` / `created_at`
@@ -2085,13 +2093,15 @@ impl JmailCore {
         }
         let body_ref =
             self.blob.write(compose.account_id, compose.body_text.as_bytes()).map_err(JmailError::from)?;
+        // R-034：HTML 正文（None/空白 = 本次切回纯文本 → body_html_ref 清空）
+        let html_ref = write_html_blob_ref(&self.blob, compose.account_id, &compose.body_html)?;
         let recipients =
             serde_json::to_string(&compose.to).map_err(|e| JmailError::Store(e.to_string()))?;
         let cc_json = serde_json::to_string(&compose.cc).map_err(|e| JmailError::Store(e.to_string()))?;
         let bcc_json = serde_json::to_string(&compose.bcc).map_err(|e| JmailError::Store(e.to_string()))?;
         let affected = self
             .db_call(move |s| {
-                s.update_draft_full(
+                let n = s.update_draft_full(
                     draft_id,
                     compose.subject.as_deref(),
                     Some(&body_ref),
@@ -2100,7 +2110,11 @@ impl JmailCore {
                     Some(&bcc_json),
                     compose.scheduled_at,
                     compose.encrypt,
-                )
+                )?;
+                if n > 0 {
+                    s.set_draft_body_html_ref(draft_id, html_ref.as_deref())?;
+                }
+                Ok(n)
             })
             .await?;
         if affected == 0 {
@@ -2117,16 +2131,22 @@ impl JmailCore {
     /// **不因此丢整行**（列表仍需主题/收件人/时间）；cc/bcc 未写过（v8 前老草稿）
     /// 或 JSON 损坏 → 空数组。
     pub async fn list_drafts(&self, account_id: i64) -> Result<Vec<DraftRecord>, JmailError> {
-        let (drafts, extras) = self
+        let (drafts, extras, html_refs) = self
             .db_call(move |s| {
                 let rows = s.list_drafts(account_id)?;
                 let extras = s.list_draft_cc_bcc(account_id)?;
-                Ok((rows, extras))
+                // R-034：HTML 正文引用（迁移 v10 追加列，独立查询同 cc/bcc 口径）
+                let html_refs = s.list_draft_html_refs(account_id)?;
+                Ok((rows, extras, html_refs))
             })
             .await?;
         let mut cc_bcc = std::collections::HashMap::with_capacity(extras.len());
         for (id, cc, bcc) in extras {
             cc_bcc.insert(id, (cc, bcc));
+        }
+        let mut html_ref_by_id = std::collections::HashMap::with_capacity(html_refs.len());
+        for (id, r) in html_refs {
+            html_ref_by_id.insert(id, r);
         }
         Ok(drafts
             .into_iter()
@@ -2137,6 +2157,12 @@ impl JmailCore {
                     .and_then(|r| self.blob.read(r).ok())
                     .map(|raw| String::from_utf8_lossy(&raw).into_owned())
                     .unwrap_or_default();
+                // R-034：HTML 正文（blob 缺失/损坏 → None = 该草稿按纯文本打开）
+                let body_html = html_ref_by_id
+                    .get(&d.id)
+                    .and_then(|r| r.as_deref())
+                    .and_then(|r| self.blob.read(r).ok())
+                    .map(|raw| String::from_utf8_lossy(&raw).into_owned());
                 let (cc, bcc) = cc_bcc
                     .get(&d.id)
                     .cloned()
@@ -2147,6 +2173,7 @@ impl JmailCore {
                     identity_id: d.identity_id,
                     subject: d.subject,
                     body_text,
+                    body_html,
                     to: parse_recipients_json(d.recipients_json.as_deref()),
                     cc: parse_recipients_json(cc.as_deref()),
                     bcc: parse_recipients_json(bcc.as_deref()),
@@ -2221,7 +2248,10 @@ impl JmailCore {
         };
         // core-cap：身份签名自动拼接正文尾部（text 优先；仅 html 则转纯文本）。
         // 分隔符按 RFC 3676 惯例 `-- `（空格结尾），保证客户端可折叠签名。
-        let body_with_signature = {
+        // R-034：HTML 正文（compose.body_html）同时拼 HTML 形态签名（有 signature_html
+        // 则原样用，否则把签名文本转义 + `<br>` 换行），保证 multipart/alternative 的
+        // 两个部件正文一致——否则 HTML 客户端看到的信没有签名。
+        let (body_with_signature, html_with_signature) = {
             let sig_text = identity.as_ref().and_then(|i| {
                 i.signature_text
                     .as_deref()
@@ -2238,10 +2268,30 @@ impl JmailCore {
                             .filter(|t| !t.is_empty())
                     })
             });
-            match sig_text {
+            let sig_html = identity.as_ref().and_then(|i| {
+                i.signature_html
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+                    .or_else(|| sig_text.as_deref().map(jmail_mail::escape_html_text))
+            });
+            let text = match &sig_text {
                 Some(sig) => format!("{}\n\n-- \n{sig}", compose.body_text),
                 None => compose.body_text.clone(),
-            }
+            };
+            let html = compose
+                .body_html
+                .as_deref()
+                .map(str::trim)
+                .filter(|h| !h.is_empty())
+                .map(|h| match (&sig_html, &sig_text) {
+                    (Some(sh), Some(_)) => {
+                        format!("{h}<div class=\"jmail-signature\">-- <br>{sh}</div>")
+                    }
+                    _ => h.to_string(),
+                });
+            (text, html)
         };
         // core-cap：identity.reply_to 生效（Reply-To 头；空 = 不加头）。
         let reply_to = identity
@@ -2267,13 +2317,14 @@ impl JmailCore {
                 bytes,
             });
         }
-        let built = jmail_mail::build_outgoing(
+        let built = jmail_mail::build_outgoing_html(
             &from_header,
             reply_to.as_deref(),
             &compose.to,
             &compose.cc,
             compose.subject.as_deref().unwrap_or(""),
             &body_with_signature,
+            html_with_signature.as_deref(),
             &atts,
         );
         // W25 v1.1：端到端加密分流（compose.encrypt；RFC 3156 multipart/encrypted）
@@ -3912,6 +3963,24 @@ fn parse_recipients_json(raw: Option<&str>) -> Vec<String> {
     raw.filter(|s| !s.trim().is_empty())
         .and_then(|s| serde_json::from_str::<Vec<String>>(s).ok())
         .unwrap_or_default()
+}
+
+/// R-034：`body_html` 非空白 → 写入 blobs 并返回内容寻址引用；否则 `None`。
+///
+/// 独立自由函数（**不在** `#[uniffi::export] impl JmailCore` 里）——blob 引用是
+/// 内部实现细节，按纪律不该漏进 FFI 面（导出块内的私有方法也会被 UniFFI 扫描）。
+fn write_html_blob_ref(
+    blob: &BlobStore,
+    account_id: i64,
+    body_html: &Option<String>,
+) -> Result<Option<String>, JmailError> {
+    match body_html.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        Some(html) => blob
+            .write(account_id, html.as_bytes())
+            .map(Some)
+            .map_err(JmailError::from),
+        None => Ok(None),
+    }
 }
 
 fn outbox_record_from(o: jmail_model::OutboxItem) -> OutboxRecord {

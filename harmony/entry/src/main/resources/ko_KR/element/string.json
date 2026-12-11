@@ -323,6 +323,13 @@
     { "name": "privacy_gate_item_2", "value": "· 네트워크는 메일 송수신, 선택적 이미지 로드, 업데이트 확인에만 사용됩니다. 사용 행태를 수집하거나 전송하지 않습니다." },
     { "name": "privacy_gate_item_3", "value": "· '설정 · 데이터 및 백업'에서 언제든지 데이터를 내보내기/복원하거나 계정과 로컬 메일을 삭제할 수 있습니다." },
     { "name": "privacy_gate_agree", "value": "동의하고 시작" },
-    { "name": "privacy_gate_note", "value": "'동의하고 시작'을 누르면 위 안내를 읽고 동의한 것으로 간주합니다. 동의 기록은 이 기기에만 저장됩니다." }
+    { "name": "privacy_gate_note", "value": "'동의하고 시작'을 누르면 위 안내를 읽고 동의한 것으로 간주합니다. 동의 기록은 이 기기에만 저장됩니다." },
+    { "name": "wizard_auth_type", "value": "인증 방식" },
+    { "name": "wizard_auth_app_password", "value": "앱 비밀번호" },
+    { "name": "wizard_auth_oauth2", "value": "OAuth2" },
+    { "name": "wizard_oauth2_hint", "value": "OAuth2는 브라우저 동의가 필요합니다. CLIENT_ID가 설정되지 않으면 core가 저장을 거부합니다" },
+    { "name": "compose_attach_provider_fmt", "value": "첨부 %1$s이(가) %2$s의 %3$s 한도를 초과합니다" },
+    { "name": "compose_attach_total_provider_fmt", "value": "첨부 합계가 %1$s의 %2$s 한도를 초과합니다" },
+    { "name": "compose_quota_note_fmt", "value": "%1$s 메일당 %2$s, 앱 한도는 개별 %3$s · 합계 %4$s(더 작은 값 적용)" }
   ]
 }

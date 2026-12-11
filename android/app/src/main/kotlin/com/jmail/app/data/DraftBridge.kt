@@ -16,6 +16,11 @@ data class DraftItem(
     val identityId: Long?,
     val subject: String?,
     val bodyText: String,
+    /**
+     * R-034：HTML 正文（core `DraftRecord.bodyHtml`；null = 纯文本草稿）。
+     * 撰写页据此还原「HTML / 纯文本」模式并回填 HTML 源码。
+     */
+    val bodyHtml: String? = null,
     val to: List<String>,
     val updatedAt: Long,
 )
@@ -106,6 +111,8 @@ internal object DraftBridge {
             identityId = getter("getIdentityId") as? Long,
             subject = getter("getSubject") as? String,
             bodyText = (getter("getBodyText") as? String).orEmpty(),
+            // R-034：绑定再生前没有 getBodyHtml → getter 返回 null → 按纯文本草稿处理
+            bodyHtml = getter("getBodyHtml") as? String,
             to = recipients,
             updatedAt = (getter("getUpdatedAt") as? Long) ?: 0L,
         )

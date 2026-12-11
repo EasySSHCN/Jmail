@@ -42,6 +42,7 @@ fn compose(account_id: i64, subject: &str) -> ComposeInput {
         bcc: vec![],
         subject: Some(subject.into()),
         body_text: "定时发送正文".into(),
+        body_html: None,
         scheduled_at: None,
         encrypt: false,
     }

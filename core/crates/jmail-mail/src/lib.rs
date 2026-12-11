@@ -3248,6 +3248,122 @@ pub fn build_outgoing(
     BuiltMime { bytes: out.into_bytes(), message_id: built.message_id }
 }
 
+/// 文本 → HTML 转义（R-034：签名/兜底文本拼进 text/html 部件时防止破坏标记）。
+pub fn escape_html_text(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\n' => out.push_str("<br>"),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+/// multipart/alternative 部件块（part1 text/plain 兜底 + part2 text/html）。
+///
+/// 块首即 `Content-Type: multipart/alternative` 头行——**无附件**时它直接跟在
+/// 顶层信封头之后（= 顶层 body）；**有附件**时它是 multipart/mixed 的第一个
+/// part（RFC 2046 §5.1.3 嵌套惯例：mixed(alternative(text,html), attachment…)），
+/// 故同一块可在两处复用、字节口径一致。
+fn alternative_block(alt_boundary: &str, text_body: &str, html_body: &str) -> String {
+    let mut out = String::new();
+    out.push_str(&format!(
+        "Content-Type: multipart/alternative; boundary=\"{alt_boundary}\"\r\n\r\n"
+    ));
+    out.push_str(&format!("--{alt_boundary}\r\n"));
+    out.push_str("Content-Type: text/plain; charset=utf-8\r\n");
+    out.push_str("Content-Transfer-Encoding: base64\r\n\r\n");
+    out.push_str(&b64_76(text_body.as_bytes()));
+    out.push_str("\r\n");
+    out.push_str(&format!("--{alt_boundary}\r\n"));
+    out.push_str("Content-Type: text/html; charset=utf-8\r\n");
+    out.push_str("Content-Transfer-Encoding: base64\r\n\r\n");
+    out.push_str(&b64_76(html_body.as_bytes()));
+    out.push_str("\r\n");
+    out.push_str(&format!("--{alt_boundary}--\r\n"));
+    out
+}
+
+/// 外发 MIME 构造（HTML 撰写，R-034）。
+///
+/// `html_body` 为 `Some` 且非空白 → **multipart/alternative** 双形态：
+/// `text/plain` 用 `text_body`（不支持 HTML 的客户端兜底），`text/html` 用
+/// `html_body`；有附件时外层再套一层 `multipart/mixed`（附件不漏）。
+/// `html_body` 为 `None`/空白 → 完全退化为 [`build_outgoing`]（纯文本发送
+/// 字节口径零回归，既有调用点与测试不受影响）。
+#[allow(clippy::too_many_arguments)]
+pub fn build_outgoing_html(
+    from_header: &str,
+    reply_to: Option<&str>,
+    to: &[String],
+    cc: &[String],
+    subject: &str,
+    text_body: &str,
+    html_body: Option<&str>,
+    attachments: &[OutAttachment],
+) -> BuiltMime {
+    // 纯文本路径：空白 html 视同未提供（不留空 text/html 部件）
+    let html = match html_body.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(h) => h.to_string(),
+        None => {
+            return build_outgoing(from_header, reply_to, to, cc, subject, text_body, attachments)
+        }
+    };
+    let date = rfc2822_date_now();
+    let msg_id = format!("<{}.jmail@local>", ulid::Ulid::new().to_string());
+    let alt_boundary = format!("----jmail-alt-{}", ulid::Ulid::new().to_string());
+    let mut out = String::new();
+    out.push_str(&format!("From: {from_header}\r\n"));
+    if let Some(rt) = reply_to.map(str::trim).filter(|s| !s.is_empty()) {
+        out.push_str(&format!("Reply-To: {rt}\r\n"));
+    }
+    if !to.is_empty() {
+        out.push_str(&format!("To: {}\r\n", to.join(", ")));
+    }
+    if !cc.is_empty() {
+        out.push_str(&format!("Cc: {}\r\n", cc.join(", ")));
+    }
+    out.push_str(&format!("Subject: {}\r\n", encode_rfc2047_b(subject)));
+    out.push_str(&format!("Date: {date}\r\n"));
+    out.push_str(&format!("Message-ID: {msg_id}\r\n"));
+    out.push_str("MIME-Version: 1.0\r\n");
+    let alt = alternative_block(&alt_boundary, text_body, &html);
+    if attachments.is_empty() {
+        // 顶层即 alternative
+        out.push_str(&alt);
+    } else {
+        let mix = format!("----jmail-{}", ulid::Ulid::new().to_string());
+        out.push_str(&format!(
+            "Content-Type: multipart/mixed; boundary=\"{mix}\"\r\n\r\n"
+        ));
+        out.push_str(&format!("--{mix}\r\n"));
+        out.push_str(&alt);
+        for a in attachments {
+            let mime = if a.mime_type.trim().is_empty() {
+                "application/octet-stream"
+            } else {
+                a.mime_type.trim()
+            };
+            let fname = encode_rfc2047_b(&a.filename);
+            out.push_str(&format!("--{mix}\r\n"));
+            out.push_str(&format!("Content-Type: {mime}; name=\"{fname}\"\r\n"));
+            out.push_str("Content-Transfer-Encoding: base64\r\n");
+            out.push_str(&format!(
+                "Content-Disposition: attachment; filename=\"{fname}\"\r\n\r\n"
+            ));
+            out.push_str(&b64_76(&a.bytes));
+            out.push_str("\r\n");
+        }
+        out.push_str(&format!("--{mix}--\r\n"));
+    }
+    BuiltMime { bytes: out.into_bytes(), message_id: msg_id }
+}
+
 /// 解析完整 raw MIME 的首个 text/plain 正文。
 pub fn parse_text_body(raw_mime: &[u8]) -> Option<String> {
     let msg = mail_parser::MessageParser::default().parse(raw_mime)?;
