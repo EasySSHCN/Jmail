@@ -34,6 +34,13 @@ pub struct AccountConfigDto {
     pub smtp_host: Option<String>,
     pub smtp_port: Option<i64>,
     pub smtp_security: Option<String>,
+    /// schema v9（R-20261211-026）：POP3 接收侧；非 POP3 账户为 None
+    #[serde(default)]
+    pub pop3_host: Option<String>,
+    #[serde(default)]
+    pub pop3_port: Option<i64>,
+    #[serde(default)]
+    pub pop3_security: Option<String>,
     pub sync_window_days: i64,
 }
 
@@ -67,6 +74,13 @@ impl AccountConfigDto {
             smtp_host: self.smtp_host,
             smtp_port: self.smtp_port,
             smtp_security: Some(smtp_security),
+            pop3_host: self.pop3_host,
+            pop3_port: self.pop3_port,
+            // POP3 三列为可选（非 POP3 账户为 None）；给了值才解析，非法值报错
+            pop3_security: match self.pop3_security.as_deref() {
+                None | Some("") => None,
+                Some(v) => Some(sec_from_db(v).ok_or_else(|| format!("pop3_security 非法: {v}"))?),
+            },
             sync_window_days: self.sync_window_days,
         })
     }
@@ -529,6 +543,9 @@ pub async fn test_connection(
         smtp_host: Some(input.smtp_host),
         smtp_port: Some(input.smtp_port),
         smtp_security: Some(sec),
+        pop3_host: None,
+        pop3_port: None,
+        pop3_security: None,
         sync_window_days: 90,
     };
     let r = state
