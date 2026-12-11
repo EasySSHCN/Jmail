@@ -386,3 +386,24 @@ NavigationBarItem(
 - 任何"完成率"引用必须同时给出**分母 + 计数规则出处**
 - 复合格若拆计，拆分依据须写进 §2.1 表注
 - **不允许只报百分比不报分母**
+## PowerShell 脚本编码铁律（2026-12-12，代价惨重）
+
+**含中文的 `.ps1` 必须存为 UTF-8 with BOM。PowerShell 5.1 靠 BOM 识别编码，无 BOM 会按系统 ANSI（简中环境=GBK）解码，中文字符串在脚本加载时就已损坏。**
+
+### 今晚的代价
+`scripts/deploy-v081.ps1` 因无 BOM，中文三行判据输出成 `绾夸笂 version=...`（"线上"的 GBK 误解码）。我先后用字符串替换改脚本 3 次，每次都因为同样的原因把文件写坏，浪费数轮。
+更早还有多次「改完脚本跑起来解析报错」其实都是这个根因。
+
+### 正确做法
+```powershell
+# 写含中文的 .ps1（$true = 带 BOM）
+[System.IO.File]::WriteAllText($path, $content, (New-Object System.Text.UTF8Encoding($true)))
+
+# 校验
+$b = [System.IO.File]::ReadAllBytes($path)
+($b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF)   # 应为 True
+```
+
+### 附带两条
+1. **不要在 PowerShell 命令行里内联中文字符串做替换** —— 参数传递链路也会损坏中文；改用 write 工具整文件写入
+2. **脚本若必须跨 shell 可读，判据输出可考虑英文**（如 `online version=` 而非 `线上 version=`），降低对终端编码的依赖
