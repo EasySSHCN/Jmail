@@ -3,7 +3,6 @@
   "commit": "b2aa8dc",
   "builtAt": "2026-12-12T01:40:13+08:00",
   "scope": "三端同版（Android + Windows + 鸿蒙），鸿蒙由同一提交 b2aa8dc 构建",
-
   "harmony": {
     "hap": {
       "path": "harmony/entry/build/default/outputs/default/entry-default-signed.hap",
@@ -16,13 +15,13 @@
       "sha256": "7075cb144807b516c8efb947de145d4bd56bbd4ec5c937c4a53752fd37c50e0f",
       "bytes": 22021592,
       "mtime": "2026-12-12 01:39:27",
-      "builtBy": "cargo build --release --target aarch64-unknown-linux-ohos -p jmail-core-ohos（Windows 宿主，3m17s）",
+      "builtBy": "cargo build --release --target aarch64-unknown-linux-ohos -p jmail-core-ohos (Windows host, 3m17s)",
       "buildEnv": {
-        "CC_aarch64-unknown-linux-ohos": "C:/PROGRA~1/Huawei/DEVECO~1/sdk/default/OPENHA~1/native/llvm/bin/clang.exe（8.3 短路径，规避 sysroot 空格被切分）",
+        "CC_aarch64-unknown-linux-ohos": "C:/PROGRA~1/Huawei/DEVECO~1/sdk/default/OPENHA~1/native/llvm/bin/clang.exe (8.3 short path, avoids sysroot space splitting)",
         "CFLAGS_aarch64-unknown-linux-ohos": "--target=aarch64-linux-ohos --sysroot=C:/PROGRA~1/Huawei/DEVECO~1/sdk/default/OPENHA~1/native/sysroot -D__MUSL__",
         "AR_aarch64-unknown-linux-ohos": "C:/PROGRA~1/Huawei/DEVECO~1/sdk/default/OPENHA~1/native/llvm/bin/llvm-ar.exe",
-        "OPENSSL_DIR": "harmony/rust/.tools/openssl-install（预编译，OPENSSL_NO_VENDOR=1 OPENSSL_STATIC=1）",
-        "lto": "thin（原 fat 在 Windows 长链接被中断 EXIT=-1，见 R-036）"
+        "OPENSSL_DIR": "harmony/rust/.tools/openssl-install (prebuilt, OPENSSL_NO_VENDOR=1 OPENSSL_STATIC=1)",
+        "lto": "thin (original fat was interrupted on Windows long link, EXIT=-1; see R-036)"
       }
     },
     "nativeSoInsideHap": {
@@ -32,18 +31,25 @@
       "mtime": "2026-12-12 01:40:05"
     },
     "sameOriginProof": {
-      "claim": "HAP 内 so 为 hvigor 打包前的 strip 产物，非不同源",
+      "claim": "The .so inside the HAP is the hvigor pre-package strip product, not a different source.",
       "evidence": [
-        "hvigor 任务链含 `:entry:default@DoNativeStrip`（strip 步骤）与 `:entry:default@CacheNativeLibs`，本轮增量构建日志实录：`UP-TO-DATE :entry:default@DoNativeStrip`",
-        "strip 产物落盘于 harmony/entry/build/default/intermediates/stripped_native_libs/default/arm64-v8a/libjmail_core_ohos.so，其 sha256 = 87d232eb…（与 HAP 内逐字节相等，用 System.IO.Compression 提取比对 = True）",
-        "字节数差：22,021,592 → 22,021,352（−240 B），符合 strip 移除符号表的量级",
-        "时间序：源码 records.rs 21:51:08 → 签名前 so 01:39:27（晚约 3h48m）→ strip 01:40:05（晚 38s）→ HAP 01:40:13（晚 8s），全程同一构建链递增",
-        "反例对照（今晚 v0.8.0 事故形态）：so mtime 早于源码 = 不同源；本次四段时间戳严格递增，且 stripped 由签名前 so 派生"
+        "hvigor task chain contains ':entry:default@DoNativeStrip' (strip step) and ':entry:default@CacheNativeLibs'; incremental build log recorded: 'UP-TO-DATE :entry:default@DoNativeStrip'",
+        "strip output lands at harmony/entry/build/default/intermediates/stripped_native_libs/default/arm64-v8a/libjmail_core_ohos.so, sha256=87d232eb... (byte-identical to the one extracted from the HAP, verified True via System.IO.Compression)",
+        "byte delta: 22,021,592 -> 22,021,352 (-240 B), consistent with symbol table removal by strip",
+        "time order: records.rs 21:51:08 -> pre-strip .so 01:39:27 (+3h48m) -> stripped 01:40:05 (+38s) -> HAP 01:40:13 (+8s); strictly increasing within one build chain",
+        "counter-example (the v0.8.0 incident pattern): .so mtime EARLIER than source = different source; here all four timestamps strictly increase and stripped derives from the pre-strip .so"
       ],
-      "reproduce": "提取 HAP 内 so 与 stripped_native_libs 同名文件比对 sha256；再核 stripped mtime > 签名前 so mtime > records.rs mtime"
+      "reproduce": "Extract the .so from the HAP and compare sha256 with stripped_native_libs; then verify stripped mtime > pre-strip .so mtime > records.rs mtime."
+    },
+    "deviceColdStart": {
+      "result": "PASS",
+      "device": "CH-B 192.168.200.218:35457",
+      "steps": "install bundle successfully -> aa start -a EntryAbility -b com.jmail.app -> start ability successfully -> process com.jmail.app PID 6286 alive",
+      "judgement": "hilog -x | grep -iE 'panic|undefined symbol|checksum' => 0 hits",
+      "verifiedAt": "2026-12-12T01:50+08:00",
+      "cleanup": "aa force-stop success; bm clean -c success; bm clean -d success; bm dump -a shows com.jmail.app still installed; ps count 0"
     }
   },
-
   "android": {
     "arm64": {
       "path": "android/app/build/outputs/apk/cn/release/app-cn-arm64-v8a-release.apk",
@@ -57,12 +63,17 @@
       "bytes": 20367816,
       "mtime": "2026-12-11 23:05:39"
     },
-    "soArm64": { "sha256Prefix": "7efeb211", "mtime": "2026-12-11 22:51:18" },
-    "soArmv7": { "mtime": "2026-12-11 22:35:50" }
+    "soArm64": {
+      "sha256Prefix": "7efeb211",
+      "mtime": "2026-12-11 22:51:18"
+    },
+    "soArmv7": {
+      "mtime": "2026-12-11 22:35:50"
+    }
   },
-
-  "notes": [
-    "Android armv7 的 sha256 需出包时复核，本文件先记前缀以免误抄",
-    "鸿蒙侧真机冷启（证③）尚未取证，见 docs/release-notes-v081.md §7.2"
-  ]
+  "pendingEvidence": [
+    "Harmony F-37 (language sheet opens twice) and F-38 (notification toggles render as oval switches): code-level verified via hvigor BUILD SUCCESSFUL, device behaviour NOT yet captured",
+    "Android accessibility fix (bottom tabs must expose non-zero bounds): needs a CH-A window"
+  ],
+  "note": "This file was rewritten with the write tool after the previous PowerShell write corrupted UTF-8 (mojibake + broken quotes made the JSON invalid)."
 }
