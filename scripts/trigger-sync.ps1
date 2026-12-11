@@ -60,6 +60,15 @@ Start-Sleep -Milliseconds 500
 $before = A0001
 Log ("baseline A0001 = {0}" -f $before)
 
+# --- strategy 0: KEYCODE_F5 (app binds Key.F5 -> repo.syncNow(), JmailApp.kt:358-359) ---
+# This is the most reliable trigger: no gesture synthesis, no waiting for WorkManager.
+Log "=== strategy 0: keyevent F5 (app has Key.F5 -> syncNow binding) ==="
+& $Adb -s $Serial shell input keyevent 131 | Out-Null
+Start-Sleep -Milliseconds $WaitAfterMs
+$after0 = A0001
+Log ("after strategy 0: A0001 = {0} (delta {1})" -f $after0, ($after0 - $before))
+if ($after0 -gt $before) { Log "TRIGGERED by strategy 0 (F5 key)" }
+
 # --- strategy 1: motionevent sequence (real intermediate samples) ---
 Log "=== strategy 1: input motionevent (DOWN -> MOVE x5 -> UP) ==="
 & $Adb -s $Serial shell input motionevent DOWN 576 400 | Out-Null
@@ -75,7 +84,7 @@ Log ("after strategy 1: A0001 = {0} (delta {1})" -f $after1, ($after1 - $before)
 if ($after1 -gt $before) { Log "TRIGGERED by strategy 1 (motionevent)"; }
 
 # --- strategy 2: long slow swipe from the very top ---
-if ($after1 -le $before) {
+if ($after0 -le $before -and $after1 -le $before) {
     Log "=== strategy 2: input swipe y=300 -> 2100, 1200ms ==="
     & $Adb -s $Serial shell input swipe 576 300 576 2100 1200 | Out-Null
     Start-Sleep -Milliseconds $WaitAfterMs
@@ -85,7 +94,7 @@ if ($after1 -le $before) {
 } else { $after2 = $after1 }
 
 # --- strategy 3: fling (fast) ---
-if ($after2 -le $before) {
+if ($after0 -le $before -and $after2 -le $before) {
     Log "=== strategy 3: input swipe y=600 -> 2000, 100ms (fling) ==="
     & $Adb -s $Serial shell input swipe 576 600 576 2000 100 | Out-Null
     Start-Sleep -Milliseconds $WaitAfterMs
@@ -95,7 +104,7 @@ if ($after2 -le $before) {
 } else { $after3 = $after2 }
 
 # --- strategy 4: tap the sync chip if it happens to be visible (Failed state only) ---
-if ($after3 -le $before) {
+if ($after0 -le $before -and $after3 -le $before) {
     Log "=== strategy 4: look for a tappable sync chip ==="
     & $Adb -s $Serial shell uiautomator dump /sdcard/sync.xml 2>&1 | Out-Null
     & $Adb -s $Serial pull /sdcard/sync.xml (Join-Path $repo '.tmp\sync.xml') 2>&1 | Out-Null
