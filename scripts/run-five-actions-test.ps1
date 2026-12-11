@@ -162,19 +162,36 @@ $okEmail = Set-FieldAt 1 $Email
 $okImap = Set-FieldAt 2 '127.0.0.1'
 $okPort = Set-FieldAt 3 ([string]$ImapPort)
 
-# plaintext fixture switch (debug only): find by text, else first Switch
+# plaintext fixture switch (debug only).
+# FOUND THE HARD WAY: the row text "明文测试（本地 fixture）" is a TextView covering
+# x=72..924, while the actual toggle is a checkable View at x=924..1080. Tapping the
+# label (x~498) does nothing -- six device windows were lost to that 504px offset.
+# Rules: use nodes with checkable="true"; the SSL switch comes first, the plaintext
+# switch is the LAST one (greater y). Assert checked flips to true after tapping.
 $x = $u.Dump()
-$sw = $x.SelectNodes('//node[@text="明文测试（本地 fixture）"]')
-if (-not $sw -or $sw.Count -eq 0) { $sw = @($x.SelectNodes('//node[@class="android.widget.Switch"]')) }
-if ($sw -and @($sw).Count -gt 0) {
-    $n = @($sw)[0]
-    $b = [regex]::Matches($n.bounds, '\d+') | ForEach-Object { [int]$_.Value }
-    if ($b.Count -ge 4) {
-        & $Adb -s $Serial shell input tap ([int](($b[0] + $b[2]) / 2)) ([int](($b[1] + $b[3]) / 2)) | Out-Null
-        Start-Sleep -Milliseconds 800
-        Log ("  plaintext switch tapped (class={0})" -f $n.class)
-    }
-} else { Log "  WARN: plaintext switch not found" }
+$chk = @($x.SelectNodes('//node[@checkable="true"]') | ForEach-Object {
+    $b = [regex]::Matches($_.bounds, '\d+') | ForEach-Object { [int]$_.Value }
+    if ($b.Count -ge 4) { [pscustomobject]@{ node = $_; top = $b[1]; b = $b; checked = ($_.checked -eq 'true') } }
+} | Sort-Object top)
+Log ("  checkable nodes = {0}" -f $chk.Count)
+foreach ($cn in $chk) { Log ("    checkable top={0} checked={1} bounds=[{2},{3}][{4},{5}]" -f $cn.top, $cn.checked, $cn.b[0], $cn.b[1], $cn.b[2], $cn.b[3]) }
+if ($chk.Count -ge 1) {
+    # prefer the last unchecked one (plaintext), else the last one
+    $target = @($chk | Where-Object { -not $_.checked }) | Select-Object -Last 1
+    if (-not $target) { $target = $chk[-1] }
+    $cx = [int](($target.b[0] + $target.b[2]) / 2); $cy = [int](($target.b[1] + $target.b[3]) / 2)
+    & $Adb -s $Serial shell input tap $cx $cy | Out-Null
+    Start-Sleep -Milliseconds 900
+    Log ("  tapped checkable at ({0},{1}) was checked={2}" -f $cx, $cy, $target.checked)
+    # verify the flip
+    $x2 = $u.Dump()
+    $chk2 = @($x2.SelectNodes('//node[@checkable="true"]') | ForEach-Object {
+        $b = [regex]::Matches($_.bounds, '\d+') | ForEach-Object { [int]$_.Value }
+        if ($b.Count -ge 4) { [pscustomobject]@{ top = $b[1]; checked = ($_.checked -eq 'true') } }
+    } | Sort-Object top)
+    $nowChecked = @($chk2 | Where-Object { $_.checked }).Count
+    Log ("  checkable checked count after tap = {0} (expect one more)" -f $nowChecked)
+} else { Log "  WARN: no checkable node found" }
 
 # SMTP server: field[4] in the pre-submit layout (y~1948). Fill it before submit,
 # otherwise the app rejects with "此项不能为空".

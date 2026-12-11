@@ -143,6 +143,7 @@ class Session(threading.Thread):
             toks = self._tokenize(args)
             if len(toks) >= 2 and toks[0] == self.user and toks[1] == self.password:
                 self.authed = True
+                print(f"[mock-imap] LOGIN OK user={toks[0]}", flush=True)
                 self.send(f"{tag} OK LOGIN completed")
             else:
                 self.send(f"{tag} NO [AUTHENTICATIONFAILED] invalid credentials")
