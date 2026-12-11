@@ -18,6 +18,7 @@ import uniffi.jmail_api.AccountConfig
 import uniffi.jmail_api.AccountSummaryRecord
 import uniffi.jmail_api.ComposeInput
 import uniffi.jmail_api.ConflictRecord
+import uniffi.jmail_api.SanitizedBody
 import uniffi.jmail_api.ConnectionTestRecord
 import uniffi.jmail_api.FolderRecord
 import uniffi.jmail_api.IdentityInput
@@ -537,6 +538,18 @@ class MailRepository(
 
     /** 单封详情（草稿续写预填 / 诊断）。 */
     suspend fun message(messageId: Long): MessageRecord = CoreRuntime.call { c -> c.getMessage(messageId) }
+
+    /**
+     * 正文按需补拉（P0：审计发现 get_message_body 门面就绪但 UI 无调用点 →
+     * 仅头同步的邮件正文空白）。HeaderOnly 时 core 内部会拉全量并回写，返回补拉后的正文与状态。
+     */
+    /** P0⑥：免费账户上限（core 硬拦前先让用户看见）。 */
+    suspend fun freeAccountLimit(): Long = CoreRuntime.call { c -> c.freeAccountLimit() }
+
+    suspend fun messageBody(messageId: Long): SanitizedBody? =
+        runCatching { CoreRuntime.call { c -> c.getMessageBody(messageId) } }
+            .onFailure { emitFailure(it) }
+            .getOrNull()
 
     /** 文件夹内邮件（导出 .eml 取 id 用；头部级投影，正文不随列表出）。 */
     suspend fun messagesInFolder(folderId: Long, limit: Long = 200): List<MessageRecord> =

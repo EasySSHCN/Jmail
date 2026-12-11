@@ -73,7 +73,9 @@ import com.jmail.app.ui.theme.LocalJmailDarkTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import uniffi.jmail_api.MessageRecord
+import uniffi.jmail_api.SanitizedBody
 import uniffi.jmail_api.ThreadSummaryRecord
+import uniffi.jmail_model.FetchState
 import uniffi.jmail_model.SpecialUse
 
 /**
@@ -465,7 +467,17 @@ private fun MessageCard(
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
     var menuOpen by remember { mutableStateOf(false) }
-    val html = record.safeHtml
+    // P0（审计发现）：`get_message_body` 门面早就导出，但 UI 从未调用 →
+    // 「仅头同步」的邮件打开后正文空白、要等下次全量同步才有内容。
+    // 这里在 HeaderOnly（或正文为空）时补拉一次，用补拉结果覆盖展示。
+    var fetched by remember(record.id) { mutableStateOf<SanitizedBody?>(null) }
+    LaunchedEffect(record.id, record.fetchState) {
+        if (record.fetchState == FetchState.HEADER_ONLY || record.bodyText.isBlank()) {
+            fetched = runCatching { repo.messageBody(record.id) }.getOrNull()
+        }
+    }
+    val bodyText = fetched?.bodyText?.takeIf { it.isNotBlank() } ?: record.bodyText
+    val html = fetched?.safeHtml ?: record.safeHtml
     val hasImages = html?.contains("<img", ignoreCase = true) == true
 
     // ===== R-20261211-012：放行后经 core 取图并内联成 data: URI（不再直连发件服务器）=====
@@ -676,7 +688,7 @@ private fun MessageCard(
                 Text(
                     text = buildString {
                         if (record.pgpLocked) append("[加密邮件 · 需口令解锁]\n")
-                        append(record.pgpBodyText?.takeIf { it.isNotBlank() } ?: record.bodyText)
+                        append(record.pgpBodyText?.takeIf { it.isNotBlank() } ?: bodyText)
                     },
                     style = MaterialTheme.typography.bodyLarge.copy(
                         fontSize = JmailTokens.readerBodySize, // 16sp 阅读正文基准

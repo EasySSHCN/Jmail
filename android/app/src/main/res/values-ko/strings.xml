@@ -32,6 +32,7 @@
     <string name="settings_row_appearance">테마</string>
     <string name="settings_row_language">언어</string>
     <string name="settings_row_gestures">목록 제스처</string>
+    <string name="settings_accounts_limit_reached">무료 계정 한도(%1$d개)에 도달했습니다. Pro로 업그레이드하세요.</string>
     <string name="settings_row_accounts">계정 관리</string>
     <string name="settings_row_outbox">보낼 편지함</string>
     <string name="settings_row_about">정보</string>
