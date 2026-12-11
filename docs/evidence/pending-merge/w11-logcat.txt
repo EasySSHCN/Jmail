@@ -1,0 +1,1063 @@
+﻿--------- beginning of system
+12-12 07:31:18.871  1809  2224 I HwBatteryService: power_ui state= 1 mQuickChargeStatus=1
+12-12 07:31:18.873  1809  2224 I HwBatteryService: handleWirelessTxStatus
+12-12 07:31:18.873  1809  2224 I HwBatteryService: switch not open, return, mWirelessTxFlag : 0
+12-12 07:31:18.873  1809  2224 W HwBatteryService: need return. Invalid value: 0
+12-12 07:31:18.873  1809  2224 D HwBatteryService: setHwChargeTimeRemaining, time = -1 String time: 0
+12-12 07:31:18.873  1809  2224 I HwBatteryService: IS_WATCH : false
+12-12 07:31:18.904  1809  2501 I BatteryService: Processing new values: info={.chargerAcOnline = false, .chargerUsbOnline = true, .chargerWirelessOnline = false, .maxChargingCurrent = 500000, .maxChargingVoltage = 4959000, .batteryStatus = FULL, .batteryHealth = GOOD, .batteryPresent = true, .batteryLevel = 100, .batteryVoltage = 4198, .batteryTemperature = 300, .batteryCurrent = 0, .batteryCycleCount = 858, .batteryFullCharge = 3732, .batteryChargeCounter = 1000, .batteryTechnology = Li-poly}, mBatteryLevelCritical=false, mPlugType=2, batteryStatus=5
+12-12 07:31:18.904  1809  2501 E BatteryService: no autopoweroff in settings
+--------- beginning of main
+12-12 07:31:18.994 16198 16258 D LogUtil_LogConfig: getLogFile(): logFilePath = /data/user/0/com.huawei.health/files/com.huawei.health/com.huawei.health_PhoneService/
+12-12 07:31:18.995 16198 16258 D LogUtil_LogConfig: acquireMaxLogFileLengthContainsOffset describe: com.huawei.health:PhoneService result:10485760
+12-12 07:31:19.093  2734  7165 D HwCommBoosterService: reportBoosterPara enter
+12-12 07:31:19.093  2734  7165 D HwCommBoosterManager: reportBoosterPara enter
+12-12 07:31:19.093  2734  7165 D HwCommBoosterManager: pluginId: 2
+12-12 07:31:19.093  2734  3084 D HwCommBoosterManager: handleBoosterMessageSendModuleDataToPlugin enter
+12-12 07:31:19.271  1809  2374 I WifiNl80211Manager: Noise: -85, Snr: 35, Chload: 79, rssi: -32, txBitrate: 1837, rxBitrate: 2401, frequency: 5180, UlDelay: 0, currentTxBytes: 1471393215, currentTxPackets: 5757483, currentTxFailed: 156, currentRxBytes: -1268056978, currentRxPackets: 6634994
+12-12 07:31:19.271  1809  2373 I WiFi_PRO: MSG_RETURN_AP_CURRY_RSSI rssi = -32
+12-12 07:31:19.272  1809  2373 I QosMonitor: queryRtt: rttType = 3
+12-12 07:31:19.272  1809  2373 I QosMonitor: call ctrlHwWifiNetwork
+12-12 07:31:19.272  1809  2372 I HwDualBandManager: handle2gApStrongWifiRssiChange
+12-12 07:31:19.272  1809  2374 I HuaweiWifiWatchdogStateMachine: high data flow: protection_counter = 0,  not_detect_counter = 25
+12-12 07:31:19.272  1809  2374 I HuaweiWifiWatchdogStateMachine: high data flow scenario: 0 --> 0 rx rate =0KB/s
+12-12 07:31:19.272  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:19.273  1809  2374 I HuaweiWifiWatchdogStateMachine: POta txb txg rxg:0, 91, 0. Lr =0% Totpkt=91
+12-12 07:31:19.273  1809  2373 I QosMonitor: postEventFromNative: msg=100,arg1=4,arg2=10
+12-12 07:31:19.273  1809  2373 I QosMonitor: call ctrlHwWifiNetwork
+12-12 07:31:19.274  1809  2373 I QosMonitor: postEventFromNative: msg=100,arg1=0,arg2=10
+12-12 07:31:19.274  1809  2373 I MQoS    : rtt=368,tcpTxPkts=67162,tcpRxPkts=50080
+12-12 07:31:19.275  1809  9752 I HwConnectivityServiceEx: set 1000, metered: false, value: false
+12-12 07:31:19.275  1809  2374 I HuaweiWifiWatchdogStateMachine: PTcp RTT:0, rtt pkt=0, tcp_rx=0, tcp_tx=0, tcp_reTran=0, rtRate=0
+12-12 07:31:19.275  1809  2374 I HuaweiWifiWatchdogStateMachine: start computeQosLevel tcpRtt = 0 ,rssi = -32 ,mBestSpeedInPeriod = 2470
+12-12 07:31:19.275  1809  2374 I HuaweiWifiWatchdogStateMachine: smoothConsecutiveQosResults, currentQosLevel = 3
+12-12 07:31:19.276  1809  2373 I QosMonitor: resetRtt: rttType = 3
+12-12 07:31:19.276  1809  2373 I QosMonitor: call ctrlHwWifiNetwork
+12-12 07:31:19.277  1809  9752 I MQoS    : QOS_level:0(0),wifi-link;SIM error;use level-0
+12-12 07:31:19.277  1809  9752 I MQoS    : skip-low-Level:0(0),wifi-link;SIM error;use level-0
+12-12 07:31:19.467  1809  2283 I TrafficMonitor: update:rxPkts:12,txPkts:13,rxBytes:929,txBytes:766
+12-12 07:31:19.467  1809  2283 I TrafficMonitor: gettimer:interval=2000
+12-12 07:31:19.527  2734  4777 I Booster_Qoe: Ada,index:8,NisPsSlow:0,NProba:350,rsrp(rssi):-40,rsrq(noise):-85,rtt(chload):79,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:19.527  2734  4777 I Booster_Qoe: Ada,index:2,NisPsSlow:0,NProba:350,rsrp(rssi):-40,rsrq(noise):-85,rtt(chload):79,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:19.528  2734  3084 D BoosterUtil: convertSubIdToSlotId, subId invalid: -1
+12-12 07:31:19.528  2734  3084 D BoosterUtil: getDefaultDataSlotId failed, invalid slotId:-1, subId:-1
+12-12 07:31:19.529  2734  3084 E Booster_BroadcastProxy: [isDebugModemEnabled]get package info fail.
+12-12 07:31:19.530  1809  2372 I WiFi_PRO_WifiProStateMachine: APP_SERVICE_QOE_NOTIFY Qoe info 10278,4,0,350,1,2,4,0,350,1837500,2401900,10,10,0,0,2,0 CID 2 mMasterWifiRssi -32 mMasterCardAmbr 1048576 mSlaveCardAmbr 1048576
+12-12 07:31:19.531  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:19.531  1809  2372 I HwWifiProServiceProxy: ctrlHwWifiNetwork pkgName: WIFIPRO_SERVICE interfaceId: 9
+12-12 07:31:19.531  1809  2372 I WiFi_PRO_WifiProStateMachine: isWifi2WifiProcess = false, mIsNeedIgnoreQoeUpdate = false, mIsAppInBlacklist = false, mIsAppInBlacklistFullScreen = false, mIsWiFiNoInternet false, screen on = true, full screen = false, isLandscapeMode = false, mNotifyWifiLinkPoorReason = -1
+12-12 07:31:19.531  1809  2372 I WiFi_PRO_WifiProStateMachine: mChannelQoeBadCnt = 0, mAppQoeBadCnt = 0, mNetworkSlowReason = 0, mNetworkSlowChannelBadCnt = 0
+12-12 07:31:19.531  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:19.531  1809  2372 E WiFi_PROHumanFactorRecommend: isEconomicTrafficUser, invalid slotId=-1
+12-12 07:31:19.622 31067 31067 D HiTraceC: entered HiTraceInit, Log Registered: 1
+12-12 07:31:19.629   877  3900 D uniperf server: EnterActionProc DoParse failed, cmdId=5378
+12-12 07:31:19.629   877  3900 D uniperf hal: do UniPerfEvent failed, cmdId=5378, ret=2
+12-12 07:31:19.631  1809  1862 I NavigationBarPolicy: pointY:588.0realSize.y:2376HIT_REGION_TO_MAX:33
+12-12 07:31:19.646   877  3900 D uniperf server: EnterActionProc DoParse failed, cmdId=5379
+12-12 07:31:19.646   877  3900 D uniperf hal: do UniPerfEvent failed, cmdId=5379, ret=2
+12-12 07:31:19.646   896  1014 I VSyncReactor: still confirming period
+12-12 07:31:19.650 28200 28200 V AudioManager: querySoundEffectsEnabled...
+12-12 07:31:19.651 28200 28200 I AudioManager: querySoundEffectsEnabled fail id: 0
+12-12 07:31:19.663   896  1014 I VSyncPredictor: setPeriod: 16666666
+12-12 07:31:19.670 28200 28200 D MouseWheelSynthesizer: mMoveStepInDp: 64, mMoveStepInPixel: 192, mUpTimeDelayed: 100
+12-12 07:31:19.671 28200 28200 D ViewRootImpl: ViewUI ViewRootImpl mIsInProductivePCDisplay: false
+12-12 07:31:19.674  1809  5476 I WindowManager: Adding Window{d667f7d u0 弹出式窗口} to Window{c5c1f9b u0 cn.jmail.app.debug/com.jmail.app.MainActivity}
+12-12 07:31:19.675   896  3979 I Layer   : d667f7d 弹出式窗口#5210: created
+12-12 07:31:19.676  1809  5476 I WindowManager: Changing focus from Window{c5c1f9b u0 cn.jmail.app.debug/com.jmail.app.MainActivity} to Window{d667f7d u0 弹出式窗口} displayId=0
+12-12 07:31:19.676  1809  5476 D HwActivityTaskManagerServiceEx: getVisibleTasks() beginning running, callingPid = 1809 , callingUid = 1000
+12-12 07:31:19.676  1809  5476 D HwActivityTaskManagerServiceEx: getVisibleTasks add visible task to list, topActivity : ActivityRecord{62c52a0 u0 cn.jmail.app.debug/com.jmail.app.MainActivity t122}
+12-12 07:31:19.677  1809  2257 I GestureNavManager: FocusWindowBottom Options = 0x0, isDisabled = false
+12-12 07:31:19.677  1809  5476 I NavigationCallOut: focusChanged, focus=Window{d667f7d u0 弹出式窗口}, mIsFocusWinInBlackList=false
+12-12 07:31:19.677  1809  5476 I HwPhoneWindowManager: StatusToSurfaceFlinger Window{d667f7d u0 弹出式窗口} sideMode = 1 notchMode = 0 dataIn val = 4
+12-12 07:31:19.678   896  3979 D SurfaceFlingerEx: RoundCornerDisplay: receive surface status = 4
+12-12 07:31:19.678   896  3979 I RoundCornerDisplay: [OnSurfaceStatusChanged]hidestatus is not changed: new = 0, old = 0
+12-12 07:31:19.678   896  3979 I RoundCornerDisplay: [OnSurfaceStatusChanged]sideRegionStatus is not changed: sideRegionStatus = 1, m_sideRegionMode = 0
+12-12 07:31:19.678   896  3979 I Layer   : Surface(name=bd084d0 StatusBar)/@0x98793ab - animation-leash of insets_animation#5211: created
+12-12 07:31:19.679  1809  5476 I HwDisplayContentEx: currentFocus windowstate not null
+12-12 07:31:19.679  1809  1862 I StatusBarDisable: setFlags what=0 which=1 pkg=Window{d667f7d u0 弹出式窗口}
+12-12 07:31:19.679  1809  5476 I HwDisplayContentEx: trans currentFocus windowstate not null
+12-12 07:31:19.679  1809  5476 D ZrHung.AppEyeTransparentWindow: TransparentWindow mHungConfigStatus = 0,mHungConfigEnable = 1
+12-12 07:31:19.679  1809  5476 I WindowManager: addWindow: Window{d667f7d u0 弹出式窗口} currentDisplayId:0 requestDisplayId:0 token:android.os.BinderProxy@ed667aa appearance:0 fl_fullscreen=false vsysui_fullscreen=false
+12-12 07:31:19.680  1809  1865 I WindowManager: Focus not requested for window=Window{d667f7d u0 弹出式窗口}
+12-12 07:31:19.681 28200 28200 I InsetsController: ViewUI_insets updateState new source: InsetsSource: {mType=ITYPE_STATUS_BAR, mFrame=[0,0][1152,120], mVisible=true}
+12-12 07:31:19.681 28200 28200 I InsetsController: ViewUI_insets updateState new source: InsetsSource: {mType=ITYPE_NAVIGATION_BAR, mFrame=[0,0][0,0], mVisible=false}
+12-12 07:31:19.681  2454  2454 I LightBarController: onStatusBarAppearanceChanged appearanceRegions:AppearanceRegion{LIGHT_STATUS_BARS bounds=[0,0][1152,2376]},  sbModeChanged:false, statusBarMode:0, stackAppearancesChanged:false, navbarColorManagedByIme:false
+12-12 07:31:19.681  2454  2454 I NavigationBar: navigationbar appearance:0,mAppearance:1000,mTransientShown:false
+12-12 07:31:19.682 28200 28200 D InsetsSourceConsumer: ViewUI_insets setControl -> ITYPE_STATUS_BAR on 弹出式窗口
+12-12 07:31:19.682 28200 28200 D InsetsSourceConsumer: ViewUI_insets setControl mType:0, requestedVisible:true, getLeash:null, needAnimation:false, mIsAnimationPending:false, getRootViewTitle:弹出式窗口
+12-12 07:31:19.682 28200 28200 D InputEventReceiver: dispatchInputInterval 0
+12-12 07:31:19.683 28200 28200 I HwSoraManager: SORA is disabled for 弹出式窗口
+12-12 07:31:19.683  1809  1865 I WindowManager: wm_insets notifyInsetsControlChanged for:Window{d667f7d u0 弹出式窗口}
+12-12 07:31:19.683  1809  1865 I WindowManager: wm_insets notifyInsetsControlChanged for:Window{c5c1f9b u0 cn.jmail.app.debug/com.jmail.app.MainActivity}
+12-12 07:31:19.692 28200 28200 W ViewGroup: ViewUI is dispatching child view at this moment, child:androidx.compose.ui.platform.AndroidComposeView{ddb46bf VFED..... ......I. 0,0-0,0 aid=1073741827}, index:0
+12-12 07:31:19.698   896   896 I Layer   : [*#5172] reparent null
+12-12 07:31:19.723   896  3979 I Layer   : 弹出式窗口#5212: created
+12-12 07:31:19.723   896  3979 I surfaceflinger: GameSdkLog,RegisterGameSdkCallback, tidBuffer=RES:all_pkg->pkg|1|4|7|10|12
+12-12 07:31:19.723  2779  5249 E AwareLog: GameSdkManager: GameSdkLog: Register: gameKitServer is null 
+12-12 07:31:19.723  2779  5249 E AwareLog: iAwareSdkService: onTransactEx deal data Exception
+12-12 07:31:19.728  1809  2187 I WindowManager: reportResized : win = Window{d667f7d u0 弹出式窗口} drawState = DRAW_PENDING
+12-12 07:31:19.729  1809  1865 I WindowManager: Focus requested for window=:d667f7d 弹出式窗口
+12-12 07:31:19.730 28200 28200 D BufferQueueCore: BufferQueueCore: mDebugHwFlow=0, mIsBufferQueueLogVSupport=0.
+12-12 07:31:19.731 28200 28200 D InsetsSourceConsumer: ViewUI_insets setControl -> ITYPE_STATUS_BAR on 弹出式窗口
+12-12 07:31:19.731 28200 28200 D InsetsSourceConsumer: ViewUI_insets setControl mType:0, requestedVisible:true, getLeash:Surface(name=Surface(name=bd084d0 StatusBar)/@0x98793ab - animation-leash of insets_animation)/@0xc0270c2, needAnimation:false, mIsAnimationPending:false, getRootViewTitle:弹出式窗口
+12-12 07:31:19.733 28200 28259 E OpenGLRenderer: Unable to match the desired swap behavior.
+12-12 07:31:19.733  1360  1374 D AwareLog: iawared: set /proc/28200/task/31073/static_vip vip
+12-12 07:31:19.741 28200 28259 D OpenGLRenderer: disableOutlineDraw is true
+12-12 07:31:19.745  1809  1865 D HwTransitionAnimationImpl: windowAnimations = 0 dose not come from system, not to override it.
+12-12 07:31:19.748   896   896 I BufferStateLayer: setBuffer: 弹出式窗口#5212: first buffer comes.
+12-12 07:31:19.750   896   896 I BufferLayer: preparePerFrameCompositionState: 弹出式窗口#5212: first buffer updated to LayerFE. frame=1
+12-12 07:31:19.750  1809  5476 I FocusResolver: setFocusedWindow d667f7d 弹出式窗口 on display 0, result:OK
+12-12 07:31:19.750  1809  5476 I FocusResolver: Focus entered window d667f7d 弹出式窗口 in display 0, reason:setFocusedWindow
+12-12 07:31:19.751 28200 28200 I InsetsSourceConsumer: ViewUI_insets mSourceControl is null notifyControlRevoked type: 0
+12-12 07:31:19.753  1809  5476 I [SECURITY]: [HPS][gtoken_log][SeAppPolicyCoreDecorator]: QUERY_STRATEGY
+12-12 07:31:19.760 28200 28259 I BLASTBufferQueue: [弹出式窗口#3](f:0,a:2) setNextTransaction: 0x0, pending release 0
+12-12 07:31:19.760 28200 28259 I BLASTBufferQueue: [弹出式窗口#3](f:0,a:2) setTransactionCompleteCallback: transactionCompleteCallback is null
+12-12 07:31:19.762 28200 28200 I ImeFocusController: ViewUI imeDisplayId:0 contextDisplayId:0
+12-12 07:31:19.762 28200 28200 I InputMethodManager: set currentRootView to : android.view.ViewRootImpl@3541ed
+12-12 07:31:19.762 28200 28200 I InputMethodManager: Starting input: reason=WINDOW_FOCUS_GAIN
+12-12 07:31:19.762 28200 28200 W HwRemoteInputMethodManager: isCasting false because IHwDistributedWindowManager is invalid.
+12-12 07:31:19.763  1809  2187 I HwInputMethodManagerService: startInputOrWindowGainedFocus windowToken:android.os.BinderProxy@444b1d4 mInputShown:false
+12-12 07:31:19.763  1809  2187 I HwOcrImeController: updateMultiWindow focus window = 弹出式窗口 mIsInMultiScreen = false
+12-12 07:31:19.763  1809  2187 I HwOcrImeController: updateUser userId = 0 mIsOwnerUser = true
+12-12 07:31:19.763  1809  2187 I HwOcrImeController: setOcrImeSupportProp mIsOcrImeValid = true mIsHardKeyboardAvailable = false mIsInMultiScreen = false mIsOwnerUser = true
+12-12 07:31:19.763  1809  2187 I HwOcrImeController: setOcrImeSupportProp mIsOcrImeValid = true mIsHardKeyboardAvailable = false mIsInMultiScreen = false mIsOwnerUser = true
+12-12 07:31:19.763  1809  2187 I InputMethodShowDelayTask: clearTask
+12-12 07:31:19.763  1809  2187 I SecInputMethodManagerService: Client requesting input be hidden, uid=1000
+12-12 07:31:19.763  1809  2187 I SecInputMethodManagerService: hideCurrentInputLocked inputShown:false, imeWindowVis:0
+12-12 07:31:19.763  1809  2187 I HwInputMethodManagerService: windowfocus: hide secureIME isNeedWaitShow:false
+12-12 07:31:19.763  1809  2187 E SecInputMethodManagerService: InputBindResult is @NonNull. startInputReason=Unknown=10000 windowFlags=#1040000 editorInfo=android.view.inputmethod.EditorInfo@199bb1
+12-12 07:31:19.763  1809  2187 I InputMethodManagerService: isSecMethodUsing set false
+12-12 07:31:19.763  1809  2187 I InputMethodManagerService: startInputOrWindowGainedFocus didStart: isTextEditor=false sameWindowFocused=false doAutoShow=false softInputMode=STATE_UNSPECIFIED|ADJUST_PAN
+12-12 07:31:19.763  1809  2187 I InputMethodManagerService: Unspecified window will hide input
+12-12 07:31:19.763  1809  2187 V InputMethodManagerService: hideCurrentInputLocked inputShown:false, imeWindowVis:0
+12-12 07:31:19.763  1809  2187 I HwInputMethodManagerService: hideCurrentInputLocked res:false
+12-12 07:31:19.764 28200 28200 I InputMethodManager: Starting input: Bind resultString=SUCCESS_WITH_IME_SESSION
+12-12 07:31:19.764  1809  1886 I HwDFRServicesFactory: getZrHungServicesFactory
+12-12 07:31:19.764  1809  1886 I ZrHungServicesFactoryImpl: getZRHungService
+12-12 07:31:19.765  1809  1886 I DropBoxManagerService: add tag=system_server_wtf isTagEnabled=true flags=0x2
+12-12 07:31:19.766  1809  2187 I InputMethodManagerService: reportStartInput to window:android.os.BinderProxy@444b1d4
+12-12 07:31:19.766   896   896 I Layer   : *#5172: destroyed
+12-12 07:31:19.766   896  3979 I Layer   : Surface(name=e47aa61 InputMethod)/@0xf215247 - animation-leash of insets_animation#5213: created
+12-12 07:31:19.768  1809  1865 I WindowManager: wm_insets notifyInsetsControlChanged for:Window{d667f7d u0 弹出式窗口}
+12-12 07:31:19.768  1809  1865 I WindowManager: wm_insets notifyInsetsControlChanged for:Window{c5c1f9b u0 cn.jmail.app.debug/com.jmail.app.MainActivity}
+12-12 07:31:19.768  1809  1886 I ActivityManager: before write dropbox time 1797031879765 eventType is wtf dataFile is false
+12-12 07:31:19.769  4698  4698 I IME-account: AccountImpl#isBduAccount:false, isThirdLogin:false, isLogin:false
+12-12 07:31:19.769  4698  4698 I IME-account: AccountImpl#isBduAccount:false, isThirdLogin:false, isLogin:false
+12-12 07:31:19.772  4698  4698 I IME-account: AccountImpl#isBduAccount:false, isThirdLogin:false, isLogin:false
+12-12 07:31:19.773  1809  5476 I HwMultiWindowManager: getHwMultiWindowState get window_mode : 1
+12-12 07:31:19.773  4698  4698 I ring_expand: final Global.screenW = 1152
+12-12 07:31:19.773  4698  4698 I HuaweiIME: SysInfo.getSysParam: orientation=1||config d=3.0,w=1152,h=2256||metrics d=3.0,w=1152,h=2256||sdk=31,bar_h=120||appScale=3.3,sysScale=3.0||isMultiWin=false,isPadMode=false, boardw=1152, boardH=705, candH=130, boardL=28, boardR=1124, ver=8.2.403.392, realW=1152, realH=2376, miniMapMode=0, boardPer100, isInLargeWinMode=false, displayId=0, cuid=D8BB22-5G7F3F-2BG859-D89E68-34FB13-E5, inputWay0, keyboard=1, hardKeyboardHidden=2
+12-12 07:31:19.775 28200 28200 D InsetsSourceConsumer: ViewUI_insets setControl -> ITYPE_IME on 弹出式窗口
+12-12 07:31:19.775  4698  4698 I HuaweiIME: isPortrait-adjustOffset-r: 5
+12-12 07:31:19.775  1809  5476 I HwOcrImeController: updateMultiWindow focus window = 弹出式窗口 mIsInMultiScreen = false
+12-12 07:31:19.776  1809  5476 I HwOcrImeController: updateUser userId = 0 mIsOwnerUser = true
+12-12 07:31:19.776  1809  5476 I HwOcrImeController: setOcrImeSupportProp mIsOcrImeValid = true mIsHardKeyboardAvailable = false mIsInMultiScreen = false mIsOwnerUser = true
+12-12 07:31:19.776  1809  5476 I HwOcrImeController: setOcrImeSupportProp mIsOcrImeValid = true mIsHardKeyboardAvailable = false mIsInMultiScreen = false mIsOwnerUser = true
+12-12 07:31:19.776  4698  4698 I HuaweiIME:  isNight : false
+12-12 07:31:19.776 30420 30420 I InputMethodService: removeImeSurface window.hide
+12-12 07:31:19.776  1809  5476 I HwInputMethodManagerService: hideCurrentInputMethodFromWindowNoToken
+12-12 07:31:19.776  4698  4698 E sug_info: checkMatch:cn.jmail.app.debug_0_0_null
+12-12 07:31:19.776  4698  4698 E sug_info: true_true_true_true_false_true_true
+12-12 07:31:19.781   896   896 I Layer   : [*#5202] reparent null
+12-12 07:31:19.782   896   896 I Layer   : *#5202: destroyed
+12-12 07:31:19.819  1809  2283 I WifiNl80211Manager: Noise: -85, Snr: 39, Chload: 118, rssi: -32, txBitrate: 1837, rxBitrate: 2401, frequency: 5180, UlDelay: 0, currentTxBytes: 1471394643, currentTxPackets: 5757498, currentTxFailed: 156, currentRxBytes: -1268056166, currentRxPackets: 6635005
+12-12 07:31:19.820  1809  2283 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:20.096  2734  7165 D HwCommBoosterService: reportBoosterPara enter
+12-12 07:31:20.096  2734  7165 D HwCommBoosterManager: reportBoosterPara enter
+12-12 07:31:20.096  2734  7165 D HwCommBoosterManager: pluginId: 2
+12-12 07:31:20.096  2734  3084 D HwCommBoosterManager: handleBoosterMessageSendModuleDataToPlugin enter
+12-12 07:31:20.400  2734  3084 I OllieMsgCenter: publishEvt=2135097353
+12-12 07:31:20.462  1809  2283 I TrafficMonitor: expired arrive. level:-1
+12-12 07:31:20.462  1809  2283 I TrafficMonitor: during_ms:2004,period_ms:2000
+12-12 07:31:20.462  1809  2283 I TrafficMonitor: count:335,rx_sum:12,tx_sum:13,rxBytes:929,during_ms:2004,rx_speed:463.5728542914172,tx_speed:382.23552894211576,rto:0.9230769230769231
+12-12 07:31:20.462  1809  2283 I HuaweiWifiWatchdogStateMachine: Get speed information rx_speed = 463 ,tx_speed = 382 ,isSpeedOk = false ,mBestSpeedInPeriod = 2470
+12-12 07:31:20.559  2734  4777 I Booster_Qoe: Ada,index:8,NisPsSlow:0,NProba:350,rsrp(rssi):-40,rsrq(noise):-85,rtt(chload):118,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:20.559  2734  4777 I Booster_Qoe: Ada,index:2,NisPsSlow:0,NProba:350,rsrp(rssi):-40,rsrq(noise):-85,rtt(chload):118,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:20.559  2734  3084 D BoosterUtil: convertSubIdToSlotId, subId invalid: -1
+12-12 07:31:20.559  2734  3084 D BoosterUtil: getDefaultDataSlotId failed, invalid slotId:-1, subId:-1
+12-12 07:31:20.560  2734  3084 E Booster_BroadcastProxy: [isDebugModemEnabled]get package info fail.
+12-12 07:31:20.560  1809  2372 I WiFi_PRO_WifiProStateMachine: APP_SERVICE_QOE_NOTIFY Qoe info 10278,4,0,350,1,2,4,0,350,1837500,2401900,10,10,0,11,6,0 CID 2 mMasterWifiRssi -32 mMasterCardAmbr 1048576 mSlaveCardAmbr 1048576
+12-12 07:31:20.561  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:20.561  1809  2372 I HwWifiProServiceProxy: ctrlHwWifiNetwork pkgName: WIFIPRO_SERVICE interfaceId: 9
+12-12 07:31:20.561  1809  2372 I WiFi_PRO_WifiProStateMachine: isWifi2WifiProcess = false, mIsNeedIgnoreQoeUpdate = false, mIsAppInBlacklist = false, mIsAppInBlacklistFullScreen = false, mIsWiFiNoInternet false, screen on = true, full screen = false, isLandscapeMode = false, mNotifyWifiLinkPoorReason = -1
+12-12 07:31:20.561  1809  2372 I WiFi_PRO_WifiProStateMachine: mChannelQoeBadCnt = 0, mAppQoeBadCnt = 0, mNetworkSlowReason = 0, mNetworkSlowChannelBadCnt = 0
+12-12 07:31:20.561  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:20.561  1809  2372 E WiFi_PROHumanFactorRecommend: isEconomicTrafficUser, invalid slotId=-1
+12-12 07:31:20.785  1360  1374 W AwareLog: iawared: ChangePropertyContent open /proc/28200/task/31073/static_vip fail errno(2)!
+12-12 07:31:21.098  2734  7165 D HwCommBoosterService: reportBoosterPara enter
+12-12 07:31:21.098  2734  7165 D HwCommBoosterManager: reportBoosterPara enter
+12-12 07:31:21.098  2734  7165 D HwCommBoosterManager: pluginId: 2
+12-12 07:31:21.098  2734  3084 D HwCommBoosterManager: handleBoosterMessageSendModuleDataToPlugin enter
+12-12 07:31:21.310  1352  2183 I storaged: storaged_t::event: storage_info refreshed.
+12-12 07:31:21.469  1809  2283 I TrafficMonitor: update:rxPkts:17,txPkts:20,rxBytes:1038,txBytes:5290
+12-12 07:31:21.469  1809  2283 I TrafficMonitor: gettimer:interval=2000
+12-12 07:31:21.575  2734  4777 I Booster_Qoe: Ada,index:8,NisPsSlow:0,NProba:333,rsrp(rssi):-40,rsrq(noise):-73,rtt(chload):409,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:21.575  2734  4777 I Booster_Qoe: Ada,index:2,NisPsSlow:0,NProba:333,rsrp(rssi):-40,rsrq(noise):-73,rtt(chload):409,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:21.578  2734  3084 D BoosterUtil: convertSubIdToSlotId, subId invalid: -1
+12-12 07:31:21.578  2734  3084 D BoosterUtil: getDefaultDataSlotId failed, invalid slotId:-1, subId:-1
+12-12 07:31:21.579  2734  3084 E Booster_BroadcastProxy: [isDebugModemEnabled]get package info fail.
+12-12 07:31:21.581  1809  2372 I WiFi_PRO_WifiProStateMachine: APP_SERVICE_QOE_NOTIFY Qoe info 10278,4,0,333,1,2,4,0,333,2401900,2401900,10,10,0,43,7,0 CID 2 mMasterWifiRssi -31 mMasterCardAmbr 1048576 mSlaveCardAmbr 1048576
+12-12 07:31:21.581  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:21.582  1809  2372 I HwWifiProServiceProxy: ctrlHwWifiNetwork pkgName: WIFIPRO_SERVICE interfaceId: 9
+12-12 07:31:21.582  1809  2372 I WiFi_PRO_WifiProStateMachine: isWifi2WifiProcess = false, mIsNeedIgnoreQoeUpdate = false, mIsAppInBlacklist = false, mIsAppInBlacklistFullScreen = false, mIsWiFiNoInternet false, screen on = true, full screen = false, isLandscapeMode = false, mNotifyWifiLinkPoorReason = -1
+12-12 07:31:21.582  1809  2372 I WiFi_PRO_WifiProStateMachine: mChannelQoeBadCnt = 0, mAppQoeBadCnt = 0, mNetworkSlowReason = 0, mNetworkSlowChannelBadCnt = 0
+12-12 07:31:21.582  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:21.582  1809  2372 E WiFi_PROHumanFactorRecommend: isEconomicTrafficUser, invalid slotId=-1
+12-12 07:31:21.977 31080 31080 D HiTraceC: entered HiTraceInit, Log Registered: 1
+12-12 07:31:21.984 31080 31080 D appproc : Runtime type: ark runtime = 0
+12-12 07:31:21.984 31080 31080 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-12 07:31:21.984 31080 31080 D JniInvocation: ARK_RUNTIME (null)
+12-12 07:31:21.988 31080 31080 D HiTraceC: entered HiTraceInit, Log Registered: 1
+12-12 07:31:21.989 31080 31080 I app_process: HwDexFileLoaderInit mt_dexfile_loader_fn_ hw_mc.art.mt_dex_loader=1
+12-12 07:31:21.989 31080 31080 I app_process: HwDexFileLoaderInit mt_dexfile_loader_fn_ g_numThreads=4
+12-12 07:31:21.989 31080 31080 W app_process: [MemLeak.JavaTrack]: failed to dlopen libmemleak_tracker.so
+12-12 07:31:21.989 31080 31080 I AndroidRuntime: Using default boot image
+12-12 07:31:21.989 31080 31080 I AndroidRuntime: Leaving lock profiling enabled
+12-12 07:31:21.989 31080 31080 W libc    : Access denied finding property "odsign.verification.success"
+12-12 07:31:21.983 31080 31080 W app_process: type=1400 audit(0.0:23752): avc: denied { read } for name="u:object_r:odsign_prop:s0" dev="tmpfs" ino=455 scontext=u:r:shell:s0 tcontext=u:object_r:odsign_prop:s0 tclass=file permissive=0
+12-12 07:31:21.991 31080 31080 I app_process: HwCustType is 0
+12-12 07:31:21.991 31080 31080 E app_process: open file error
+12-12 07:31:21.991 31080 31080 I app_process: no cota live update cust policy found
+12-12 07:31:21.991 31080 31080 I app_process: GetCfgDirRealPolicyValue: custPolicyDirs: /system/emui/base:/system/emui/china:/vendor/etc:/odm/cust/all/cn:/odm/etc:/odm/hw_odm/NOH-AN00:/hw_product/etc:/hw_product/region_comm/china:/preas/china:/hw_product/hw_oem/NOH-AN00:/preload/NOH-AN00/all/cn:/cust/global:/cust/hw/cn:/version/cust/all/cn:/hw_product/special_cust/NOH-AN00/all/cn:/version/special_cust/NOH-AN00/all/cn:/cust/cotalite:/cust/ecota
+12-12 07:31:21.991 31080 31080 W app_process: ART APEX data files are untrusted.
+12-12 07:31:21.991 31080 31080 I app_process: Opt gc perf enable = 1
+12-12 07:31:21.991 31080 31080 I app_process: ScopedPromotePriority logging = 0
+12-12 07:31:22.071 31080 31080 W app_process: DexFile /hw_product/etc/jar/Mdm/hw_mdm_framework.jar is in boot class path but is not in a known location
+12-12 07:31:22.072 31080 31080 E app_process: GcSupervisor: libimonitor.so not found!!
+12-12 07:31:22.086 31080 31080 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-12 07:31:22.086 31080 31080 D app_process: I18n APEX ICU file found: /system/usr/icu/icudt68l.dat
+12-12 07:31:22.092 31080 31080 W app_process: ClassLoaderContext classpath size mismatch. expected=0, found=1 (PCL[] | PCL[/system/framework/android.test.runner.jar*1585996318])
+12-12 07:31:22.093 31080 31080 I app_process: Reinit property: dalvik.vm.checkjni= false
+12-12 07:31:22.093 31080 31080 I app_process: ReInitProperties: persist.vm.debug.dumpapi= false
+12-12 07:31:22.096 31080 31080 I HwPartBasicPlatformFactory: add android.common.HwPartBasicPlatformFactoryImpl to memory.
+12-12 07:31:22.098 31080 31080 W libc    : Access denied finding property "ro.config.hw_curved_side_disp"
+12-12 07:31:22.095 31080 31080 W main    : type=1400 audit(0.0:23753): avc: denied { read } for name="u:object_r:curved_side_prop:s0" dev="tmpfs" ino=274 scontext=u:r:shell:s0 tcontext=u:object_r:curved_side_prop:s0 tclass=file permissive=0
+12-12 07:31:22.099  2734  7165 D HwCommBoosterService: reportBoosterPara enter
+12-12 07:31:22.099  2734  7165 D HwCommBoosterManager: reportBoosterPara enter
+12-12 07:31:22.099  2734  7165 D HwCommBoosterManager: pluginId: 2
+12-12 07:31:22.099  2734  3084 D HwCommBoosterManager: handleBoosterMessageSendModuleDataToPlugin enter
+12-12 07:31:22.101 31080 31080 I HWSERVICES: hwnative_get_component_register:libdrmbitmap,JNI
+12-12 07:31:22.106 31080 31080 V HwFrameworkFactory: successes to get AllImpl object and return....
+12-12 07:31:22.107 31080 31080 E Zygote  : register_com_android_internal_os_Zygote result = 0
+12-12 07:31:22.107 31080 31080 I app_process: power log dlsym ok
+12-12 07:31:22.108 31080 31080 W libc    : Access denied finding property "ro.config.vol_steps"
+12-12 07:31:22.103 31080 31080 W main    : type=1400 audit(0.0:23754): avc: denied { read } for name="u:object_r:huawei_audio_public_read_prop:s0" dev="tmpfs" ino=364 scontext=u:r:shell:s0 tcontext=u:object_r:huawei_audio_public_read_prop:s0 tclass=file permissive=0
+12-12 07:31:22.110 31080 31080 D AndroidRuntime: Entered preForkInit.
+12-12 07:31:22.110 31080 31080 D AndroidRuntime: RuntimeInit: Starting tool
+12-12 07:31:22.110 31080 31080 D AndroidRuntime: Entered RuntimeInit!
+12-12 07:31:22.116 31080 31080 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-12 07:31:22.117 31080 31080 W libc    : Access denied finding property "persist.arkinit.disable"
+12-12 07:31:22.111 31080 31080 W main    : type=1400 audit(0.0:23755): avc: denied { read } for name="u:object_r:arkinit_prop:s0" dev="tmpfs" ino=200 scontext=u:r:shell:s0 tcontext=u:object_r:arkinit_prop:s0 tclass=file permissive=0
+12-12 07:31:22.125  1809  2187 I WindowManager: addWindowToken: displayid:0 binder:android.os.Binder@5bf2346 token:WindowToken{d458907 android.os.Binder@5bf2346}
+12-12 07:31:22.126   896  1853 I Layer   : WindowToken{d458907 android.os.Binder@5bf2346}#5214: created
+12-12 07:31:22.128  1809  2187 I [SPMN]  : insert SECURE -- name = accessibility_enabled, package = android, user = 0, value = 1
+12-12 07:31:22.128  1809  2187 I AccessibilityManagerService: AMS updateAccessibilityButtonTargetsLocked 
+12-12 07:31:22.132  1809  2187 I [SPMN]  : insert SECURE -- name = accessibility_enabled, package = android, user = 0, value = 1
+12-12 07:31:22.133  1809  2187 I AccessibilityManagerService: AMS updateAccessibilityButtonTargetsLocked 
+12-12 07:31:22.147  1809  1809 I AS.AudioService: Accessibility volume enabled = false
+12-12 07:31:22.147  1809  1809 D BatterySaverPolicy: accessibility changed to true, updating policy.
+12-12 07:31:22.171   896  1014 I VSyncReactor: still confirming period
+12-12 07:31:22.401  2734  3084 I SpeedTestNotifier: is low speed scene
+12-12 07:31:22.401  2734  3084 I OllieMsgCenter: publishEvt=2135097353
+12-12 07:31:22.591  2905  3203 I CommonThreadPool: checkTaskOverRun begin: futureMap size = 0
+12-12 07:31:22.592  2905  3203 I CommonThreadPool: checkTaskOverRun end: futureMap size = 0
+12-12 07:31:22.608  2734  4777 I Booster_Qoe: Ada,index:8,NisPsSlow:0,NProba:312,rsrp(rssi):-40,rsrq(noise):-82,rtt(chload):179,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:22.608  2734  4777 I Booster_Qoe: Ada,index:2,NisPsSlow:0,NProba:312,rsrp(rssi):-40,rsrq(noise):-82,rtt(chload):179,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:22.609  2734  3084 D BoosterUtil: convertSubIdToSlotId, subId invalid: -1
+12-12 07:31:22.609  2734  3084 D BoosterUtil: getDefaultDataSlotId failed, invalid slotId:-1, subId:-1
+12-12 07:31:22.610  2734  3084 E Booster_BroadcastProxy: [isDebugModemEnabled]get package info fail.
+12-12 07:31:22.612  1809  2372 I WiFi_PRO_WifiProStateMachine: APP_SERVICE_QOE_NOTIFY Qoe info 10278,4,0,312,1,2,4,0,312,2401900,2401900,10,10,0,0,0,0 CID 2 mMasterWifiRssi -31 mMasterCardAmbr 1048576 mSlaveCardAmbr 1048576
+12-12 07:31:22.613  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:22.613  1809  2372 I HwWifiProServiceProxy: ctrlHwWifiNetwork pkgName: WIFIPRO_SERVICE interfaceId: 9
+12-12 07:31:22.613  1809  2372 I WiFi_PRO_WifiProStateMachine: isWifi2WifiProcess = false, mIsNeedIgnoreQoeUpdate = false, mIsAppInBlacklist = false, mIsAppInBlacklistFullScreen = false, mIsWiFiNoInternet false, screen on = true, full screen = false, isLandscapeMode = false, mNotifyWifiLinkPoorReason = -1
+12-12 07:31:22.613  1809  2372 I WiFi_PRO_WifiProStateMachine: mChannelQoeBadCnt = 0, mAppQoeBadCnt = 0, mNetworkSlowReason = 0, mNetworkSlowChannelBadCnt = 0
+12-12 07:31:22.614  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:22.614  1809  2372 E WiFi_PROHumanFactorRecommend: isEconomicTrafficUser, invalid slotId=-1
+12-12 07:31:22.826  1809  2283 I WifiNl80211Manager: Noise: -81, Snr: 39, Chload: 179, rssi: -32, txBitrate: 2401, rxBitrate: 2401, frequency: 5180, UlDelay: 0, currentTxBytes: 1471400849, currentTxPackets: 5757520, currentTxFailed: 156, currentRxBytes: -1268050680, currentRxPackets: 6635035
+12-12 07:31:22.828  1809  2283 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:23.101  2734  7165 D HwCommBoosterService: reportBoosterPara enter
+12-12 07:31:23.101  2734  7165 D HwCommBoosterManager: reportBoosterPara enter
+12-12 07:31:23.101  2734  7165 D HwCommBoosterManager: pluginId: 2
+12-12 07:31:23.101  2734  3084 D HwCommBoosterManager: handleBoosterMessageSendModuleDataToPlugin enter
+12-12 07:31:23.158 31080 31080 I HwPartIawareFactory: add android.common.HwPartIawareFactoryImpl to memory.
+12-12 07:31:23.159 31080 31080 I HwApsImpl: APS: new HwApsImpl created
+12-12 07:31:23.160 31080 31080 W libc    : Access denied finding property "ro.config.hw_curved_side_disp"
+12-12 07:31:23.155 31080 31080 W uiautomator: type=1400 audit(0.0:23756): avc: denied { read } for name="u:object_r:curved_side_prop:s0" dev="tmpfs" ino=274 scontext=u:r:shell:s0 tcontext=u:object_r:curved_side_prop:s0 tclass=file permissive=0
+12-12 07:31:23.155 31080 31080 W uiautomator: type=1400 audit(0.0:23757): avc: denied { read } for name="u:object_r:curved_side_prop:s0" dev="tmpfs" ino=274 scontext=u:r:shell:s0 tcontext=u:object_r:curved_side_prop:s0 tclass=file permissive=0
+12-12 07:31:23.161 31080 31080 W libc    : Access denied finding property "ro.config.hw_curved_side_disp"
+12-12 07:31:23.171  4511  4835 V MediaProvider: just add log operation createfile
+12-12 07:31:23.172  4511  4835 V MediaProvider: no control flag
+12-12 07:31:23.189 28200 28200 I HwViewRootImpl: removeInvalidNode all the node in jank list is out of time
+12-12 07:31:23.201 31080 31080 W AccessibilityNodeInfoDumper: Fetch time: 36ms
+12-12 07:31:23.202  1809  5476 I WindowManager: removeWindowToken: displayid:0 binder:android.os.Binder@5bf2346 token:WindowToken{d458907 android.os.Binder@5bf2346}
+12-12 07:31:23.202  1809  5476 I WindowManager: removeWindowToken: displayid:0 binder:android.os.Binder@5bf2346 token:null
+12-12 07:31:23.203  1809  5476 W WindowManager: removeWindowToken: Attempted to remove non-existing token: android.os.Binder@5bf2346
+12-12 07:31:23.203  1809  5476 I [SPMN]  : insert SECURE -- name = accessibility_enabled, package = android, user = 0, value = 0
+12-12 07:31:23.204  1809  5476 I AccessibilityManagerService: AMS updateAccessibilityButtonTargetsLocked 
+12-12 07:31:23.206  1809  5476 I [SPMN]  : insert SYSTEM -- name = accelerometer_rotation, package = android, user = 0, value = 1
+12-12 07:31:23.207  1809  5476 I HwDisplayRotationEx: swingRotationForSensor desireRotation 0 swingRotation -2 sensorRotation 0 lastRotation 0
+12-12 07:31:23.207  1809  1809 D BatterySaverPolicy: accessibility changed to false, updating policy.
+12-12 07:31:23.207  1809  5476 I WindowManager: Deferring rotation, rotation not changed, rotation=0
+12-12 07:31:23.221   896   896 I Layer   : [*#5214] reparent null
+12-12 07:31:23.222   896   896 I Layer   : *#5214: destroyed
+12-12 07:31:23.255 31080 31080 D AndroidRuntime: Leaving RuntimeInit!
+12-12 07:31:23.255 31080 31080 D AndroidRuntime: Shutting down VM
+12-12 07:31:23.279  1809  2374 I WifiNl80211Manager: Noise: -81, Snr: 39, Chload: 179, rssi: -32, txBitrate: 2401, rxBitrate: 2401, frequency: 5180, UlDelay: 0, currentTxBytes: 1471400849, currentTxPackets: 5757520, currentTxFailed: 156, currentRxBytes: -1268050680, currentRxPackets: 6635035
+12-12 07:31:23.279  1809  2373 I WiFi_PRO: MSG_RETURN_AP_CURRY_RSSI rssi = -32
+12-12 07:31:23.279  1809  2374 I HuaweiWifiWatchdogStateMachine: POta txb txg rxg:0, 128, 0. Lr =0% Totpkt=128
+12-12 07:31:23.279  1809  2373 I QosMonitor: queryRtt: rttType = 3
+12-12 07:31:23.279  1809  2372 I HwDualBandManager: handle2gApStrongWifiRssiChange
+12-12 07:31:23.280  1809  2373 I QosMonitor: call ctrlHwWifiNetwork
+12-12 07:31:23.280  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:23.280  1809  2373 I QosMonitor: postEventFromNative: msg=100,arg1=4,arg2=10
+12-12 07:31:23.281  1809  2373 I QosMonitor: call ctrlHwWifiNetwork
+12-12 07:31:23.281  1809  2373 I QosMonitor: postEventFromNative: msg=100,arg1=0,arg2=10
+12-12 07:31:23.281  1809  2373 I MQoS    : rtt=368,tcpTxPkts=67162,tcpRxPkts=50080
+12-12 07:31:23.282  1809  2374 I HuaweiWifiWatchdogStateMachine: PTcp RTT:0, rtt pkt=0, tcp_rx=0, tcp_tx=0, tcp_reTran=0, rtRate=0
+12-12 07:31:23.282  1809  9752 I HwConnectivityServiceEx: set 1000, metered: false, value: false
+12-12 07:31:23.282  1809  2374 I HuaweiWifiWatchdogStateMachine: start computeQosLevel tcpRtt = 0 ,rssi = -32 ,mBestSpeedInPeriod = 2470
+12-12 07:31:23.282  1809  2374 I HuaweiWifiWatchdogStateMachine: smoothConsecutiveQosResults, currentQosLevel = 3
+12-12 07:31:23.282  1809  2373 I QosMonitor: resetRtt: rttType = 3
+12-12 07:31:23.282  1809  2373 I QosMonitor: call ctrlHwWifiNetwork
+12-12 07:31:23.284  1809  9752 I MQoS    : QOS_level:0(0),wifi-link;SIM error;use level-0
+12-12 07:31:23.471  1809  2283 I TrafficMonitor: update:rxPkts:17,txPkts:10,rxBytes:4646,txBytes:534
+12-12 07:31:23.472  1809  2283 I TrafficMonitor: gettimer:interval=2000
+12-12 07:31:23.623  2734  4777 I Booster_Qoe: Ada,index:8,NisPsSlow:0,NProba:312,rsrp(rssi):-40,rsrq(noise):-81,rtt(chload):179,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:23.623  2734  4777 I Booster_Qoe: Ada,index:2,NisPsSlow:0,NProba:312,rsrp(rssi):-40,rsrq(noise):-81,rtt(chload):179,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:23.627  2734  3084 D BoosterUtil: convertSubIdToSlotId, subId invalid: -1
+12-12 07:31:23.627  2734  3084 D BoosterUtil: getDefaultDataSlotId failed, invalid slotId:-1, subId:-1
+12-12 07:31:23.629  2734  3084 E Booster_BroadcastProxy: [isDebugModemEnabled]get package info fail.
+12-12 07:31:23.631  1809  2372 I WiFi_PRO_WifiProStateMachine: APP_SERVICE_QOE_NOTIFY Qoe info 10278,4,0,312,1,2,4,0,312,2401900,2401900,10,10,0,4,35,0 CID 2 mMasterWifiRssi -32 mMasterCardAmbr 1048576 mSlaveCardAmbr 1048576
+12-12 07:31:23.631  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:23.632  1809  2372 I HwWifiProServiceProxy: ctrlHwWifiNetwork pkgName: WIFIPRO_SERVICE interfaceId: 9
+12-12 07:31:23.632  1809  2372 I WiFi_PRO_WifiProStateMachine: isWifi2WifiProcess = false, mIsNeedIgnoreQoeUpdate = false, mIsAppInBlacklist = false, mIsAppInBlacklistFullScreen = false, mIsWiFiNoInternet false, screen on = true, full screen = false, isLandscapeMode = false, mNotifyWifiLinkPoorReason = -1
+12-12 07:31:23.632  1809  2372 I WiFi_PRO_WifiProStateMachine: mChannelQoeBadCnt = 0, mAppQoeBadCnt = 0, mNetworkSlowReason = 0, mNetworkSlowChannelBadCnt = 0
+12-12 07:31:23.632  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:23.633  1809  2372 E WiFi_PROHumanFactorRecommend: isEconomicTrafficUser, invalid slotId=-1
+12-12 07:31:24.105  2734  7165 D HwCommBoosterService: reportBoosterPara enter
+12-12 07:31:24.105  2734  7165 D HwCommBoosterManager: reportBoosterPara enter
+12-12 07:31:24.105  2734  7165 D HwCommBoosterManager: pluginId: 2
+12-12 07:31:24.106  2734  3084 D HwCommBoosterManager: handleBoosterMessageSendModuleDataToPlugin enter
+12-12 07:31:24.402  2734  3084 I OllieMsgCenter: publishEvt=2135097353
+12-12 07:31:24.648  2734  4777 I Booster_Qoe: Ada,index:8,NisPsSlow:0,NProba:312,rsrp(rssi):-40,rsrq(noise):-81,rtt(chload):179,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:24.648  2734  4777 I Booster_Qoe: Ada,index:2,NisPsSlow:0,NProba:312,rsrp(rssi):-40,rsrq(noise):-81,rtt(chload):179,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:24.649  2734  3084 D BoosterUtil: convertSubIdToSlotId, subId invalid: -1
+12-12 07:31:24.649  2734  3084 D BoosterUtil: getDefaultDataSlotId failed, invalid slotId:-1, subId:-1
+12-12 07:31:24.650  2734  3084 E Booster_BroadcastProxy: [isDebugModemEnabled]get package info fail.
+12-12 07:31:24.651  1809  2372 I WiFi_PRO_WifiProStateMachine: APP_SERVICE_QOE_NOTIFY Qoe info 10278,4,0,312,1,2,4,0,312,2401900,1921500,10,10,0,3,1,0 CID 2 mMasterWifiRssi -31 mMasterCardAmbr 1048576 mSlaveCardAmbr 1048576
+12-12 07:31:24.652  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:24.652  1809  2372 I HwWifiProServiceProxy: ctrlHwWifiNetwork pkgName: WIFIPRO_SERVICE interfaceId: 9
+12-12 07:31:24.653  1809  2372 I WiFi_PRO_WifiProStateMachine: isWifi2WifiProcess = false, mIsNeedIgnoreQoeUpdate = false, mIsAppInBlacklist = false, mIsAppInBlacklistFullScreen = false, mIsWiFiNoInternet false, screen on = true, full screen = false, isLandscapeMode = false, mNotifyWifiLinkPoorReason = -1
+12-12 07:31:24.653  1809  2372 I WiFi_PRO_WifiProStateMachine: mChannelQoeBadCnt = 0, mAppQoeBadCnt = 0, mNetworkSlowReason = 0, mNetworkSlowChannelBadCnt = 0
+12-12 07:31:24.653  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:24.653  1809  2372 E WiFi_PROHumanFactorRecommend: isEconomicTrafficUser, invalid slotId=-1
+12-12 07:31:24.656 31100 31100 D HiTraceC: entered HiTraceInit, Log Registered: 1
+12-12 07:31:24.662   877  3900 D uniperf server: EnterActionProc DoParse failed, cmdId=5378
+12-12 07:31:24.662   877  3900 D uniperf hal: do UniPerfEvent failed, cmdId=5378, ret=2
+12-12 07:31:24.664  1809  1862 I NavigationBarPolicy: pointY:1044.0realSize.y:2376HIT_REGION_TO_MAX:33
+12-12 07:31:24.675   877  3900 D uniperf server: EnterActionProc DoParse failed, cmdId=5379
+12-12 07:31:24.675   877  3900 D uniperf hal: do UniPerfEvent failed, cmdId=5379, ret=2
+12-12 07:31:24.689 28200 28200 V AudioManager: querySoundEffectsEnabled...
+12-12 07:31:24.689 28200 28200 I AudioManager: querySoundEffectsEnabled fail id: 0
+12-12 07:31:24.815 28200 28200 I InputMethodManager: setNextServedViewLocked in view is null
+12-12 07:31:24.815 28200 28200 I InputMethodManager: FINISH INPUT: mServedView = :androidx.compose.ui.window.PopupLayout{fbc17a4 V.E...... ......ID 0,0-336,912 #1020002 android:id/content aid=1073741828},focus=false,windowFocus=true,autofillUiShowing=false,window=android.view.ViewRootImpl$W@a7acda,displayId=0,temporaryDetach=false,hasImeFocus=true
+12-12 07:31:24.815 28200 28200 I InputMethodManager: getServedView is androidx.compose.ui.window.PopupLayout{fbc17a4 V.E...... ......ID 0,0-336,912 #1020002 android:id/content aid=1073741828}
+12-12 07:31:24.815 28200 28200 I InputMethodManager: setServedViewLocked in view is null
+12-12 07:31:24.815 28200 28200 I InputMethodManager: set currentRootView to : null
+12-12 07:31:24.817 28200 28259 D OpenGLRenderer: endAllActiveAnimators on 0xb400006f2cfe6200 (UnprojectedRipple) with handle 0xb400006fa1e3c680
+12-12 07:31:24.818  1809  5476 I WindowManager: removeIfPossible: Window{d667f7d u0 弹出式窗口} callers=com.android.server.wm.WindowState.removeIfPossible:3345 com.android.server.wm.WindowManagerService.removeWindow:2819 com.android.server.wm.Session.remove:228 android.view.IWindowSession$Stub.onTransact:896 com.android.server.wm.Session.onTransact:179 
+12-12 07:31:24.818  1809  5476 W InputManager-JNI: Input channel object 'd667f7d 弹出式窗口 (client)' was disposed without first being removed with the input manager!
+12-12 07:31:24.819  1809  5476 D HwTransitionAnimationImpl: windowAnimations = 0 dose not come from system, not to override it.
+12-12 07:31:24.820   896  1853 I Layer   : Surface(name=e47aa61 InputMethod)/@0xf215247 - animation-leash of insets_animation#5215: created
+12-12 07:31:24.821  1809  5476 I WindowManager: Removing Window{d667f7d u0 弹出式窗口} from ActivityRecord{62c52a0 u0 cn.jmail.app.debug/com.jmail.app.MainActivity t122}
+12-12 07:31:24.823  1809  5476 I WindowManager: wm_insets notifyInsetsControlChanged for:Window{d667f7d u0 弹出式窗口}
+12-12 07:31:24.823  1809  5476 I WindowManager: skip notifyInsetsControlChanged, mAppDied:falsemRemoved:true
+12-12 07:31:24.823  1809  2186 I HwInputMethodManagerService: removeImeSurface
+12-12 07:31:24.824  1809  5476 I WindowManager: Changing focus from Window{d667f7d u0 弹出式窗口} to Window{c5c1f9b u0 cn.jmail.app.debug/com.jmail.app.MainActivity} displayId=0
+12-12 07:31:24.824  1809  5476 D HwActivityTaskManagerServiceEx: getVisibleTasks() beginning running, callingPid = 1809 , callingUid = 1000
+12-12 07:31:24.824 30420 30420 I InputMethodService: removeImeSurface window.hide
+12-12 07:31:24.824  1809  5476 D HwActivityTaskManagerServiceEx: getVisibleTasks add visible task to list, topActivity : ActivityRecord{62c52a0 u0 cn.jmail.app.debug/com.jmail.app.MainActivity t122}
+12-12 07:31:24.824  1809  2186 I HwInputMethodManagerService: hideCurrentInputMethodFromWindowNoToken
+12-12 07:31:24.824  1809  5476 I NavigationCallOut: focusChanged, focus=Window{c5c1f9b u0 cn.jmail.app.debug/com.jmail.app.MainActivity}, mIsFocusWinInBlackList=false
+12-12 07:31:24.824  1809  5476 I HwPhoneWindowManager: StatusToSurfaceFlinger Window{c5c1f9b u0 cn.jmail.app.debug/com.jmail.app.MainActivity} sideMode = 1 notchMode = 0 dataIn val = 4
+12-12 07:31:24.825   896  1853 D SurfaceFlingerEx: RoundCornerDisplay: receive surface status = 4
+12-12 07:31:24.825  1809  5476 V HwPhoneWindowManager: updateSystemUiColorLw window=Window{c5c1f9b u0 cn.jmail.app.debug/com.jmail.app.MainActivity},EmuiStyle=0,StatusBarColor=0x0,NavigationBarColor=0xfffcfcfc, mForceNotchStatusBar=false
+12-12 07:31:24.825   896  1853 I RoundCornerDisplay: [OnSurfaceStatusChanged]hidestatus is not changed: new = 0, old = 0
+12-12 07:31:24.825   896  1853 I RoundCornerDisplay: [OnSurfaceStatusChanged]sideRegionStatus is not changed: sideRegionStatus = 1, m_sideRegionMode = 0
+12-12 07:31:24.825  1809  1862 D HwPhoneWindowManager: Transact:setSystemUIColor to status bar service
+12-12 07:31:24.825  2454  3518 I HwCommandQueue: updateBarBgColor
+12-12 07:31:24.825  2454  3518 D HwCommandQueue: CommandQueue, setBarBackgroundColor
+12-12 07:31:24.825   896  1853 I Layer   : Surface(name=bd084d0 StatusBar)/@0x98793ab - animation-leash of insets_animation#5216: created
+12-12 07:31:24.826  2779  5249 I KStateManager: send binder call message, called pid:2454, calling pid:[1809]
+12-12 07:31:24.826  1809  1862 I StatusBarDisable: setFlags what=0 which=1 pkg=Window{c5c1f9b u0 cn.jmail.app.debug/com.jmail.app.MainActivity}
+12-12 07:31:24.828  1809  5476 I WindowManager: wm_insets notifyInsetsControlChanged for:Window{d667f7d u0 弹出式窗口}
+12-12 07:31:24.828  1809  5476 I WindowManager: skip notifyInsetsControlChanged, mAppDied:falsemRemoved:true
+12-12 07:31:24.828  1809  5476 I WindowManager: wm_insets notifyInsetsControlChanged for:Window{c5c1f9b u0 cn.jmail.app.debug/com.jmail.app.MainActivity}
+12-12 07:31:24.828  1809  5476 I HwDisplayContentEx: currentFocus windowstate not null
+12-12 07:31:24.828  1809  5476 I HwDisplayContentEx: trans currentFocus windowstate not null
+12-12 07:31:24.828  1809  5476 D ZrHung.AppEyeTransparentWindow: TransparentWindow mHungConfigStatus = 0,mHungConfigEnable = 1
+12-12 07:31:24.829 28200 28200 I InsetsSourceConsumer: ViewUI_insets mSourceControl is null notifyControlRevoked type: 0
+12-12 07:31:24.830  1809  2257 I GestureNavManager: FocusWindowBottom Options = 0x10, isDisabled = false
+12-12 07:31:24.830  1809  1865 I WindowManager: Focus requested for window=:c5c1f9b cn.jmail.app.debug/com.jmail.app.MainActivity
+12-12 07:31:24.830  2454  2454 I LightBarController: onStatusBarAppearanceChanged appearanceRegions:AppearanceRegion{LIGHT_STATUS_BARS bounds=[0,0][1152,2376]},  sbModeChanged:false, statusBarMode:0, stackAppearancesChanged:false, navbarColorManagedByIme:false
+12-12 07:31:24.830  2454  2454 I NavigationBar: navigationbar appearance:1000,mAppearance:0,mTransientShown:false
+12-12 07:31:24.832   896   896 I Layer   : [*#5212] reparent null
+12-12 07:31:24.832   896   896 I Layer   : [*#5210] reparent null
+12-12 07:31:24.832   896   896 I Layer   : [*#5213] reparent null
+12-12 07:31:24.833   896   896 I Layer   : [*#5211] reparent null
+12-12 07:31:24.833   896   896 I Layer   : *#5127: destroyed
+12-12 07:31:24.833   896   896 I Layer   : *#5210: destroyed
+12-12 07:31:24.833   896   896 I Layer   : *#5213: destroyed
+12-12 07:31:24.833   896   896 I Layer   : *#5211: destroyed
+12-12 07:31:24.834 28200 28200 D InsetsSourceConsumer: ViewUI_insets setControl -> ITYPE_STATUS_BAR on cn.jmail.app.debug/com.jmail.app.MainActivity
+12-12 07:31:24.835 28200 28200 D InsetsSourceConsumer: ViewUI_insets setControl mType:0, requestedVisible:true, getLeash:Surface(name=Surface(name=bd084d0 StatusBar)/@0x98793ab - animation-leash of insets_animation)/@0x963bca6, needAnimation:false, mIsAnimationPending:false, getRootViewTitle:cn.jmail.app.debug/com.jmail.app.MainActivity
+12-12 07:31:24.835  1809  2186 I FocusResolver: Lost focus window in display 0
+12-12 07:31:24.836   896   896 I Layer   : *#5212: destroyed
+12-12 07:31:24.849  1809  2186 I FocusResolver: setFocusedWindow c5c1f9b cn.jmail.app.debug/com.jmail.app.MainActivity on display 0, result:OK
+12-12 07:31:24.849  1809  2186 I FocusResolver: Focus entered window c5c1f9b cn.jmail.app.debug/com.jmail.app.MainActivity in display 0, reason:setFocusedWindow
+12-12 07:31:24.850 28200 28200 I InputMethodManager: set currentRootView to : android.view.ViewRootImpl@e5814d8
+12-12 07:31:24.850 28200 28200 I InputMethodManager: Starting input: reason=WINDOW_FOCUS_GAIN
+12-12 07:31:24.851 28200 28200 W HwRemoteInputMethodManager: isCasting false because IHwDistributedWindowManager is invalid.
+12-12 07:31:24.851  1809  5476 I HwInputMethodManagerService: startInputOrWindowGainedFocus windowToken:android.os.BinderProxy@ed667aa mInputShown:false
+12-12 07:31:24.851  1809  5476 I HwOcrImeController: updateMultiWindow focus window = cn.jmail.app.debug/com.jmail.app.MainActivity mIsInMultiScreen = false
+12-12 07:31:24.851  1809  5476 I HwOcrImeController: updateUser userId = 0 mIsOwnerUser = true
+12-12 07:31:24.851  1809  5476 I HwOcrImeController: setOcrImeSupportProp mIsOcrImeValid = true mIsHardKeyboardAvailable = false mIsInMultiScreen = false mIsOwnerUser = true
+12-12 07:31:24.851  1809  5476 I HwOcrImeController: setOcrImeSupportProp mIsOcrImeValid = true mIsHardKeyboardAvailable = false mIsInMultiScreen = false mIsOwnerUser = true
+12-12 07:31:24.851  1809  5476 I InputMethodShowDelayTask: clearTask
+12-12 07:31:24.851  1809  5476 I SecInputMethodManagerService: Client requesting input be hidden, uid=1000
+12-12 07:31:24.851  1809  5476 I SecInputMethodManagerService: hideCurrentInputLocked inputShown:false, imeWindowVis:0
+12-12 07:31:24.851  1809  5476 I HwInputMethodManagerService: windowfocus: hide secureIME isNeedWaitShow:false
+12-12 07:31:24.851  1809  5476 I HwInputMethodManagerUtils: focus window is:cn.jmail.app.debug/com.jmail.app.MainActivity
+12-12 07:31:24.851  1809  5476 I SecInputMethodManagerService: unbind secime
+12-12 07:31:24.851  1809  5476 I SecInputMethodManagerService: unbindCurrentMethodLocked start mVisibleBound:false mHaveConnection:true mCurMethod:com.android.internal.view.IInputMethod$Stub$Proxy@82341ce
+12-12 07:31:24.852 30420 30420 D SecureInputMethod_SoftKeyboard: onFinishInput
+12-12 07:31:24.852 30420 30420 I SecureInputMethod_LatinKeyboardView: closing
+12-12 07:31:24.852  2779  2978 I AppManager: remove dependency: EventID=167 Pkg=com.huawei.secime Value1=1809 Value2=30420 Value3=service Pid=1809
+12-12 07:31:24.853  1809  5476 I SecInputMethodManagerService: Removing window token: android.os.Binder@fc6ff7c for display: 0
+12-12 07:31:24.853  1809  5476 I WindowManager: removeWindowToken: displayid:0 binder:android.os.Binder@fc6ff7c token:WindowToken{f7ac005 android.os.Binder@fc6ff7c}
+12-12 07:31:24.853  1809  1891 W libprocessgroup: Failed to open /dev/stune/background/cgroup.procs: No such file or directory
+12-12 07:31:24.853  1809  1891 W libprocessgroup: ExecuteForProcess failed for aggregate profile: No such file or directory
+12-12 07:31:24.853  1809  5476 E SecInputMethodManagerService: InputBindResult is @NonNull. startInputReason=Unknown=10000 windowFlags=#81810100 editorInfo=android.view.inputmethod.EditorInfo@863f8ef
+12-12 07:31:24.853   892   892 D AudioPolicyService: getUidState(10124) cacheIter->second.first, return cacheIter->second.second(5)
+12-12 07:31:24.854 30420 30420 I HwFreeFormUtils#WindowManager: Add freeform window, but getWindowAttachedActivity is null!
+12-12 07:31:24.854  1809  5476 I InputMethodManagerService: isSecMethodUsing set false
+12-12 07:31:24.854  1809  5476 I InputMethodManagerService: startInputOrWindowGainedFocus didStart: isTextEditor=false sameWindowFocused=false doAutoShow=true softInputMode=STATE_UNSPECIFIED|ADJUST_RESIZE
+12-12 07:31:24.854  1809  5476 I InputMethodManagerService: Unspecified window will hide input
+12-12 07:31:24.854  1809  5476 V InputMethodManagerService: hideCurrentInputLocked inputShown:false, imeWindowVis:0
+12-12 07:31:24.854  1809  5476 I HwInputMethodManagerService: hideCurrentInputLocked res:false
+12-12 07:31:24.854 28200 28200 I InputMethodManager: Starting input: Bind resultString=SUCCESS_WITH_IME_SESSION
+12-12 07:31:24.855  1809  1886 I HwDFRServicesFactory: getZrHungServicesFactory
+12-12 07:31:24.855  1809  1886 I ZrHungServicesFactoryImpl: getZRHungService
+12-12 07:31:24.855 30420 30420 I ImeFocusController: ViewUI imeDisplayId:0 contextDisplayId:0
+12-12 07:31:24.855  1809  2186 I InputMethodManagerService: reportStartInput to window:android.os.BinderProxy@ed667aa
+12-12 07:31:24.856 30420 30420 I SecureInputMethod_LatinKeyboardView: closing
+12-12 07:31:24.856   896  3979 I Layer   : Surface(name=e47aa61 InputMethod)/@0xf215247 - animation-leash of insets_animation#5217: created
+12-12 07:31:24.856  1809  1886 I DropBoxManagerService: add tag=system_server_wtf isTagEnabled=true flags=0x2
+12-12 07:31:24.858  1809  1865 I WindowManager: wm_insets notifyInsetsControlChanged for:Window{c5c1f9b u0 cn.jmail.app.debug/com.jmail.app.MainActivity}
+12-12 07:31:24.858  4698  4698 I IME-account: AccountImpl#isBduAccount:false, isThirdLogin:false, isLogin:false
+12-12 07:31:24.859  1809  2186 I WindowManager: removeIfPossible: Window{e47aa61 u0 InputMethod} callers=com.android.server.wm.WindowState.removeIfPossible:3345 com.android.server.wm.WindowManagerService.removeWindow:2819 com.android.server.wm.Session.remove:228 android.view.IWindowSession$Stub.onTransact:896 com.android.server.wm.Session.onTransact:179 
+12-12 07:31:24.859  1809  1886 I ActivityManager: before write dropbox time 1797031884856 eventType is wtf dataFile is false
+12-12 07:31:24.859  1809  2186 W InputManager-JNI: Input channel object 'e47aa61 InputMethod (client)' was disposed without first being removed with the input manager!
+12-12 07:31:24.859 28200 28200 D InsetsSourceConsumer: ViewUI_insets setControl -> ITYPE_IME on cn.jmail.app.debug/com.jmail.app.MainActivity
+12-12 07:31:24.860  1809  2186 I HwPhoneWindowManager: StatusToSurfaceFlinger Window{c5c1f9b u0 cn.jmail.app.debug/com.jmail.app.MainActivity} sideMode = 1 notchMode = 0 dataIn val = 4
+12-12 07:31:24.860  1809  4263 I HwOcrImeController: updateMultiWindow focus window = cn.jmail.app.debug/com.jmail.app.MainActivity mIsInMultiScreen = false
+12-12 07:31:24.860  1809  4263 I HwOcrImeController: updateUser userId = 0 mIsOwnerUser = true
+12-12 07:31:24.860  1809  4263 I HwOcrImeController: setOcrImeSupportProp mIsOcrImeValid = true mIsHardKeyboardAvailable = false mIsInMultiScreen = false mIsOwnerUser = true
+12-12 07:31:24.860  1809  4263 I HwOcrImeController: setOcrImeSupportProp mIsOcrImeValid = true mIsHardKeyboardAvailable = false mIsInMultiScreen = false mIsOwnerUser = true
+12-12 07:31:24.860   896  3979 D SurfaceFlingerEx: RoundCornerDisplay: receive surface status = 4
+12-12 07:31:24.860   896  3979 I RoundCornerDisplay: [OnSurfaceStatusChanged]hidestatus is not changed: new = 0, old = 0
+12-12 07:31:24.860   896  3979 I RoundCornerDisplay: [OnSurfaceStatusChanged]sideRegionStatus is not changed: sideRegionStatus = 1, m_sideRegionMode = 0
+12-12 07:31:24.861  1809  2186 I WindowManager: Removing Window{e47aa61 u0 InputMethod} from WindowToken{f7ac005 android.os.Binder@fc6ff7c}
+12-12 07:31:24.861  1809  2186 I WindowManager: removeWindowToken: displayid:0 binder:android.os.Binder@fc6ff7c token:null
+12-12 07:31:24.863 28200 28200 I InsetsController: ViewUI_insets updateState new source: InsetsSource: {mType=ITYPE_STATUS_BAR, mFrame=[0,0][1152,120], mVisible=true}
+12-12 07:31:24.863 28200 28200 I InsetsController: ViewUI_insets updateState new source: InsetsSource: {mType=ITYPE_NAVIGATION_BAR, mFrame=[0,0][0,0], mVisible=false}
+12-12 07:31:24.864  1809  5476 I HwMultiWindowManager: getHwMultiWindowState get window_mode : 1
+12-12 07:31:24.864  4698  4698 I ring_expand: final Global.screenW = 1152
+12-12 07:31:24.864  4698  4698 I HuaweiIME: SysInfo.getSysParam: orientation=1||config d=3.0,w=1152,h=2256||metrics d=3.0,w=1152,h=2256||sdk=31,bar_h=120||appScale=3.3,sysScale=3.0||isMultiWin=false,isPadMode=false, boardw=1152, boardH=705, candH=130, boardL=28, boardR=1124, ver=8.2.403.392, realW=1152, realH=2376, miniMapMode=0, boardPer100, isInLargeWinMode=false, displayId=0, cuid=D8BB22-5G7F3F-2BG859-D89E68-34FB13-E5, inputWay0, keyboard=1, hardKeyboardHidden=2
+12-12 07:31:24.865   896   896 I Layer   : [*#5215] reparent null
+12-12 07:31:24.865   896   896 I Layer   : [*#5217] reparent null
+12-12 07:31:24.865   896   896 I Layer   : [*#5200] reparent null
+12-12 07:31:24.865   896   896 I Layer   : [*#5201] reparent null
+12-12 07:31:24.865   896   896 I Layer   : *#5200: destroyed
+12-12 07:31:24.866   896   896 I Layer   : *#5201: destroyed
+12-12 07:31:24.867  1809  5476 D TextToSpeechManagerPerUserService: Unbinding TTS engine: com.huawei.hiai. Reason: client disconnection request
+12-12 07:31:24.867  1809  1809 W TextToSpeechManagerPerUserService: Disconnected from TTS engine
+12-12 07:31:24.868 30420 30433 I TextToSpeech: Disconnected from TTS engine
+12-12 07:31:24.868  4698  4698 I HuaweiIME: isPortrait-adjustOffset-r: 5
+12-12 07:31:24.868 25921 25921 I TTS_PLUGIN TtsSystemService: onUnbind
+12-12 07:31:24.868 25921 25921 I TTS_PLUGIN TtsSystemService: onDestroy
+12-12 07:31:24.868  4698  4698 I HuaweiIME:  isNight : false
+12-12 07:31:24.869  1809  1891 W libprocessgroup: Failed to open /dev/stune/background/cgroup.procs: No such file or directory
+12-12 07:31:24.869  1809  1891 W libprocessgroup: ExecuteForProcess failed for aggregate profile: No such file or directory
+12-12 07:31:24.869  1809  1809 W ServiceConnector.Impl: mayInterruptIfRunning not supported - ignoring
+12-12 07:31:24.869  1809  2503 I ActivityManager: Killing 27908:com.huawei.appmarket:query/u0a38 (adj 955): emptyEx #9
+12-12 07:31:24.873  4698  4698 E sug_info: checkMatch:cn.jmail.app.debug_0_0_null
+12-12 07:31:24.873  4698  4698 E sug_info: true_true_true_true_false_true_true
+12-12 07:31:24.874 30420 30420 I Process : Sending signal. PID: 30420 SIG: 9
+12-12 07:31:24.890  1809  5476 I ActivityManager: appDiedLocked: pid=27908, app=ProcessRecord{8a02913 27908:com.huawei.appmarket:query/u0a38}, fromBinderDied=true, reason=null
+12-12 07:31:24.890   786   786 I Zygote  : Process 27908 exited due to signal 9 (Killed)
+12-12 07:31:24.890  1809  2316 W HwAudioServiceEx: SoundEffectState bundle get reserved is invalid
+12-12 07:31:24.890  1809  5476 D ActivityManager: cleanUpApplicationRecord app: 27908:com.huawei.appmarket:query/u0a38, bad: false, restarting: false, allowRestart: true
+12-12 07:31:24.890  1809  2316 I HwAudioServiceEx: sendAppKilledIntentForKit, isKitPackageOnPause = false, isKitPackageKill = false, isKitPackageOnResume = false
+12-12 07:31:24.890  1809  1880 I HwPowerManagerService: appdie release wakelock, pid = 27908, uid = 10038
+12-12 07:31:24.890  1809  1888 I libprocessgroup: Successfully killed process cgroup uid 10038 pid 27908 in 20ms
+12-12 07:31:24.890  1809  1862 I SWAP_Scene: Entering notifySceneData notifySceneData. EventType:PROCESS_DIED pkg:com.huawei.appmarket uid:10038 pid:27908 proc: activity:null
+12-12 07:31:24.891  2734  7165 E HsmCoreServiceImpl: onTransact in code is: 102
+12-12 07:31:24.891  1809  4184 I SWAP_Scene: This app was killed: com.huawei.appmarket
+12-12 07:31:24.892  1809  2247 W AwareLog: SchedLevelBoost: onProcessDied config not set!
+12-12 07:31:24.892   892   892 D AudioPolicyService: getUidState(10038) !cacheIter->second.first, return PROCESS_STATE_UNKNOWN
+12-12 07:31:24.892  2734  7165 I MediaProcessHandler: processOp opType: 1, uid: 10038, pid: 27908
+12-12 07:31:24.893  2734  7165 W MediaProcessHandler: only the process it self can do this operation: 10038, 1000, 27908, 2892
+12-12 07:31:24.893  2734  7165 I MediaProcessHandler: executedCallBack opType: 1 mMediaStatusObservers.size=1
+12-12 07:31:24.898  1809  5478 I ActivityManager: appDiedLocked: pid=30420, app=ProcessRecord{b1d466f 30420:com.huawei.secime/u0a124}, fromBinderDied=true, reason=null
+12-12 07:31:24.899  1809  5478 I ActivityManager: Process com.huawei.secime (pid 30420) has died: fg  SVC 
+12-12 07:31:24.899  1809  1888 I libprocessgroup: Successfully killed process cgroup uid 10124 pid 30420 in 0ms
+12-12 07:31:24.899  1809  5478 D ActivityManager: cleanUpApplicationRecord app: 30420:com.huawei.secime/u0a124, bad: false, restarting: false, allowRestart: true
+12-12 07:31:24.899  1809  2316 W HwAudioServiceEx: SoundEffectState bundle get reserved is invalid
+12-12 07:31:24.899  1809  2316 I HwAudioServiceEx: sendAppKilledIntentForKit, isKitPackageOnPause = false, isKitPackageKill = false, isKitPackageOnResume = false
+12-12 07:31:24.899   786   786 I Zygote  : Process 30420 exited due to signal 9 (Killed)
+12-12 07:31:24.899  1809  1880 I HwPowerManagerService: appdie release wakelock, pid = 30420, uid = 10124
+12-12 07:31:24.899  1809  1862 I SWAP_Scene: Entering notifySceneData notifySceneData. EventType:PROCESS_DIED pkg:com.huawei.secime uid:10124 pid:30420 proc: activity:null
+12-12 07:31:24.900  1809  4184 I SWAP_Scene: This app was killed: com.huawei.secime
+12-12 07:31:24.900   892   892 D AudioPolicyService: getUidState(10124) cacheIter->second.first, return cacheIter->second.second(10)
+12-12 07:31:24.900  1809  2247 W AwareLog: SchedLevelBoost: onProcessDied config not set!
+12-12 07:31:24.901  2734  3833 E HsmCoreServiceImpl: onTransact in code is: 102
+12-12 07:31:24.901  2734  3833 I MediaProcessHandler: processOp opType: 1, uid: 10124, pid: 30420
+12-12 07:31:24.901  2734  3833 W MediaProcessHandler: only the process it self can do this operation: 10124, 1000, 30420, 2892
+12-12 07:31:24.901  2734  3833 I MediaProcessHandler: executedCallBack opType: 1 mMediaStatusObservers.size=1
+12-12 07:31:24.901   892   892 D AudioPolicyService: getUidState(10124) !cacheIter->second.first, return PROCESS_STATE_UNKNOWN
+12-12 07:31:25.087 31109 31109 D HiTraceC: entered HiTraceInit, Log Registered: 1
+12-12 07:31:25.108  2734  3833 D HwCommBoosterService: reportBoosterPara enter
+12-12 07:31:25.108  2734  3833 D HwCommBoosterManager: reportBoosterPara enter
+12-12 07:31:25.108  2734  3833 D HwCommBoosterManager: pluginId: 2
+12-12 07:31:25.109  2734  3084 D HwCommBoosterManager: handleBoosterMessageSendModuleDataToPlugin enter
+12-12 07:31:25.126  1353  1353 I Thermal-daemon:hw_thermal: [shell_back] tempNew :30  tempOld :31
+12-12 07:31:25.128  1353  1353 I Thermal-daemon:hw_thermal: Report temperature: [shell_back] temp :30  reportThreshold:1
+12-12 07:31:25.128  1353  1353 I Thermal-daemon:hw_thermal: [shell_frame] tempNew :30  tempOld :31
+12-12 07:31:25.128  1353  1353 I Thermal-daemon:hw_thermal: Report temperature: [shell_frame] temp :30  reportThreshold:1
+12-12 07:31:25.393   862   970 I audio_hw_usbaudio_ext: [get_extension_typec_parameters:189]: check show hires (false)
+12-12 07:31:25.399   862   970 I audio_hw_usbaudio_ext: [get_extension_typec_parameters:189]: check show hires (false)
+12-12 07:31:25.473  1809  2283 I TrafficMonitor: update:rxPkts:112,txPkts:163,rxBytes:6535,txBytes:105068
+12-12 07:31:25.474  1809  2283 I TrafficMonitor: gettimer:interval=2000
+12-12 07:31:25.655  1809  5478 V BroadcastQueue: Finished with ordered broadcast BroadcastRecord{5bb23ad u0 com.tencent.mm.plugin.report.service.KVCommCrossProcessReceiver}
+12-12 07:31:25.671  2734  4777 I Booster_Qoe: Ada,index:8,NisPsSlow:0,NProba:325,rsrp(rssi):-40,rsrq(noise):-78,rtt(chload):266,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:25.671  2734  4777 I Booster_Qoe: Ada,index:2,NisPsSlow:0,NProba:325,rsrp(rssi):-40,rsrq(noise):-78,rtt(chload):266,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:25.672  2734  3084 D BoosterUtil: convertSubIdToSlotId, subId invalid: -1
+12-12 07:31:25.672  2734  3084 D BoosterUtil: getDefaultDataSlotId failed, invalid slotId:-1, subId:-1
+12-12 07:31:25.673  2734  3084 E Booster_BroadcastProxy: [isDebugModemEnabled]get package info fail.
+12-12 07:31:25.675  1809  2372 I WiFi_PRO_WifiProStateMachine: APP_SERVICE_QOE_NOTIFY Qoe info 10278,4,0,325,1,2,4,0,325,2401900,2401900,10,10,0,71,12,0 CID 2 mMasterWifiRssi -31 mMasterCardAmbr 1048576 mSlaveCardAmbr 1048576
+12-12 07:31:25.675  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:25.676  1809  2372 I HwWifiProServiceProxy: ctrlHwWifiNetwork pkgName: WIFIPRO_SERVICE interfaceId: 9
+12-12 07:31:25.677  1809  2372 I WiFi_PRO_WifiProStateMachine: isWifi2WifiProcess = false, mIsNeedIgnoreQoeUpdate = false, mIsAppInBlacklist = false, mIsAppInBlacklistFullScreen = false, mIsWiFiNoInternet false, screen on = true, full screen = false, isLandscapeMode = false, mNotifyWifiLinkPoorReason = -1
+12-12 07:31:25.677  1809  2372 I WiFi_PRO_WifiProStateMachine: mChannelQoeBadCnt = 0, mAppQoeBadCnt = 0, mNetworkSlowReason = 0, mNetworkSlowChannelBadCnt = 0
+12-12 07:31:25.677  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:25.678  1809  2372 E WiFi_PROHumanFactorRecommend: isEconomicTrafficUser, invalid slotId=-1
+12-12 07:31:25.835  1809  2283 I WifiNl80211Manager: Noise: -76, Snr: 37, Chload: 260, rssi: -32, txBitrate: 2161, rxBitrate: 2401, frequency: 5180, UlDelay: 0, currentTxBytes: 1471524481, currentTxPackets: 5757701, currentTxFailed: 156, currentRxBytes: -1268042392, currentRxPackets: 6635168
+12-12 07:31:25.837  1809  2283 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:26.110  2734  3833 D HwCommBoosterService: reportBoosterPara enter
+12-12 07:31:26.110  2734  3833 D HwCommBoosterManager: reportBoosterPara enter
+12-12 07:31:26.110  2734  3833 D HwCommBoosterManager: pluginId: 2
+12-12 07:31:26.111  2734  3084 D HwCommBoosterManager: handleBoosterMessageSendModuleDataToPlugin enter
+12-12 07:31:26.402  2734  3084 I OllieMsgCenter: publishEvt=2135097353
+12-12 07:31:26.470  1809  2283 I TrafficMonitor: expired arrive. level:-1
+12-12 07:31:26.471  1809  2283 I TrafficMonitor: during_ms:2002,period_ms:2000
+12-12 07:31:26.471  1809  2283 I TrafficMonitor: count:338,rx_sum:112,tx_sum:163,rxBytes:6535,during_ms:2002,rx_speed:3264.2357642357647,tx_speed:52481.518481518484,rto:0.6871165644171779
+12-12 07:31:26.471  1809  2283 I HuaweiWifiWatchdogStateMachine: Get speed information rx_speed = 3264 ,tx_speed = 52481 ,isSpeedOk = true ,mBestSpeedInPeriod = 3264
+12-12 07:31:26.704  2734  4777 I Booster_Qoe: Ada,index:8,NisPsSlow:0,NProba:333,rsrp(rssi):-40,rsrq(noise):-76,rtt(chload):260,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:26.704  2734  4777 I Booster_Qoe: Ada,index:2,NisPsSlow:0,NProba:333,rsrp(rssi):-40,rsrq(noise):-76,rtt(chload):260,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:26.705  2734  3084 D BoosterUtil: convertSubIdToSlotId, subId invalid: -1
+12-12 07:31:26.705  2734  3084 D BoosterUtil: getDefaultDataSlotId failed, invalid slotId:-1, subId:-1
+12-12 07:31:26.706  2734  3084 E Booster_BroadcastProxy: [isDebugModemEnabled]get package info fail.
+12-12 07:31:26.707  1809  2372 I WiFi_PRO_WifiProStateMachine: APP_SERVICE_QOE_NOTIFY Qoe info 10278,4,0,333,1,2,4,0,333,2161800,2401900,10,10,0,891,50,0 CID 2 mMasterWifiRssi -32 mMasterCardAmbr 1048576 mSlaveCardAmbr 1048576
+12-12 07:31:26.708  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:26.708  1809  2372 I HwWifiProServiceProxy: ctrlHwWifiNetwork pkgName: WIFIPRO_SERVICE interfaceId: 9
+12-12 07:31:26.708  1809  2372 I WiFi_PRO_WifiProStateMachine: isWifi2WifiProcess = false, mIsNeedIgnoreQoeUpdate = false, mIsAppInBlacklist = false, mIsAppInBlacklistFullScreen = false, mIsWiFiNoInternet false, screen on = true, full screen = false, isLandscapeMode = false, mNotifyWifiLinkPoorReason = -1
+12-12 07:31:26.709  1809  2372 I WiFi_PRO_WifiProStateMachine: mChannelQoeBadCnt = 0, mAppQoeBadCnt = 0, mNetworkSlowReason = 0, mNetworkSlowChannelBadCnt = 0
+12-12 07:31:26.709  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:26.709  1809  2372 E WiFi_PROHumanFactorRecommend: isEconomicTrafficUser, invalid slotId=-1
+12-12 07:31:26.905 31121 31121 D HiTraceC: entered HiTraceInit, Log Registered: 1
+12-12 07:31:26.909  1809  5474 I HwPhoneWindowManager: innerInterceptKeyBeforeQueueing keycode:4,action:0,isIntercept:false
+12-12 07:31:26.909  1809  5474 D HwCustPhoneWindowManager: answer call by keyCode = 4, down = true, isSupVolumnkeyAnswerCall = false
+12-12 07:31:26.909  1809  5474 I HwPhoneWindowManager: intercept Key : 4, isdown : true, flags : 0
+12-12 07:31:26.909  1809  5474 I HwPhoneWindowManager: enter wakeupNoteEditor
+12-12 07:31:26.910  1809  5474 E EasyWakeUpManager: enter wakeUpDoing !
+12-12 07:31:26.910  1809  5474 I EasyWakeUpManager: keycode: 4 minKeyCode: 131 maxKeyCode: 142
+12-12 07:31:26.910  1809  5474 I HwPhoneWindowManager: interceptKeyBeforeQueueing deviceID:-1 isFrontFpNavi:false isSupportTrikey:false isMmiTest:false
+12-12 07:31:26.910  1809  5474 I KeyCombinationManager: Key 4 is not an interested key.
+12-12 07:31:26.910  1809  5474 I PhoneWindowManager: interceptKeyBeforeQueueing: key 4 , result : 1
+12-12 07:31:26.912  1809  2259 I HwPhoneWindowManager: interceptKeyTi keyCode=4 isActionDown=true repeatCount=0 isInjected=true
+12-12 07:31:26.913  1809  2259 I HwPhoneWindowManager: deviceID:-1 isFrontFpNavi:false isSupportTrikey:false isMmiTest:false
+12-12 07:31:26.913  1809  2259 I PhoneWindowManager: interceptKeyTi keyCode=4 down=true repeatCount=0 keyguardOn=false canceled=false
+12-12 07:31:26.915 28200 28200 V InputMethodManager: dispatchInputEvent
+12-12 07:31:26.918  1809  5474 I HwPhoneWindowManager: innerInterceptKeyBeforeQueueing keycode:4,action:1,isIntercept:false
+12-12 07:31:26.918  1809  5474 D HwCustPhoneWindowManager: answer call by keyCode = 4, down = false, isSupVolumnkeyAnswerCall = false
+12-12 07:31:26.918  1809  5474 I HwPhoneWindowManager: intercept Key : 4, isdown : false, flags : 0
+12-12 07:31:26.918  1809  5474 I HwPhoneWindowManager: enter wakeupNoteEditor
+12-12 07:31:26.918  1809  5474 E EasyWakeUpManager: enter wakeUpDoing !
+12-12 07:31:26.918  1809  5474 I EasyWakeUpManager: keycode: 4 minKeyCode: 131 maxKeyCode: 142
+12-12 07:31:26.918  1809  5474 D HwPhoneWindowManager: handleFrequentBackPress, queue={154938483}, focusWin=Window{c5c1f9b u0 cn.jmail.app.debug/com.jmail.app.MainActivity}
+12-12 07:31:26.918  1809  5474 I HwPhoneWindowManager: interceptKeyBeforeQueueing deviceID:-1 isFrontFpNavi:false isSupportTrikey:false isMmiTest:false
+12-12 07:31:26.919  1809  5474 I PhoneWindowManager: interceptKeyBeforeQueueing: key 4 , result : 1
+12-12 07:31:26.919  1809  2259 I HwPhoneWindowManager: interceptKeyTi keyCode=4 isActionDown=false repeatCount=0 isInjected=true
+12-12 07:31:26.919  1809  2259 I HwPhoneWindowManager: deviceID:-1 isFrontFpNavi:false isSupportTrikey:false isMmiTest:false
+12-12 07:31:26.920  1809  2259 I PhoneWindowManager: interceptKeyTi keyCode=4 down=false repeatCount=0 keyguardOn=false canceled=false
+12-12 07:31:26.920 28200 28200 V InputMethodManager: dispatchInputEvent
+12-12 07:31:26.940   896  1014 I VSyncReactor: still confirming period
+12-12 07:31:26.957   896  1014 I VSyncPredictor: setPeriod: 16666666
+12-12 07:31:27.002  1401  1600 W ScreemCommon: ProcessEntry, not beta version or commercial log off
+12-12 07:31:27.003  1809  5474 I HwConnectivityServiceEx: set 10278, metered: false, value: false
+12-12 07:31:27.005 28200 28200 I ConnectivityManager: requestNetwork and the calling app is: cn.jmail.app.debug
+12-12 07:31:27.006  1809  2505 I ConnectivityService: requestNetwork for uid/pid:10278/28200 activeRequest: null callbackRequest: 1303 [NetworkRequest [ REQUEST id=1304, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10278 RequestorUid: 10278 RequestorPkg: cn.jmail.app.debug] ]] callback flags: 0 priority: 2147483647
+12-12 07:31:27.007  1809  2295 I ConnectivityService: NetReassign [1304 : null->100]
+12-12 07:31:27.011  1809  2283 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=1304, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10278 RequestorUid: 10278 RequestorPkg: cn.jmail.app.debug] ]
+12-12 07:31:27.011  1809  2283 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=1304, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10278 RequestorUid: 10278 RequestorPkg: cn.jmail.app.debug] ]
+12-12 07:31:27.011  1809  2283 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=1304, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10278 RequestorUid: 10278 RequestorPkg: cn.jmail.app.debug] ]
+12-12 07:31:27.012  2751  2751 D PhoneSwitcherNetworkRequstListener: got request NetworkRequest [ REQUEST id=1304, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10278 RequestorUid: 10278 RequestorPkg: cn.jmail.app.debug] ]
+12-12 07:31:27.084  1401  1600 W ScreemCommon: ProcessEntry, not beta version or commercial log off
+12-12 07:31:27.112  2734  3833 D HwCommBoosterService: reportBoosterPara enter
+12-12 07:31:27.112  2734  3833 D HwCommBoosterManager: reportBoosterPara enter
+12-12 07:31:27.112  2734  3833 D HwCommBoosterManager: pluginId: 2
+12-12 07:31:27.112  2734  3084 D HwCommBoosterManager: handleBoosterMessageSendModuleDataToPlugin enter
+12-12 07:31:27.287  1809  2374 I WifiNl80211Manager: Noise: -83, Snr: 39, Chload: 120, rssi: -32, txBitrate: 2161, rxBitrate: 2401, frequency: 5180, UlDelay: 0, currentTxBytes: 1471552098, currentTxPackets: 5757732, currentTxFailed: 156, currentRxBytes: -1268041675, currentRxPackets: 6635180
+12-12 07:31:27.287  1809  2373 I WiFi_PRO: MSG_RETURN_AP_CURRY_RSSI rssi = -32
+12-12 07:31:27.287  1809  2373 I QosMonitor: queryRtt: rttType = 3
+12-12 07:31:27.288  1809  2372 I HwDualBandManager: handle2gApStrongWifiRssiChange
+12-12 07:31:27.288  1809  2373 I QosMonitor: call ctrlHwWifiNetwork
+12-12 07:31:27.288  1809  2374 I HuaweiWifiWatchdogStateMachine: high data flow: protection_counter = 0,  not_detect_counter = 26
+12-12 07:31:27.288  1809  2374 I HuaweiWifiWatchdogStateMachine: high data flow scenario: 0 --> 0 rx rate =1KB/s
+12-12 07:31:27.288  1809  2374 I HuaweiWifiWatchdogStateMachine: POta txb txg rxg:0, 340, 0. Lr =0% Totpkt=340
+12-12 07:31:27.288  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:27.289  1809  2373 I QosMonitor: postEventFromNative: msg=100,arg1=4,arg2=10
+12-12 07:31:27.289  1809  2373 I QosMonitor: call ctrlHwWifiNetwork
+12-12 07:31:27.290  1809  2373 I QosMonitor: postEventFromNative: msg=100,arg1=0,arg2=10
+12-12 07:31:27.290  1809  2373 I MQoS    : rtt=368,tcpTxPkts=67162,tcpRxPkts=50080
+12-12 07:31:27.290  1809  2374 I HuaweiWifiWatchdogStateMachine: PTcp RTT:0, rtt pkt=0, tcp_rx=0, tcp_tx=0, tcp_reTran=0, rtRate=0
+12-12 07:31:27.291  1809  9752 I HwConnectivityServiceEx: set 1000, metered: false, value: false
+12-12 07:31:27.291  1809  2374 I HuaweiWifiWatchdogStateMachine: start computeQosLevel tcpRtt = 0 ,rssi = -32 ,mBestSpeedInPeriod = 3264
+12-12 07:31:27.291  1809  2374 I HuaweiWifiWatchdogStateMachine: smoothConsecutiveQosResults, currentQosLevel = 3
+12-12 07:31:27.291  1809  2373 I QosMonitor: resetRtt: rttType = 3
+12-12 07:31:27.291  1809  2373 I QosMonitor: call ctrlHwWifiNetwork
+12-12 07:31:27.294  1809  9752 I MQoS    : QOS_level:0(0),wifi-link;SIM error;use level-0
+12-12 07:31:27.294  1809  9752 I MQoS    : skip-low-Level:0(0),wifi-link;SIM error;use level-0
+12-12 07:31:27.437  2779  5858 I DownloadState: 2000 dl not start, speed: 30447bytes/s
+12-12 07:31:27.474  1809  2283 I TrafficMonitor: update:rxPkts:34,txPkts:65,rxBytes:1865,txBytes:39765
+12-12 07:31:27.475  1809  2283 I TrafficMonitor: gettimer:interval=2000
+12-12 07:31:27.513   856   856 E android.hardware.power.stats@1.0-service-mock: Failed to getEnergyData
+12-12 07:31:27.719  2734  4777 I Booster_Qoe: Ada,index:8,NisPsSlow:0,NProba:312,rsrp(rssi):-40,rsrq(noise):-83,rtt(chload):120,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:27.719  2734  4777 I Booster_Qoe: Ada,index:2,NisPsSlow:0,NProba:312,rsrp(rssi):-40,rsrq(noise):-83,rtt(chload):120,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:27.720  2734  3084 D BoosterUtil: convertSubIdToSlotId, subId invalid: -1
+12-12 07:31:27.720  2734  3084 D BoosterUtil: getDefaultDataSlotId failed, invalid slotId:-1, subId:-1
+12-12 07:31:27.721  2734  3084 E Booster_BroadcastProxy: [isDebugModemEnabled]get package info fail.
+12-12 07:31:27.723  1809  2372 I WiFi_PRO_WifiProStateMachine: APP_SERVICE_QOE_NOTIFY Qoe info 10278,4,0,312,1,2,4,0,312,2161800,2401900,10,10,0,215,5,0 CID 2 mMasterWifiRssi -32 mMasterCardAmbr 1048576 mSlaveCardAmbr 1048576
+12-12 07:31:27.723  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:27.724  1809  2372 I HwWifiProServiceProxy: ctrlHwWifiNetwork pkgName: WIFIPRO_SERVICE interfaceId: 9
+12-12 07:31:27.724  1809  2372 I WiFi_PRO_WifiProStateMachine: isWifi2WifiProcess = false, mIsNeedIgnoreQoeUpdate = false, mIsAppInBlacklist = false, mIsAppInBlacklistFullScreen = false, mIsWiFiNoInternet false, screen on = true, full screen = false, isLandscapeMode = false, mNotifyWifiLinkPoorReason = -1
+12-12 07:31:27.724  1809  2372 I WiFi_PRO_WifiProStateMachine: mChannelQoeBadCnt = 0, mAppQoeBadCnt = 0, mNetworkSlowReason = 0, mNetworkSlowChannelBadCnt = 0
+12-12 07:31:27.724  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:27.724  1809  2372 E WiFi_PROHumanFactorRecommend: isEconomicTrafficUser, invalid slotId=-1
+12-12 07:31:28.115  2734  3833 D HwCommBoosterService: reportBoosterPara enter
+12-12 07:31:28.115  2734  3833 D HwCommBoosterManager: reportBoosterPara enter
+12-12 07:31:28.115  2734  3833 D HwCommBoosterManager: pluginId: 2
+12-12 07:31:28.115  2734  3084 D HwCommBoosterManager: handleBoosterMessageSendModuleDataToPlugin enter
+12-12 07:31:28.274  1809  4692 I UsageStatsService: User[0] Results: 3
+12-12 07:31:28.287  2375  2375 W NcDftHandler: type=1400 audit(0.0:23758): avc: denied { read } for name="u:object_r:wifi_hal_prop:s0" dev="tmpfs" ino=612 scontext=u:r:system_app:s0 tcontext=u:object_r:wifi_hal_prop:s0 tclass=file permissive=0
+12-12 07:31:28.293  2375  2401 W libc    : Access denied finding property "wifi.interface"
+12-12 07:31:28.326 16198 16198 I DEVMGR_KillPhoneServiceManager: 1700011300|R|I|Try to kill health enter
+12-12 07:31:28.326 16198 16198 I DEVMGR_KillPhoneServiceManager: 1700011300|R|I|Try to kill health after 10 seconds
+12-12 07:31:28.402  2734  3084 I OllieMsgCenter: publishEvt=2135097353
+12-12 07:31:28.744  2734  4777 I Booster_Qoe: Ada,index:8,NisPsSlow:0,NProba:333,rsrp(rssi):-40,rsrq(noise):-76,rtt(chload):341,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:28.744  2734  4777 I Booster_Qoe: Ada,index:2,NisPsSlow:0,NProba:333,rsrp(rssi):-40,rsrq(noise):-76,rtt(chload):341,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:28.745  2734  3084 D BoosterUtil: convertSubIdToSlotId, subId invalid: -1
+12-12 07:31:28.745  2734  3084 D BoosterUtil: getDefaultDataSlotId failed, invalid slotId:-1, subId:-1
+12-12 07:31:28.746  2734  3084 E Booster_BroadcastProxy: [isDebugModemEnabled]get package info fail.
+12-12 07:31:28.748  1809  2372 I WiFi_PRO_WifiProStateMachine: APP_SERVICE_QOE_NOTIFY Qoe info 10278,4,0,333,1,2,4,0,333,2161800,2401900,10,10,0,6,3,0 CID 2 mMasterWifiRssi -32 mMasterCardAmbr 1048576 mSlaveCardAmbr 1048576
+12-12 07:31:28.748  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:28.748  1809  2372 I HwWifiProServiceProxy: ctrlHwWifiNetwork pkgName: WIFIPRO_SERVICE interfaceId: 9
+12-12 07:31:28.749  1809  2372 I WiFi_PRO_WifiProStateMachine: isWifi2WifiProcess = false, mIsNeedIgnoreQoeUpdate = false, mIsAppInBlacklist = false, mIsAppInBlacklistFullScreen = false, mIsWiFiNoInternet false, screen on = true, full screen = false, isLandscapeMode = false, mNotifyWifiLinkPoorReason = -1
+12-12 07:31:28.749  1809  2372 I WiFi_PRO_WifiProStateMachine: mChannelQoeBadCnt = 0, mAppQoeBadCnt = 0, mNetworkSlowReason = 0, mNetworkSlowChannelBadCnt = 0
+12-12 07:31:28.749  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:28.749  1809  2372 E WiFi_PROHumanFactorRecommend: isEconomicTrafficUser, invalid slotId=-1
+12-12 07:31:28.845  1809  2283 I WifiNl80211Manager: Noise: -76, Snr: 37, Chload: 341, rssi: -31, txBitrate: 2161, rxBitrate: 2401, frequency: 5180, UlDelay: 0, currentTxBytes: 1471553016, currentTxPackets: 5757742, currentTxFailed: 156, currentRxBytes: -1268040747, currentRxPackets: 6635191
+12-12 07:31:28.848  1809  2283 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:28.968  1336  2204 W dubaid  : [SocTempRainflow.cpp] FormatTempData# Matrix index: 0, Point 1: 34.000000, Point 2: 36.000000, Value: 1.000000, range:2.000000, means:35.000000
+12-12 07:31:28.968  1336  2204 W dubaid  : [SocTempRainflow.cpp] FormatTempData# Matrix index: 1, Point 1: 34.000000, Point 2: 36.000000, Value: 1.000000, range:2.000000, means:35.000000
+12-12 07:31:28.968  1336  2204 W dubaid  : [SocTempRainflow.cpp] FormatTempData# Matrix index: 2, Point 1: 34.000000, Point 2: 36.000000, Value: 1.000000, range:2.000000, means:35.000000
+12-12 07:31:29.117  2734  3833 D HwCommBoosterService: reportBoosterPara enter
+12-12 07:31:29.117  2734  3833 D HwCommBoosterManager: reportBoosterPara enter
+12-12 07:31:29.117  2734  3833 D HwCommBoosterManager: pluginId: 2
+12-12 07:31:29.118  2734  3084 D HwCommBoosterManager: handleBoosterMessageSendModuleDataToPlugin enter
+12-12 07:31:29.476  1809  2283 I TrafficMonitor: update:rxPkts:3,txPkts:2,rxBytes:244,txBytes:104
+12-12 07:31:29.476  1809  2283 I TrafficMonitor: gettimer:interval=2000
+12-12 07:31:29.766  2734  4777 I Booster_Qoe: Ada,index:8,NisPsSlow:0,NProba:333,rsrp(rssi):-40,rsrq(noise):-76,rtt(chload):341,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:29.767  2734  4777 I Booster_Qoe: Ada,index:2,NisPsSlow:0,NProba:333,rsrp(rssi):-40,rsrq(noise):-76,rtt(chload):341,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:29.771  2734  3084 D BoosterUtil: convertSubIdToSlotId, subId invalid: -1
+12-12 07:31:29.771  2734  3084 D BoosterUtil: getDefaultDataSlotId failed, invalid slotId:-1, subId:-1
+12-12 07:31:29.772  2734  3084 E Booster_BroadcastProxy: [isDebugModemEnabled]get package info fail.
+12-12 07:31:29.774  1809  2372 I WiFi_PRO_WifiProStateMachine: APP_SERVICE_QOE_NOTIFY Qoe info 10278,4,0,333,1,2,4,0,333,2161800,2401900,10,10,0,0,3,0 CID 2 mMasterWifiRssi -31 mMasterCardAmbr 1048576 mSlaveCardAmbr 1048576
+12-12 07:31:29.775  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:29.775  1809  2372 I HwWifiProServiceProxy: ctrlHwWifiNetwork pkgName: WIFIPRO_SERVICE interfaceId: 9
+12-12 07:31:29.775  1809  2372 I WiFi_PRO_WifiProStateMachine: isWifi2WifiProcess = false, mIsNeedIgnoreQoeUpdate = false, mIsAppInBlacklist = false, mIsAppInBlacklistFullScreen = false, mIsWiFiNoInternet false, screen on = true, full screen = false, isLandscapeMode = false, mNotifyWifiLinkPoorReason = -1
+12-12 07:31:29.775  1809  2372 I WiFi_PRO_WifiProStateMachine: mChannelQoeBadCnt = 0, mAppQoeBadCnt = 0, mNetworkSlowReason = 0, mNetworkSlowChannelBadCnt = 0
+12-12 07:31:29.775  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:29.776  1809  2372 E WiFi_PROHumanFactorRecommend: isEconomicTrafficUser, invalid slotId=-1
+12-12 07:31:30.081   896  1014 I VSyncReactor: still confirming period
+12-12 07:31:30.097   896  1014 I VSyncPredictor: setPeriod: 16666666
+12-12 07:31:30.119  2734  3833 D HwCommBoosterService: reportBoosterPara enter
+12-12 07:31:30.119  2734  3833 D HwCommBoosterManager: reportBoosterPara enter
+12-12 07:31:30.119  2734  3833 D HwCommBoosterManager: pluginId: 2
+12-12 07:31:30.120  2734  3084 D HwCommBoosterManager: handleBoosterMessageSendModuleDataToPlugin enter
+12-12 07:31:30.131  1353  1353 I Thermal-daemon:hw_thermal: [shell_back] tempNew :31  tempOld :30
+12-12 07:31:30.132  1353  1353 I Thermal-daemon:hw_thermal: Report temperature: [shell_back] temp :31  reportThreshold:1
+12-12 07:31:30.133  1353  1353 I Thermal-daemon:hw_thermal: [shell_frame] tempNew :31  tempOld :30
+12-12 07:31:30.133  1353  1353 I Thermal-daemon:hw_thermal: Report temperature: [shell_frame] temp :31  reportThreshold:1
+12-12 07:31:30.403  2734  3084 I OllieMsgCenter: publishEvt=2135097353
+12-12 07:31:30.593 31128 31128 D HiTraceC: entered HiTraceInit, Log Registered: 1
+12-12 07:31:30.599   877  3900 D uniperf server: EnterActionProc DoParse failed, cmdId=5378
+12-12 07:31:30.599   877  3900 D uniperf hal: do UniPerfEvent failed, cmdId=5378, ret=2
+12-12 07:31:30.601  1809  1862 I NavigationBarPolicy: pointY:500.0realSize.y:2376HIT_REGION_TO_MAX:33
+12-12 07:31:30.610 28200 28200 W Choreographer: Frame time is 3.093234 ms in the future!  Check that graphics HAL is generating vsync timestamps using the correct timebase.
+12-12 07:31:30.615  1360  1374 W hwpged  : iawared: write t_pid = 27313 failed, errno = 3
+12-12 07:31:30.615  1360  1374 W hwpged  : iawared: write t_pid = 27908 failed, errno = 3
+12-12 07:31:30.625 28200 28230 D OpenGLRenderer: gpu complete is not signaled
+12-12 07:31:30.640   877  3900 D uniperf server: EnterActionProc DoParse failed, cmdId=4117
+12-12 07:31:30.640   877  3900 D uniperf hal: do UniPerfEvent failed, cmdId=4117, ret=2
+12-12 07:31:30.648   896   996 D surfaceflinger: xdraw: fling start with uid 10278, curUid: 0
+12-12 07:31:30.649 28200 28200 W HiTouch_PressGestureDetector: Touch pointer move a lot. The moving distance of X is:0.0, limit is:60The moving distance of Y is:126.0, limit is:60
+12-12 07:31:30.672   896   996 E HWComposer: getSupportedContentTypes: getSupportedContentTypes failed for display 0: Unsupported (8)
+12-12 07:31:30.791  2734  4777 I Booster_Qoe: Ada,index:8,NisPsSlow:0,NProba:303,rsrp(rssi):-40,rsrq(noise):-84,rtt(chload):110,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:30.791  2734  4777 I Booster_Qoe: Ada,index:2,NisPsSlow:0,NProba:303,rsrp(rssi):-40,rsrq(noise):-84,rtt(chload):110,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:30.792  2734  3084 D BoosterUtil: convertSubIdToSlotId, subId invalid: -1
+12-12 07:31:30.792  2734  3084 D BoosterUtil: getDefaultDataSlotId failed, invalid slotId:-1, subId:-1
+12-12 07:31:30.792  2734  3084 E Booster_BroadcastProxy: [isDebugModemEnabled]get package info fail.
+12-12 07:31:30.793  1809  2372 I WiFi_PRO_WifiProStateMachine: APP_SERVICE_QOE_NOTIFY Qoe info 10278,4,0,303,1,2,4,0,303,2161800,2401900,10,10,0,0,0,0 CID 2 mMasterWifiRssi -31 mMasterCardAmbr 1048576 mSlaveCardAmbr 1048576
+12-12 07:31:30.794  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:30.794  1809  2372 I HwWifiProServiceProxy: ctrlHwWifiNetwork pkgName: WIFIPRO_SERVICE interfaceId: 9
+12-12 07:31:30.794  1809  2372 I WiFi_PRO_WifiProStateMachine: isWifi2WifiProcess = false, mIsNeedIgnoreQoeUpdate = false, mIsAppInBlacklist = false, mIsAppInBlacklistFullScreen = false, mIsWiFiNoInternet false, screen on = true, full screen = false, isLandscapeMode = false, mNotifyWifiLinkPoorReason = -1
+12-12 07:31:30.794  1809  2372 I WiFi_PRO_WifiProStateMachine: mChannelQoeBadCnt = 0, mAppQoeBadCnt = 0, mNetworkSlowReason = 0, mNetworkSlowChannelBadCnt = 0
+12-12 07:31:30.794  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:30.795  1809  2372 E WiFi_PROHumanFactorRecommend: isEconomicTrafficUser, invalid slotId=-1
+12-12 07:31:30.797  1809  2383 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:30.797  1809  2383 I HwWifiProServiceProxy: ctrlHwWifiNetwork pkgName: WIFIPRO_SERVICE interfaceId: 52
+12-12 07:31:30.797  1809  2383 I HwWifiProServiceProxy: ctrlHwWifiNetwork pkgName: WIFIPRO_SERVICE interfaceId: 68
+12-12 07:31:30.798  1809  2383 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:30.798  1809  2383 D wifiserviceimpl: netmask =16777215
+12-12 07:31:30.806  1809  2383 I HwWifiProServiceProxy: pair = Pair{true 7}, Bundle = Bundle[{time=7, arpResult=true}]
+12-12 07:31:30.806  1809  2383 I HwWifiProServiceProxy: ctrlHwWifiNetwork pkgName: WIFIPRO_SERVICE interfaceId: 63
+12-12 07:31:30.806  1809  2383 I HwWifiProServiceProxy: ctrlHwWifiNetwork pkgName: WIFIPRO_SERVICE interfaceId: 2
+12-12 07:31:30.807  1809  2383 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:30.807  2375  2401 E NcDft_Wifi2Component: cannot handle the message1001
+12-12 07:31:30.807  2375  2401 D HwCHRWifiRSSIGroupSummery: updatArpSummery rssi:-1 HwCHRWifiRSSIGroup [mRssiIndex=4, mRttTcpPackets=0, mRttTcpDuration=0, mRttLanDuration=27858, mRttLanFailures=1, mRttLanSucc=2580, mRttLanMax=570, mRttLanMin=2,mSameFrequency=1,mAdjacentFrequency=0]
+12-12 07:31:30.807  2375  2401 E NcDft_Wifi2Component: cannot handle the message1001
+12-12 07:31:30.851   877  3900 D uniperf server: EnterActionProc DoParse failed, cmdId=4117
+12-12 07:31:30.851   877  3900 D uniperf hal: do UniPerfEvent failed, cmdId=4117, ret=2
+12-12 07:31:31.000   877  3900 D uniperf server: EnterActionProc DoParse failed, cmdId=5379
+12-12 07:31:31.000   877  3900 D uniperf hal: do UniPerfEvent failed, cmdId=5379, ret=2
+12-12 07:31:31.000   877  3900 D uniperf server: EnterActionProc DoParse failed, cmdId=4117
+12-12 07:31:31.000   877  3900 D uniperf hal: do UniPerfEvent failed, cmdId=4117, ret=2
+12-12 07:31:31.001  1809  1862 D ViscousFluidModel: getSplineFlingDuration friction = -2.52, velocityGain = 0.8
+12-12 07:31:31.001  1809  1862 D ViscousFluidModel: getSplineFlingDistance friction = -2.52, velocityGain = 0.8
+12-12 07:31:31.003  1809  1862 I NavigationBarPolicy: onFling::Gest_Navigation_Enable, return! 
+12-12 07:31:31.020   785   841 I libnetd_resolv: ApiCount[0, 0, 0, 52, 0, 0, 0, 6, 0, 0, 2777, 1141, 0, 8, 3, 0, 9, 0, 5164, 7910, 7]
+12-12 07:31:31.121  2734  3833 D HwCommBoosterService: reportBoosterPara enter
+12-12 07:31:31.121  2734  3833 D HwCommBoosterManager: reportBoosterPara enter
+12-12 07:31:31.121  2734  3833 D HwCommBoosterManager: pluginId: 2
+12-12 07:31:31.121  2734  3084 D HwCommBoosterManager: handleBoosterMessageSendModuleDataToPlugin enter
+12-12 07:31:31.298  1809  2374 I WifiNl80211Manager: Noise: -80, Snr: 27, Chload: 193, rssi: -31, txBitrate: 2161, rxBitrate: 2401, frequency: 5180, UlDelay: 0, currentTxBytes: 1471553454, currentTxPackets: 5757747, currentTxFailed: 156, currentRxBytes: -1268040383, currentRxPackets: 6635197
+12-12 07:31:31.298  1809  2373 I WiFi_PRO: MSG_RETURN_AP_CURRY_RSSI rssi = -31
+12-12 07:31:31.298  1809  2373 I QosMonitor: queryRtt: rttType = 3
+12-12 07:31:31.298  1809  2372 I HwDualBandManager: handle2gApStrongWifiRssiChange
+12-12 07:31:31.298  1809  2373 I QosMonitor: call ctrlHwWifiNetwork
+12-12 07:31:31.299  1809  2374 I HuaweiWifiWatchdogStateMachine: POta txb txg rxg:0, 15, 0. Lr =0% Totpkt=15
+12-12 07:31:31.299  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:31.300  1809  2373 I QosMonitor: postEventFromNative: msg=100,arg1=4,arg2=10
+12-12 07:31:31.300  1809  2373 I QosMonitor: call ctrlHwWifiNetwork
+12-12 07:31:31.300  1809  2373 I QosMonitor: postEventFromNative: msg=100,arg1=0,arg2=10
+12-12 07:31:31.300  1809  2373 I MQoS    : rtt=368,tcpTxPkts=67162,tcpRxPkts=50080
+12-12 07:31:31.301  1809  9752 I HwConnectivityServiceEx: set 1000, metered: false, value: false
+12-12 07:31:31.301  1809  2374 I HuaweiWifiWatchdogStateMachine: PTcp RTT:0, rtt pkt=0, tcp_rx=0, tcp_tx=0, tcp_reTran=0, rtRate=0
+12-12 07:31:31.301  1809  2374 I HuaweiWifiWatchdogStateMachine: start computeQosLevel tcpRtt = 0 ,rssi = -31 ,mBestSpeedInPeriod = 0
+12-12 07:31:31.301  1809  2374 I HuaweiWifiWatchdogStateMachine: smoothConsecutiveQosResults, currentQosLevel = 3
+12-12 07:31:31.302  1809  2373 I QosMonitor: resetRtt: rttType = 3
+12-12 07:31:31.302  1809  2373 I QosMonitor: call ctrlHwWifiNetwork
+12-12 07:31:31.303  1809  9752 I MQoS    : QOS_level:0(0),wifi-link;SIM error;use level-0
+12-12 07:31:31.479  1809  2283 I TrafficMonitor: update:rxPkts:9,txPkts:10,rxBytes:555,txBytes:514
+12-12 07:31:31.479  1809  2283 I TrafficMonitor: gettimer:interval=2000
+12-12 07:31:31.814  2734  4777 I Booster_Qoe: Ada,index:8,NisPsSlow:0,NProba:312,rsrp(rssi):-40,rsrq(noise):-80,rtt(chload):193,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:31.814  2734  4777 I Booster_Qoe: Ada,index:2,NisPsSlow:0,NProba:312,rsrp(rssi):-40,rsrq(noise):-80,rtt(chload):193,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:31.815  2734  3084 D BoosterUtil: convertSubIdToSlotId, subId invalid: -1
+12-12 07:31:31.815  2734  3084 D BoosterUtil: getDefaultDataSlotId failed, invalid slotId:-1, subId:-1
+12-12 07:31:31.816  2734  3084 E Booster_BroadcastProxy: [isDebugModemEnabled]get package info fail.
+12-12 07:31:31.819  1809  2372 I WiFi_PRO_WifiProStateMachine: APP_SERVICE_QOE_NOTIFY Qoe info 10278,4,0,312,1,2,4,0,312,2161800,2401900,10,10,0,2,2,0 CID 2 mMasterWifiRssi -31 mMasterCardAmbr 1048576 mSlaveCardAmbr 1048576
+12-12 07:31:31.819  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:31.819  1809  2372 I HwWifiProServiceProxy: ctrlHwWifiNetwork pkgName: WIFIPRO_SERVICE interfaceId: 9
+12-12 07:31:31.820  1809  2372 I WiFi_PRO_WifiProStateMachine: isWifi2WifiProcess = false, mIsNeedIgnoreQoeUpdate = false, mIsAppInBlacklist = false, mIsAppInBlacklistFullScreen = false, mIsWiFiNoInternet false, screen on = true, full screen = false, isLandscapeMode = false, mNotifyWifiLinkPoorReason = -1
+12-12 07:31:31.820  1809  2372 I WiFi_PRO_WifiProStateMachine: mChannelQoeBadCnt = 0, mAppQoeBadCnt = 0, mNetworkSlowReason = 0, mNetworkSlowChannelBadCnt = 0
+12-12 07:31:31.820  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:31.820  1809  2372 E WiFi_PROHumanFactorRecommend: isEconomicTrafficUser, invalid slotId=-1
+12-12 07:31:31.854  1809  2283 I WifiNl80211Manager: Noise: -81, Snr: 39, Chload: 195, rssi: -31, txBitrate: 2161, rxBitrate: 2401, frequency: 5180, UlDelay: 0, currentTxBytes: 1471554066, currentTxPackets: 5757754, currentTxFailed: 156, currentRxBytes: -1268039983, currentRxPackets: 6635203
+12-12 07:31:31.856  1809  2283 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:32.124  2734  3833 D HwCommBoosterService: reportBoosterPara enter
+12-12 07:31:32.124  2734  3833 D HwCommBoosterManager: reportBoosterPara enter
+12-12 07:31:32.124  2734  3833 D HwCommBoosterManager: pluginId: 2
+12-12 07:31:32.124  2734  3084 D HwCommBoosterManager: handleBoosterMessageSendModuleDataToPlugin enter
+12-12 07:31:32.403  2734  3084 I OllieMsgCenter: publishEvt=2135097353
+12-12 07:31:32.476  1809  2283 I TrafficMonitor: expired arrive. level:-1
+12-12 07:31:32.476  1809  2283 I TrafficMonitor: during_ms:2003,period_ms:2000
+12-12 07:31:32.476  1809  2283 I TrafficMonitor: count:341,rx_sum:9,tx_sum:10,rxBytes:555,during_ms:2003,rx_speed:277.08437343984025,tx_speed:256.6150773839241,rto:0.9
+12-12 07:31:32.476  1809  2283 I HuaweiWifiWatchdogStateMachine: Get speed information rx_speed = 277 ,tx_speed = 256 ,isSpeedOk = false ,mBestSpeedInPeriod = 277
+12-12 07:31:32.556   896  1014 I VSyncReactor: still confirming period
+12-12 07:31:32.573   896  1014 I VSyncPredictor: setPeriod: 16666666
+12-12 07:31:32.849  2734  4777 I Booster_Qoe: Ada,index:8,NisPsSlow:0,NProba:312,rsrp(rssi):-40,rsrq(noise):-81,rtt(chload):195,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:32.849  2734  4777 I Booster_Qoe: Ada,index:2,NisPsSlow:0,NProba:312,rsrp(rssi):-40,rsrq(noise):-81,rtt(chload):195,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:32.850  2734  3084 D BoosterUtil: convertSubIdToSlotId, subId invalid: -1
+12-12 07:31:32.850  2734  3084 D BoosterUtil: getDefaultDataSlotId failed, invalid slotId:-1, subId:-1
+12-12 07:31:32.851  2734  3084 E Booster_BroadcastProxy: [isDebugModemEnabled]get package info fail.
+12-12 07:31:32.852  1809  2372 I WiFi_PRO_WifiProStateMachine: APP_SERVICE_QOE_NOTIFY Qoe info 10278,4,0,312,1,2,4,0,312,2161800,2401900,10,10,0,4,3,0 CID 2 mMasterWifiRssi -31 mMasterCardAmbr 1048576 mSlaveCardAmbr 1048576
+12-12 07:31:32.853  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:32.853  1809  2372 I HwWifiProServiceProxy: ctrlHwWifiNetwork pkgName: WIFIPRO_SERVICE interfaceId: 9
+12-12 07:31:32.854  1809  2372 I WiFi_PRO_WifiProStateMachine: isWifi2WifiProcess = false, mIsNeedIgnoreQoeUpdate = false, mIsAppInBlacklist = false, mIsAppInBlacklistFullScreen = false, mIsWiFiNoInternet false, screen on = true, full screen = false, isLandscapeMode = false, mNotifyWifiLinkPoorReason = -1
+12-12 07:31:32.854  1809  2372 I WiFi_PRO_WifiProStateMachine: mChannelQoeBadCnt = 0, mAppQoeBadCnt = 0, mNetworkSlowReason = 0, mNetworkSlowChannelBadCnt = 0
+12-12 07:31:32.854  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:32.854  1809  2372 E WiFi_PROHumanFactorRecommend: isEconomicTrafficUser, invalid slotId=-1
+12-12 07:31:33.126  2734  3833 D HwCommBoosterService: reportBoosterPara enter
+12-12 07:31:33.126  2734  3833 D HwCommBoosterManager: reportBoosterPara enter
+12-12 07:31:33.126  2734  3833 D HwCommBoosterManager: pluginId: 2
+12-12 07:31:33.126  2734  3084 D HwCommBoosterManager: handleBoosterMessageSendModuleDataToPlugin enter
+12-12 07:31:33.424  1809  3814 D DhcpClient: Received packet: 2c:xx:42:xx:37:xx OFFER, ip null, mask /255.255.255.0, DNS servers: null /223.5.5.xxx , gateways [/192.168.200.1], lease time 3600, domain null
+12-12 07:31:33.425  1809  3814 I DhcpClient: DhcpBoundState -1CMD_RECEIVED_PACKET 0 0 2c:xx:42:xx:37:xx OFFER, ip null, mask /255.255.255.0, DNS servers: null /223.5.5.xxx , gateways [/192.168.200.1], lease time 3600, domain null
+12-12 07:31:33.425  1809  3814 I DhcpClient: Dhcpoffer count is 576
+12-12 07:31:33.425  1809  3814 D DhcpClient: removeDhcpResultsInfoCache remove record for fa:**:**:a8:75:88
+12-12 07:31:33.428  1809  2383 I HwWifiProServiceProxy: ctrlHwWifiNetwork pkgName: WIFIPRO_SERVICE interfaceId: 44
+12-12 07:31:33.430  1809  2383 I HwWifiProServiceProxy: ctrlHwWifiNetwork pkgName: WIFIPRO_SERVICE interfaceId: 52
+12-12 07:31:33.482  1809  2283 I TrafficMonitor: update:rxPkts:3,txPkts:1,rxBytes:695,txBytes:52
+12-12 07:31:33.482  1809  2283 I TrafficMonitor: gettimer:interval=2000
+12-12 07:31:33.863  2734  4777 I Booster_Qoe: Ada,index:8,NisPsSlow:0,NProba:312,rsrp(rssi):-40,rsrq(noise):-81,rtt(chload):195,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:33.863  2734  4777 I Booster_Qoe: Ada,index:2,NisPsSlow:0,NProba:312,rsrp(rssi):-40,rsrq(noise):-81,rtt(chload):195,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:33.864  2734  3084 D BoosterUtil: convertSubIdToSlotId, subId invalid: -1
+12-12 07:31:33.864  2734  3084 D BoosterUtil: getDefaultDataSlotId failed, invalid slotId:-1, subId:-1
+12-12 07:31:33.865  2734  3084 E Booster_BroadcastProxy: [isDebugModemEnabled]get package info fail.
+12-12 07:31:33.867  1809  2372 I WiFi_PRO_WifiProStateMachine: APP_SERVICE_QOE_NOTIFY Qoe info 10278,4,0,312,1,2,4,0,312,2161800,2401900,10,10,0,0,0,0 CID 2 mMasterWifiRssi -31 mMasterCardAmbr 1048576 mSlaveCardAmbr 1048576
+12-12 07:31:33.867  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:33.867  1809  2372 I HwWifiProServiceProxy: ctrlHwWifiNetwork pkgName: WIFIPRO_SERVICE interfaceId: 9
+12-12 07:31:33.867  1809  2372 I WiFi_PRO_WifiProStateMachine: isWifi2WifiProcess = false, mIsNeedIgnoreQoeUpdate = false, mIsAppInBlacklist = false, mIsAppInBlacklistFullScreen = false, mIsWiFiNoInternet false, screen on = true, full screen = false, isLandscapeMode = false, mNotifyWifiLinkPoorReason = -1
+12-12 07:31:33.868  1809  2372 I WiFi_PRO_WifiProStateMachine: mChannelQoeBadCnt = 0, mAppQoeBadCnt = 0, mNetworkSlowReason = 0, mNetworkSlowChannelBadCnt = 0
+12-12 07:31:33.868  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:33.868  1809  2372 E WiFi_PROHumanFactorRecommend: isEconomicTrafficUser, invalid slotId=-1
+12-12 07:31:34.129  2734  3833 D HwCommBoosterService: reportBoosterPara enter
+12-12 07:31:34.129  2734  3833 D HwCommBoosterManager: reportBoosterPara enter
+12-12 07:31:34.129  2734  3833 D HwCommBoosterManager: pluginId: 2
+12-12 07:31:34.130  2734  3084 D HwCommBoosterManager: handleBoosterMessageSendModuleDataToPlugin enter
+12-12 07:31:34.404  2734  3084 I OllieMsgCenter: publishEvt=2135097353
+12-12 07:31:34.874  1809  2283 I WifiNl80211Manager: Noise: -82, Snr: 27, Chload: 163, rssi: -32, txBitrate: 2161, rxBitrate: 2401, frequency: 5180, UlDelay: 0, currentTxBytes: 1471554336, currentTxPackets: 5757757, currentTxFailed: 156, currentRxBytes: -1268038481, currentRxPackets: 6635210
+12-12 07:31:34.876  1809  2283 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:34.886  2734  4777 I Booster_Qoe: Ada,index:8,NisPsSlow:0,NProba:312,rsrp(rssi):-40,rsrq(noise):-82,rtt(chload):163,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:34.886  2734  4777 I Booster_Qoe: Ada,index:2,NisPsSlow:0,NProba:312,rsrp(rssi):-40,rsrq(noise):-82,rtt(chload):163,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:34.887  2734  3084 D BoosterUtil: convertSubIdToSlotId, subId invalid: -1
+12-12 07:31:34.887  2734  3084 D BoosterUtil: getDefaultDataSlotId failed, invalid slotId:-1, subId:-1
+12-12 07:31:34.888  2734  3084 E Booster_BroadcastProxy: [isDebugModemEnabled]get package info fail.
+12-12 07:31:34.889  1809  2372 I WiFi_PRO_WifiProStateMachine: APP_SERVICE_QOE_NOTIFY Qoe info 10278,4,0,312,1,2,4,0,312,2161800,2401900,10,10,0,0,11,0 CID 2 mMasterWifiRssi -31 mMasterCardAmbr 1048576 mSlaveCardAmbr 1048576
+12-12 07:31:34.890  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:34.890  1809  2372 I HwWifiProServiceProxy: ctrlHwWifiNetwork pkgName: WIFIPRO_SERVICE interfaceId: 9
+12-12 07:31:34.890  1809  2372 I WiFi_PRO_WifiProStateMachine: isWifi2WifiProcess = false, mIsNeedIgnoreQoeUpdate = false, mIsAppInBlacklist = false, mIsAppInBlacklistFullScreen = false, mIsWiFiNoInternet false, screen on = true, full screen = false, isLandscapeMode = false, mNotifyWifiLinkPoorReason = -1
+12-12 07:31:34.890  1809  2372 I WiFi_PRO_WifiProStateMachine: mChannelQoeBadCnt = 0, mAppQoeBadCnt = 0, mNetworkSlowReason = 0, mNetworkSlowChannelBadCnt = 0
+12-12 07:31:34.890  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:34.891  1809  2372 E WiFi_PROHumanFactorRecommend: isEconomicTrafficUser, invalid slotId=-1
+12-12 07:31:34.928 20147 20147 E bms_property: get property vendor.soc_ctrl_mmi_stop fail
+12-12 07:31:34.928 20147 20147 E bms_property: get property vendor.soc_ctrl_cust fail
+12-12 07:31:34.928 20147 20147 E bms_property: get property vendor.soc_ctrl_demo fail
+12-12 07:31:35.082   896  1014 I VSyncReactor: still confirming period
+12-12 07:31:35.098   896  1014 I VSyncPredictor: setPeriod: 16666666
+12-12 07:31:35.131  2734  3833 D HwCommBoosterService: reportBoosterPara enter
+12-12 07:31:35.131  2734  3833 D HwCommBoosterManager: reportBoosterPara enter
+12-12 07:31:35.131  2734  3833 D HwCommBoosterManager: pluginId: 2
+12-12 07:31:35.131  2734  3084 D HwCommBoosterManager: handleBoosterMessageSendModuleDataToPlugin enter
+12-12 07:31:35.294  1387  9818 I IgsEventFactory: [IGS]GetEventInsByFusion(35): "Get Event fusionId[4] success!"
+12-12 07:31:35.294  1387  9818 I IgsEventManager: [IGS]ReportResult(138): "ReportResult start eventId:5."
+12-12 07:31:35.294  1387  9818 I FaceSmartScreenEvent: [IGS]Report(41): "report:faceDirection:0#0 200 1 0 0 1000 20 2 2 2 0 4294967295 100 100 30 1000 100 600 0 100 0 20 20 3000 2000 4294967295 35 ."
+12-12 07:31:35.294  4840  9770 I IgsListenerProxy: [IGS]onIgsEventDone(137): "begin"
+12-12 07:31:35.295  4840  9770 D HWIGSCA : -----onIgsEventDone----
+12-12 07:31:35.295  4840  9770 I CAWARENESS_34472_SwingManager: onSwingEventDone eventId = 5 eventStr=faceDirection:0
+12-12 07:31:35.295  4840  9761 I CAWARENESS_34472_SwingManager: handleMessage msg:2
+12-12 07:31:35.295  4840  9770 I CAWARENESS_34472_AbilityContext: [1797031895471] deliver {dataId=100000093, mode=0} to 1 receivers
+12-12 07:31:35.296  4840  9770 I IgsListenerProxy: [IGS]onIgsEventDone(169): "eventId = 5"
+12-12 07:31:35.296  4840 31135 I CAWARENESS_34472_CompatibleFenceTrigger: triggerForSwing with IAwarenessListener
+12-12 07:31:35.297  1809  5474 I HwSwingFaceRotationHub: handleFenceResult FaceDirection 0
+12-12 07:31:35.297  1809  1861 D HwWindowManagerServiceEx: notifySwingRotation rotation:0
+12-12 07:31:35.297  1809  1861 V HwDisplayRotationEx: setSwingRotation 0
+12-12 07:31:35.298  1809  1861 I HwDisplayRotationEx: swingRotationForSensor desireRotation 0 swingRotation 0 sensorRotation 0 lastRotation 0
+12-12 07:31:35.298  1809  1861 I WindowManager: Deferring rotation, rotation not changed, rotation=0
+12-12 07:31:35.306  1809  2374 I WifiNl80211Manager: Noise: -82, Snr: 27, Chload: 163, rssi: -32, txBitrate: 2161, rxBitrate: 2401, frequency: 5180, UlDelay: 0, currentTxBytes: 1471554336, currentTxPackets: 5757757, currentTxFailed: 156, currentRxBytes: -1268038481, currentRxPackets: 6635210
+12-12 07:31:35.306  1809  2374 I HuaweiWifiWatchdogStateMachine: high data flow: protection_counter = 0,  not_detect_counter = 27
+12-12 07:31:35.306  1809  2374 I HuaweiWifiWatchdogStateMachine: high data flow scenario: 0 --> 0 rx rate =0KB/s
+12-12 07:31:35.307  1809  2373 I WiFi_PRO: MSG_RETURN_AP_CURRY_RSSI rssi = -32
+12-12 07:31:35.307  1809  2374 I HuaweiWifiWatchdogStateMachine: POta txb txg rxg:0, 25, 0. Lr =0% Totpkt=25
+12-12 07:31:35.307  1809  2373 I QosMonitor: queryRtt: rttType = 3
+12-12 07:31:35.307  1809  2373 I QosMonitor: call ctrlHwWifiNetwork
+12-12 07:31:35.307  1809  2372 I HwDualBandManager: handle2gApStrongWifiRssiChange
+12-12 07:31:35.307  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:35.307  1809  2373 I QosMonitor: postEventFromNative: msg=100,arg1=4,arg2=10
+12-12 07:31:35.307  1809  2373 I QosMonitor: call ctrlHwWifiNetwork
+12-12 07:31:35.307  1809  2373 I QosMonitor: postEventFromNative: msg=100,arg1=0,arg2=10
+12-12 07:31:35.308  1809  2373 I MQoS    : rtt=368,tcpTxPkts=67162,tcpRxPkts=50080
+12-12 07:31:35.308  1809  9752 I HwConnectivityServiceEx: set 1000, metered: false, value: false
+12-12 07:31:35.309  1809  2374 I HuaweiWifiWatchdogStateMachine: PTcp RTT:0, rtt pkt=0, tcp_rx=0, tcp_tx=0, tcp_reTran=0, rtRate=0
+12-12 07:31:35.309  1809  2374 I HuaweiWifiWatchdogStateMachine: start computeQosLevel tcpRtt = 0 ,rssi = -32 ,mBestSpeedInPeriod = 277
+12-12 07:31:35.309  1809  2374 I HuaweiWifiWatchdogStateMachine: smoothConsecutiveQosResults, currentQosLevel = 3
+12-12 07:31:35.309  1809  2373 I QosMonitor: resetRtt: rttType = 3
+12-12 07:31:35.309  1809  2373 I QosMonitor: call ctrlHwWifiNetwork
+12-12 07:31:35.309  1809  9752 I MQoS    : QOS_level:0(0),wifi-link;SIM error;use level-0
+12-12 07:31:35.309  1809  9752 I MQoS    : skip-low-Level:0(0),wifi-link;SIM error;use level-0
+12-12 07:31:35.483  1809  2283 I TrafficMonitor: update:rxPkts:4,txPkts:2,rxBytes:792,txBytes:104
+12-12 07:31:35.483  1809  2283 I TrafficMonitor: gettimer:interval=2000
+12-12 07:31:35.911  2734  4777 I Booster_Qoe: Ada,index:8,NisPsSlow:0,NProba:312,rsrp(rssi):-40,rsrq(noise):-82,rtt(chload):163,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:35.912  2734  4777 I Booster_Qoe: Ada,index:2,NisPsSlow:0,NProba:312,rsrp(rssi):-40,rsrq(noise):-82,rtt(chload):163,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:35.912  2734  3084 D BoosterUtil: convertSubIdToSlotId, subId invalid: -1
+12-12 07:31:35.913  2734  3084 D BoosterUtil: getDefaultDataSlotId failed, invalid slotId:-1, subId:-1
+12-12 07:31:35.914  2734  3084 E Booster_BroadcastProxy: [isDebugModemEnabled]get package info fail.
+12-12 07:31:35.915  1809  2372 I WiFi_PRO_WifiProStateMachine: APP_SERVICE_QOE_NOTIFY Qoe info 10278,4,0,312,1,2,4,0,312,2161800,2401900,10,10,0,0,0,0 CID 2 mMasterWifiRssi -32 mMasterCardAmbr 1048576 mSlaveCardAmbr 1048576
+12-12 07:31:35.916  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:35.916  1809  2372 I HwWifiProServiceProxy: ctrlHwWifiNetwork pkgName: WIFIPRO_SERVICE interfaceId: 9
+12-12 07:31:35.916  1809  2372 I WiFi_PRO_WifiProStateMachine: isWifi2WifiProcess = false, mIsNeedIgnoreQoeUpdate = false, mIsAppInBlacklist = false, mIsAppInBlacklistFullScreen = false, mIsWiFiNoInternet false, screen on = true, full screen = false, isLandscapeMode = false, mNotifyWifiLinkPoorReason = -1
+12-12 07:31:35.917  1809  2372 I WiFi_PRO_WifiProStateMachine: mChannelQoeBadCnt = 0, mAppQoeBadCnt = 0, mNetworkSlowReason = 0, mNetworkSlowChannelBadCnt = 0
+12-12 07:31:35.917  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:35.917  1809  2372 E WiFi_PROHumanFactorRecommend: isEconomicTrafficUser, invalid slotId=-1
+12-12 07:31:36.005   896   996 D surfaceflinger: xdraw: fling end with uid 10278, curUid: 0
+12-12 07:31:36.095   896  1014 I VSyncReactor: still confirming period
+12-12 07:31:36.112   896  1014 I VSyncPredictor: setPeriod: 16666666
+12-12 07:31:36.133  2734  3833 D HwCommBoosterService: reportBoosterPara enter
+12-12 07:31:36.134  2734  3833 D HwCommBoosterManager: reportBoosterPara enter
+12-12 07:31:36.134  2734  3833 D HwCommBoosterManager: pluginId: 2
+12-12 07:31:36.134  2734  3084 D HwCommBoosterManager: handleBoosterMessageSendModuleDataToPlugin enter
+12-12 07:31:36.405  2734  3084 I OllieMsgCenter: publishEvt=2135097353
+12-12 07:31:36.936  2734  4777 I Booster_Qoe: Ada,index:8,NisPsSlow:0,NProba:325,rsrp(rssi):-40,rsrq(noise):-79,rtt(chload):238,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:36.936  2734  4777 I Booster_Qoe: Ada,index:2,NisPsSlow:0,NProba:325,rsrp(rssi):-40,rsrq(noise):-79,rtt(chload):238,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:36.936  2734  3084 D BoosterUtil: convertSubIdToSlotId, subId invalid: -1
+12-12 07:31:36.937  2734  3084 D BoosterUtil: getDefaultDataSlotId failed, invalid slotId:-1, subId:-1
+12-12 07:31:36.938  2734  3084 E Booster_BroadcastProxy: [isDebugModemEnabled]get package info fail.
+12-12 07:31:36.939  1809  2372 I WiFi_PRO_WifiProStateMachine: APP_SERVICE_QOE_NOTIFY Qoe info 10278,4,0,325,1,2,4,0,325,2161800,2268500,10,10,0,0,2,0 CID 2 mMasterWifiRssi -32 mMasterCardAmbr 1048576 mSlaveCardAmbr 1048576
+12-12 07:31:36.940  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:36.940  1809  2372 I HwWifiProServiceProxy: ctrlHwWifiNetwork pkgName: WIFIPRO_SERVICE interfaceId: 9
+12-12 07:31:36.940  1809  2372 I WiFi_PRO_WifiProStateMachine: isWifi2WifiProcess = false, mIsNeedIgnoreQoeUpdate = false, mIsAppInBlacklist = false, mIsAppInBlacklistFullScreen = false, mIsWiFiNoInternet false, screen on = true, full screen = false, isLandscapeMode = false, mNotifyWifiLinkPoorReason = -1
+12-12 07:31:36.940  1809  2372 I WiFi_PRO_WifiProStateMachine: mChannelQoeBadCnt = 0, mAppQoeBadCnt = 0, mNetworkSlowReason = 0, mNetworkSlowChannelBadCnt = 0
+12-12 07:31:36.941  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:36.941  1809  2372 E WiFi_PROHumanFactorRecommend: isEconomicTrafficUser, invalid slotId=-1
+12-12 07:31:37.136  2734  3833 D HwCommBoosterService: reportBoosterPara enter
+12-12 07:31:37.136  2734  3833 D HwCommBoosterManager: reportBoosterPara enter
+12-12 07:31:37.136  2734  3833 D HwCommBoosterManager: pluginId: 2
+12-12 07:31:37.136  2734  3084 D HwCommBoosterManager: handleBoosterMessageSendModuleDataToPlugin enter
+12-12 07:31:37.487  1809  2283 I TrafficMonitor: update:rxPkts:10,txPkts:2,rxBytes:708,txBytes:104
+12-12 07:31:37.487  1809  2283 I TrafficMonitor: gettimer:interval=2000
+12-12 07:31:37.883  1809  2283 I WifiNl80211Manager: Noise: -83, Snr: 38, Chload: 144, rssi: -33, txBitrate: 2161, rxBitrate: 2268, frequency: 5180, UlDelay: 0, currentTxBytes: 1471554516, currentTxPackets: 5757759, currentTxFailed: 156, currentRxBytes: -1268038048, currentRxPackets: 6635217
+12-12 07:31:37.886  1809  2283 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:37.959  2734  4777 I Booster_Qoe: Ada,index:8,NisPsSlow:0,NProba:312,rsrp(rssi):-40,rsrq(noise):-83,rtt(chload):144,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:37.959  2734  4777 I Booster_Qoe: Ada,index:2,NisPsSlow:0,NProba:312,rsrp(rssi):-40,rsrq(noise):-83,rtt(chload):144,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:37.959  2734  3084 D BoosterUtil: convertSubIdToSlotId, subId invalid: -1
+12-12 07:31:37.960  2734  3084 D BoosterUtil: getDefaultDataSlotId failed, invalid slotId:-1, subId:-1
+12-12 07:31:37.961  2734  3084 E Booster_BroadcastProxy: [isDebugModemEnabled]get package info fail.
+12-12 07:31:37.962  1809  2372 I WiFi_PRO_WifiProStateMachine: APP_SERVICE_QOE_NOTIFY Qoe info 10278,4,0,312,1,2,4,0,312,2161800,2268500,10,10,0,0,0,0 CID 2 mMasterWifiRssi -33 mMasterCardAmbr 1048576 mSlaveCardAmbr 1048576
+12-12 07:31:37.963  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:37.963  1809  2372 I HwWifiProServiceProxy: ctrlHwWifiNetwork pkgName: WIFIPRO_SERVICE interfaceId: 9
+12-12 07:31:37.963  1809  2372 I WiFi_PRO_WifiProStateMachine: isWifi2WifiProcess = false, mIsNeedIgnoreQoeUpdate = false, mIsAppInBlacklist = false, mIsAppInBlacklistFullScreen = false, mIsWiFiNoInternet false, screen on = true, full screen = false, isLandscapeMode = false, mNotifyWifiLinkPoorReason = -1
+12-12 07:31:37.963  1809  2372 I WiFi_PRO_WifiProStateMachine: mChannelQoeBadCnt = 0, mAppQoeBadCnt = 0, mNetworkSlowReason = 0, mNetworkSlowChannelBadCnt = 0
+12-12 07:31:37.963  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:37.963  1809  2372 E WiFi_PROHumanFactorRecommend: isEconomicTrafficUser, invalid slotId=-1
+12-12 07:31:38.138  2734  3833 D HwCommBoosterService: reportBoosterPara enter
+12-12 07:31:38.138  2734  3833 D HwCommBoosterManager: reportBoosterPara enter
+12-12 07:31:38.138  2734  3833 D HwCommBoosterManager: pluginId: 2
+12-12 07:31:38.139  2734  3084 D HwCommBoosterManager: handleBoosterMessageSendModuleDataToPlugin enter
+12-12 07:31:38.368 16198 16198 I DEVMGR_KillPhoneServiceManager: 1700011300|R|I|Try to kill health enter
+12-12 07:31:38.369 16198 16198 I DEVMGR_KillPhoneServiceManager: 1700011300|R|I|Try to kill health after 10 seconds
+12-12 07:31:38.406  2734  3084 I OllieMsgCenter: publishEvt=2135097353
+12-12 07:31:38.483  1809  2283 I TrafficMonitor: expired arrive. level:-1
+12-12 07:31:38.483  1809  2283 I TrafficMonitor: during_ms:2003,period_ms:2000
+12-12 07:31:38.483  1809  2283 I TrafficMonitor: count:344,rx_sum:10,tx_sum:2,rxBytes:708,during_ms:2003,rx_speed:353.4697953070394,tx_speed:51.92211682476285,rto:5.0
+12-12 07:31:38.483  1809  2283 I HuaweiWifiWatchdogStateMachine: Get speed information rx_speed = 353 ,tx_speed = 51 ,isSpeedOk = false ,mBestSpeedInPeriod = 353
+12-12 07:31:38.993  2734  4777 I Booster_Qoe: Ada,index:8,NisPsSlow:0,NProba:350,rsrp(rssi):-40,rsrq(noise):-86,rtt(chload):73,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:38.994  2734  4777 I Booster_Qoe: Ada,index:2,NisPsSlow:0,NProba:350,rsrp(rssi):-40,rsrq(noise):-86,rtt(chload):73,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:38.994  2734  3084 D BoosterUtil: convertSubIdToSlotId, subId invalid: -1
+12-12 07:31:38.994  2734  3084 D BoosterUtil: getDefaultDataSlotId failed, invalid slotId:-1, subId:-1
+12-12 07:31:38.995  2734  3084 E Booster_BroadcastProxy: [isDebugModemEnabled]get package info fail.
+12-12 07:31:38.997  1809  2372 I WiFi_PRO_WifiProStateMachine: APP_SERVICE_QOE_NOTIFY Qoe info 10278,4,0,350,1,2,4,0,350,2161800,2268500,10,10,0,7,2,0 CID 2 mMasterWifiRssi -33 mMasterCardAmbr 1048576 mSlaveCardAmbr 1048576
+12-12 07:31:38.998  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:38.998  1809  2372 I HwWifiProServiceProxy: ctrlHwWifiNetwork pkgName: WIFIPRO_SERVICE interfaceId: 9
+12-12 07:31:38.998  1809  2372 I WiFi_PRO_WifiProStateMachine: isWifi2WifiProcess = false, mIsNeedIgnoreQoeUpdate = false, mIsAppInBlacklist = false, mIsAppInBlacklistFullScreen = false, mIsWiFiNoInternet false, screen on = true, full screen = false, isLandscapeMode = false, mNotifyWifiLinkPoorReason = -1
+12-12 07:31:38.998  1809  2372 I WiFi_PRO_WifiProStateMachine: mChannelQoeBadCnt = 0, mAppQoeBadCnt = 0, mNetworkSlowReason = 0, mNetworkSlowChannelBadCnt = 0
+12-12 07:31:38.998  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:38.999  1809  2372 E WiFi_PROHumanFactorRecommend: isEconomicTrafficUser, invalid slotId=-1
+12-12 07:31:39.102   896  1014 I VSyncReactor: still confirming period
+12-12 07:31:39.119   896  1014 I VSyncPredictor: setPeriod: 16666666
+12-12 07:31:39.140  2734  3833 D HwCommBoosterService: reportBoosterPara enter
+12-12 07:31:39.140  2734  3833 D HwCommBoosterManager: reportBoosterPara enter
+12-12 07:31:39.140  2734  3833 D HwCommBoosterManager: pluginId: 2
+12-12 07:31:39.141  2734  3084 D HwCommBoosterManager: handleBoosterMessageSendModuleDataToPlugin enter
+12-12 07:31:39.316  1809  2374 I WifiNl80211Manager: Noise: -81, Snr: 39, Chload: 180, rssi: -33, txBitrate: 2161, rxBitrate: 2268, frequency: 5180, UlDelay: 0, currentTxBytes: 1471555528, currentTxPackets: 5757762, currentTxFailed: 156, currentRxBytes: -1268033972, currentRxPackets: 6635233
+12-12 07:31:39.316  1809  2373 I WiFi_PRO: MSG_RETURN_AP_CURRY_RSSI rssi = -33
+12-12 07:31:39.316  1809  2373 I QosMonitor: queryRtt: rttType = 3
+12-12 07:31:39.316  1809  2373 I QosMonitor: call ctrlHwWifiNetwork
+12-12 07:31:39.316  1809  2374 I HuaweiWifiWatchdogStateMachine: POta txb txg rxg:0, 30, 0. Lr =0% Totpkt=30
+12-12 07:31:39.317  1809  2372 I HwDualBandManager: handle2gApStrongWifiRssiChange
+12-12 07:31:39.317  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:39.317  1809  2373 I QosMonitor: postEventFromNative: msg=100,arg1=4,arg2=10
+12-12 07:31:39.317  1809  2373 I QosMonitor: call ctrlHwWifiNetwork
+12-12 07:31:39.318  1809  2373 I QosMonitor: postEventFromNative: msg=100,arg1=0,arg2=10
+12-12 07:31:39.318  1809  2373 I MQoS    : rtt=368,tcpTxPkts=67162,tcpRxPkts=50080
+12-12 07:31:39.319  1809  9752 I HwConnectivityServiceEx: set 1000, metered: false, value: false
+12-12 07:31:39.319  1809  2374 I HuaweiWifiWatchdogStateMachine: PTcp RTT:0, rtt pkt=0, tcp_rx=0, tcp_tx=0, tcp_reTran=0, rtRate=0
+12-12 07:31:39.319  1809  2374 I HuaweiWifiWatchdogStateMachine: start computeQosLevel tcpRtt = 0 ,rssi = -33 ,mBestSpeedInPeriod = 353
+12-12 07:31:39.319  1809  2374 I HuaweiWifiWatchdogStateMachine: smoothConsecutiveQosResults, currentQosLevel = 3
+12-12 07:31:39.319  1809  2373 I QosMonitor: resetRtt: rttType = 3
+12-12 07:31:39.320  1809  2373 I QosMonitor: call ctrlHwWifiNetwork
+12-12 07:31:39.321  1809  9752 I MQoS    : QOS_level:0(0),wifi-link;SIM error;use level-0
+12-12 07:31:39.488  1809  2283 I TrafficMonitor: update:rxPkts:16,txPkts:6,rxBytes:4679,txBytes:1796
+12-12 07:31:39.488  1809  2283 I TrafficMonitor: gettimer:interval=2000
+12-12 07:31:39.678  1387  9818 I IgsEventFactory: [IGS]GetEventInsByFusion(35): "Get Event fusionId[4] success!"
+12-12 07:31:39.678  1387  9818 I IgsEventManager: [IGS]ReportResult(138): "ReportResult start eventId:5."
+12-12 07:31:39.678  1387  9818 I FaceSmartScreenEvent: [IGS]Report(41): "report:faceDirection:-2#0 200 1 0 0 1000 20 2 2 2 0 4294967295 100 100 30 1000 100 600 0 100 0 20 20 3000 2000 4294967295 35 ."
+12-12 07:31:39.679  4840  9770 I IgsListenerProxy: [IGS]onIgsEventDone(137): "begin"
+12-12 07:31:39.679  4840  9770 D HWIGSCA : -----onIgsEventDone----
+12-12 07:31:39.679  4840  9770 I CAWARENESS_34472_SwingManager: onSwingEventDone eventId = 5 eventStr=faceDirection:-2
+12-12 07:31:39.681  4840  9770 I CAWARENESS_34472_AbilityContext: [1797031899857] deliver {dataId=100000093, mode=0} to 1 receivers
+12-12 07:31:39.682  4840  9770 I IgsListenerProxy: [IGS]onIgsEventDone(169): "eventId = 5"
+12-12 07:31:39.683  4840 31140 I CAWARENESS_34472_CompatibleFenceTrigger: triggerForSwing with IAwarenessListener
+12-12 07:31:39.684  1809  5474 I HwSwingFaceRotationHub: handleFenceResult FaceDirection -2
+12-12 07:31:39.684  1809  1861 D HwWindowManagerServiceEx: notifySwingRotation rotation:-2
+12-12 07:31:39.684  1809  1861 V HwDisplayRotationEx: setSwingRotation -2
+12-12 07:31:39.684  1809  1861 I HwDisplayRotationEx: swingRotationForSensor desireRotation 0 swingRotation -2 sensorRotation 0 lastRotation 0
+12-12 07:31:39.685  1809  1861 I WindowManager: Deferring rotation, rotation not changed, rotation=0
+12-12 07:31:40.007  2734  4777 I Booster_Qoe: Ada,index:8,NisPsSlow:0,NProba:312,rsrp(rssi):-40,rsrq(noise):-81,rtt(chload):180,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:40.007  2734  4777 I Booster_Qoe: Ada,index:2,NisPsSlow:0,NProba:312,rsrp(rssi):-40,rsrq(noise):-81,rtt(chload):180,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:40.011  2734  3084 D BoosterUtil: convertSubIdToSlotId, subId invalid: -1
+12-12 07:31:40.012  2734  3084 D BoosterUtil: getDefaultDataSlotId failed, invalid slotId:-1, subId:-1
+12-12 07:31:40.013  2734  3084 E Booster_BroadcastProxy: [isDebugModemEnabled]get package info fail.
+12-12 07:31:40.015  1809  2372 I WiFi_PRO_WifiProStateMachine: APP_SERVICE_QOE_NOTIFY Qoe info 10278,4,0,312,1,2,4,0,312,2161800,2268500,10,10,0,0,29,0 CID 2 mMasterWifiRssi -33 mMasterCardAmbr 1048576 mSlaveCardAmbr 1048576
+12-12 07:31:40.016  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:40.016  1809  2372 I HwWifiProServiceProxy: ctrlHwWifiNetwork pkgName: WIFIPRO_SERVICE interfaceId: 9
+12-12 07:31:40.016  1809  2372 I WiFi_PRO_WifiProStateMachine: isWifi2WifiProcess = false, mIsNeedIgnoreQoeUpdate = false, mIsAppInBlacklist = false, mIsAppInBlacklistFullScreen = false, mIsWiFiNoInternet false, screen on = true, full screen = false, isLandscapeMode = false, mNotifyWifiLinkPoorReason = -1
+12-12 07:31:40.016  1809  2372 I WiFi_PRO_WifiProStateMachine: mChannelQoeBadCnt = 0, mAppQoeBadCnt = 0, mNetworkSlowReason = 0, mNetworkSlowChannelBadCnt = 0
+12-12 07:31:40.017  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:40.017  1809  2372 E WiFi_PROHumanFactorRecommend: isEconomicTrafficUser, invalid slotId=-1
+12-12 07:31:40.142  2734  3833 D HwCommBoosterService: reportBoosterPara enter
+12-12 07:31:40.142  2734  3833 D HwCommBoosterManager: reportBoosterPara enter
+12-12 07:31:40.142  2734  3833 D HwCommBoosterManager: pluginId: 2
+12-12 07:31:40.142  2734  3084 D HwCommBoosterManager: handleBoosterMessageSendModuleDataToPlugin enter
+12-12 07:31:40.406  2734  3084 I OllieMsgCenter: publishEvt=2135097353
+12-12 07:31:40.893  1809  2283 I WifiNl80211Manager: Noise: -85, Snr: 40, Chload: 110, rssi: -32, txBitrate: 2161, rxBitrate: 2268, frequency: 5180, UlDelay: 0, currentTxBytes: 1471555618, currentTxPackets: 5757763, currentTxFailed: 156, currentRxBytes: -1268033764, currentRxPackets: 6635236
+12-12 07:31:40.895  1809  2283 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:41.041  2734  4777 I Booster_Qoe: Ada,index:8,NisPsSlow:0,NProba:350,rsrp(rssi):-40,rsrq(noise):-85,rtt(chload):110,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:41.041  2734  4777 I Booster_Qoe: Ada,index:2,NisPsSlow:0,NProba:350,rsrp(rssi):-40,rsrq(noise):-85,rtt(chload):110,BFH(uldelay):0,BFC(rtt):0 Real:0,0,0,0,0
+12-12 07:31:41.042  2734  3084 D BoosterUtil: convertSubIdToSlotId, subId invalid: -1
+12-12 07:31:41.042  2734  3084 D BoosterUtil: getDefaultDataSlotId failed, invalid slotId:-1, subId:-1
+12-12 07:31:41.043  2734  3084 E Booster_BroadcastProxy: [isDebugModemEnabled]get package info fail.
+12-12 07:31:41.044  1809  2372 I WiFi_PRO_WifiProStateMachine: APP_SERVICE_QOE_NOTIFY Qoe info 10278,4,0,350,1,2,4,0,350,2161800,2268500,10,10,0,0,1,0 CID 2 mMasterWifiRssi -32 mMasterCardAmbr 1048576 mSlaveCardAmbr 1048576
+12-12 07:31:41.045  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:41.045  1809  2372 I HwWifiProServiceProxy: ctrlHwWifiNetwork pkgName: WIFIPRO_SERVICE interfaceId: 9
+12-12 07:31:41.045  1809  2372 I WiFi_PRO_WifiProStateMachine: isWifi2WifiProcess = false, mIsNeedIgnoreQoeUpdate = false, mIsAppInBlacklist = false, mIsAppInBlacklistFullScreen = false, mIsWiFiNoInternet false, screen on = true, full screen = false, isLandscapeMode = false, mNotifyWifiLinkPoorReason = -1
+12-12 07:31:41.045  1809  2372 I WiFi_PRO_WifiProStateMachine: mChannelQoeBadCnt = 0, mAppQoeBadCnt = 0, mNetworkSlowReason = 0, mNetworkSlowChannelBadCnt = 0
+12-12 07:31:41.045  1809  2372 V HwWifiServiceFactory: get AllImpl object = com.android.server.wifi.HwWifiServiceFactoryImpl@3d1cff3
+12-12 07:31:41.046  1809  2372 E WiFi_PROHumanFactorRecommend: isEconomicTrafficUser, invalid slotId=-1
+12-12 07:31:41.144  2734  3833 D HwCommBoosterService: reportBoosterPara enter
+12-12 07:31:41.144  2734  3833 D HwCommBoosterManager: reportBoosterPara enter
+12-12 07:31:41.144  2734  3833 D HwCommBoosterManager: pluginId: 2
+12-12 07:31:41.144  2734  3084 D HwCommBoosterManager: handleBoosterMessageSendModuleDataToPlugin enter
+12-12 07:31:41.490  1809  2283 I TrafficMonitor: update:rxPkts:3,txPkts:2,rxBytes:114,txBytes:104
+12-12 07:31:41.490  1809  2283 I TrafficMonitor: gettimer:interval=2000
