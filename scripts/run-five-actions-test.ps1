@@ -176,7 +176,46 @@ if ($sw -and @($sw).Count -gt 0) {
     }
 } else { Log "  WARN: plaintext switch not found" }
 
-$okPass = $false  # password field is not on this page (verified by fixture)
+# SMTP server: field[4] in the pre-submit layout (y~1948). Fill it before submit,
+# otherwise the app rejects with "此项不能为空".
+$okSmtp = Set-FieldAt 4 '127.0.0.1'
+Log ("  smtp server filled = {0}" -f $okSmtp)
+
+# Password: after the SMTP field is present the wizard renders a password field
+# (password=true). Locate it by that attribute instead of by index -- verified in
+# docs/evidence/fixtures/wizard-imap-after-submit.xml where it is field[5] y=1718
+# and the visible helper text is "应用专用密码 / 授权码".
+function Set-PasswordField([string]$value) {
+    for ($attempt = 1; $attempt -le 2; $attempt++) {
+        $x = $u.Dump()
+        $pwNodes = @($x.SelectNodes('//node[@password="true"]'))
+        if ($pwNodes.Count -eq 0) {
+            Log ("  [{0}] no password=true node; scrolling" -f $attempt)
+            for ($k = 0; $k -lt 3; $k++) { & $Adb -s $Serial shell input swipe 576 1900 576 900 300 | Out-Null; Start-Sleep -Milliseconds 500 }
+            continue
+        }
+        $n = $pwNodes[0]
+        $b = [regex]::Matches($n.bounds, '\d+') | ForEach-Object { [int]$_.Value }
+        $cx = [int](($b[0] + $b[2]) / 2); $cy = [int](($b[1] + $b[3]) / 2)
+        Log ("  [{0}] password field at ({1},{2}) bounds=[{3},{4}][{5},{6}]" -f $attempt, $cx, $cy, $b[0], $b[1], $b[2], $b[3])
+        & $Adb -s $Serial shell input tap $cx $cy | Out-Null
+        Start-Sleep -Milliseconds 400
+        1..40 | ForEach-Object { & $Adb -s $Serial shell input keyevent KEYCODE_DEL | Out-Null }
+        & $Adb -s $Serial shell input text $value | Out-Null
+        Start-Sleep -Milliseconds 400
+        & $Adb -s $Serial shell input keyevent 4 | Out-Null
+        Start-Sleep -Milliseconds 400
+        $x2 = $u.Dump()
+        $pw2 = @($x2.SelectNodes('//node[@password="true"]'))
+        if ($pw2.Count -gt 0) {
+            $got = [string]$pw2[0].text
+            if ($got -match '•' -or $got -eq $value) { Log ("  verify OK: password set ({0} chars/mask)" -f $got.Length); return $true }
+            Log ("  verify FAIL: password field text='{0}'" -f $got)
+        }
+    }
+    return $false
+}
+$okPass = Set-PasswordField $Pass
 Log ("fields: email={0} imap={1} port={2} pass={3}" -f $okEmail, $okImap, $okPort, $okPass)
 SaveLog
 
