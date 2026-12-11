@@ -85,3 +85,31 @@ GitHub Release + Gitee Release，各挂 5 个资产
 - [ ] 未用 `git add -f` 提交 `.so`（`.gitignore` 有意排除）
 - [ ] tag 用 annotated，作者 `jmail-executor`（不用 `lead`）
 - [ ] 未 squash 提交历史
+---
+
+## 7. 发布后回执四项（LEAD 2026-12-12 指定，缺一不可）
+
+发版完成后，回执必须逐项贴**实测值**，不接受"已完成"这类描述：
+
+| # | 项 | 必须贴什么 |
+|---|---|---|
+| ① | **三端产物哈希** | 4 个产物的 sha256 完整值 + 字节数 + mtime（APK×2 / HAP / exe） |
+| ② | **线上四文件回读** | `website/update/latest.json`（version + sha256）、`website/downloads/SHA256SUMS`（`sha256sum -c` 结果）、`download.html` / `changelog.html`（是否已含 0.8.1 字样）—— 贴回读命令输出 |
+| ③ | **双仓 tag / Release id** | `git ls-remote` 两仓 tag SHA（须相同）；GitHub Release id + Gitee Release id + 各自资产数 |
+| ④ | **池回写条数** | 本版涉及条目数、`releaseVersion=0.8.1` 命中数、4 条 `已开发未发布` 是否仍未被误标为完成 |
+
+### 校验命令（复制即用）
+```powershell
+# ① 产物
+Get-ChildItem releases/v0.8.1/*.{exe,apk,hap} | ForEach-Object { "$($_.Name) $($_.Length) $((Get-FileHash $_.FullName).Hash.ToLower())" }
+# ② 线上
+Get-Content website/update/latest.json -Raw | ConvertFrom-Json | Select-Object version,sha256
+cd website/downloads && sha256sum -c SHA256SUMS
+Select-String -Path website/download.html,website/changelog.html -Pattern '0\.8\.1'
+# ③ 双仓
+git ls-remote --tags origin v0.8.1; git ls-remote --tags gitee v0.8.1
+# ④ 池
+$p = Get-Content reqpool/requirements-pool.json -Raw -Encoding UTF8 | ConvertFrom-Json
+@($p.items | Where-Object { $_.releaseVersion -eq '0.8.1' }).Count
+@($p.items | Where-Object { $_.status -eq '已开发未发布' }).Count
+```
