@@ -52,6 +52,8 @@
 <script>(function(){try{var q=location.search,t=localStorage.getItem("jmail-theme");if(q.indexOf("theme=dark")>=0)t="dark";else if(q.indexOf("theme=light")>=0)t="light";if(t==="dark"||(!t&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}})();</script>
 </head>
 <body data-page="announcement">
+<section id="v081"><h2>v0.8.1 <small>2026-12-12</small></h2><ul><li>鸿蒙端首次纳入正式发布（HAP 22.83MB）</li><li>鸿蒙 NAPI so 在 Windows 宿主重建成功，冷启零 panic 已取证</li><li>Android 底部导航无障碍修复（contentDescription 挂可点击节点）</li><li>免费额度 UI（账户管理 已用/上限）</li><li>POP3 账户不再误写 IMAP 字段；OAuth2 凭据来源校验</li><li>core schema v10（HTML 草稿）</li><li>搜索性能：1 万封 p95 362ms→23ms</li></ul><p><strong>已知限制</strong>：厂商推送/Push Kit/OAuth2 CLIENT_ID/商店上架/鸿蒙 bundleName 未启用；IDLE 4h 保活未测；五动作/手势/附件与 F-37/F-38 真机外观未取证（详见 RELEASE-NOTES §五/§九）。</p></section>
+
 
 <header class="site-header">
   <script>(function(){try{var p=location.pathname.split("/").pop()||"index.html";var r="";try{if(document.referrer)r=document.referrer;}catch(e){}new Image().src="/api/visit/track.php?p="+encodeURIComponent(p)+"&r="+encodeURIComponent(r)+"&t="+Date.now();}catch(e){}})();</script>
