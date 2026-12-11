@@ -55,40 +55,52 @@ A+B 可用率      M2  25/26 = 96.2%       M3  22/27 = 81.5%
 
 ## 五、已验证 vs 未取证（诚实分层）
 
-### 5.1 真机取证（**有可复算的证据文件**）
+### 5.1 已真机验证（**有可复算的证据文件**）
 
-| 项 | 证据 |
+| 项 | 证据文件 |
 |---|---|
 | 向导三档可见（IMAP/POP3/OAuth2） | `docs/evidence/r026-wizard-pop3.png` |
-| POP3 档文案为「POP3 服务器」 | `docs/evidence/r029-pop3-label.png` |
-| 鸿蒙本版（2e8c32c3）冷启无 panic | `docs/evidence/v081-harmony-coldstart-hilog.txt`（0 行）+ `docs/evidence/v081-harmony-coldstart.jpeg` |
+| POP3 档文案「POP3 服务器」 | `docs/evidence/r029-pop3-label.png` |
+| 鸿蒙本版 2e8c32c3 冷启无 panic | `docs/evidence/v081-harmony-coldstart-hilog.txt`（0 行）+ `v081-harmony-coldstart.jpeg` |
+| 无障碍：底部 Tab desc 节点非零 bounds + 能点进设置页 | `docs/evidence/pending-merge/v081-android-regression.log`（含 dump 原文） |
+| 免费额度 UI「账户管理 → 0/5」 | `docs/evidence/pending-merge/v081-android-settings.png` |
 
-### 5.2 真机观测但**未落盘**（如实标注，不计为已取证）
+### 5.1b 真机观测但**未落盘**（如实标注，不计为已取证）
+
 
 | 项 | 说明 |
 |---|---|
 | R-032 `imapHost=null` | CH-A 21:26–21:36 窗打出该日志，**但未存为证据文件** |
 | F-28 「添加并同步」按钮可点 | 同窗观测 `bounds=[740,2173][935,2219]` 点击后保存成功，**截图未落盘** |
+| HAP 装机 + 启动成功（上一版 de6e9244 构建） | 当时命令输出未落盘；该版已被 2e8c32c3 取代 |
 
-| HAP 装机 + 启动成功（上一版构建） | 当时命令输出未落盘；复审实测当前设备 278 包中 jmail = 0（已卸载） |
+### 5.2b 疑似缺陷 → 已定性为**非缺陷**
 
-### 5.3 仅代码级
+
+| 项 | 定性证据 |
+|---|---|
+| 隐私门"点不动" | `docs/evidence/pending-merge/v081-android-gate-diagnosis.log`：`TextView clickable=false` / 父 `View clickable=true`，点父容器 (842,1476) **成功过门**。属 TextButton 标准结构 + 我的脚本点错节点，非产品缺陷 |
+
+### 5.3 仅代码级（发版口径：LEAD 2026-12-12 裁定）
 
 | 项 | 证据 |
 |---|---|
-| 正文按需补拉 | `ReadScreen.kt` 接线 + `MailRepository.messageBody`；真机验需 mock IMAP（成本 >30min，按裁定退 B） |
+| 正文按需补拉 | `ReadScreen.kt` 接线 + `MailRepository.messageBody`；真机验需 mock IMAP（>30min，按裁定退 B） |
 | HTML 撰写 | `r034_html_compose_test` 断言发出 `multipart/alternative` 含 `text/html` |
 | F-37 语言菜单连开两次 | `bindSheet($$…)` 双向绑定；hvigor BUILD SUCCESSFUL |
 | F-38 通知开关椭圆滑拨 | `.width(40).height(22)` 四处；hvigor BUILD SUCCESSFUL |
-| 无障碍（底部 Tab 非零 bounds） | `contentDescription` + `testTag` + `semantics`；编译通过，真机复验待窗口 |
+| **阅读页五动作**（回复/转发/星标/标未读/删除） | `ReadScreen.kt` 按钮 → `MailRepository` 调用链 + 单测覆盖状态变更；**真机未取证**（连续 3 窗因干净设备无邮件无法驱动列表） |
+| **会话行手势滑动批量选择** | `JmailBatchBar` + 手势回调已接线；**真机未取证**（同上） |
+| **附件打开/保存** | 附件条 + 系统打开意图已接线；**真机未取证**（同上） |
 
-### 5.4 未取证
+### 5.4 未取证（残余）
+
 
 | 项 | 原因 |
 |---|---|
-| IDLE 保活 ≥4h | 需 4 小时无干扰窗口 |
-| 鸿蒙长时任务/通知真机行为 | CH-B 窗口时间不足 |
-| 阅读页五动作/手势/附件真机回归 | 同上 |
+| IDLE 保活 ≥4h | 需 4 小时无干扰窗口，本轮未排 |
+| 鸿蒙 F-37/F-38 真机外观 | CH-B 窗口时间全给冷启判据 |
+| F-28 按钮可点截图 / R-032 日志原录 | 当时未落盘（见 5.2） |
 
 ## 六、结论
 
