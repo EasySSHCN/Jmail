@@ -229,9 +229,12 @@ fun WizardScreen(
             email = email.trim(),
             displayName = displayName.trim().takeIf { it.isNotEmpty() },
             color = null,
-            imapHost = imapHost.trim(),
-            imapPort = ip!!.toLong(),
-            imapSecurity = imapSecurity,
+            // R-20261211-031（真机取证发现）：POP3 账户不应把接收服务器写进 imap_host。
+            // 真机日志曾出现 `provider=POP3 ... imapHost=pop3.example.invalid`——两边都有值，
+            // 会让「imap_host IS NULL」这条语义判据不成立，也让 imap_params 有机会被误用。
+            imapHost = if (preset.provider == Provider.POP3) null else imapHost.trim(),
+            imapPort = if (preset.provider == Provider.POP3) null else ip?.toLong(),
+            imapSecurity = if (preset.provider == Provider.POP3) null else imapSecurity,
             smtpHost = smtpHost.trim(),
             smtpPort = sp!!.toLong(),
             smtpSecurity = imapSecurity,
