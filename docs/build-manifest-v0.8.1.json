@@ -34,7 +34,7 @@
     },
     "sizeNote": "HAP dropped from 43.7MB to 23.9MB because the stale x86_64 libs (18.67MB, phone-irrelevant) were removed from harmony/entry/libs/.",
     "deviceColdStart": {
-      "result": "PASS",
+      "resultOnPreviousBuild": "PASS",
       "device": "CH-B 192.168.200.218:35457",
       "verifiedOnBuild": "de6e9244 (previous build, same R-036 toolchain)",
       "judgement": "hilog -x | grep -iE 'panic|undefined symbol|checksum' => 0 hits",
@@ -75,6 +75,6 @@
     "Harmony F-37 (language sheet opens twice) / F-38 (notification toggles as oval switches): code-level only",
     "Android accessibility fix (bottom tabs non-zero bounds): needs CH-A window",
     "Harmony cold start on THIS build (2e8c32c3): needs CH-B window",
-    "Windows exe rebuilt: 5476b12b… 20,878,848B @04:04:30 (see windows.exe)"
+    "Windows exe: 发行副本 f25339b4… (脱敏后) / 构建产物 5476b12b…，均 20,878,848B"
   ]
 }

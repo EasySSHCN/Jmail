@@ -214,7 +214,7 @@ PASS  P06   打包源目录唯一（无旧 so 副本）                         
 
 | 对比 | 相等? | 哈希 / 尺寸 |
 |---|---|---|
-| HAP 内 `.so` vs `intermediates\libs\default\arm64-v8a\libjmail_core_ohos.so`（**未 strip** 中间产物） | **不等**（符合预期） | HAP `ba3488409A6E3B4A（注：此为 12-12 03:41 重建后值；报告原始记录为 87D232EB（上一版）…，属 01:40 上一版构建）` / 22,021,496 B；libs `7075CB144807B516` / 22,021,592 B（**差 240 B**） |
+| HAP 内 `.so` vs `intermediates\libs\default\arm64-v8a\libjmail_core_ohos.so`（**未 strip** 中间产物；**本行为上一版 01:40 配对**：libs 7075cb14…/22,021,592B 对 stripped 87D232EB…/22,021,352B，差 240B） | **不等**（符合预期） | HAP `ba3488409A6E3B4A（注：此为 12-12 03:41 重建后值；报告原始记录为 87D232EB（上一版）…，属 01:40 上一版构建）` / 22,021,496 B；libs `7075CB144807B516` / 22,021,592 B（**差 240 B**） |
 
 结论：两个 ABI 的 APK 内 `libjmail_api.so` 与 `jniLibs` 源**逐字节相等**；HAP 内 `libjmail_core_ohos.so` 与 `stripped_native_libs` **按 strip 口径相等**（与未 strip 的 `intermediates/libs` 差 240 B 属正常 strip 差值，与 `verify-mobile-matrix` P04 独立结论一致）。
 
