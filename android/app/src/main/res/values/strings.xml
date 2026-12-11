@@ -32,6 +32,7 @@
     <string name="settings_row_appearance">外观</string>
     <string name="settings_row_language">语言</string>
     <string name="settings_row_gestures">列表手势</string>
+    <string name="settings_accounts_limit_reached">已达免费版账户上限（%1$d 个），升级 Pro 可添加更多</string>
     <string name="settings_row_accounts">账户管理</string>
     <string name="settings_row_outbox">发件箱</string>
     <string name="settings_row_about">关于</string>

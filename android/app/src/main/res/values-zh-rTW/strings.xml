@@ -32,6 +32,7 @@
     <string name="settings_row_appearance">外觀</string>
     <string name="settings_row_language">語言</string>
     <string name="settings_row_gestures">列表手勢</string>
+    <string name="settings_accounts_limit_reached">已達免費版帳戶上限（%1$d 個），升級 Pro 可新增更多</string>
     <string name="settings_row_accounts">帳戶管理</string>
     <string name="settings_row_outbox">寄件匣</string>
     <string name="settings_row_about">關於</string>

@@ -85,6 +85,11 @@ fun SettingsScreen(
     onOpenIdentities: () -> Unit = {},
 ) {
     val state by repo.state.collectAsState()
+    // P0⑥：免费账户上限（core 门面 freeAccountLimit；失败按 0 = 不显示额度）
+    var freeLimit by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) {
+        freeLimit = runCatching { repo.freeAccountLimit() }.getOrDefault(0).toInt()
+    }
     val context = LocalContext.current
     var gesturesOn by remember { mutableStateOf(PrefsStore.gesturesEnabled(context)) }
     var languagePref by remember { mutableStateOf(PrefsStore.appLanguage(context)) }
@@ -177,10 +182,21 @@ fun SettingsScreen(
         // ===== 分组：账户 =====
         item { JmailGroupHeader(stringResource(R.string.settings_group_account)) }
         item {
+            // P0（审计发现）：core 的 free_account_limit 门面早就导出，但 Android 从未调用 →
+            // 用户看不到「还能加几个账户」，只能在添加第 6 个时被 core 硬拦。
+            // 这里把摘要从「账户数」改为「已用/上限」，超额时给明确提示。
+            val limit = freeLimit
+            val used = state.accounts.size
+            // 超额时摘要直接给明示文案（JmailSettingRow 只有 summary 一个副文案位）
+            val over = limit > 0 && used >= limit
             JmailSettingRow(
                 Icons.Filled.Person,
                 stringResource(R.string.settings_row_accounts),
-                summary = state.accounts.size.toString(),
+                summary = when {
+                    over -> stringResource(R.string.settings_accounts_limit_reached, limit)
+                    limit > 0 -> "$used/$limit"
+                    else -> used.toString()
+                },
                 onClick = onOpenWizard,
             )
         }
