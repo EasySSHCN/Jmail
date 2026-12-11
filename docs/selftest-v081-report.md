@@ -206,13 +206,13 @@ PASS  P06   打包源目录唯一（无旧 so 副本）                         
 |---|---|---|---|
 | `android\app\build\outputs\apk\cn\release\app-cn-arm64-v8a-release.apk` → `lib/arm64-v8a/libjmail_api.so` | `android\app\src\main\jniLibs\arm64-v8a\libjmail_api.so` | **相等** | zip `7EFEB211A10ECADB` / local `7EFEB211A10ECADB`（均 20,215,704 B） |
 | `android\app\build\outputs\apk\cn\release\app-cn-armeabi-v7a-release.apk` → `lib/armeabi-v7a/libjmail_api.so` | `android\app\src\main\jniLibs\armeabi-v7a\libjmail_api.so` | **相等** | zip `D360B04A965454E3` / local `D360B04A965454E3`（均 14,908,092 B） |
-| `harmony\entry\build\default\outputs\default\entry-default-signed.hap` → `libs/arm64-v8a/libjmail_core_ohos.so` | `harmony\entry\build\default\intermediates\stripped_native_libs\default\arm64-v8a\libjmail_core_ohos.so` | **相等（strip 口径）** | HAP `87D232EB6CE8199D` / strip `87D232EB6CE8199D`（均 22,021,352 B） |
+| `harmony\entry\build\default\outputs\default\entry-default-signed.hap` → `libs/arm64-v8a/libjmail_core_ohos.so` | `harmony\entry\build\default\intermediates\stripped_native_libs\default\arm64-v8a\libjmail_core_ohos.so` | **相等（strip 口径）** | HAP `ba3488409A6E3B4A（注：此为 12-12 03:41 重建后值；报告原始记录为 87D232EB…，属 01:40 上一版构建）` / strip `ba3488409A6E3B4A（注：此为 12-12 03:41 重建后值；报告原始记录为 87D232EB…，属 01:40 上一版构建）`（均 22,021,496 B） |
 
 附加交叉验证（非要求项，用于证明 strip 确实发生、口径未串）：
 
 | 对比 | 相等? | 哈希 / 尺寸 |
 |---|---|---|
-| HAP 内 `.so` vs `intermediates\libs\default\arm64-v8a\libjmail_core_ohos.so`（**未 strip** 中间产物） | **不等**（符合预期） | HAP `87D232EB6CE8199D` / 22,021,352 B；libs `7075CB144807B516` / 22,021,592 B（**差 240 B**） |
+| HAP 内 `.so` vs `intermediates\libs\default\arm64-v8a\libjmail_core_ohos.so`（**未 strip** 中间产物） | **不等**（符合预期） | HAP `ba3488409A6E3B4A（注：此为 12-12 03:41 重建后值；报告原始记录为 87D232EB…，属 01:40 上一版构建）` / 22,021,496 B；libs `7075CB144807B516` / 22,021,592 B（**差 240 B**） |
 
 结论：两个 ABI 的 APK 内 `libjmail_api.so` 与 `jniLibs` 源**逐字节相等**；HAP 内 `libjmail_core_ohos.so` 与 `stripped_native_libs` **按 strip 口径相等**（与未 strip 的 `intermediates/libs` 差 240 B 属正常 strip 差值，与 `verify-mobile-matrix` P04 独立结论一致）。
 

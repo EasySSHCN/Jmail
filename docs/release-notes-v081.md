@@ -44,7 +44,7 @@ A+B 可用率      M2  25/26 = 96.2%       M3  22/27 = 81.5%
 
 | 编号 | 内容 | 验证方式 |
 |---|---|---|
-| **R-20261211-032** | POP3 账户不再同时写 `imap_host/imap_port/imap_security`（此前 `WizardScreen.kt:232` 无条件赋值，POP3 账户带着 imap_* 参数，属埋雷） | **代码级**：`r026_schema_v9_test` 断言 `pop3_host/port/security` 落库且 `imap_host` 为 NULL。**真机观测**于 2026-12-11 21:26–21:36（CH-A）窗打出 `addAccount id=1 provider=POP3 authType=PASSWORD imapHost=null pop3Host=pop3.example.invalid pop3Port=995 pop3Security=TLS`，但**该日志未落盘为证据文件**（如实标注，不计为已取证） |
+| **R-20261211-032** | POP3 账户不再同时写 `imap_host/imap_port/imap_security`（此前 `WizardScreen.kt:232` 无条件赋值，POP3 账户带着 imap_* 参数，属埋雷） | **代码级**：`r026_schema_v9_test` 断言 `pop3_host/port/security` 落库且 `imap_host` 为 NULL。**待真机复验**（与需求池同口径）。历史观测：2026-12-11 21:26–21:36 CH-A 窗曾打出 `imapHost=null`，但该日志**未落盘为证据文件**，故**不计为已取证** |
 | **R-20261211-033** | OAuth2 凭据从「值判空」升级为「来源校验」：`OAUTH2_TOKEN_PREFIX = "oauth2:"`，`add_account` 阶段即拒绝手填密码 | `r030_oauth2_error_semantics_test` 3 项通过（拒绝手填 / POP3+OAuth2 同拒 / **带前缀 token 被接受**） |
 | **F-20261211-28**（池号 R-20261211-031） | 向导填表后输入法弹出把「添加并同步」顶出可视区，用户点不到保存入口 → 加 `imePadding` | **真机观测**于同一 CH-A 窗：滚动后「添加并同步」`bounds=[740,2173][935,2219]` 可点击并成功保存（account id=1 落库），**截图未落盘**（如实标注） |
 | **R-20261211-029**（池号同） | POP3 档字段标签显示「IMAP 服务器」→ 改为按 provider 分支（四语言 `wizard_pop3`） | **真机截图**：`docs/evidence/r029-pop3-label.png`（POP3 档显示「POP3 服务器」/「POP3 服务器 · Port」，端口 995） |

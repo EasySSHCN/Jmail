@@ -62,11 +62,13 @@
   },
   "windows": {
     "exe": {
-      "path": "windows/src-tauri/target/release/Jmail.exe",
-      "sha256": "5476b12be63c0938b3165bd03effadda6fc516c85f80a654dc862782ed237b54",
+      "path": "dist/windows/Jmail.exe",
+      "sha256": "f25339b409f0a98e56293eb6e90a6fc2806f1d73ccacc5371c83cee11c746626",
       "bytes": 20878848,
-      "mtime": "2026-12-12 04:04:30"
+      "mtime": "2026-12-12 04:04:32"
     },
+    "buildOutputSha256": "5476b12be63c0938b3165bd03effadda6fc516c85f80a654dc862782ed237b54",
+    "desensitizeNote": "dist 副本经 scripts/desensitize-exe.ps1 等长脱敏（抹平 vendored OpenSSL OPENSSLDIR/ENGINESDIR 与 Rust panic location 的构建机绝对路径），故与构建产物同大小不同 sha；**发布与线上校验一律用本文件的 sha256（脱敏后）**",
     "fixNote": "Rebuilt after adding pop3_host/pop3_port/pop3_security to AccountConfigDto in windows/src-tauri/src/commands.rs (same core FFI change that already required Android/Harmony adaptation)."
   },
   "pendingEvidence": [
