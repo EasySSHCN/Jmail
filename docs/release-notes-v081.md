@@ -56,9 +56,10 @@ A+B 可用率      M2  __/26 = __._%      M3  __/27 = __._%
 | **POP3 账户真实可用** | schema v9 新增 `account.pop3_host/pop3_port/pop3_security`；门面 `sync_account` 按 `sync_plan(provider)` 分流到 `Pop3SyncEngine`；向导 POP3 档放开（v0.8.0 时为收窄隐藏） |
 | **备份包跨端互导** | `backup(dir, master_password)` 用 Argon2id KEK 包裹 db_key 写入清单；对端 `restore(zip, master_password)` 解出源 db_key 后 `PRAGMA rekey` 成本机密钥再换库。落地方案 §2.2 M3 硬指标「同一 schema 版本，Android/鸿蒙备份包可互导」（原 ADR v0.3a 降级项） |
 | **搜索性能达标** | 账户过滤下推 SQL 消除 N+1、附件名 `LIKE` 补扫条件化、SQLCipher `cipher_memory_security=OFF` + `temp_store=MEMORY` + `cache_size=-8192` → 1 万封库 **p50 190ms→19ms、p95 362ms→23ms**（M2 硬指标 ≤200ms） |
-| **正文按需补拉** | 阅读页在 `fetchState==HEADER_ONLY` 或正文为空时调用 `getMessageBody` 补拉并覆盖展示（此前门面已导出但 UI 零调用 → 仅头同步邮件正文空白） |
+| **正文按需补拉** | 阅读页在 `fetchState==HEADER_ONLY` 或正文为空时调用 `getMessageBody` 补拉并覆盖展示（此前门面已导出但 UI 零调用 → 仅头同步邮件正文空白）。**验证口径：代码级验证，未真机取证** —— 真机验需本地 mock IMAP（`MiniImap` server 端硬编码 `bind(("127.0.0.1",0))` 且随机端口，需改 core + `adb reverse` + 改库把邮件降为 `header_only` 才能触发补拉，成本超 30 分钟），故按 LEAD 裁定退为代码级 |
 | **免费额度可见** | 设置→账户管理 摘要改为「已用/上限」，达限时提示「已达免费版账户上限（N 个），升级 Pro 可添加更多」（四语） |
-| **HTML 撰写** | （子代理进行中，完成后补写） |
+| **HTML 撰写** | `ComposeInput.body_html` + 发送走 `multipart/alternative`（text/plain 兜底 / text/html 正文），撰写页可切「HTML / 纯文本」。**验证口径：代码级 + 单测**（`r034_html_compose_test` 断言发出的是 multipart/alternative 且含 `Content-Type: text/html`），未真机取证 |
+| **无障碍：底部三 Tab** | 三个 tab 的 icon 原 `contentDescription = null` 且无语义标签 → 无障碍树里 `bounds=[0,0][0,0]`，读屏器与 UI 自动化均定位不到（真机实测，只能靠猜坐标点击）。已补 `contentDescription` + `testTag`；真机复验待下窗 |
 
 ---
 
