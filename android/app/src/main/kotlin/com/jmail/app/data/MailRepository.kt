@@ -465,6 +465,17 @@ class MailRepository(
         // 添加账户 = 提交服务器地址 + 凭据（等于联网授权），未同意隐私一律拦下
         if (!networkAllowed("添加账户")) throw JmailException.Config("隐私条款未同意")
         val id = CoreRuntime.call { c -> c.addAccount(cfg, secret) }
+        // R-20261211-026 可验证性（仅 debug）：把落库后的接收侧配置打到 logcat，
+        // 使「POP3 账户写的是 pop3_* 而非 imap_*」可在真机上直接取证
+        //（SQLCipher 库无法用 adb 直读，run-as 也拿不到 db_key，日志是最小侵入路径）。
+        if (com.jmail.app.BuildConfig.DEBUG) {
+            android.util.Log.i(
+                "JmailDebug",
+                "addAccount id=$id provider=${cfg.provider} authType=${cfg.authType} " +
+                    "imapHost=${cfg.imapHost} pop3Host=${cfg.pop3Host} " +
+                    "pop3Port=${cfg.pop3Port} pop3Security=${cfg.pop3Security}",
+            )
+        }
         refreshAll()
         return id
     }
