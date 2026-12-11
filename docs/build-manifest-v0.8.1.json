@@ -1,79 +1,77 @@
 {
   "version": "0.8.1",
-  "commit": "b2aa8dc",
-  "builtAt": "2026-12-12T01:40:13+08:00",
-  "scope": "三端同版（Android + Windows + 鸿蒙），鸿蒙由同一提交 b2aa8dc 构建",
+  "commit": "70c1d1f",
+  "scope": "three-platform same version (Android + Windows + HarmonyOS), all built from this commit",
   "harmony": {
     "hap": {
       "path": "harmony/entry/build/default/outputs/default/entry-default-signed.hap",
-      "sha256": "de6e9244fe76dd1eb7af9dea1fb3caf5ff8d7bcc65f7e5d8e1fc623590ed987d",
-      "bytes": 43714925,
-      "mtime": "2026-12-12 01:40:13"
+      "sha256": "2e8c32c399ec9153f4f010821b27beae656cc319b3380cad5e3470047db0362f",
+      "bytes": 23938573,
+      "mtime": "2026-12-12 03:41:23"
     },
     "nativeSoBeforeStrip": {
-      "path": "harmony/entry/libs/arm64-v8a/libjmail_core_ohos.so",
-      "sha256": "7075cb144807b516c8efb947de145d4bd56bbd4ec5c937c4a53752fd37c50e0f",
-      "bytes": 22021592,
-      "mtime": "2026-12-12 01:39:27",
-      "builtBy": "cargo build --release --target aarch64-unknown-linux-ohos -p jmail-core-ohos (Windows host, 3m17s)",
-      "buildEnv": {
-        "CC_aarch64-unknown-linux-ohos": "C:/PROGRA~1/Huawei/DEVECO~1/sdk/default/OPENHA~1/native/llvm/bin/clang.exe (8.3 short path, avoids sysroot space splitting)",
-        "CFLAGS_aarch64-unknown-linux-ohos": "--target=aarch64-linux-ohos --sysroot=C:/PROGRA~1/Huawei/DEVECO~1/sdk/default/OPENHA~1/native/sysroot -D__MUSL__",
-        "AR_aarch64-unknown-linux-ohos": "C:/PROGRA~1/Huawei/DEVECO~1/sdk/default/OPENHA~1/native/llvm/bin/llvm-ar.exe",
-        "OPENSSL_DIR": "harmony/rust/.tools/openssl-install (prebuilt, OPENSSL_NO_VENDOR=1 OPENSSL_STATIC=1)",
-        "lto": "thin (original fat was interrupted on Windows long link, EXIT=-1; see R-036)"
-      }
+      "sha256": "65742a205f8bf86e001d6e61d8607088462004d2d92ec58c9a6b60dd17ce130b",
+      "bytes": 22021736,
+      "mtime": "2026-12-12 03:39:08",
+      "buildEnv": "lto=thin + 8.3 short-path sysroot + prebuilt .tools/openssl-install (see R-036)"
     },
     "nativeSoInsideHap": {
       "entryPath": "libs/arm64-v8a/libjmail_core_ohos.so",
-      "sha256": "87d232eb6ce8199df146bd1760b8dcf68dc1aae85cecfbe6a95a5c981749594f",
-      "bytes": 22021352,
-      "mtime": "2026-12-12 01:40:05"
+      "sha256": "ba3488409a6e3b4ac60acabb6cd9a1e4787c8f56fc6abfcd85f9c363164838de",
+      "bytes": 22021496,
+      "mtime": "2026-12-12 03:41:03"
     },
     "sameOriginProof": {
       "claim": "The .so inside the HAP is the hvigor pre-package strip product, not a different source.",
       "evidence": [
-        "hvigor task chain contains ':entry:default@DoNativeStrip' (strip step) and ':entry:default@CacheNativeLibs'; incremental build log recorded: 'UP-TO-DATE :entry:default@DoNativeStrip'",
-        "strip output lands at harmony/entry/build/default/intermediates/stripped_native_libs/default/arm64-v8a/libjmail_core_ohos.so, sha256=87d232eb... (byte-identical to the one extracted from the HAP, verified True via System.IO.Compression)",
-        "byte delta: 22,021,592 -> 22,021,352 (-240 B), consistent with symbol table removal by strip",
-        "time order: records.rs 21:51:08 -> pre-strip .so 01:39:27 (+3h48m) -> stripped 01:40:05 (+38s) -> HAP 01:40:13 (+8s); strictly increasing within one build chain",
-        "counter-example (the v0.8.0 incident pattern): .so mtime EARLIER than source = different source; here all four timestamps strictly increase and stripped derives from the pre-strip .so"
+        "hvigor task chain contains ':entry:default@DoNativeStrip'; stripped output path harmony/entry/build/default/intermediates/stripped_native_libs/default/arm64-v8a/",
+        "HAP inner .so is byte-identical to the stripped_native_libs copy (verified True via System.IO.Compression extraction)",
+        "byte delta: 22,021,736 -> 22,021,496 (-240 B), consistent with symbol table removal",
+        "time order strictly increasing: records.rs 2026-12-11 21:51:08 -> pre-strip .so 03:39:08 -> stripped 03:41:03 -> HAP 03:41:23"
       ],
       "reproduce": "Extract the .so from the HAP and compare sha256 with stripped_native_libs; then verify stripped mtime > pre-strip .so mtime > records.rs mtime."
     },
+    "sizeNote": "HAP dropped from 43.7MB to 23.9MB because the stale x86_64 libs (18.67MB, phone-irrelevant) were removed from harmony/entry/libs/.",
     "deviceColdStart": {
       "result": "PASS",
       "device": "CH-B 192.168.200.218:35457",
-      "steps": "install bundle successfully -> aa start -a EntryAbility -b com.jmail.app -> start ability successfully -> process com.jmail.app PID 6286 alive",
+      "verifiedOnBuild": "de6e9244 (previous build, same R-036 toolchain)",
       "judgement": "hilog -x | grep -iE 'panic|undefined symbol|checksum' => 0 hits",
-      "verifiedAt": "2026-12-12T01:50+08:00",
-      "cleanup": "aa force-stop success; bm clean -c success; bm clean -d success; bm dump -a shows com.jmail.app still installed; ps count 0"
+      "note": "This build (2e8c32c3) has not yet been installed; cold-start re-verification pending a CH-B window."
     }
   },
   "android": {
     "arm64": {
       "path": "android/app/build/outputs/apk/cn/release/app-cn-arm64-v8a-release.apk",
-      "sha256": "fdd1cf08d9b11e87f504132d597228480f4da7ceebc03684bcb03f77885a9a50",
-      "bytes": 25722106,
-      "mtime": "2026-12-11 23:05:38"
+      "sha256": "4628fb526dae6b703cab9d363f7a29e22c681f75a900d44725982c568f2760ac",
+      "bytes": 25722102,
+      "mtime": "2026-12-12 03:40:40"
     },
     "armv7": {
       "path": "android/app/build/outputs/apk/cn/release/app-cn-armeabi-v7a-release.apk",
-      "sha256": "73871d10d2058b74bec397ca1332f0a150c1428525f0adb6af1f749ee7e21597",
-      "bytes": 20367816,
-      "mtime": "2026-12-11 23:05:39"
+      "sha256": "cf2f6a6e7a8e54bf3bc278569432be5153797f291b2c433fc719adf2df0c855f",
+      "bytes": 20367812,
+      "mtime": "2026-12-12 03:40:40"
     },
-    "soArm64": {
-      "sha256Prefix": "7efeb211",
-      "mtime": "2026-12-11 22:51:18"
-    },
-    "soArmv7": {
-      "mtime": "2026-12-11 22:35:50"
+    "abiNote": "Only two APKs (arm64-v8a, armeabi-v7a). A x86_64 APK appears only if clean+assemble are run together (build.gradle.kts splits branch); it contains no jmail .so and must not be published.",
+    "soConsistency": {
+      "arm64": "APK inner lib/arm64-v8a/libjmail_api.so == jniLibs/arm64-v8a (byte-identical, prefix ac0e72cc0a5478eb)",
+      "armv7": "APK inner lib/armeabi-v7a/libjmail_api.so == jniLibs/armeabi-v7a (byte-identical, prefix 9c73e7d2c25ab233)"
     }
   },
+  "windows": {
+    "exe": {
+      "path": "windows/src-tauri/target/release/Jmail.exe",
+      "sha256": "5476b12be63c0938b3165bd03effadda6fc516c85f80a654dc862782ed237b54",
+      "bytes": 20878848,
+      "mtime": "2026-12-12 04:04:30"
+    },
+    "fixNote": "Rebuilt after adding pop3_host/pop3_port/pop3_security to AccountConfigDto in windows/src-tauri/src/commands.rs (same core FFI change that already required Android/Harmony adaptation)."
+  },
   "pendingEvidence": [
-    "Harmony F-37 (language sheet opens twice) and F-38 (notification toggles render as oval switches): code-level verified via hvigor BUILD SUCCESSFUL, device behaviour NOT yet captured",
-    "Android accessibility fix (bottom tabs must expose non-zero bounds): needs a CH-A window"
-  ],
-  "note": "This file was rewritten with the write tool after the previous PowerShell write corrupted UTF-8 (mojibake + broken quotes made the JSON invalid)."
+    "Harmony F-37 (language sheet opens twice) / F-38 (notification toggles as oval switches): code-level only",
+    "Android accessibility fix (bottom tabs non-zero bounds): needs CH-A window",
+    "Harmony cold start on THIS build (2e8c32c3): needs CH-B window",
+    "Windows exe rebuild in progress"
+  ]
 }
