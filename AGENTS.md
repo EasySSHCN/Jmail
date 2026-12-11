@@ -452,3 +452,23 @@ parent3 class=android.widget.RelativeLayout clickable=true   bounds=[0,667][1152
 Get-Content .\docs\evidence\pending-merge\<the-log>.log | Select-String 'verify (OK|FAIL)'
 ```
 **判据**：跑长脚本前先问自己「如果 LEAD 90 秒后问我卡在哪，我能立刻回答吗？答不上就说明输出通道是坏的。」
+## 工具默认命令集 ≠ 被测客户端命令面（2026-12-12，mock IMAP 教训）
+
+**用第三方库验证自建服务时，库的默认调用路径可能不等于真实客户端的调用路径。**
+
+### 事故
+我用 Python `imaplib` 验证 mock IMAP「协议完整」并据此宣布"mock 无罪"。但：
+- `imaplib.fetch()` → 发 `FETCH ...`（无前缀）
+- `imaplib.uid('fetch')` → 才发 `UID FETCH ...`
+
+**而 Jmail 全程使用 UID 语义**（`core/crates/jmail-protocol/src/imap.rs` L423/456/792/661）。所以我用 imaplib 测到的"全通过"，**根本没碰过 UID 路径**。mock 把 `UID FETCH 1:3` 的 UID 集合当 seq 集合用，客户端拿不到可用数据 → 界面显示"此文件夹暂无邮件"。
+
+**这个误判让排查方向偏了两轮**（先怀疑 App 早退，后怀疑脚本）。
+
+### 规则
+- 验证自建服务时，**先读被测客户端的源码，列出它真实发送的命令面**
+- 用**原始 socket 逐条构造**那些命令，而不是用库的便捷 API
+- 库的"全通过"只能证明"库覆盖的那部分"通过
+
+### 自检问句
+「我这个测试，走的是被测客户端真实使用的 API/命令路径，还是测试库的默认路径？」
