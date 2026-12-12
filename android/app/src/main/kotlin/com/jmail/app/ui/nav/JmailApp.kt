@@ -110,6 +110,8 @@ import com.jmail.app.ui.settings.NotificationSettingsScreen
 import com.jmail.app.ui.settings.OutboxScreen
 import com.jmail.app.ui.settings.RulesScreen
 import com.jmail.app.ui.settings.SnoozeScreen
+import com.jmail.app.ui.settings.VipScreen
+import com.jmail.app.ui.settings.isAtAccountLimit
 import com.jmail.app.ui.theme.JmailTheme
 import com.jmail.app.ui.theme.JmailThemeMode
 import com.jmail.app.ui.theme.JmailTokens
@@ -157,6 +159,8 @@ object JmailRoutes {
     const val SETTINGS_SNOOZE = "settings/snooze"
     const val SETTINGS_RULES = "settings/rules"
     const val SETTINGS_IDENTITIES = "settings/identities"
+    /** 设置 → VIP（VIP 方案 §9.4 Android 项） */
+    const val SETTINGS_VIP = "settings/vip"
 
     fun read(threadId: Long) = "read/$threadId"
     fun compose(
@@ -187,6 +191,12 @@ fun JmailApp(repo: MailRepository) {
 
     val state by repo.state.collectAsState()
     val undoEntry by repo.undo.collectAsState()
+
+    // VIP 有效账户上限（-1 = 不限；null = 尚未取到）。三处判据（设置页摘要 / 抽屉添加入口 /
+    // 向导门禁）全部读这一个值，避免「只改一处」的历史坑；缓存由 data 层维护
+    //（启动 refreshAll 一次 + VIP 页激活/解除后各一次）。
+    val accountLimit by repo.accountLimit.collectAsState()
+    val atAccountLimit = isAtAccountLimit(accountLimit, state.accounts.size)
 
     // 主题三态 / 字号 / 列表密度：UiPrefs（PrefsStore 落盘 + StateFlow 推流，切档即时生效且重启保留；
     // 原实现用 rememberSaveable 不持久，重启即丢 —— 本波修）
@@ -255,11 +265,22 @@ fun JmailApp(repo: MailRepository) {
     }
 
     /**
-     * 向导入口拦截（R-20261211-022 ③）：未同意隐私时点「添加账户」不进向导，
-     * 改为提示「请先同意隐私条款」并把隐私弹窗重新拉起（用户此刻就能同意，不用瞎找入口）。
+     * 向导入口拦截（三态门禁，顺序有意义）：
+     * ① **已达账户上限**（limit >= 0 且 used >= limit）→ 不去向导，改道 VIP 页并提示，
+     *    免得用户填完整张表单才被 core 硬拦（VIP 方案 §3.6 到期软降级：只在新增拦截）；
+     *    `limit = -1`（VIP 不限）与 `null`（上限还没取到）一律放行，**不出任何上限提示**；
+     * ② 未同意隐私 → 提示「请先同意隐私条款」并把隐私弹窗重新拉起（R-20261211-022 ③）。
      * 定义位置在 [push] 之后 —— Kotlin 局部函数不支持前向引用。
      */
     fun openWizardGuarded() {
+        if (atAccountLimit) {
+            DiagLog.add("Nav", "已达账户上限 → 改道 VIP 页（不进去向导）")
+            push(JmailRoutes.SETTINGS_VIP)
+            scope.launch {
+                snackbarHostState.showSnackbar(context.getString(R.string.vip_wall_toast))
+            }
+            return
+        }
         if (!PrefsStore.privacyAccepted(context)) {
             DiagLog.add("Nav", "未同意隐私 → 拦截账户向导入口")
             privacyGate = true
@@ -523,6 +544,7 @@ fun JmailApp(repo: MailRepository) {
                                 scope.launch { repo.selectFolder(folderId) }
                                 goTab(JmailRoutes.MAIL)
                             },
+                            accountLimitReached = atAccountLimit,
                         )
                     },
                 ) {
@@ -601,6 +623,7 @@ fun JmailApp(repo: MailRepository) {
                                                 onSelectFolder = { folderId ->
                                                     scope.launch { repo.selectFolder(folderId) }
                                                 },
+                                                accountLimitReached = atAccountLimit,
                                             )
                                         }
                                         Box(
@@ -680,6 +703,7 @@ fun JmailApp(repo: MailRepository) {
                                     onOpenSnooze = { push(JmailRoutes.SETTINGS_SNOOZE) },
                                     onOpenRules = { push(JmailRoutes.SETTINGS_RULES) },
                                     onOpenIdentities = { push(JmailRoutes.SETTINGS_IDENTITIES) },
+                                    onOpenVip = { push(JmailRoutes.SETTINGS_VIP) },
                                 )
                             }
                             composable(JmailRoutes.SETTINGS_NOTIFICATIONS) {
@@ -727,6 +751,10 @@ fun JmailApp(repo: MailRepository) {
                                     repo = repo,
                                     onBack = { navController.popBackStack() },
                                 )
+                            }
+                            // 设置 → VIP（VIP 方案 §9.4：Android 从「有 FFI 无 UI」到能激活/解除）
+                            composable(JmailRoutes.SETTINGS_VIP) {
+                                VipScreen(repo = repo, onBack = { navController.popBackStack() })
                             }
                             composable(
                                 JmailRoutes.READ,

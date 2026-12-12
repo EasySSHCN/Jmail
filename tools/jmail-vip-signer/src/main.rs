@@ -18,7 +18,23 @@
 //!           --key FILE [--issued-at UNIX] [--quiet]
 //!   verify  --code CODE [--pub B64 | --pub-file FILE]
 //!   batch   --db PATH --key FILE [--limit 300] [--dry-run] [--no-mail] [--prefix P]
-//!   revoke  --db PATH --out FILE
+//!   revoke  --db PATH --out FILE            ← **离线兜底**，见下
+//!
+//! ## `revoke` 子命令的定位（2026-12-13 收归单一写入点）
+//!
+//! `revoke.json` 的**权威生成点是 PHP 运营后台**：
+//!   `website-vip/admin/api/revoke/build.php` → `api/vip-shared.php::vip_revoke_entries()`
+//! （方案 §3.7 原文就是「运营在后台勾选 → build-revoke.php 输出」；后台生成不需要私钥，
+//!   也不需要拿到数据库文件，运营点按钮即可）。
+//!
+//! 本命令**保留但仅作离线兜底**，只在下列场景使用：
+//!   · 站点不可达（面板/后台挂掉），需要在服务器上直接从库出清单；
+//!   · 后台口令丢失或未配置（`admin.token.ini` 缺失 → 后台 fail-closed 503）；
+//!   · 在隔离机器上从备份库复算一份清单做对账。
+//!
+//! 为了不让操作者误以为它是权威来源，`revoke` 的输出里会打印 `AUTHORITY=php-admin`。
+//! 静态断言脚本 `scripts/verify-revoke-single-source.ps1` 会检查本文件的 entries 构造点
+//! 是否带「离线兜底」标注 —— 缺标注即 FAIL。
 //!
 //! 退出码：0 成功；1 参数/环境错误；2 业务失败（验签失败、DB 不可写等）。
 
@@ -504,6 +520,23 @@ fn cmd_batch(a: &Args) -> Result<i32, String> {
     };
 
     println!("待签订单：{} 笔（limit={limit}）", pending.len());
+
+    // 孤儿订单探测（只告警，不自动补签）：
+    // 正常流程里 paid→fulfilled 与 INSERT licenses 在同一事务，不该出现「已发码却无码」。
+    // 一旦出现，说明有人在事务外改了库（手工 SQL、恢复到旧备份、跨版本迁移），
+    // 此时**自动补签很危险**（可能给已退款订单重发码），所以只报数交给人判断。
+    match orphan_count(&conn) {
+        Ok(0) => {}
+        Ok(n) => {
+            eprintln!(
+                "警告：存在 {n} 笔 status='fulfilled' 但没有 licenses 行的订单（孤儿）。\
+                 本工具不会自动补签——请人工核对这些订单是否确实已收款且未退款，\
+                 确认后把 status 改回 'paid' 让下一轮正常签发。"
+            );
+        }
+        Err(e) => eprintln!("警告：孤儿订单探测失败（不影响本次签发）：{e}"),
+    }
+
     if pending.is_empty() {
         return Ok(0);
     }
@@ -615,7 +648,8 @@ fn cmd_batch(a: &Args) -> Result<i32, String> {
             let exp_text = expires_at
                 .map(|e| format!("{}（UTC {}）", date_utc(e), iso_utc(e)))
                 .unwrap_or_else(|| "永久有效".into());
-            let subject = format!("【Jmail】VIP 激活码（订单 {}）", o.order_no);
+            // 主题中英并列：外语用户先看到的第一行就是主题，纯中文主题容易被当成可疑邮件
+            let subject = format!("【Jmail】VIP 激活码 / VIP activation code ({})", o.order_no);
             let body = mail_body(&o.order_no, &code, &exp_text);
             let _ = tx.execute(
                 "INSERT INTO mail_queue (to_email, subject, body_text, kind, ref_id, tries, created_at)
@@ -648,8 +682,19 @@ fn cmd_batch(a: &Args) -> Result<i32, String> {
     Ok(0)
 }
 
-fn mail_body(order_no: &str, code: &str, exp_text: &str) -> String {
-    format!(
+/// 统计「已标 fulfilled 但没有许可证」的孤儿订单数（只读）。
+fn orphan_count(conn: &Connection) -> Result<i64, String> {
+    conn.query_row(
+        "SELECT COUNT(*) FROM orders o
+          WHERE o.status = 'fulfilled'
+            AND NOT EXISTS (SELECT 1 FROM licenses l WHERE l.order_id = o.id)",
+        [],
+        |r| r.get::<_, i64>(0),
+    )
+    .map_err(|e| format!("查询孤儿订单失败：{e}"))
+}
+
+fn mail_body(order_no: &str, code: &str, exp_text: &str) -> String {    format!(
         "你好，\n\n\
          你在 Jmail（捷妹儿）的 VIP 会员已开通，激活码如下（订单 {order_no}）：\n\n\
          {code}\n\n\
@@ -663,12 +708,26 @@ fn mail_body(order_no: &str, code: &str, exp_text: &str) -> String {
          · 换电脑/重装系统：无需解绑，在新机器上粘贴同一张码即可；\n\
          · 已到期：在官网会员中心续费后，用新码再激活一次会自动覆盖旧码。\n\n\
          本邮件含许可凭据，请勿转发他人。\n\n\
-         —— Jmail（捷妹儿）https://jmail.cn\n"
+         —— Jmail（捷妹儿）https://jmail.cn\n\n\
+         ------------------------------------------------------------\n\
+         [English] Your Jmail VIP membership is now active.\n\
+         Activation code (order {order_no}): the code above.\n\
+         Valid until: {exp_text}\n\n\
+         How to activate:\n\
+         1. Open Jmail -> Settings -> Advanced -> VIP Activation\n\
+         2. Paste the whole code (starts with JMAILVIP1., about 120 chars; do not break the line)\n\
+         3. Click Activate - it says \"VIP activated\" (verified locally, no network needed)\n\n\
+         Moved to a new PC? No unbind needed - just paste the same code there.\n\
+         Keep this email private: it contains your licence.\n"
     )
 }
 
-// ──────────────────────────────────────────────────────────── revoke（黑名单导出）
+// ──────────────────────────────────────────────────────────── revoke（黑名单导出·离线兜底）
 
+/// 离线兜底导出 `revoke.json`。
+///
+/// ⚠ 权威生成点是 PHP 后台（`admin/api/revoke/build.php` → `api/vip-shared.php::vip_revoke_entries()`）。
+/// 本函数只在「站点/后台不可达」时使用，输出里会打印 `AUTHORITY=php-admin`。
 fn cmd_revoke(a: &Args) -> Result<i32, String> {
     let db_path = PathBuf::from(a.req("db")?);
     let out = PathBuf::from(a.req("out")?);
@@ -686,6 +745,13 @@ fn cmd_revoke(a: &Args) -> Result<i32, String> {
         .collect::<Result<Vec<_>, _>>()
         .map_err(|e| format!("读取吊销列表失败：{e}"))?;
 
+    // ⚠ 离线兜底：revoke.json 的 entries 唯一权威构造点是 PHP
+    //   （website-vip/api/vip-shared.php::vip_revoke_entries，sha256(code) 前 16 hex）。
+    //   本处截断**只服务「站点不可达」的应急场景**，不得当作第二写入点长期使用；
+    //   scripts/verify-revoke-single-source.ps1 依赖紧邻的「离线兜底」标注放行本处，
+    //   删掉注释会被判 FAIL。
+    //   另注：本处取的是库内 code_sha256 列（签发时写入），PHP 侧取 hash(code) 现算 ——
+    //   正常库两者一致；若曾有人手工改库导致漂移，PHP 侧会报 mismatch>0，本命令则静默取旧值。
     let entries: Vec<String> = hashes
         .iter()
         .map(|h| h.chars().take(16).collect::<String>().to_lowercase())
@@ -703,6 +769,12 @@ fn cmd_revoke(a: &Args) -> Result<i32, String> {
         }
     }
     fs::write(&out, format!("{text}\n")).map_err(|e| format!("写文件失败：{e}"))?;
+    // 机器可读的一行：明确告诉操作者「这份不是权威产物」
+    println!("AUTHORITY=php-admin");
+    eprintln!(
+        "注意：本命令是**离线兜底**。生产以 PHP 后台为准（/admin/ → 生成 revoke.json），\
+         它输出的是同一 schema（version/generated_at/entries），请勿把本文件与后台产物混用。"
+    );
     println!("已写出 {} 条吊销项 → {}", entries.len(), out.display());
     Ok(0)
 }
@@ -718,7 +790,9 @@ fn usage() {
          \x20                          [--tier vip] [--prefix JMAILVIP1] [--issued-at UNIX] [--quiet]\n\
          \x20 jmail-vip-signer verify  --code CODE [--pub B64 | --pub-file FILE]\n\
          \x20 jmail-vip-signer batch   --db PATH --key FILE [--limit 300] [--dry-run] [--no-mail]\n\
-         \x20 jmail-vip-signer revoke  --db PATH --out FILE\n\n\
+         \x20 jmail-vip-signer revoke  --db PATH --out FILE\n\
+         \x20     └ 离线兜底：revoke.json 的权威生成点是 PHP 运营后台\n\
+         \x20       （website-vip/admin/api/revoke/build.php），本命令仅用于站点不可达的应急场景。\n\n\
          加密私钥的口令来源：环境变量 {PASS_ENV}（优先）或交互输入。\n"
     );
 }

@@ -1,13 +1,51 @@
 /**
- * libjmail_core_ohos.so Node-API 类型声明（M3 W1~W2 + core-cap 扩充）。
+ * libjmail_core_ohos.so Node-API 类型声明（M3 W1~W2 + core-cap 扩充 + VIP 许可）。
  * 与 harmony/rust/jmail-core-ohos/src/lib.rs napi_register_module_v1 导出面一一对应。
  * ID 全部 number（同源 SQLite rowid，D-24 口径）；DTO 为 JSON 字符串（ArkTS 侧 JSON.parse）。
+ *
+ * ⚠ **本文件是手写镜像**（hvigor API 26 不校验 .so 类型，没有生成器）：改
+ * `harmony/rust/jmail-core-ohos/src/lib.rs` 的 `export_fn(...)` 名字/参数/返回类型，**必须同步改这里**，
+ * 否则 ArkTS 侧拿到的是编译期「合法」、运行期 undefined 的接口（`.so` 里没有该符号）。
+ * 反向同理：这里声明了而 Rust 未导出 = 调用期 TypeError（UI 只会看到 core 报错原文）。
  */
 
 export const init: (dataDir: string, masterPassword?: string) => Promise<string>;
 export const keystoreKind: () => Promise<string>;
 export const apiVersion: () => Promise<string>;
 export const freeAccountLimit: () => Promise<number>;
+/**
+ * VIP：验签（只验不存）。返回**扁平对象**，不是 JSON 字符串（Rust 侧展开 payload）。
+ * - `email` / `expiresAt`：取自 payload；无 payload（格式错/验签失败）为 null。
+ * - `expiresAt`：**unix 秒**；null 有两义 —— 无 payload，或永久（`valid === true && expiresAt === null`）。
+ * - `message`：core 原文（含人话到期日），UI 直接展示，不自造文案。
+ */
+export const verifyLicense: (code: string) => Promise<{
+  valid: boolean;
+  message: string;
+  expired: boolean;
+  email: string | null;
+  expiresAt: number | null;
+}>;
+/** VIP：激活（验签通过才写 keystore）；返回形状同 verifyLicense。 */
+export const activatePro: (code: string) => Promise<{
+  valid: boolean;
+  message: string;
+  expired: boolean;
+  email: string | null;
+  expiresAt: number | null;
+}>;
+/** VIP：当前状态（读 keystore + 验签；无码 → valid=false，message「未激活 VIP」）。 */
+export const proStatus: () => Promise<{
+  valid: boolean;
+  message: string;
+  expired: boolean;
+  email: string | null;
+  expiresAt: number | null;
+}>;
+/** VIP：解除激活（清 vip:license 与旧 pro:license；成功 resolve "ok"）。 */
+export const deactivatePro: () => Promise<string>;
+/** 有效账户上限：-1 = 不限（VIP 已激活），否则为免费档上限（当前 5）。 */
+export const effectiveAccountLimit: () => Promise<number>;
 export const testConnection: (cfgJson: string, secret: string) => Promise<string>;
 export const addAccount: (cfgJson: string, secret: string) => Promise<number>;
 export const listAccounts: () => Promise<string>;

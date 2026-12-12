@@ -14,10 +14,11 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 
 import {
   AccountConfigInput, AccountDto, AttachmentPayloadDto, ComposeInput, ConnectionTestDto, ConflictDto, DraftDto,
-  FolderDto, IdentityDto, IdentityInput, LabelDto, MailAttachmentInput, MarkFolderReadDto, MessageDto,
-  RestoreReportDto, RuleDto, RuleInputDto, ScheduledDto, SendReceiptDto, SnoozeDto, SyncEventDto,
+  FolderDto, IdentityDto, IdentityInput, LabelDto, LicenseVerifyDto, MailAttachmentInput, MarkFolderReadDto,
+  MessageDto, RestoreReportDto, RuleDto, RuleInputDto, ScheduledDto, SendReceiptDto, SnoozeDto, SyncEventDto,
   SyncReportDto, ThreadDto
 } from './JmailDtos';
+import { normalizeLicense } from '../VipStatus';
 
 /**
  * so 模块接口形状（与 src/main/ets/commons/core/libjmail_core_ohos.d.ts 同步）。
@@ -29,6 +30,16 @@ interface JmailNativeApi {
   keystoreKind(): Promise<string>;
   apiVersion(): Promise<string>;
   freeAccountLimit(): Promise<number>;
+  /** VIP：验签（不落盘）→ 扁平对象（见 JmailDtos.LicenseVerifyDto）。 */
+  verifyLicense(code: string): Promise<LicenseVerifyDto>;
+  /** VIP：激活（验签通过才落 keystore）。 */
+  activatePro(code: string): Promise<LicenseVerifyDto>;
+  /** VIP：当前状态（无码 → valid=false）。 */
+  proStatus(): Promise<LicenseVerifyDto>;
+  /** VIP：解除激活（成功 "ok"）。 */
+  deactivatePro(): Promise<string>;
+  /** 有效账户上限（-1 = 不限）。 */
+  effectiveAccountLimit(): Promise<number>;
   testConnection(cfgJson: string, secret: string): Promise<string>;
   addAccount(cfgJson: string, secret: string): Promise<number>;
   listAccounts(): Promise<string>;
@@ -124,6 +135,22 @@ function wrapErr(e: Object): JmailError {
   return new JmailError(`Jmail 核心：${raw}`);
 }
 
+/**
+ * VIP 许可类方法的失败收敛：把 NAPI/core 的原文塞进 `message` 返回，**不抛**。
+ *
+ * 这样「so 里没有该导出（旧包）」「core 未初始化」「keystore 写失败」三种情况在 UI 上都表现为
+ * 一行可直接展示的原因，而不是白屏或异常弹层（T3 要求）。
+ */
+function licenseFail(e: Object): LicenseVerifyDto {
+  return {
+    valid: false,
+    message: wrapErr(e).message,
+    expired: false,
+    email: null,
+    expiresAt: null
+  };
+}
+
 export type SyncProgressHandler = (ev: SyncEventDto) => void;
 
 export class JmailRepository {
@@ -207,6 +234,70 @@ export class JmailRepository {
       return await jmail.freeAccountLimit();
     } catch (e) {
       throw wrapErr(e);
+    }
+  }
+
+  // ── VIP 许可（方案 §9.4 鸿蒙 P4③：JmailRepository 加方法）──
+  //
+  // 错误策略与其余方法**刻意不同**：4 个许可方法**不抛**，失败时返回
+  // `{valid:false, message:<core/NAPI 原文>, expired:false, email:null, expiresAt:null}`。
+  // 理由：这些结果本身就是「一行给用户看的结论」，抛异常会让调用方要么白屏要么自己编文案；
+  // 返回 message 则天然满足「结果直接用 core 返回的 message」。
+  // 例外：deactivatePro 是**副作用**操作，失败必须让调用方知道（抛 JmailError，UI 捕获上浮）。
+
+  /** 验签（只验不存；「先验后存」用）。 */
+  static async verifyLicense(code: string): Promise<LicenseVerifyDto> {
+    try {
+      return normalizeLicense(await jmail.verifyLicense(code));
+    } catch (e) {
+      return licenseFail(e);
+    }
+  }
+
+  /** 激活 VIP（core 侧验签通过才写 keystore；valid=false 时未写入）。 */
+  static async activatePro(code: string): Promise<LicenseVerifyDto> {
+    try {
+      return normalizeLicense(await jmail.activatePro(code));
+    } catch (e) {
+      return licenseFail(e);
+    }
+  }
+
+  /** 当前 VIP 状态（读 keystore + 验签；无码 → 「未激活 VIP」）。 */
+  static async proStatus(): Promise<LicenseVerifyDto> {
+    try {
+      return normalizeLicense(await jmail.proStatus());
+    } catch (e) {
+      return licenseFail(e);
+    }
+  }
+
+  /** 解除激活（清 vip:license 与旧 pro:license；失败抛 JmailError）。 */
+  static async deactivatePro(): Promise<void> {
+    try {
+      await jmail.deactivatePro();
+    } catch (e) {
+      throw wrapErr(e);
+    }
+  }
+
+  /**
+   * 有效账户上限（-1 = 不限；否则为免费档上限）。
+   *
+   * 读失败时**回退到免费档上限**（再失败才 -1）：core 的 `add_account` 自身按同一上限
+   * fail-closed 拦截并给原文，所以这里回退只影响「是否提前弹提示」，不会放开真实限制。
+   */
+  static async effectiveAccountLimit(): Promise<number> {
+    try {
+      return await jmail.effectiveAccountLimit();
+    } catch (e) {
+      hilog.warn(0x0000, 'JmailRepository', 'effectiveAccountLimit failed: %{public}s', (e as Error).message);
+      try {
+        return await jmail.freeAccountLimit();
+      } catch (e2) {
+        hilog.warn(0x0000, 'JmailRepository', 'freeAccountLimit failed: %{public}s', (e2 as Error).message);
+        return -1;
+      }
     }
   }
 

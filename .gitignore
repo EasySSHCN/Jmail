@@ -73,3 +73,7 @@ VIP/keys/*
 !VIP/keys/README.md
 !VIP/keys/FINGERPRINT.txt
 # VIP_KEYS_DIR_MARK
+
+# VIP 站点运行期数据目录（config.php 的 VIP_DATA_DIR：jmail_vip.db + admin.token.ini 等）
+# 线上位于 webroot 之外；本地跑 php -S 时会被就地创建——库与后台口令都不得入库
+jmail_vip_data/

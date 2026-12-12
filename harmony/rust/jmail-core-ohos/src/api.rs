@@ -6,6 +6,7 @@ use std::future::Future;
 use std::sync::Arc;
 
 use jmail_api::JmailCore;
+use jmail_api::vip::LicenseVerifyResult;
 
 use crate::dto;
 use crate::napi::*;
@@ -60,6 +61,89 @@ pub(crate) unsafe extern "C" fn api_version_impl(env: napi_env, cbinfo: napi_cal
 pub(crate) unsafe extern "C" fn free_account_limit_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
     let _ = read_args(env, cbinfo, 0);
     promise_from(env, async move { numj(core()?.free_account_limit().await) })
+}
+
+// ── VIP 许可（P4 鸿蒙项，方案 §9.4）────────────────────────────────────────
+//
+// core 契约（core/crates/jmail-api/src/lib.rs「VIP 激活码 FFI 面」，只读引用）：
+//   verify_license_ffi(code)      → LicenseVerifyResult        （同步；只验签不落盘）
+//   activate_pro_ffi(code)        → Result<LicenseVerifyResult>（async；验签通过才写 keystore）
+//   pro_status_ffi()              → LicenseVerifyResult        （async；读 keystore + 验签）
+//   deactivate_pro_ffi()          → Result<()>                 （async；清 vip:license + 旧 pro:license）
+//   effective_account_limit_ffi() → i64                        （async；-1 = 不限）
+//
+// 返回形状：把 `LicenseVerifyResult` **展开成扁平对象**交给 ArkTS
+//   { valid, message, expired, email, expiresAt }
+// 而不是把 DTO 序列化成 JSON 让 ArkTS 反序列化（payload 是嵌套 Option，见 napi::JsField 注释）。
+// email/expiresAt 取自 payload，无 payload（格式错/验签失败）→ null；
+// expiresAt 为 **unix 秒**，null 有两义：无 payload，或永久（valid=true && expiresAt===null）。
+// message 一律用 core 原文（含人话到期日），UI 不自造文案。
+
+/// LicenseVerifyResult → 扁平对象字段（字段名与 libjmail_core_ohos.d.ts 一字不差）。
+fn license_result_obj(r: &LicenseVerifyResult) -> Result<JsResult, String> {
+    let (email, expires_at) = match &r.payload {
+        Some(p) => (
+            JsField::Str(p.email.clone()),
+            match p.expires_at {
+                Some(sec) => JsField::Num(sec),
+                None => JsField::Null, // 永久
+            },
+        ),
+        None => (JsField::Null, JsField::Null),
+    };
+    objj(vec![
+        ("valid", JsField::Bool(r.valid)),
+        ("message", JsField::Str(r.message.clone())),
+        ("expired", JsField::Bool(r.expired)),
+        ("email", email),
+        ("expiresAt", expires_at),
+    ])
+}
+
+/// verifyLicense(code): Promise<{valid,message,expired,email,expiresAt}> —— 先验后存用的纯验签。
+pub(crate) unsafe extern "C" fn verify_license_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 1);
+    // 空码不在这里 reject：交给 core 的 parse 给出统一文案（「激活码为空…」），UI 直接展示
+    let code = arg_optional_string(env, &args, 0).unwrap_or_default();
+    promise_from(env, async move {
+        let c = core()?;
+        // 纯 CPU 验签（Ed25519），在 tokio worker 线程直接同步调用，不阻塞 UI 线程
+        license_result_obj(&c.verify_license_ffi(code))
+    })
+}
+
+/// activatePro(code): Promise<{...}> —— 验签通过才落 keystore（keystore 写失败 → reject 原文）。
+pub(crate) unsafe extern "C" fn activate_pro_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 1);
+    let code = arg_optional_string(env, &args, 0).unwrap_or_default();
+    promise_from(env, async move {
+        let r = core()?.activate_pro_ffi(code).await.map_err(|e| e.to_string())?;
+        license_result_obj(&r)
+    })
+}
+
+/// proStatus(): Promise<{...}> —— keystore 里没有码时 core 返回「未激活 VIP」（valid=false）。
+pub(crate) unsafe extern "C" fn pro_status_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let _ = read_args(env, cbinfo, 0);
+    promise_from(env, async move {
+        let r = core()?.pro_status_ffi().await;
+        license_result_obj(&r)
+    })
+}
+
+/// deactivatePro(): Promise<string> —— 解除激活（"ok"；失败 reject 原文）。
+pub(crate) unsafe extern "C" fn deactivate_pro_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let _ = read_args(env, cbinfo, 0);
+    promise_from(env, async move {
+        core()?.deactivate_pro_ffi().await.map_err(|e| e.to_string())?;
+        okj("ok".into())
+    })
+}
+
+/// effectiveAccountLimit(): Promise<number> —— 有效账户上限（-1 = 不限；否则 = 免费档上限）。
+pub(crate) unsafe extern "C" fn effective_account_limit_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let _ = read_args(env, cbinfo, 0);
+    promise_from(env, async move { numj(core()?.effective_account_limit_ffi().await) })
 }
 
 // ── testConnection(cfgJson: string, secret: string): Promise<string>（IMAP/SMTP 分探 20s）──
@@ -876,6 +960,10 @@ fn numj(n: i64) -> Result<JsResult, String> {
 }
 fn boolj(b: bool) -> Result<JsResult, String> {
     Ok(JsResult::Bool(b))
+}
+/// 扁平对象载荷（VIP 验签结果；字段名即 JS 属性名）。
+fn objj(fields: Vec<(&'static str, JsField)>) -> Result<JsResult, String> {
+    Ok(JsResult::Obj(fields))
 }
 
 fn promise_from<F>(env: napi_env, fut: F) -> napi_value

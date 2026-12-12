@@ -302,3 +302,20 @@ export interface RuleInputDto {
   actions: RuleActionDto[];
   stopProcessing: boolean;
 }
+
+/**
+ * VIP 许可验签结果（方案 §9.4；NAPI **扁平对象**，不是 JSON 字符串）。
+ *
+ * 来源：core `LicenseVerifyResult` 由 Rust 绑定层展开（`api.rs::license_result_obj`），
+ * 与本文件 `.d.ts` / `lib.rs` 三处字段名必须一致：valid / message / expired / email / expiresAt。
+ * - `email`：授权邮箱；无 payload 时 null。
+ * - `expiresAt`：**unix 秒**；null 有两义 —— 无 payload，或永久（`valid && expiresAt === null`）。
+ * - `message`：core 原文（含人话到期日），UI 直接展示，不自造文案。
+ */
+export interface LicenseVerifyDto {
+  valid: boolean;
+  message: string;
+  expired: boolean;
+  email: string | null;
+  expiresAt: number | null;
+}

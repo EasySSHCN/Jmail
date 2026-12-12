@@ -1335,6 +1335,94 @@
     {
       "name": "applock_turned_off",
       "value": "App lock off"
+    },
+    {
+      "name": "vip_title",
+      "value": "VIP 멤버십"
+    },
+    {
+      "name": "vip_state_none",
+      "value": "미활성화"
+    },
+    {
+      "name": "vip_state_active",
+      "value": "활성화됨"
+    },
+    {
+      "name": "vip_state_expired",
+      "value": "만료됨"
+    },
+    {
+      "name": "vip_state_loading",
+      "value": "불러오는 중…"
+    },
+    {
+      "name": "vip_email_fmt",
+      "value": "라이선스 이메일: %1$s"
+    },
+    {
+      "name": "vip_expiry_fmt",
+      "value": "만료일: %1$s"
+    },
+    {
+      "name": "vip_expiry_permanent",
+      "value": "영구"
+    },
+    {
+      "name": "vip_summary_active_fmt",
+      "value": "활성화됨 · %1$s"
+    },
+    {
+      "name": "vip_input_placeholder",
+      "value": "라이선스 코드 붙여넣기 (JMAILVIP1.…)"
+    },
+    {
+      "name": "vip_paste",
+      "value": "붙여넣기"
+    },
+    {
+      "name": "vip_activate",
+      "value": "활성화"
+    },
+    {
+      "name": "vip_deactivate",
+      "value": "활성화 해제"
+    },
+    {
+      "name": "vip_deactivate_confirm",
+      "value": "해제하면 이 기기는 무료 등급으로 돌아갑니다. 기존 계정과 메일은 계속 사용할 수 있으며, 새 계정만 잠시 추가할 수 없습니다. 해제하시겠습니까?"
+    },
+    {
+      "name": "vip_deactivate_yes",
+      "value": "해제 확인"
+    },
+    {
+      "name": "vip_cancel",
+      "value": "취소"
+    },
+    {
+      "name": "vip_renew",
+      "value": "갱신하기"
+    },
+    {
+      "name": "vip_note",
+      "value": "VIP 혜택: 계정 수 무제한. 만료 후에도 기존 계정은 계속 사용할 수 있고 새 계정만 추가할 수 없으며, 갱신하면 즉시 복구됩니다."
+    },
+    {
+      "name": "vip_paste_empty",
+      "value": "클립보드에 텍스트가 없습니다. 입력란을 길게 눌러 붙여넣으세요"
+    },
+    {
+      "name": "vip_paste_failed_fmt",
+      "value": "클립보드를 읽지 못했습니다: %1$s"
+    },
+    {
+      "name": "vip_renew_failed_fmt",
+      "value": "갱신 페이지를 열지 못했습니다: %1$s"
+    },
+    {
+      "name": "accounts_limit_reached_fmt",
+      "value": "무료 등급 한도(%1$s개)에 도달했습니다. VIP를 활성화하면 해제됩니다 (설정 → VIP)"
     }
   ]
 }

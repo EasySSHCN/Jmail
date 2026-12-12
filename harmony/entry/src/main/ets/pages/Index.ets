@@ -28,8 +28,9 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 
 import { ThreadItem } from '../model/MailModels';
 import { AccountDto, AttachmentDto, ComposeInput, ConflictDto, FolderDto, IdentityDto, LabelDto,
-  MailAttachmentInput, MessageDto, SyncEventDto, ThreadDto } from '../commons/core/JmailDtos';
+  LicenseVerifyDto, MailAttachmentInput, MessageDto, SyncEventDto, ThreadDto } from '../commons/core/JmailDtos';
 import { JmailRepository } from '../commons/core/JmailRepository';
+import { VIP_STATE_ACTIVE, VIP_STATE_EXPIRED, VIP_STATE_LOADING, atAccountLimit, vipStateOf } from '../commons/VipStatus';
 import { CredentialVault } from '../commons/CredentialVault';
 import { PrivacyPrefs } from '../components/PrivacyGate';
 import { ThemePrefs, ThemeSettings } from '../commons/ThemePrefs';
@@ -46,7 +47,7 @@ import { ThreadDataSource, ThreadListPane, ThreadListView } from '../components/
 import { MailThreadView, formatBytes, formatMailTime } from '../components/ReadPanes';
 import { SearchPane, SettingsPane } from '../components/TabPanes';
 import { AccountWizardPane } from '../components/AccountWizardPane';
-import { AboutPane, AccountsPane, AppearancePane, OutboxPane, SubPageHeader } from '../components/SettingsSubPanes';
+import { AboutPane, AccountsPane, AppearancePane, OutboxPane, SubPageHeader, VipPane } from '../components/SettingsSubPanes';
 import { NotifyPane } from '../components/NotifyPane';
 import { PrivacyGate } from '../components/PrivacyGate';
 import { DiagnosticsPane } from '../components/DiagnosticsPane';
@@ -151,6 +152,14 @@ struct Index {
   @Local bootError: string = '';
   @Local bootBusy: boolean = false;
   @Local accountsTick: number = 0; // 向导/删除后账户变更信号（子页重载）
+  /**
+   * 有效账户上限（方案 §9.4 鸿蒙 P4③：改读 effectiveAccountLimit）。
+   * -1 = 不限（VIP 已激活）；>= 0 = 免费档上限。启动取一次，激活/解除 VIP 后刷新一次。
+   */
+  @Local accountLimit: number = -1;
+  /** VIP 三态（设置页 VIP 行摘要用；判据在 commons/VipStatus）。 */
+  @Local vipState: string = VIP_STATE_LOADING;
+  @Local vipEmail: string = '';
 
   // ── 列表态 ──
   @Local refreshing: boolean = false;
@@ -554,6 +563,8 @@ struct Index {
         await JmailRepository.init(dataDir, pw);
       }
       await this.loadAccounts();
+      // 账户上限 + VIP 三态（启动取一次；激活/解除后由 VipPane.onVipChanged 再刷新一次）
+      await this.loadVipAndLimit();
       // H4 ② 冷启恢复实时通道（账户列表就绪后补一次 IDLE；失败降级 60s 轮询）
       await this.restoreRealtime();
     } catch (e) {
@@ -615,6 +626,48 @@ struct Index {
       this.folders = [];
       this.emptyKind = 'noAccount';
     }
+  }
+
+  /**
+   * 账户上限 + VIP 三态（方案 §9.4 鸿蒙 P4③/T5）。
+   *
+   * `effectiveAccountLimit` 语义：**-1 = 不限**（VIP 已激活），`>= 0` = 免费档上限。
+   * 两个调用点：① bootstrap 启动一次 ② VipPane 激活/解除成功回调（onVipChanged）一次。
+   * 读失败不阻断启动：repository 内部回退免费档上限（再失败 -1），本条不抛。
+   */
+  private async loadVipAndLimit(): Promise<void> {
+    this.accountLimit = await JmailRepository.effectiveAccountLimit();
+    const st: LicenseVerifyDto = await JmailRepository.proStatus();
+    this.vipState = vipStateOf(st);
+    this.vipEmail = st.email !== null ? st.email : '';
+  }
+
+  /**
+   * 添加账户门禁（T5）：已达上限 → 说明原因并停；`-1`（不限）→ 直接进向导。
+   *
+   * 三个入口（抽屉 /作业列表 FAB 与空态 / 账户管理页按钮）全部走这里，
+   * 保证判据只有一处（避免"某个入口没接"的半吊子状态）。
+   */
+  private openWizard(): void {
+    if (atAccountLimit(this.accountLimit, this.accounts.length)) {
+      // accounts_limit_reached_fmt 已含「激活 VIP 可解除」，不再另编文案
+      toast(this.resStr($r('app.string.accounts_limit_reached_fmt'), `${this.accountLimit}`));
+      return;
+    }
+    this.navStack.pushPathByName('wizard', '');
+  }
+
+  /** 设置页 VIP 行摘要（成品文案：已激活（邮箱）/ 已过期 / 未激活）。 */
+  private vipSummaryText(): string {
+    if (this.vipState === VIP_STATE_ACTIVE) {
+      return this.vipEmail !== ''
+        ? this.resStr($r('app.string.vip_summary_active_fmt'), this.vipEmail)
+        : this.resStr($r('app.string.vip_state_active'));
+    }
+    if (this.vipState === VIP_STATE_EXPIRED) {
+      return this.resStr($r('app.string.vip_state_expired'));
+    }
+    return this.resStr($r('app.string.vip_state_none'));
   }
 
   private async selectAccount(accountId: number): Promise<void> {
@@ -1760,7 +1813,8 @@ struct Index {
         this.navStack.pushPathByName('settings', ''); // lg：底部导航退役，设置以推栈页出现
       }
     } else if (dest === 'wizard') {
-      this.navStack.pushPathByName('wizard', '');
+      // T5：抽屉「添加账户」也过同一道门禁（-1 不限 → 直接进）
+      this.openWizard();
     } else if (dest === 'aggregate') {
       this.currentAccountId = -1;
       this.currentFolderId = -1;
@@ -2528,9 +2582,25 @@ struct Index {
             this.navStack.pop();
           },
           onAddAccount: (): void => {
-            this.navStack.pushPathByName('wizard', '');
+            // T5：账户管理页的「添加账户」同样过门禁（上限提示 + 停用态由 accountLimit 驱动）
+            this.openWizard();
           },
-          refreshTick: this.accountsTick
+          refreshTick: this.accountsTick,
+          accountLimit: this.accountLimit
+        })
+      }
+        .hideTitleBar(true)
+    } else if (name === 'vip') {
+      // VIP 会员（方案 §9.4 鸿蒙 P4②）：三态 + 激活 + 解除 + 到期续费。
+      // 激活/解除成功后 onVipChanged → 重读 effectiveAccountLimit（T5：激活/解除各刷新一次）。
+      NavDestination() {
+        VipPane({
+          onBack: (): void => {
+            this.navStack.pop();
+          },
+          onVipChanged: (): void => {
+            this.loadVipAndLimit();
+          }
         })
       }
         .hideTitleBar(true)
@@ -2642,6 +2712,7 @@ struct Index {
           })
           SettingsPane({
             accountCount: this.accounts.length,
+            vipSummary: this.vipSummaryText(),
             showHeader: false,
             onOpenPage: (page: string): void => {
               this.navStack.pushPathByName(page, '');
@@ -2691,7 +2762,8 @@ struct Index {
         this.pushCompose();
       },
       onAddAccount: (): void => {
-        this.navStack.pushPathByName('wizard', '');
+        // T5：列表页「添加账户」入口过门禁（已达上限时给说明而非静默无反应）
+        this.openWizard();
       },
       onToggleDrawer: (): void => {
         this.toggleDrawer();
@@ -2946,6 +3018,7 @@ struct Index {
               TabContent() {
                 SettingsPane({
                   accountCount: this.accounts.length,
+                  vipSummary: this.vipSummaryText(),
                   onOpenPage: (name: string): void => {
                     this.navStack.pushPathByName(name, '');
                   }

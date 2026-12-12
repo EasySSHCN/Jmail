@@ -32,7 +32,7 @@
     <string name="settings_row_appearance">테마</string>
     <string name="settings_row_language">언어</string>
     <string name="settings_row_gestures">목록 제스처</string>
-    <string name="settings_accounts_limit_reached">무료 계정 한도(%1$d개)에 도달했습니다. Pro로 업그레이드하세요.</string>
+    <string name="settings_accounts_limit_reached">무료 계정 한도(%1$d개)에 도달했습니다. VIP를 가입하면 더 추가할 수 있습니다.</string>
     <string name="settings_row_accounts">계정 관리</string>
     <string name="settings_row_outbox">보낼 편지함</string>
     <string name="settings_row_about">정보</string>
@@ -501,4 +501,35 @@
     <string name="notify_security_risk_title">위조 의심 메일</string>
     <string name="notify_security_risk_body">"%1$s"은(는) 발신 도메인 검증에 실패했거나 위조 특징이 있습니다. 링크와 첨부를 주의하세요.</string>
     <string name="notify_security_tls_title">%1$s 인증서 검증 실패</string>
+    <!-- ===== VIP 멤버십 (VIP 설계 §9.4 Android 항목 / §3.6 만료 소프트 다운그레이드 / §5.2 오류 문구) ===== -->
+    <string name="settings_row_vip">VIP 멤버십</string>
+    <string name="vip_title">VIP 멤버십</string>
+    <string name="vip_state_inactive">미활성화</string>
+    <string name="vip_state_active">활성화됨</string>
+    <string name="vip_state_expired">만료됨</string>
+    <string name="vip_reading">불러오는 중…</string>
+    <string name="vip_account_label">라이선스 계정</string>
+    <string name="vip_expiry_label">만료일</string>
+    <string name="vip_expiry_permanent">영구</string>
+    <string name="vip_code_label">활성화 코드</string>
+    <string name="vip_code_placeholder">JMAILVIP1.…</string>
+    <string name="vip_activate">활성화</string>
+    <string name="vip_activating">활성화 중…</string>
+    <string name="vip_deactivate">활성화 해제</string>
+    <string name="vip_deactivate_confirm_title">활성화를 해제할까요?</string>
+    <string name="vip_deactivate_confirm_body">해제하면 계정 한도가 무료 등급(5개)으로 돌아갑니다. 기존 계정은 삭제되지 않고 계속 송수신됩니다.</string>
+    <string name="vip_deactivate_confirm_ok">해제</string>
+    <string name="vip_renew">갱신</string>
+    <string name="vip_expired_hint">VIP가 %1$s에 만료되었습니다. 기존 계정은 계속 사용할 수 있지만 새 계정은 추가할 수 없습니다. 갱신하면 즉시 무제한으로 복구됩니다.</string>
+    <string name="vip_active_hint">VIP 유효 기간 동안 계정 수 제한이 없습니다.</string>
+    <string name="vip_inactive_hint">활성화 코드는 오프라인 서명 라이선스이며 이 기기에서 검증됩니다. 네트워크가 필요 없습니다.</string>
+    <string name="vip_limit_label">계정 한도</string>
+    <string name="vip_limit_unlimited">무제한</string>
+    <string name="vip_paste_empty">클립보드에 사용할 텍스트가 없습니다</string>
+    <string name="vip_open_link_failed">링크를 열 수 없습니다. 직접 방문하세요</string>
+    <string name="vip_wall_add_locked">한도 도달 · VIP 가입</string>
+    <string name="vip_wall_toast">무료 등급 계정 한도에 도달했습니다. VIP를 가입하면 제한이 없습니다.</string>
+    <string name="cd_vip_paste">활성화 코드 붙여넣기</string>
+    <string name="cd_vip_renew">VIP 갱신</string>
+    <string name="cd_vip_deactivate">VIP 활성화 해제</string>
 </resources>

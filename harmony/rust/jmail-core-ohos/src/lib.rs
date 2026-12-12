@@ -31,6 +31,15 @@ pub unsafe extern "C" fn napi_register_module_v1(env: napi::napi_env, exports: n
     export_fn(env, exports, "keystoreKind", Some(api::keystore_kind_impl));
     export_fn(env, exports, "apiVersion", Some(api::api_version_impl));
     export_fn(env, exports, "freeAccountLimit", Some(api::free_account_limit_impl));
+    // ── VIP 许可（方案 §9.4 鸿蒙 P4①）：5 个导出，与 libjmail_core_ohos.d.ts 逐条对应 ──
+    // 契约来源 core/crates/jmail-api/src/vip.rs（verify_license_ffi 等 5 项）。
+    // 返回：4 个许可类方法给扁平对象 {valid,message,expired,email,expiresAt}（非 Rust DTO 原样），
+    //       effectiveAccountLimit 给 number（-1 = 不限）。UI 一律直接用 core 的 message。
+    export_fn(env, exports, "verifyLicense", Some(api::verify_license_impl));
+    export_fn(env, exports, "activatePro", Some(api::activate_pro_impl));
+    export_fn(env, exports, "proStatus", Some(api::pro_status_impl));
+    export_fn(env, exports, "deactivatePro", Some(api::deactivate_pro_impl));
+    export_fn(env, exports, "effectiveAccountLimit", Some(api::effective_account_limit_impl));
     export_fn(env, exports, "testConnection", Some(api::test_connection_impl));
     export_fn(env, exports, "addAccount", Some(api::add_account_impl));
     export_fn(env, exports, "listAccounts", Some(api::list_accounts_impl));

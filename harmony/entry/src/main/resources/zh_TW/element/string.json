@@ -1335,6 +1335,94 @@
     {
       "name": "applock_turned_off",
       "value": "App lock off"
+    },
+    {
+      "name": "vip_title",
+      "value": "VIP 會員"
+    },
+    {
+      "name": "vip_state_none",
+      "value": "未啟用"
+    },
+    {
+      "name": "vip_state_active",
+      "value": "已啟用"
+    },
+    {
+      "name": "vip_state_expired",
+      "value": "已過期"
+    },
+    {
+      "name": "vip_state_loading",
+      "value": "讀取中…"
+    },
+    {
+      "name": "vip_email_fmt",
+      "value": "授權信箱：%1$s"
+    },
+    {
+      "name": "vip_expiry_fmt",
+      "value": "到期：%1$s"
+    },
+    {
+      "name": "vip_expiry_permanent",
+      "value": "永久"
+    },
+    {
+      "name": "vip_summary_active_fmt",
+      "value": "已啟用 · %1$s"
+    },
+    {
+      "name": "vip_input_placeholder",
+      "value": "貼上啟用碼（JMAILVIP1.…）"
+    },
+    {
+      "name": "vip_paste",
+      "value": "貼上"
+    },
+    {
+      "name": "vip_activate",
+      "value": "啟用"
+    },
+    {
+      "name": "vip_deactivate",
+      "value": "解除啟用"
+    },
+    {
+      "name": "vip_deactivate_confirm",
+      "value": "解除後本機回到免費方案；已有帳戶與郵件繼續可用，只是暫時無法新增帳戶。確認解除？"
+    },
+    {
+      "name": "vip_deactivate_yes",
+      "value": "確認解除"
+    },
+    {
+      "name": "vip_cancel",
+      "value": "取消"
+    },
+    {
+      "name": "vip_renew",
+      "value": "去續費"
+    },
+    {
+      "name": "vip_note",
+      "value": "VIP 權益：帳戶數量不限。到期後已有帳戶繼續正常使用，只是暫時無法新增帳戶；續費後立即恢復。"
+    },
+    {
+      "name": "vip_paste_empty",
+      "value": "剪貼簿裡沒有文字，請長按輸入框貼上"
+    },
+    {
+      "name": "vip_paste_failed_fmt",
+      "value": "讀取剪貼簿失敗：%1$s"
+    },
+    {
+      "name": "vip_renew_failed_fmt",
+      "value": "開啟續費頁失敗：%1$s"
+    },
+    {
+      "name": "accounts_limit_reached_fmt",
+      "value": "已達免費方案上限（%1$s 個帳戶）；啟用 VIP 可解除限制（設定 → VIP）"
     }
   ]
 }

@@ -32,7 +32,7 @@
     <string name="settings_row_appearance">外观</string>
     <string name="settings_row_language">语言</string>
     <string name="settings_row_gestures">列表手势</string>
-    <string name="settings_accounts_limit_reached">已达免费版账户上限（%1$d 个），升级 Pro 可添加更多</string>
+    <string name="settings_accounts_limit_reached">已达免费版账户上限（%1$d 个），开通 VIP 可添加更多</string>
     <string name="settings_row_accounts">账户管理</string>
     <string name="settings_row_outbox">发件箱</string>
     <string name="settings_row_about">关于</string>
@@ -511,4 +511,35 @@
     <string name="notify_security_risk_title">疑似仿冒邮件</string>
     <string name="notify_security_risk_body">「%1$s」未通过发件域验证或存在仿冒特征，请谨慎点击链接与附件。</string>
     <string name="notify_security_tls_title">「%1$s」证书校验异常</string>
+    <!-- ===== VIP 会员（VIP 方案 §9.4 Android 项 / §3.6 到期软降级 / §5.2 异常文案）===== -->
+    <string name="settings_row_vip">VIP 会员</string>
+    <string name="vip_title">VIP 会员</string>
+    <string name="vip_state_inactive">未激活</string>
+    <string name="vip_state_active">已激活</string>
+    <string name="vip_state_expired">已过期</string>
+    <string name="vip_reading">读取中…</string>
+    <string name="vip_account_label">授权账户</string>
+    <string name="vip_expiry_label">到期</string>
+    <string name="vip_expiry_permanent">永久</string>
+    <string name="vip_code_label">激活码</string>
+    <string name="vip_code_placeholder">JMAILVIP1.…</string>
+    <string name="vip_activate">激活</string>
+    <string name="vip_activating">正在激活…</string>
+    <string name="vip_deactivate">解除激活</string>
+    <string name="vip_deactivate_confirm_title">解除激活？</string>
+    <string name="vip_deactivate_confirm_body">解除后账户上限回到免费档（5 个）；已有账户不会被删除，也不会停止收发。</string>
+    <string name="vip_deactivate_confirm_ok">解除</string>
+    <string name="vip_renew">续费</string>
+    <string name="vip_expired_hint">VIP 已于 %1$s 到期。已有账户继续正常使用，但暂时无法新增账户；续费后立即恢复不限。</string>
+    <string name="vip_active_hint">VIP 有效期内不限制账户数量。</string>
+    <string name="vip_inactive_hint">激活码为离线签名许可，本机校验，无需联网。</string>
+    <string name="vip_limit_label">账户上限</string>
+    <string name="vip_limit_unlimited">不限</string>
+    <string name="vip_paste_empty">剪贴板没有可用文本</string>
+    <string name="vip_open_link_failed">无法打开链接，请手动访问</string>
+    <string name="vip_wall_add_locked">已达上限 · 开通 VIP</string>
+    <string name="vip_wall_toast">已达免费版账户上限，开通 VIP 后不限账户数量</string>
+    <string name="cd_vip_paste">粘贴激活码</string>
+    <string name="cd_vip_renew">续费 VIP</string>
+    <string name="cd_vip_deactivate">解除 VIP 激活</string>
 </resources>

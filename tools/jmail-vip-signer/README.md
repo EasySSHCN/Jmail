@@ -67,14 +67,28 @@ pub const PRODUCT_VIP_PUBLIC_KEY_B64: &str = "<vip-signing.pub.b64 的内容>";
 
 退出码：`0` 全部成功；`2` 有 `paid` 未 `fulfilled`（**按方案 §3.3 属最高优先级告警**，下一轮 cron 会自动重试）。
 
-## 四、导出吊销黑名单
+## 四、导出吊销黑名单（**离线兜底**，生产以 PHP 后台为准）
+
+> **权威生成点是 PHP 运营后台**：`website-vip/admin/api/revoke/build.php`
+> → `website-vip/api/vip-shared.php::vip_revoke_entries()`。
+> 运营在后台「许可」页点「生成 revoke.json」即可，不需要私钥、不需要登录服务器。
+> 本命令只是**站点/后台不可达时的应急兜底**（后台口令丢失、面板挂掉、隔离机器对账）。
 
 ```powershell
 .\jmail-vip-signer.exe revoke --db <db> --out ..\..\website\update\revoke.json
+# 第一行固定输出：AUTHORITY=php-admin   ← 提醒「这不是权威产物」
 ```
 
 输出 `{"version":1,"generated_at":<unix>,"entries":["<sha256(码) 前 16 hex>", ...]}`，
 由客户端在「检查更新」时顺带拉取（方案 §3.7 ②）。
+
+两条纪律：
+
+1. `entries` 的构造（`sha256(code)` 前 16 hex、按 `licenses.id` 升序）在本仓**只有一处**
+   （`api/vip-shared.php`）。本命令那处截断带「离线兜底」标注，
+   `scripts/verify-revoke-single-source.ps1` 会静态断言这一点（缺标注即 FAIL）。
+2. 本命令取的是库内 `code_sha256` 列（签发时写入），PHP 侧是 `hash(code)` 现算：
+   正常库两者一致，若曾手工改库导致漂移，PHP 侧报 `mismatch>0`，本命令会静默取旧值。
 
 ## 五、自检
 

@@ -47,6 +47,8 @@ pub const NAPI_FUNCTION: napi_valuetype = 7;
 extern "C" {
     fn napi_get_undefined(env: napi_env, result: *mut napi_value) -> napi_status;
     fn napi_get_boolean(env: napi_env, value: bool, result: *mut napi_value) -> napi_status;
+    // VIP 许可结果的 email / expiresAt 需要 JS null（= 无 payload），故补 null 构造
+    fn napi_get_null(env: napi_env, result: *mut napi_value) -> napi_status;
     fn napi_create_object(env: napi_env, result: *mut napi_value) -> napi_status;
     fn napi_create_number(env: napi_env, value: f64, result: *mut napi_value) -> napi_status;
     fn napi_create_int64(env: napi_env, value: i64, result: *mut napi_value) -> napi_status;
@@ -158,6 +160,19 @@ pub fn runtime() -> &'static tokio::runtime::Runtime {
 
 // ── Promise 底座：tokio 线程执行 → threadsafe function 回 JS 线程 resolve ──
 
+/// 扁平对象的字段值（VIP 验签结果展开用）。
+///
+/// 为什么不把 Rust DTO 原样序列化过去：`LicenseVerifyResult { payload: Option<LicensePayload> }`
+/// 是**嵌套可选记录**，ArkTS 侧得按 `payload?.email` 反序列化，字段名/缺省一漂移就变运行期
+/// undefined。展开成标量字段后 ArkTS 直接 `r.email` / `r.valid` 消费，`.d.ts` 也能逐字段对齐。
+pub enum JsField {
+    Str(String),
+    Num(i64),
+    Bool(bool),
+    /// JS null（区分「无 payload」与「有 payload 但该字段为空」）
+    Null,
+}
+
 pub enum JsResult {
     /// 成功载荷（JSON 字符串 / 纯文本）
     Ok(String),
@@ -165,6 +180,8 @@ pub enum JsResult {
     Num(i64),
     /// 标量 boolean
     Bool(bool),
+    /// 扁平对象（字段名 → 标量；见 [`JsField`]）
+    Obj(Vec<(&'static str, JsField)>),
     Err(String),
 }
 
@@ -191,6 +208,10 @@ unsafe extern "C" fn promise_resolve_cb(env: napi_env, _cb: napi_value, ctx: *mu
         }
         JsResult::Bool(b) => {
             let v = bool_to_value(env, b);
+            napi_resolve_deferred(env, p.deferred, v);
+        }
+        JsResult::Obj(ref fields) => {
+            let v = obj_to_value(env, fields);
             napi_resolve_deferred(env, p.deferred, v);
         }
         JsResult::Err(s) => {
@@ -507,6 +528,34 @@ pub fn bool_to_value(env: napi_env, v: bool) -> napi_value {
         let mut out: napi_value = ptr::null_mut();
         napi_get_boolean(env, v, &mut out);
         out
+    }
+}
+
+/// 常量字段名直接来自 `'static` 字面量，`CString` 必成功（unwrap_or_default 兜底不 panic）。
+pub fn obj_to_value(env: napi_env, fields: &[(&'static str, JsField)]) -> napi_value {
+    unsafe {
+        let mut obj: napi_value = ptr::null_mut();
+        if napi_create_object(env, &mut obj) != NAPI_OK {
+            // 对象创建失败：退回 undefined（调用方 Promise 已 resolve，不静默 reject）
+            let mut undef: napi_value = ptr::null_mut();
+            napi_get_undefined(env, &mut undef);
+            return undef;
+        }
+        for (name, value) in fields {
+            let v = match value {
+                JsField::Str(s) => str_to_value(env, s),
+                JsField::Num(n) => i64_to_value(env, *n),
+                JsField::Bool(b) => bool_to_value(env, *b),
+                JsField::Null => {
+                    let mut v: napi_value = ptr::null_mut();
+                    napi_get_null(env, &mut v);
+                    v
+                }
+            };
+            let cname = CString::new(*name).unwrap_or_default();
+            napi_set_named_property(env, obj, cname.as_ptr(), v);
+        }
+        obj
     }
 }
 

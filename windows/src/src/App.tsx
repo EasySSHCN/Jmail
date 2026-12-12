@@ -101,6 +101,16 @@ function Shell() {
   React.useEffect(() => {
     applyTokensToDom(s.theme);
   }, [s.theme]);
+  // VIP 到期感知：effectiveLimit 是启动时拉的缓存值，许可到期后 UI 会滞后
+  // （实测约 5s 窗口内左栏仍显示「✚ 添加账户」）。权威拦截在 core add_account（fail-closed），
+  // 这里只做「窗口重新获得焦点时静默刷新一次」，把过期/续费后的状态尽快对齐，不引入轮询。
+  React.useEffect(() => {
+    const onFocus = () => {
+      void useStore.getState().refreshVipState();
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, []);
   React.useEffect(() => {
     void (async () => {
       await s.init();

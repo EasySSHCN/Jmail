@@ -1335,6 +1335,94 @@
     {
       "name": "applock_turned_off",
       "value": "App lock off"
+    },
+    {
+      "name": "vip_title",
+      "value": "VIP membership"
+    },
+    {
+      "name": "vip_state_none",
+      "value": "Not activated"
+    },
+    {
+      "name": "vip_state_active",
+      "value": "Activated"
+    },
+    {
+      "name": "vip_state_expired",
+      "value": "Expired"
+    },
+    {
+      "name": "vip_state_loading",
+      "value": "Loading…"
+    },
+    {
+      "name": "vip_email_fmt",
+      "value": "Licensed email: %1$s"
+    },
+    {
+      "name": "vip_expiry_fmt",
+      "value": "Expires: %1$s"
+    },
+    {
+      "name": "vip_expiry_permanent",
+      "value": "Lifetime"
+    },
+    {
+      "name": "vip_summary_active_fmt",
+      "value": "Activated · %1$s"
+    },
+    {
+      "name": "vip_input_placeholder",
+      "value": "Paste your license code (JMAILVIP1.…)"
+    },
+    {
+      "name": "vip_paste",
+      "value": "Paste"
+    },
+    {
+      "name": "vip_activate",
+      "value": "Activate"
+    },
+    {
+      "name": "vip_deactivate",
+      "value": "Deactivate"
+    },
+    {
+      "name": "vip_deactivate_confirm",
+      "value": "This device returns to the free tier. Existing accounts and mail keep working; you just cannot add new accounts for now. Deactivate?"
+    },
+    {
+      "name": "vip_deactivate_yes",
+      "value": "Deactivate"
+    },
+    {
+      "name": "vip_cancel",
+      "value": "Cancel"
+    },
+    {
+      "name": "vip_renew",
+      "value": "Renew"
+    },
+    {
+      "name": "vip_note",
+      "value": "VIP benefit: unlimited accounts. After expiry your existing accounts keep working; you just cannot add new ones, and renewing restores it immediately."
+    },
+    {
+      "name": "vip_paste_empty",
+      "value": "The clipboard has no text; long-press the field to paste"
+    },
+    {
+      "name": "vip_paste_failed_fmt",
+      "value": "Failed to read the clipboard: %1$s"
+    },
+    {
+      "name": "vip_renew_failed_fmt",
+      "value": "Failed to open the renewal page: %1$s"
+    },
+    {
+      "name": "accounts_limit_reached_fmt",
+      "value": "Free tier limit reached (%1$s accounts); activate VIP to remove it (Settings → VIP)"
     }
   ]
 }

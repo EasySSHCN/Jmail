@@ -26,6 +26,7 @@ import uniffi.jmail_api.IdentityRecord
 import uniffi.jmail_api.JmailException
 import uniffi.jmail_api.KeepSide
 import uniffi.jmail_api.LabelRecord
+import uniffi.jmail_api.LicenseVerifyResult
 import uniffi.jmail_api.MailAttachment
 import uniffi.jmail_api.MessageRecord
 import uniffi.jmail_api.OutboxRecord
@@ -134,13 +135,16 @@ class MailRepository(
 
     // ===== 账户/文件夹/列表 =====
 
-    /** 启动/刷新：账户 → 文件夹 → 线程首页。core 未初始化抛 IllegalState 由 UI 降级。 */
+    /** 启动/刷新：账户 → 文件夹 → 有效账户上限 → 线程首页。core 未初始化抛 IllegalState 由 UI 降级。 */
     suspend fun refreshAll() {
         val accounts = CoreRuntime.call { it.listAccounts() }
         val folders = accounts.flatMap { acc ->
             runCatching { CoreRuntime.call { c -> c.listFolders(acc.id) } }.getOrDefault(emptyList())
         }
         _state.update { it.copy(accounts = accounts, folders = folders) }
+        // 上限与账户数同屏判定（设置页「已用/上限」、抽屉添加入口、向导门禁三处共读），
+        // 故与账户列表在同一次刷新里取——保证两个值不会一新一旧。
+        refreshVipState()
         reloadThreads()
     }
 
@@ -543,8 +547,56 @@ class MailRepository(
      * 正文按需补拉（P0：审计发现 get_message_body 门面就绪但 UI 无调用点 →
      * 仅头同步的邮件正文空白）。HeaderOnly 时 core 内部会拉全量并回写，返回补拉后的正文与状态。
      */
-    /** P0⑥：免费账户上限（core 硬拦前先让用户看见）。 */
-    suspend fun freeAccountLimit(): Long = CoreRuntime.call { c -> c.freeAccountLimit() }
+    // ===== VIP 授权（VIP 方案 §9.4 Android 项 / §3.6 到期软降级 / §5.2 异常路径）=====
+    //
+    // 为什么收口在 data 层：① AGENTS 红线 2（UI 只经门面，零协议零 SQL）；
+    // ② 「有效账户上限」是设置页 / 抽屉入口 / 向导入口**三处共用**的判据，各页各调一次
+    //    core 必然漂移（Windows 侧已吃过「只改向导、左栏仍硬编码」的亏），故这里缓存一份
+    //    StateFlow 供三处同读。
+    //
+    // 线程：全部经 [CoreRuntime.call]（固定 Dispatchers.IO），UI 线程零阻塞。
+    // 文案：激活/解除的**逐类错误文案由 core 给**（verify_license 的 message 字段），
+    // 这里原样透传，不另编。
+
+    /** 有效账户上限（-1 = 不限）；**null = 尚未取到**（此时不显示任何上限提示）。 */
+    private val _accountLimit = MutableStateFlow<Long?>(null)
+    val accountLimit: StateFlow<Long?> = _accountLimit
+
+    /**
+     * VIP 状态（读 keystore + 验签；无码/码失效/已过期都返回 valid=false，
+     * 靠 `expired` 与 `payload` 区分三态）。
+     */
+    suspend fun vipStatus(): LicenseVerifyResult = CoreRuntime.call { c -> c.proStatusFfi() }
+
+    /**
+     * 校验激活码但**不落盘**（「先验后存」；VIP 页当前走 activatePro 一步到位，
+     * 本方法留给后续「校验完再确认」的交互与自动化断言）。
+     */
+    suspend fun verifyLicense(code: String): LicenseVerifyResult =
+        CoreRuntime.call { c -> c.verifyLicenseFfi(code) }
+
+    /** 激活 VIP：验签通过才写 keystore；返回 core 的 result（含逐类 message）。 */
+    suspend fun activatePro(code: String): LicenseVerifyResult =
+        CoreRuntime.call { c -> c.activateProFfi(code) }
+
+    /** 解除激活（回到免费档；core 侧两个历史 key 一并清）。 */
+    suspend fun deactivatePro(): Boolean =
+        runCatching { CoreRuntime.call { c -> c.deactivateProFfi() } }
+            .onFailure { emitFailure(it) }
+            .isSuccess
+
+    /**
+     * 刷新有效账户上限（照 Windows `store.refreshVipState()` 的口径）：
+     * **启动一次 + 激活/解除后各一次**。读取失败时保留上一次的值——绝不把
+     * 「读不到」当成「已达上限」（那会让 VIP 用户被自己的 UI 拦住）。
+     */
+    suspend fun refreshVipState(): Long? {
+        val v = runCatching { CoreRuntime.call { c -> c.effectiveAccountLimitFfi() } }
+            .onFailure { DiagLog.add("VIP", "有效账户上限读取失败: ${it.javaClass.simpleName}") }
+            .getOrNull()
+        if (v != null) _accountLimit.value = v
+        return v
+    }
 
     suspend fun messageBody(messageId: Long): SanitizedBody? =
         runCatching { CoreRuntime.call { c -> c.getMessageBody(messageId) } }

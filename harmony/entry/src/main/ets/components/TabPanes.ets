@@ -307,6 +307,8 @@ export struct SettingsPane {
   };
   /** 账户数（账户管理行右侧摘要）。 */
   @Param accountCount: number = 0;
+  /** VIP 状态摘要（宿主算好的成品文案：未激活 / 已激活（邮箱）/ 已过期；空 = 不渲染摘要）。 */
+  @Param vipSummary: ResourceStr | string = '';
   /** 是否渲染自带顶栏（lg 三栏无底部 Tab，设置以推栈页出现时由外层 SubPageHeader 提供返回条）。 */
   @Param showHeader: boolean = true;
   @Local langSheetVisible: boolean = false;
@@ -493,6 +495,15 @@ export struct SettingsPane {
             summary: this.accountCount > 0 ? `${this.accountCount}` : '',
             onSelectRow: (): void => {
               this.onOpenPage('accounts');
+            }
+          })
+          // VIP 会员（方案 §9.4 鸿蒙 P4②）：设置 → VIP；摘要显示三态（宿主 Index 传入成品文案）
+          SettingsRow({
+            icon: '👑',
+            label: $r('app.string.vip_title'),
+            summary: this.vipSummary,
+            onSelectRow: (): void => {
+              this.onOpenPage('vip');
             }
           })
           SettingsRow({
@@ -694,6 +705,31 @@ struct SettingsRow {
     .height($r('app.float.mobile_setting_row_height'))
     .padding({ left: 4, right: 16 })
     .backgroundColor($r('app.color.c_surface'))
+    .accessibilityText(this.a11yText())
     .onClick(() => this.onSelectRow())
+  }
+
+  /** 读屏文本：标签（有摘要则「标签 · 摘要」）。摘要常带状态（如 VIP 三态），读屏也应听到。 */
+  private a11yText(): string {
+    const label = this.resOf(this.label);
+    const summary = this.resOf(this.summary);
+    return summary === '' ? label : `${label} · ${summary}`;
+  }
+
+  /** ResourceStr → string（accessibilityText 拼串用；$r 走 resourceManager 同步解析）。 */
+  private resOf(v: ResourceStr | string): string {
+    if (typeof v === 'string') {
+      return v;
+    }
+    const ctx = this.getUIContext().getHostContext();
+    if (ctx === undefined) {
+      return '';
+    }
+    try {
+      return ctx.resourceManager.getStringSync((v as Resource).id);
+    } catch (err) {
+      hilog.warn(0x0000, 'SettingsRow', 'getStringSync failed: %{public}s', JSON.stringify(err));
+      return '';
+    }
   }
 }

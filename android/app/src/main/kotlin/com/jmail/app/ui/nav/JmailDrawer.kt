@@ -54,6 +54,8 @@ fun JmailDrawerContent(
     onOpenSettings: () -> Unit,
     onOpenWizard: () -> Unit,
     onSelectFolder: (Long?) -> Unit,
+    /** 已达账户上限（limit >= 0 且 used >= limit）：添加入口改文案并导向 VIP 页。 */
+    accountLimitReached: Boolean = false,
 ) {
     ModalDrawerSheet {
         JmailDrawerTree(
@@ -61,6 +63,7 @@ fun JmailDrawerContent(
             onOpenSettings = onOpenSettings,
             onOpenWizard = onOpenWizard,
             onSelectFolder = onSelectFolder,
+            accountLimitReached = accountLimitReached,
         )
     }
 }
@@ -72,7 +75,14 @@ fun JmailDrawerTree(
     onOpenSettings: () -> Unit,
     onOpenWizard: () -> Unit,
     onSelectFolder: (Long?) -> Unit,
+    accountLimitReached: Boolean = false,
 ) {
+    // 「添加账户」入口的显示跟有效账户上限走（VIP 方案 §9.4 / §3.6）：
+    // 已达上限时不再假装能「添加」，改成「已达上限 · 开通 VIP」（点击由 JmailApp 的
+    // openWizardGuarded 改道 VIP 页）；limit = -1（不限）时永远走正常文案。
+    val addAccountLabel = stringResource(
+        if (accountLimitReached) R.string.vip_wall_add_locked else R.string.empty_no_account_add,
+    )
     val state by repo.state.collectAsState()
     Column(
             modifier = Modifier
@@ -126,7 +136,7 @@ fun JmailDrawerTree(
             if (state.accounts.isEmpty()) {
                 DrawerRow(
                     icon = { Icon(Icons.Filled.AddCircle, contentDescription = null) },
-                    label = stringResource(R.string.empty_no_account_add),
+                    label = addAccountLabel,
                     count = null,
                     selected = false,
                     indent = false,
@@ -140,7 +150,7 @@ fun JmailDrawerTree(
             // 底部固定项：添加账户 + 设置入口
             DrawerRow(
                 icon = { Icon(Icons.Filled.AddCircle, contentDescription = null) },
-                label = stringResource(R.string.empty_no_account_add),
+                label = addAccountLabel,
                 count = null,
                 selected = false,
                 indent = false,

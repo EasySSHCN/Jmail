@@ -19,10 +19,14 @@
 
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { bundleManager, common } from '@kit.AbilityKit';
+import { pasteboard } from '@kit.BasicServicesKit';
 import { JmailRepository } from '../commons/core/JmailRepository';
-import { AccountDto, FolderDto, MessageDto, ScheduledDto, ThreadDto } from '../commons/core/JmailDtos';
+import { AccountDto, FolderDto, LicenseVerifyDto, MessageDto, ScheduledDto, ThreadDto } from '../commons/core/JmailDtos';
 import { ThemePrefs, ThemeSettings } from '../commons/ThemePrefs';
 import { SpecialUse, resolveSpecialFolder } from '../commons/MailActions';
+import {
+  VIP_STATE_ACTIVE, VIP_STATE_EXPIRED, VIP_STATE_LOADING, VIP_STATE_NONE, atAccountLimit, formatExpiryDate, vipStateOf
+} from '../commons/VipStatus';
 import { toast } from '../commons/Toast';
 import { formatMailTime } from './ReadPanes';
 
@@ -30,6 +34,8 @@ import { formatMailTime } from './ReadPanes';
 const BUILD_STAMP: string = '2026-12-11 · M3-W3';
 /** 官网地址（占位域名按 AGENTS.md §1：jmail.cn 主站）。 */
 const WEBSITE_URL: string = 'https://jmail.cn';
+/** VIP 续费页（方案 §5.2「已于 X 过期 → /renew.html 一键续费」；域名按 AGENTS.md §1 的 jmail.vip）。 */
+const RENEW_URL: string = 'https://jmail.vip/renew.html';
 /** 子页列表拉取上限（发件箱/草稿箱视窗）。 */
 const SUBPAGE_LIMIT: number = 50;
 
@@ -137,6 +143,8 @@ export struct AccountsPane {
   };
   /** 宿主账户列表变更计数（向导完成后 +1 → 本页重载）。 */
   @Param refreshTick: number = 0;
+  /** 有效账户上限（-1 = 不限；VIP 激活后由宿主刷新）。 */
+  @Param accountLimit: number = -1;
   @Local accounts: AccountDto[] = [];
   @Local loading: boolean = true;
   @Local errorText: string = '';
@@ -177,6 +185,11 @@ export struct AccountsPane {
       this.errorText = (e as Error).message;
     }
     this.loading = false;
+  }
+
+  /** 是否已达账户上限（`accountLimit < 0` = 不限，永不拦截）。 */
+  private atLimit(): boolean {
+    return atAccountLimit(this.accountLimit, this.accounts.length);
   }
 
   build() {
@@ -287,12 +300,27 @@ export struct AccountsPane {
 
       // 底部添加账户（列表态也常驻，便于加第二账户）
       if (this.accounts.length > 0) {
+        // T5：limit >= 0 且已达上限 → 显式说明（含去 VIP 的路径）并停用入口；
+        // limit = -1（VIP 不限）→ 本条永不渲染，入口常开。
+        if (this.atLimit()) {
+          Text(this.resStr($r('app.string.accounts_limit_reached_fmt'), `${this.accountLimit}`))
+            .fontSize(12)
+            .fontColor($r('app.color.c_warning'))
+            .width('100%')
+            .padding({
+              left: $r('app.float.mobile_gutter_edge'),
+              right: $r('app.float.mobile_gutter_edge'),
+              top: 8
+            })
+        }
         Button($r('app.string.drawer_add_account'))
           .width('100%')
           .height($r('app.float.mobile_touch_target_min'))
-          .backgroundColor($r('app.color.c_primary'))
-          .fontColor($r('app.color.c_on_brand'))
+          .backgroundColor(this.atLimit() ? $r('app.color.c_surface_alt') : $r('app.color.c_primary'))
+          .fontColor(this.atLimit() ? $r('app.color.c_text_secondary') : $r('app.color.c_on_brand'))
           .fontSize(14)
+          .enabled(!this.atLimit())
+          .accessibilityText($r('app.string.drawer_add_account'))
           .margin({
             left: $r('app.float.mobile_gutter_edge'),
             right: $r('app.float.mobile_gutter_edge'),
@@ -1061,6 +1089,408 @@ export struct AboutPane {
             .width('100%')
             .textAlign(TextAlign.Center)
             .padding({ top: 24, bottom: 24 })
+        }
+        .width('100%')
+        .alignItems(HorizontalAlign.Start)
+      }
+      .width('100%')
+      .layoutWeight(1)
+      .align(Alignment.TopStart)
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor($r('app.color.c_bg'))
+    .alignItems(HorizontalAlign.Start)
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+// VIP 会员（方案 §9.4 鸿蒙 P4②：设置 → VIP 三态 / 激活 / 解除 / 到期续费）
+// ─────────────────────────────────────────────────────────────
+
+/**
+ * VIP 页（设置 → VIP）。
+ *
+ * 三态判据见 `commons/VipStatus.vipStateOf`（只看 core 的 valid/expired，**不看 message 文本**）：
+ * - `none`    未激活 → 输入框 + 「粘贴」+「激活」
+ * - `active`  已激活 → 邮箱 + 到期日（永久显示「永久」）+「解除激活」（二次确认）
+ * - `expired` 已过期 → 保留激活入口 +「续费」（/renew.html）+ 软降级说明（不删账户，只是不能新增）
+ *
+ * 纪律：
+ * 1. 结果文案**一律用 core 返回的 message**（`coreMsg`），本页不自造「激活成功/失败」措辞——
+ *    码格式错 / 签名失败 / 占位公钥 / 已过期 / 永久 的区分全在 core 文案里（方案 §5.2）。
+ * 2. 状态变更后回调 `onVipChanged`，宿主重读 `effectiveAccountLimit`（T5：激活/解除各刷新一次）。
+ * 3. 可点击节点必须自带 `accessibilityText`：只挂在图标/文本上时语义节点 bounds 为 0，
+ *    读屏与自动化都点不到（Jmail 真机实测教训）。
+ */
+@ComponentV2
+export struct VipPane {
+  @Param onBack: () => void = () => {
+  };
+  /** 激活/解除成功 → 宿主刷新账户上限（-1 = 不限）。 */
+  @Param onVipChanged: () => void = () => {
+  };
+  @Local state: string = VIP_STATE_LOADING;
+  @Local email: string = '';
+  /** 到期时间（unix 秒；-1 = 无 payload 或永久）。 */
+  @Local expiresAt: number = -1;
+  /** core 原文（状态 / 激活结果 / 过期原因），原样展示。 */
+  @Local coreMsg: string = '';
+  @Local codeInput: string = '';
+  @Local busy: boolean = false;
+  /** 解除激活的二次确认（破坏性操作不一步到位）。 */
+  @Local confirmDeactivate: boolean = false;
+  @Local linkError: string = '';
+
+  aboutToAppear(): void {
+    this.loadStatus();
+  }
+
+  private resStr(res: Resource, ...args: string[]): string {
+    const ctx = this.getUIContext().getHostContext();
+    if (ctx === undefined) {
+      return '';
+    }
+    try {
+      return ctx.resourceManager.getStringSync(res.id, ...args);
+    } catch (err) {
+      // 资源读取失败（resId 非法等）：绝不抛给 UI，留痕后回空串
+      hilog.warn(0x0000, 'ResStr', 'getStringSync failed: %{public}s', JSON.stringify(err));
+      return '';
+    }
+  }
+
+  private async loadStatus(): Promise<void> {
+    // proStatus 失败也返回可展示 message（JmailRepository 内部不抛），故此处无 try
+    const r: LicenseVerifyDto = await JmailRepository.proStatus();
+    this.applyResult(r);
+  }
+
+  private applyResult(r: LicenseVerifyDto): void {
+    this.state = vipStateOf(r);
+    this.email = r.email !== null ? r.email : '';
+    this.expiresAt = r.expiresAt !== null ? r.expiresAt : -1;
+    this.coreMsg = r.message;
+  }
+
+  /** 三态标题（文案走资源，不拼字符串）。 */
+  private stateLabel(): ResourceStr {
+    if (this.state === VIP_STATE_ACTIVE) {
+      return $r('app.string.vip_state_active');
+    }
+    if (this.state === VIP_STATE_EXPIRED) {
+      return $r('app.string.vip_state_expired');
+    }
+    if (this.state === VIP_STATE_LOADING) {
+      return $r('app.string.vip_state_loading');
+    }
+    return $r('app.string.vip_state_none');
+  }
+
+  /** 三态色：已激活=成功绿 / 已过期=警示橙 / 未激活=次级灰（全部 token）。 */
+  private stateColor(): Resource {
+    if (this.state === VIP_STATE_ACTIVE) {
+      return $r('app.color.c_success');
+    }
+    if (this.state === VIP_STATE_EXPIRED) {
+      return $r('app.color.c_warning');
+    }
+    return $r('app.color.c_text_secondary');
+  }
+
+  /** 到期行：有到期时间 → 人话日期；永久 → 「永久」；无 payload → 空（不渲染）。 */
+  private expiryLabel(): string {
+    if (this.expiresAt > 0) {
+      return this.resStr($r('app.string.vip_expiry_fmt'), formatExpiryDate(this.expiresAt));
+    }
+    if (this.state === VIP_STATE_ACTIVE) {
+      return this.resStr($r('app.string.vip_expiry_permanent'));
+    }
+    return '';
+  }
+
+  /** 粘贴：读系统剪贴板；受限（授权/空板）不静默，给可执行替代（长按输入框粘贴）。 */
+  private async pasteCode(): Promise<void> {
+    try {
+      const data = await pasteboard.getSystemPasteboard().getData();
+      const text: string = data.getPrimaryText();
+      if (text === null || text === undefined || text.trim() === '') {
+        toast(this.resStr($r('app.string.vip_paste_empty')));
+        return;
+      }
+      this.codeInput = text.trim();
+    } catch (e) {
+      toast(this.resStr($r('app.string.vip_paste_failed_fmt'), (e as Error).message));
+    }
+  }
+
+  /**
+   * 激活：码**不在 UI 侧预校验**（空码/格式错都交给 core 的 parse 给统一文案），
+   * 结果与文案全部取 core 返回值（方案 §5.2：码错与码过期的区分在 core）。
+   */
+  private async activate(): Promise<void> {
+    if (this.busy) {
+      return;
+    }
+    this.busy = true;
+    const r: LicenseVerifyDto = await JmailRepository.activatePro(this.codeInput.trim());
+    this.applyResult(r);
+    this.busy = false;
+    if (r.valid) {
+      this.codeInput = '';
+      this.confirmDeactivate = false;
+      toast(r.message); // core 原文：「VIP 已激活（…，到期 …）」
+      this.onVipChanged();
+    }
+  }
+
+  /** 解除激活：失败必须上浮（解除失败却显示未激活 = 状态撒谎）。 */
+  private async deactivate(): Promise<void> {
+    if (this.busy) {
+      return;
+    }
+    this.busy = true;
+    try {
+      await JmailRepository.deactivatePro();
+      await this.loadStatus(); // 用 core 的「未激活 VIP」原文回填
+      this.confirmDeactivate = false;
+      toast(this.coreMsg);
+      this.onVipChanged();
+    } catch (e) {
+      this.coreMsg = (e as Error).message;
+      toast(this.coreMsg);
+    }
+    this.busy = false;
+  }
+
+  /** 续费：系统浏览器打开 /renew.html（docs/10 §4 #18 外链走系统浏览器口径）。 */
+  private openRenew(): void {
+    this.linkError = '';
+    try {
+      const ctx = this.getUIContext().getHostContext();
+      if (ctx === undefined) {
+        return;
+      }
+      const abilityCtx = ctx as common.UIAbilityContext;
+      abilityCtx.openLink(RENEW_URL).catch((e: Error) => {
+        this.linkError = e.message;
+        toast(this.resStr($r('app.string.vip_renew_failed_fmt'), e.message));
+      });
+    } catch (e) {
+      this.linkError = (e as Error).message;
+      toast(this.resStr($r('app.string.vip_renew_failed_fmt'), (e as Error).message));
+    }
+  }
+
+  build() {
+    Column() {
+      SubPageHeader({ title: $r('app.string.vip_title'), onBack: () => this.onBack() })
+
+      Scroll() {
+        Column() {
+          // ── 状态卡：三态标题 + 邮箱 + 到期日 ──
+          Column({ space: 6 }) {
+            Row({ space: 8 }) {
+              Text('👑')
+                .fontSize(18)
+              Text(this.stateLabel())
+                .fontSize(16)
+                .fontWeight(600)
+                .fontColor(this.stateColor())
+                .layoutWeight(1)
+            }
+            .width('100%')
+
+            if (this.email !== '') {
+              Text(this.resStr($r('app.string.vip_email_fmt'), this.email))
+                .fontSize(13)
+                .fontColor($r('app.color.c_text'))
+                .width('100%')
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+            }
+            if (this.expiryLabel() !== '') {
+              Text(this.expiryLabel())
+                .fontSize(13)
+                .fontColor($r('app.color.c_text_secondary'))
+                .width('100%')
+            }
+            // core 原文（状态/激活结果/过期原因）——不经本页改写
+            if (this.coreMsg !== '') {
+              Text(this.coreMsg)
+                .fontSize(13)
+                .fontColor($r('app.color.c_text'))
+                .width('100%')
+            }
+          }
+          .width('100%')
+          .padding({
+            left: $r('app.float.mobile_gutter_edge'),
+            right: $r('app.float.mobile_gutter_edge'),
+            top: 16,
+            bottom: 16
+          })
+          .backgroundColor($r('app.color.c_surface'))
+          .alignItems(HorizontalAlign.Start)
+
+          // ── 未激活 / 已过期：输入 + 粘贴 + 激活 ──
+          if (this.state === VIP_STATE_NONE || this.state === VIP_STATE_EXPIRED) {
+            Column({ space: 10 }) {
+              TextInput({ text: this.codeInput, placeholder: $r('app.string.vip_input_placeholder') })
+                .width('100%')
+                .height($r('app.float.mobile_touch_target_min'))
+                .fontSize(14)
+                .backgroundColor($r('app.color.c_surface'))
+                .fontColor($r('app.color.c_text'))
+                .placeholderColor($r('app.color.c_text_secondary'))
+                .borderRadius($r('app.float.r_md'))
+                .padding({ left: 12, right: 12 })
+                .enabled(!this.busy)
+                .onChange((v: string) => {
+                  this.codeInput = v;
+                })
+                .accessibilityText(this.resStr($r('app.string.vip_input_placeholder')))
+
+              Row({ space: 8 }) {
+                Button($r('app.string.vip_paste'))
+                  .height($r('app.float.mobile_touch_target_min'))
+                  .layoutWeight(1)
+                  .backgroundColor($r('app.color.c_surface_alt'))
+                  .fontColor($r('app.color.c_text'))
+                  .fontSize(14)
+                  .enabled(!this.busy)
+                  .accessibilityText($r('app.string.vip_paste'))
+                  .onClick(() => {
+                    this.pasteCode();
+                  })
+                Button($r('app.string.vip_activate'))
+                  .height($r('app.float.mobile_touch_target_min'))
+                  .layoutWeight(2)
+                  .backgroundColor($r('app.color.c_primary'))
+                  .fontColor($r('app.color.c_on_brand'))
+                  .fontSize(14)
+                  .enabled(!this.busy)
+                  .accessibilityText($r('app.string.vip_activate'))
+                  .onClick(() => {
+                    this.activate();
+                  })
+              }
+              .width('100%')
+            }
+            .width('100%')
+            .padding({
+              left: $r('app.float.mobile_gutter_edge'),
+              right: $r('app.float.mobile_gutter_edge'),
+              top: 12,
+              bottom: 12
+            })
+            .backgroundColor($r('app.color.c_bg'))
+          }
+
+          // ── 已过期：续费入口（方案 §5.2 → /renew.html） ──
+          if (this.state === VIP_STATE_EXPIRED) {
+            Column({ space: 0 }) {
+              Divider()
+                .color($r('app.color.c_border'))
+                .strokeWidth(1)
+              Row({ space: 8 }) {
+                Text($r('app.string.vip_renew'))
+                  .fontSize(14)
+                  .fontColor($r('app.color.c_primary'))
+                  .layoutWeight(1)
+                Text('›')
+                  .fontSize(16)
+                  .fontColor($r('app.color.c_text_secondary'))
+              }
+              .width('100%')
+              .height($r('app.float.mobile_setting_row_height'))
+              .padding({ left: $r('app.float.mobile_gutter_edge'), right: 16 })
+              .backgroundColor($r('app.color.c_surface'))
+              .accessibilityText($r('app.string.vip_renew'))
+              .onClick(() => {
+                this.openRenew();
+              })
+            }
+            .width('100%')
+          }
+
+          // ── 已激活：解除激活 + 二次确认 ──
+          if (this.state === VIP_STATE_ACTIVE) {
+            Column({ space: 8 }) {
+              if (!this.confirmDeactivate) {
+                Button($r('app.string.vip_deactivate'))
+                  .width('100%')
+                  .height($r('app.float.mobile_touch_target_min'))
+                  .backgroundColor($r('app.color.c_surface_alt'))
+                  .fontColor($r('app.color.c_danger'))
+                  .fontSize(14)
+                  .enabled(!this.busy)
+                  .accessibilityText($r('app.string.vip_deactivate'))
+                  .onClick(() => {
+                    this.confirmDeactivate = true;
+                  })
+              } else {
+                Text($r('app.string.vip_deactivate_confirm'))
+                  .fontSize(13)
+                  .fontColor($r('app.color.c_text'))
+                  .width('100%')
+                Row({ space: 8 }) {
+                  Button($r('app.string.vip_cancel'))
+                    .height($r('app.float.mobile_touch_target_min'))
+                    .layoutWeight(1)
+                    .backgroundColor($r('app.color.c_surface_alt'))
+                    .fontColor($r('app.color.c_text'))
+                    .fontSize(14)
+                    .enabled(!this.busy)
+                    .accessibilityText($r('app.string.vip_cancel'))
+                    .onClick(() => {
+                      this.confirmDeactivate = false;
+                    })
+                  Button($r('app.string.vip_deactivate_yes'))
+                    .height($r('app.float.mobile_touch_target_min'))
+                    .layoutWeight(1)
+                    .backgroundColor($r('app.color.c_danger'))
+                    .fontColor($r('app.color.c_on_brand'))
+                    .fontSize(14)
+                    .enabled(!this.busy)
+                    .accessibilityText($r('app.string.vip_deactivate_yes'))
+                    .onClick(() => {
+                      this.deactivate();
+                    })
+                }
+                .width('100%')
+              }
+            }
+            .width('100%')
+            .padding({
+              left: $r('app.float.mobile_gutter_edge'),
+              right: $r('app.float.mobile_gutter_edge'),
+              top: 12,
+              bottom: 12
+            })
+            .backgroundColor($r('app.color.c_bg'))
+            .alignItems(HorizontalAlign.Start)
+          }
+
+          // ── 权益 / 软降级说明（方案 §3.6：到期不删账户，只是不能新增） ──
+          Text($r('app.string.vip_note'))
+            .fontSize(12)
+            .fontColor($r('app.color.c_text_secondary'))
+            .width('100%')
+            .padding({
+              left: $r('app.float.mobile_gutter_edge'),
+              right: $r('app.float.mobile_gutter_edge'),
+              top: 16,
+              bottom: 24
+            })
+
+          if (this.linkError !== '') {
+            Text(this.linkError)
+              .fontSize(12)
+              .fontColor($r('app.color.c_danger'))
+              .width('100%')
+              .padding({ left: $r('app.float.mobile_gutter_edge'), right: $r('app.float.mobile_gutter_edge') })
+          }
         }
         .width('100%')
         .alignItems(HorizontalAlign.Start)

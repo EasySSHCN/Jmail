@@ -1733,6 +1733,19 @@ function VipCard() {
     void refresh();
   }, [refresh]);
 
+  // 到期感知：许可到期后状态行不会自己变（无轮询）。窗口重新获得焦点时重读一次，
+  // 让「已到期」尽快如实显示（权威判定仍在 core verify_license 的 expired 字段）。
+  React.useEffect(() => {
+    const onFocus = () => {
+      void refresh();
+      void s.refreshVipState();
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+    // refresh/s 都是稳定引用（useCallback / zustand 单例），无需进依赖
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const doActivate = async () => {
     if (!code.trim()) return;
     setBusy(true);

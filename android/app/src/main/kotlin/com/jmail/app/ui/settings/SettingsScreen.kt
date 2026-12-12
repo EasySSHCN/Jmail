@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.AlertDialog
@@ -83,12 +84,19 @@ fun SettingsScreen(
     onOpenSnooze: () -> Unit = {},
     onOpenRules: () -> Unit = {},
     onOpenIdentities: () -> Unit = {},
+    onOpenVip: () -> Unit = {},
 ) {
     val state by repo.state.collectAsState()
-    // P0⑥：免费账户上限（core 门面 freeAccountLimit；失败按 0 = 不显示额度）
-    var freeLimit by remember { mutableStateOf(0) }
+    // 有效账户上限（-1 = VIP 不限；null = 还没取到）：本页**不再**直接调 free_account_limit，
+    // 免费档上限由 core 的 effective_account_limit 统一给出（VIP 方案 §9.4「账户计数改用
+    // effectiveAccountLimit」）。缓存由 data 层 refreshAll/refreshVipState 维护。
+    val accountLimit by repo.accountLimit.collectAsState()
+    // 本行摘要只显示三态（未激活/已激活/已过期）——逐类原因在 VIP 页里由 core 的 message 给。
+    var vipState by remember { mutableStateOf<VipUiState?>(null) }
     LaunchedEffect(Unit) {
-        freeLimit = runCatching { repo.freeAccountLimit() }.getOrDefault(0).toInt()
+        vipState = runCatching { repo.vipStatus() }
+            .getOrNull()
+            ?.let { vipUiStateOf(it.valid, it.expired) }
     }
     val context = LocalContext.current
     var gesturesOn by remember { mutableStateOf(PrefsStore.gesturesEnabled(context)) }
@@ -182,19 +190,34 @@ fun SettingsScreen(
         // ===== 分组：账户 =====
         item { JmailGroupHeader(stringResource(R.string.settings_group_account)) }
         item {
-            // P0（审计发现）：core 的 free_account_limit 门面早就导出，但 Android 从未调用 →
-            // 用户看不到「还能加几个账户」，只能在添加第 6 个时被 core 硬拦。
-            // 这里把摘要从「账户数」改为「已用/上限」，超额时给明确提示。
-            val limit = freeLimit
+            // VIP 会员（VIP 方案 §9.4：Android 此前「有 FFI 无 UI」）
+            JmailSettingRow(
+                Icons.Filled.Star,
+                stringResource(R.string.settings_row_vip),
+                summary = when (vipState) {
+                    VipUiState.ACTIVE -> stringResource(R.string.vip_state_active)
+                    VipUiState.EXPIRED -> stringResource(R.string.vip_state_expired)
+                    VipUiState.INACTIVE -> stringResource(R.string.vip_state_inactive)
+                    null -> ""
+                },
+                onClick = onOpenVip,
+            )
+        }
+        item {
+            // 上限判据改读 effectiveAccountLimit（-1 = 不限）：
+            // 「已达上限」只在 limit >= 0 且 used >= limit 时出现；不限/未取到一律只显示账户数。
             val used = state.accounts.size
-            // 超额时摘要直接给明示文案（JmailSettingRow 只有 summary 一个副文案位）
-            val over = limit > 0 && used >= limit
+            val over = isAtAccountLimit(accountLimit, used)
+            val limit = accountLimit
             JmailSettingRow(
                 Icons.Filled.Person,
                 stringResource(R.string.settings_row_accounts),
                 summary = when {
-                    over -> stringResource(R.string.settings_accounts_limit_reached, limit)
-                    limit > 0 -> "$used/$limit"
+                    over -> stringResource(
+                        R.string.settings_accounts_limit_reached,
+                        limit?.toInt() ?: used,
+                    )
+                    limit != null && limit >= 0 -> "$used/$limit"
                     else -> used.toString()
                 },
                 onClick = onOpenWizard,

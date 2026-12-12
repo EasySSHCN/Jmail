@@ -32,7 +32,7 @@
     <string name="settings_row_appearance">Appearance</string>
     <string name="settings_row_language">Language</string>
     <string name="settings_row_gestures">List gestures</string>
-    <string name="settings_accounts_limit_reached">Free tier account limit reached (%1$d). Upgrade to Pro for more.</string>
+    <string name="settings_accounts_limit_reached">Free tier account limit reached (%1$d). Get VIP to add more.</string>
     <string name="settings_row_accounts">Account management</string>
     <string name="settings_row_outbox">Outbox</string>
     <string name="settings_row_about">About</string>
@@ -495,4 +495,35 @@
     <string name="notify_security_risk_title">Possible spoofing</string>
     <string name="notify_security_risk_body">"%1$s" failed sender-domain checks or looks spoofed — be careful with links and attachments.</string>
     <string name="notify_security_tls_title">Certificate check failed for %1$s</string>
+    <!-- ===== VIP membership (VIP spec §9.4 Android item / §3.6 soft downgrade / §5.2 error copy) ===== -->
+    <string name="settings_row_vip">VIP membership</string>
+    <string name="vip_title">VIP membership</string>
+    <string name="vip_state_inactive">Not activated</string>
+    <string name="vip_state_active">Activated</string>
+    <string name="vip_state_expired">Expired</string>
+    <string name="vip_reading">Reading…</string>
+    <string name="vip_account_label">Licensed account</string>
+    <string name="vip_expiry_label">Expires</string>
+    <string name="vip_expiry_permanent">Never</string>
+    <string name="vip_code_label">Activation code</string>
+    <string name="vip_code_placeholder">JMAILVIP1.…</string>
+    <string name="vip_activate">Activate</string>
+    <string name="vip_activating">Activating…</string>
+    <string name="vip_deactivate">Deactivate</string>
+    <string name="vip_deactivate_confirm_title">Deactivate VIP?</string>
+    <string name="vip_deactivate_confirm_body">Deactivating returns the account limit to the free tier (5). Existing accounts are not deleted and keep sending and receiving.</string>
+    <string name="vip_deactivate_confirm_ok">Deactivate</string>
+    <string name="vip_renew">Renew</string>
+    <string name="vip_expired_hint">Your VIP expired on %1$s. Existing accounts keep working, but you cannot add new ones until you renew.</string>
+    <string name="vip_active_hint">Account count is unlimited while VIP is active.</string>
+    <string name="vip_inactive_hint">The activation code is an offline signed license, verified on this device. No network needed.</string>
+    <string name="vip_limit_label">Account limit</string>
+    <string name="vip_limit_unlimited">Unlimited</string>
+    <string name="vip_paste_empty">No usable text in the clipboard</string>
+    <string name="vip_open_link_failed">Could not open the link, please visit</string>
+    <string name="vip_wall_add_locked">Limit reached · Get VIP</string>
+    <string name="vip_wall_toast">Free tier account limit reached. VIP removes the limit.</string>
+    <string name="cd_vip_paste">Paste activation code</string>
+    <string name="cd_vip_renew">Renew VIP</string>
+    <string name="cd_vip_deactivate">Deactivate VIP</string>
 </resources>
