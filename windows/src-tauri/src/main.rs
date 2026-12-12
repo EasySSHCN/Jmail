@@ -604,6 +604,12 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
+    // 2026-12-12：Pro 激活码（离线 Ed25519 验签）
+    commands::verify_license_cmd,
+    commands::activate_pro_cmd,
+    commands::pro_status_cmd,
+    commands::deactivate_pro_cmd,
+    commands::effective_account_limit_cmd,
             commands::list_accounts,
             commands::test_connection,
             commands::add_account,

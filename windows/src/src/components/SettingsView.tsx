@@ -1656,6 +1656,8 @@ export function SettingsView() {
 
         {tab === "advanced" && (
           <>
+            {/* 2026-12-12: Pro 激活（离线 Ed25519 验签，不依赖服务端） */}
+            <ProCard />
             <div className="card">
               <h3>{t("settings.tabAdvanced")}</h3>
               <div className="rowline">
@@ -1701,6 +1703,94 @@ export function SettingsView() {
           </>
         )}
 
+      </div>
+    </div>
+  );
+}
+
+
+/** 2026-12-12：Pro 激活卡片（离线 Ed25519 验签）。
+ *
+ * 为什么放「高级」tab：Pro 只解除 5 账户上限，属进阶功能，不占常用面板。
+ * 激活码形如 JMAILPRO1.<payload>.<signature>，验签在 core 里做，本组件只管交互。
+ */
+function ProCard() {
+  const [code, setCode] = React.useState("");
+  const [status, setStatus] = React.useState<{ valid: boolean; message: string; payload?: { email: string; expires_at: number | null } | null } | null>(null);
+  const [busy, setBusy] = React.useState(false);
+
+  const refresh = React.useCallback(async () => {
+    try {
+      const r = await api.proStatus();
+      setStatus({ valid: r.valid, message: r.message, payload: r.payload ? { email: r.payload.email, expires_at: r.payload.expires_at } : null });
+    } catch (e) {
+      setStatus({ valid: false, message: String(e) });
+    }
+  }, []);
+
+  React.useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  const doActivate = async () => {
+    if (!code.trim()) return;
+    setBusy(true);
+    try {
+      const r = await api.activatePro(code.trim());
+      setStatus({ valid: r.valid, message: r.message, payload: r.payload ? { email: r.payload.email, expires_at: r.payload.expires_at } : null });
+      if (r.valid) setCode("");
+    } catch (e) {
+      setStatus({ valid: false, message: String(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const doDeactivate = async () => {
+    setBusy(true);
+    try {
+      await api.deactivatePro();
+      await refresh();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="card">
+      <h3>Pro 激活</h3>
+      <div className="rowline">
+        <span className="label">当前状态</span>
+        <span style={{ color: status?.valid ? "var(--c-success)" : "var(--c-text-secondary)" }}>
+          {status ? status.message : "读取中…"}
+        </span>
+      </div>
+      {status?.valid && status.payload?.expires_at && (
+        <div className="rowline">
+          <span className="label">到期</span>
+          <span>{new Date(status.payload.expires_at * 1000).toLocaleDateString()}</span>
+        </div>
+      )}
+      <div className="rowline">
+        <span className="label">激活码</span>
+        <input
+          type="text"
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          placeholder="JMAILPRO1.…"
+          style={{ flex: 1, minWidth: 240, fontFamily: "Consolas, monospace", fontSize: "var(--fs-sm)" }}
+        />
+        <button className="primary" disabled={busy || !code.trim()} onClick={() => void doActivate()}>
+          激活
+        </button>
+        {status?.valid && (
+          <button disabled={busy} onClick={() => void doDeactivate()}>
+            解除
+          </button>
+        )}
+      </div>
+      <div className="muted" style={{ marginTop: 4 }}>
+        激活后解除免费版 5 账户上限。激活码为离线签名许可，校验在本地完成，不需要联网。
       </div>
     </div>
   );

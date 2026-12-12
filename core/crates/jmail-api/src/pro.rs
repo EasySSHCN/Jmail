@@ -53,7 +53,7 @@ pub struct LicensePayload {
 }
 
 /// 验签结果。
-#[derive(Debug, Clone, uniffi::Record)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, uniffi::Record)]
 pub struct LicenseVerifyResult {
     /// 是否有效
     pub valid: bool,

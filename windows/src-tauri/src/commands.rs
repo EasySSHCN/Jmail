@@ -2802,3 +2802,52 @@ mod tests {
         assert!(!linked.contains("<a href=\"http"), "视图正文不得携带 href（零默认导航）: {linked}");
     }
 }
+
+
+// ---------------------------------------------------------------- Pro 激活码（2026-12-12）
+//
+// 走 core 的离线验签（Ed25519），不依赖服务端。激活码落 core 的 keystore。
+
+/// 校验激活码（不落盘），供 UI 做"先验后存"。
+#[tauri::command]
+pub async fn verify_license_cmd(
+    state: State<'_, AppState>,
+    code: String,
+) -> Result<serde_json::Value, String> {
+    let c = state.core()?;
+    let r = c.verify_license_ffi(code);
+    Ok(serde_json::to_value(&r).map_err(|e| e.to_string())?)
+}
+
+/// 激活 Pro：验签通过才写入 keystore。
+#[tauri::command]
+pub async fn activate_pro_cmd(
+    state: State<'_, AppState>,
+    code: String,
+) -> Result<serde_json::Value, String> {
+    let c = state.core()?;
+    let r = c.activate_pro_ffi(code).await.map_err(|e| e.to_string())?;
+    Ok(serde_json::to_value(&r).map_err(|e| e.to_string())?)
+}
+
+/// 当前 Pro 状态（读 keystore + 验签）。
+#[tauri::command]
+pub async fn pro_status_cmd(state: State<'_, AppState>) -> Result<serde_json::Value, String> {
+    let c = state.core()?;
+    let r = c.pro_status_ffi().await;
+    Ok(serde_json::to_value(&r).map_err(|e| e.to_string())?)
+}
+
+/// 解除激活。
+#[tauri::command]
+pub async fn deactivate_pro_cmd(state: State<'_, AppState>) -> Result<(), String> {
+    let c = state.core()?;
+    c.deactivate_pro_ffi().await.map_err(|e| e.to_string())
+}
+
+/// 有效账户上限（Pro 激活后 -1）。
+#[tauri::command]
+pub async fn effective_account_limit_cmd(state: State<'_, AppState>) -> Result<i64, String> {
+    let c = state.core()?;
+    Ok(c.effective_account_limit_ffi().await)
+}

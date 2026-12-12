@@ -226,6 +226,21 @@ export interface ConnTestResult {
   smtpDetail: string;
 }
 
+/** 2026-12-12: Pro license verify result (mirrors core LicenseVerifyResult) */
+export interface LicensePayloadDto {
+  email: string;
+  tier: string;
+  issued_at: number;
+  expires_at: number | null;
+}
+
+export interface LicenseVerifyResult {
+  valid: boolean;
+  payload: LicensePayloadDto | null;
+  message: string;
+  expired: boolean;
+}
+
 export interface AppInfo {
   dataDir: string;
   portable: boolean;

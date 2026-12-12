@@ -5,6 +5,7 @@ import type {
   AccountConfigDto,
   AccountIndexEntry,
   AppInfo,
+  LicenseVerifyResult,
   AttachmentDto,
   ComposeDto,
   ConnTestInput,
@@ -29,6 +30,15 @@ import type {
   ThreadSummaryDto,
 } from "./types";
 export const api = {
+  // 2026-12-12：Pro 激活码（core 端 Ed25519 离线验签）
+  verifyLicense: (code: string): Promise<LicenseVerifyResult> =>
+    invoke("verify_license_cmd", { code }),
+  activatePro: (code: string): Promise<LicenseVerifyResult> =>
+    invoke("activate_pro_cmd", { code }),
+  proStatus: (): Promise<LicenseVerifyResult> => invoke("pro_status_cmd"),
+  deactivatePro: (): Promise<void> => invoke("deactivate_pro_cmd"),
+  effectiveAccountLimit: (): Promise<number> => invoke("effective_account_limit_cmd"),
+
   appInfo: (): Promise<AppInfo> => invoke("app_info"),
   listAccounts: (): Promise<AccountIndexEntry[]> => invoke("list_accounts"),
   testConnection: (input: ConnTestInput): Promise<ConnTestResult> =>
