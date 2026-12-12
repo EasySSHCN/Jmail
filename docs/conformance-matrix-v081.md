@@ -99,6 +99,7 @@ A+B 可用率      M2  25/26 = 96.2%       M3  22/27 = 81.5%
 | **凭据存储（Keystore）** | `KeystoreBridge.kt`：AES-256-GCM + AndroidKeyStore（KEK **不可导出**），落盘 `IV(12B)‖ciphertext‖tag`；`CoreRuntime.kt:20-21`：masterPassword 经 `MasterSecretStore` 封装为 `master.enc`，**旧版明文 `master.pass` 首次启动一次性迁移并删除**，release 无明文路径（Keystore 不可用即 fail-fast）。代码级已核；**真机未取证**（需装包后查私有目录确认 `master.pass` 不存在） |
 | **键盘快捷键 / Ctrl+K 命令面板** | **M4 候选功能，不属 M2 范围**（`docs/10 §1.1` 标注 C4 口径；R-20261209-001/002 顺延线）。真机实测不生效，根因是 `DesktopEq.kt:19-23` 的 `desktopEq` 判定：仅当检测到**物理键盘/2in1** 才启用；`JmailApp.kt:346` 首道守卫 `if (!desktopEq) return@handler false` 会在手机上一律拒绝所有快捷键（含 F5 同步、Ctrl+K 面板）。**属设计行为，非缺陷** |
 | **写动作服务端上推**（星标 → `UID STORE`） | ✅ **2026-12-12 09:17:55 真机取证成立**！mock 侧原文两条：`A0006 UID STORE 4 FLAGS.SILENT (\Seen)` + `A0007 UID STORE 4 FLAGS.SILENT (\Flagged)`；`A0001` 从 1→2 证明 WorkManager 触发第二轮 full_sync。证据 `docs/evidence/pending-merge/v081-write-action-VERIFIED.log` + `w17-mock-imap.log`。**前置失败记录**（供后人参考，均已排除）：`input swipe`×8 不触发 PullToRefreshBox / F5 与 Ctrl+K 因 `desktopEq=false` 代码级禁用 / 冷启动不触发同步 / 前三轮 WorkManager 等待因 reverse 被他人 `--remove-all` 清掉而作废。代码路径已核完整：`lib.rs:2997` 入队 `push_sync_op` → `engine.rs:413` `full_sync` 末尾调 `replay_pending_ops` → `:1008` 发 `store_flags`；若出现"有同步轮次但无 STORE"，用已备的 `cfg!(debug_assertions)` 探针定位 folder/uidvalidity |
+> **方法论文档**：`docs/write-action-verification-method.md` —— 任何"本地操作需上推服务端"类验证的可复用手册（四要素：reverse 保活循环 / 切后台等 WorkManager / 权限弹窗双次处理 / 服务端协议原文判据；附四条死路与两个 mock 坑的实证）。
 ### 5.4 未取证（残余）
 
 
