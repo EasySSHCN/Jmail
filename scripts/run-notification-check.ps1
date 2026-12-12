@@ -17,7 +17,8 @@ param(
     [string]$Serial = '192.168.200.161:5555',
     [string]$Adb = 'B:\dev\android-sdk\platform-tools\adb.exe',
     [string]$MockLog = '.tmp\mock-notif.log',
-    [string]$Pkg = 'cn.jmail.app.debug'
+    [string]$Pkg = 'cn.jmail.app.debug',
+    [string]$WindowEnd = ''    # 窗口结束时间 HH:mm:ss；为空则用 16 分钟固定预算
 )
 
 $ErrorActionPreference = 'Continue'
@@ -82,7 +83,13 @@ Start-Sleep -Seconds 1
 $fg = ((& $Adb -s $Serial shell "dumpsys window | grep -E 'mCurrentFocus=|mFocusedApp='" 2>&1) -join ' ')
 Log ("  foreground: " + $fg.Trim())
 
-$deadline = (Get-Date).AddMinutes(16)
+if ($WindowEnd -ne '') {
+    $deadline = [datetime]::ParseExact($WindowEnd, 'HH:mm:ss', $null)
+    if ($deadline -lt (Get-Date)) { $deadline = $deadline.AddDays(1) }
+} else {
+    $deadline = (Get-Date).AddMinutes(16)
+}
+Log ("  deadline: " + $deadline.ToString('HH:mm:ss') + "  now: " + (Get-Date).ToString('HH:mm:ss'))
 $t0 = Get-Date
 $reconnects = 0
 $fired = $false
