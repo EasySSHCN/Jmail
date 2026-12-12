@@ -57,6 +57,7 @@ A+B 可用率      M2  25/26 = 96.2%       M3  22/27 = 81.5%
 
 | **R-004 会话行多选**（长按 → 菜单 → 多选） | `r4-menu-dump.xml`（菜单 7 项）+ `r4-batchbar-dump.xml`（**`已选 1`**）+ `v081-r4-success-r5-fail.log` |
 | **R-005 附件条**（附件 · 1 / mock-attachment.txt / 512 B / 另存为 + 点击有响应） | `v081-r5-attachment-bar.png`（115,421B）+ `r5-attachment-bar-dump.xml`（17,737B）+ `r5-save-response-dump.xml`（18,183B） |
+| **通知项真机取证**（`security` 通道，设计如此） | `v081-notification-verified.log`（3,841B）+ `notification-dump.txt`（11,400B）+ `notification-shade.png`（678,657B）。dumpsys 原文：`pkg=cn.jmail.app.debug id=2301 channel=security` / `android.title=疑似仿冒邮件` / `android.text=「Mock Mail Four - with attachment」未通过发件域验证…` / `when=1797042596937`（= 10:29:56，与同步入库 10:29:53 相差 **4 秒**）。权限双重确认 `granted=true` + `appops: allow`。**`mail_new`（新邮件）通道未单独验证**——mock 发件域 `sender4@example.invalid` 被 `analyze_risk()` 判为仿冒，`security` 通道优先发出（设计如此，非缺陷） |
 ### 5.1 已真机验证（**有可复算的证据文件**）
 
 | 项 | 证据文件 |
