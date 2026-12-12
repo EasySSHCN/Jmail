@@ -42,18 +42,26 @@ class AdbGuard {
         # 空输出，早期版本把它当成"前台不是目标包"从而误判 ABORT（实测拦截了一次
         # 其实成功的长按操作）。现在最多重试 3 次，全部失败时返回带标记的字符串，
         # 由调用方决定如何处置。
+        # 只认包含 mCurrentFocus= / mFocusedApp= / mResumedActivity 的行。
+        # 其它任何输出（Broken pipe / device not found / daemon started / 空行）
+        # 一律视为「观测失败」，不得当成「前台是别的包」。
+        $patterns = @('mCurrentFocus=', 'mFocusedApp=', 'mResumedActivity')
         for ($i = 0; $i -lt 3; $i++) {
-            $raw = (& $this.Adb -s $this.Serial shell "dumpsys window | grep -m1 mCurrentFocus" 2>&1) -join ' '
-            if (-not [string]::IsNullOrWhiteSpace($raw) -and $raw -notmatch 'Broken pipe') {
-                return $raw.Trim()
-            }
-            $raw2 = (& $this.Adb -s $this.Serial shell "dumpsys activity activities | grep -m1 mResumedActivity" 2>&1) -join ' '
-            if (-not [string]::IsNullOrWhiteSpace($raw2) -and $raw2 -notmatch 'Broken pipe') {
-                return $raw2.Trim()
+            foreach ($cmd in @(
+                'dumpsys window | grep -E "mCurrentFocus=|mFocusedApp="',
+                'dumpsys activity activities | grep -m1 mResumedActivity'
+            )) {
+                $lines = @(& $this.Adb -s $this.Serial shell $cmd 2>&1)
+                foreach ($ln in $lines) {
+                    $s = [string]$ln
+                    foreach ($p in $patterns) {
+                        if ($s -like "*$p*") { return $s.Trim() }
+                    }
+                }
             }
             Start-Sleep -Milliseconds 300
         }
-        return '<UNREADABLE: dumpsys failed 3x>'
+        return '<UNREADABLE: dumpsys produced no focus line after 3 tries>'
     }
 
     [void] AssertForeground([string]$why = '') {
