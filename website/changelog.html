@@ -42,7 +42,7 @@
       "operatingSystem": "Windows 10/11 (x64); Android 10+ / HarmonyOS 4.2+",
       "fileSize": "19.91MB",
       "downloadUrl": "https://jmail.cn/downloads/Jmail-0.8.2.exe",
-      "releaseNotes": "v0.8.2 为验证收口版，本版无用户可见新功能，三端功能面与 v0.8.1 完全一致：Android 真机取证落账（阅读页星标 → 服务端实收 A0006/A0007 UID STORE 4 FLAGS.SILENT (\\Seen)/(\\Flagged)；会话行长按 → 菜单 → 多选；附件条；IMAP IDLE 服务常驻与服务端 A0006 IDLE / + idling 取证，握手失败真因为测试侧 mock 缺陷而非产品缺陷）；修复 debug 包专属「明文测试（本地 fixture）」开关因分支顺序失效（release 包不含该开关，用户侧加密行为不变）；工程侧补齐设备操作红线脚本、mock IMAP 的 UID 前缀命令 / IDLE / 附件 multipart 与离线定位单测。未验证项：IDLE 29 分钟预算与 ≥4 小时连续稳定性、阅读页回复 / 转发 / 标未读 / 删除、附件「另存为」落盘成功路径。",
+      "releaseNotes": "v0.8.2 为验证收口版，本版无用户可见新功能，三端功能面与 v0.8.1 完全一致：Android 真机取证落账（阅读页星标 → 服务端实收 A0006/A0007 UID STORE 4 FLAGS.SILENT (\\Seen)/(\\Flagged)；会话行长按 → 菜单 → 多选；附件条；IMAP IDLE 服务常驻与服务端 A0006 IDLE / + idling 取证，握手失败真因为测试侧 mock 缺陷而非产品缺陷）；修复 debug 包专属「明文测试（本地 fixture）」开关因分支顺序失效（release 包不含该开关，用户侧加密行为不变）；工程侧补齐设备操作红线脚本、mock IMAP 的 UID 前缀命令 / IDLE / 附件 multipart 与离线定位单测。未验证项：IDLE ≥4 小时连续稳定性（29 分钟预算已实测：IDLE 自 13:54:34 保持 29 分 42 秒后客户端主动 DONE 并立即续期，期间零重连、进程未变）、阅读页回复 / 转发 / 标未读 / 删除、附件「另存为」落盘成功路径。",
       "softwareRequirements": "Windows 10/11（WebView2 运行时）；Android 10+ / 鸿蒙 4.2+"
     }
   ]
@@ -111,7 +111,7 @@
       </ul>
       <h4>⚠️ 已知限制（本次未验证，如实披露）</h4>
       <ul>
-        <li>IDLE 29 分钟预算与 ≥4 小时连续稳定性<strong>未测</strong></li>
+        <li>IDLE <strong>≥4 小时连续稳定性未测</strong>（29 分钟预算已实测通过：IDLE 保持 29 分 42 秒后客户端 DONE 并立即续期，期间零重连、进程 pid 未变）</li>
         <li>阅读页「回复 / 转发 / 标未读 / 删除」<strong>未逐项取证</strong></li>
         <li>附件「另存为」<strong>落盘成功路径未验证</strong></li>
         <li>本版无功能变化：不建议普通用户为 v0.8.2 升级，等待后续含功能变更的版本</li>

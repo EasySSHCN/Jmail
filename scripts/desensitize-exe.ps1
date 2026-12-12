@@ -20,6 +20,9 @@ $rules = @(
     @{ old = 'B:\dev\.cargo';                                          new = 'C:\buil\cargo' },
     @{ old = 'B:\dev\android-sdk';                                     new = 'C:\build\sdk000000' },
     @{ old = 'ZhenAn';                                                 new = 'user00' }
+    # R-20260812 补：工作区路径段（脚本自身规则集原本未覆盖，v0.8.2 发布时实测 11 处残留）
+    @{ old = 'deepseek-harness';                                       new = 'localfixture-000' }
+    @{ old = 'default-workspace';                                      new = 'sandbox-project00' }
 )
 foreach ($r in $rules) {
     if ($r.old.Length -ne $r.new.Length) { throw "规则长度不等长：'$($r.old)'($($r.old.Length)) → '$($r.new)'($($r.new.Length))" }
