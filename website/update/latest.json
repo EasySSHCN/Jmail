@@ -1,10 +1,10 @@
 {
-    "$comment":  "v0.8.2 发布骨架（2026-12-12）：version/pub_date/notes/url 为真实值；sha256 为占位 SHA256_PLACEHOLDER_EXE，待发布流水线以 releases/v0.8.2/ 归档实发值回填；signature 由 CI minisign 签名（本地置空）。契约见 docs/09 §4.1 与 docs/04 §6.1。",
+    ""$comment": "v0.8.2 实值（2026-12-12）：version/pub_date/notes/url/sha256 均为真实值；sha256 取 releases/v0.8.2/SHA256SUMS.txt 的 Jmail-0.8.2.exe 行（脱敏后发布副本）；signature 由 CI minisign 签名（本地环境无签名链，按纪律置空）。契约见 docs/09 §4.1 与 docs/04 §6.1。",
     "version":  "0.8.2",
     "pub_date":  "2026-12-12",
     "notes":  "v0.8.2（验证收口版，本版无用户可见新功能）：Android 真机取证落账（阅读页星标 → 服务端 UID STORE (\\Seen)/(\\Flagged)、会话行长按多选、附件条、IMAP IDLE 常驻）；修复 debug 包专属「明文测试（本地 fixture）」开关失效（release 包不含该开关，用户侧加密行为不变）；工程侧补齐设备操作红线脚本、mock IMAP 的 UID 前缀命令 / IDLE / 附件 multipart 与离线定位单测。三端功能面与 v0.8.1 一致，不建议普通用户为此升级。",
     "min_version":  "0.1.0",
     "url":  "https://jmail.cn/downloads/Jmail-0.8.2.exe",
-    "sha256":  "SHA256_PLACEHOLDER_EXE",
+    "sha256":  "a085f6c593a6cf419601bd0350e5a22dad1a3349a1d0720be51abf5fbd38869e",
     "signature":  ""
 }
