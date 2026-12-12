@@ -66,8 +66,23 @@ Log "=== 2. adb reverse ==="
 & $Adb -s $Serial reverse ("tcp:{0}" -f $ImapPort) ("tcp:{0}" -f $ImapPort) 2>&1 | Out-Null
 (& $Adb -s $Serial reverse --list 2>&1) | ForEach-Object { Log ("  " + $_) }
 
+# --- dismiss the POST_NOTIFICATIONS permission dialog (appears right after install) ---
+function Dismiss-PermissionDialog {
+    param([string]$Serial, [string]$Adb)
+    for ($i = 0; $i -lt 3; $i++) {
+        $fg = ((& $Adb -s $Serial shell "dumpsys activity activities | grep -m1 mResumedActivity" 2>&1) -join " ")
+        if ($fg -notmatch 'permissioncontroller') { return $true }
+        Log "  permission dialog detected -> tapping Allow (828,2220)"
+        & $Adb -s $Serial shell input tap 828 2220 2>&1 | Out-Null
+        Start-Sleep -Seconds 2
+    }
+    $fg = ((& $Adb -s $Serial shell "dumpsys activity activities | grep -m1 mResumedActivity" 2>&1) -join " ")
+    return ($fg -notmatch 'permissioncontroller')
+}
 $Pkg = "cn.jmail.app.debug"
 
+Log "=== 2a. dismiss permission dialog if present ==="
+$null = Dismiss-PermissionDialog -Serial $Serial -Adb $Adb
 Log "=== 2b. assert foreground package ==="
 $fgNow = ((& $Adb -s $Serial shell "dumpsys activity activities | grep -m1 mResumedActivity" 2>&1) -join " ")
 Log ("  foreground before launch: " + $fgNow.Trim())
@@ -82,7 +97,9 @@ Log "=== 3. launch + onboarding ==="
 & $Adb -s $Serial shell am start -W -n cn.jmail.app.debug/com.jmail.app.MainActivity 2>&1 | Where-Object { $_ -match 'TotalTime|Status' } | ForEach-Object { Log ("  " + $_) }
 Start-Sleep -Seconds 4
 
-# assert-after-launch: never tap coordinates if another app owns the foreground
+# assert-after-launch: dismiss any permission dialog FIRST (it appears right after am start), then check
+$null = Dismiss-PermissionDialog -Serial $Serial -Adb $Adb
+# never tap coordinates if another app owns the foreground
 $fgAfter = ((& $Adb -s $Serial shell "dumpsys activity activities | grep -m1 mResumedActivity" 2>&1) -join " ")
 Log ("  foreground after launch: " + $fgAfter.Trim())
 if ($fgAfter -notmatch [regex]::Escape($Pkg)) {
