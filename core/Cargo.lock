@@ -1487,7 +1487,7 @@ dependencies = [
 
 [[package]]
 name = "jmail-api"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "base64",
  "crc32fast",
@@ -1512,7 +1512,7 @@ dependencies = [
 
 [[package]]
 name = "jmail-crypto"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "argon2",
  "async-trait",
@@ -1536,7 +1536,7 @@ dependencies = [
 
 [[package]]
 name = "jmail-mail"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "ammonia",
  "base64",
@@ -1551,7 +1551,7 @@ dependencies = [
 
 [[package]]
 name = "jmail-model"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -1561,7 +1561,7 @@ dependencies = [
 
 [[package]]
 name = "jmail-platform"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "jmail-model",
  "serde",
@@ -1570,7 +1570,7 @@ dependencies = [
 
 [[package]]
 name = "jmail-protocol"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "async-trait",
  "base64",
@@ -1591,7 +1591,7 @@ dependencies = [
 
 [[package]]
 name = "jmail-rules"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "jmail-model",
  "serde",
@@ -1599,7 +1599,7 @@ dependencies = [
 
 [[package]]
 name = "jmail-search"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "jmail-model",
  "jmail-store",
@@ -1608,7 +1608,7 @@ dependencies = [
 
 [[package]]
 name = "jmail-store"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "base64",
  "hex",
@@ -1627,7 +1627,7 @@ dependencies = [
 
 [[package]]
 name = "jmail-sync"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "async-trait",
  "base64",
