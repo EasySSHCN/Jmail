@@ -636,7 +636,8 @@ fun JmailApp(repo: MailRepository) {
                                                 push(JmailRoutes.compose(threadId = tid, replyTo = replyTo))
                                             },
                                             onForward = { replyTo, tid ->
-                                                push(JmailRoutes.compose(threadId = tid, forward = true))
+                                                // 2026-12-12 修：漏传 replyTo 导致 quoteMessageId 为 null，ComposeScreen 预填逻辑直接 return，转发页全空
+                                                push(JmailRoutes.compose(threadId = tid, replyTo = replyTo, forward = true))
                                             },
                                             onEmpty = { expandedReadId = -1L },
                                         )
@@ -740,7 +741,8 @@ fun JmailApp(repo: MailRepository) {
                                         push(JmailRoutes.compose(threadId = tid, replyTo = replyTo))
                                     },
                                     onForward = { replyTo, tid ->
-                                        push(JmailRoutes.compose(threadId = tid, forward = true))
+                                        // 2026-12-12 修：漏传 replyTo 导致 quoteMessageId 为 null，ComposeScreen 预填逻辑直接 return，转发页全空
+                                        push(JmailRoutes.compose(threadId = tid, replyTo = replyTo, forward = true))
                                     },
                                 )
                             }
