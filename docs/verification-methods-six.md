@@ -105,3 +105,37 @@ while((Get-Date) -lt $deadline){
 | 六 | 直接怀疑传输通道 | 先查功能开关与前置条件 |
 
 **这六条比任何一条取证结论都更值钱**——因为结论只对这一次有效，方法对所有次都有效。
+---
+
+## 七、`py_compile` 不等于可运行（2026-12-12 R-006 窗口内自查）
+
+### 事故
+给 mock 加 IDLE 支持时，我把 `deadline_seconds = 30` 的定义留在函数中段，却在更早的 `push_after` 判断里先用它：
+
+```python
+def handle_idle(self, tag, line):
+    self.send("+ idling")
+    push_after = getattr(self.server, "idle_push_after", 0)
+    if push_after <= 0:
+        _t.sleep(max(1, deadline_seconds))   # ← 此处 deadline_seconds 还没定义
+    ...
+    deadline_seconds = 30                     # ← 定义在这
+```
+
+`python -m py_compile` **通过**（语法合法），但运行时第一次进入 `handle_idle` 就会 `NameError`。
+
+### 规则
+- `py_compile` / 语法检查只证明"能被解析"，**不证明能跑**
+- 新增分支代码后，**至少要用真实输入走一遍那条分支**（本项目的做法：原始 socket 或 imaplib 手工跑一次 IDLE）
+- 对"启动即执行"的代码（服务初始化、协议 handler），**没有热路径验证就等于没测**
+
+### 推广到其他语言
+| 语言 | 语法检查 | 需要补的 |
+|---|---|---|
+| Python | `py_compile` | 跑一次真实调用 |
+| Rust | `cargo check` | `cargo test` 或实跑 |
+| PowerShell | `[Parser]::ParseFile` | 实跑（本项目的 `test-adb-guard.ps1` 就是干这个） |
+| Kotlin | 编译通过 | 单测或真机 |
+
+### 自检问句
+「这段代码我验证到"能编译"还是"能跑"？如果它一启动就执行，我怎么知道它不会在第一步就抛异常？」
