@@ -37,6 +37,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- 2026-12-12 OAuth2 授权回调：jmail://oauth2/callback?code=...&state=... -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="jmail" android:host="oauth2" android:path="/callback" />
+            </intent-filter>
         </activity>
 
         <!-- 第 2 级收信：IMAP 实时（dataSync 前台服务，05 §5.2；Android 15 onTimeout 降级） -->

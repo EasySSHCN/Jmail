@@ -22,6 +22,10 @@ tokio.workspace = true
 uniffi.workspace = true
 thiserror.workspace = true
 sha2.workspace = true
+# 2026-12-12 OAuth2 PKCE：code_verifier / state 随机生成
+rand.workspace = true
+# 2026-12-12 Pro 激活码 Ed25519 验签
+ring.workspace = true
 hex.workspace = true
 # W28 R-085：send_mail_with_attachments 附件 b64 解码（MailAttachment.data_b64）
 base64.workspace = true

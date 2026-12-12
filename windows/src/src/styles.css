@@ -426,10 +426,24 @@ mark { background: var(--c-warning); color: inherit; border-radius: 2px; padding
 .wizard .testline { display: flex; gap: var(--sp-md); font-size: var(--fs-sm); }
 .testline .ok { color: var(--c-success); }
 .testline .fail { color: var(--c-danger); }
-.settings-page { flex: 1; overflow-y: auto; padding: var(--sp-xl) calc(var(--sp-xl) * 2); }
+/* 2026-12-12: settings page -> flex column. Head + tabs stay put, only body scrolls.
+   Previous version made .settings-page itself the scroll container and only gave
+   .settings-tabs a sticky, so the title row scrolled away (user report). */
+.settings-page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+}
 .settings-page .settings-head {
   display: flex; align-items: center; justify-content: space-between;
-  max-width: 860px; margin-bottom: var(--sp-lg);
+  flex: 0 0 auto;
+  max-width: none;
+  margin-bottom: 0;
+  padding: var(--sp-xl) calc(var(--sp-xl) * 2) var(--sp-lg);
+  background: var(--c-bg);
 }
 .settings-page h2 { font-size: var(--fs-page); margin: 0; }
 .settings-page .card {
@@ -984,15 +998,21 @@ kbd {
 /* 追加17：星标图标黄色实心（双皮肤恒黄不随主题变灰） */
 .star-flag { color: #FFC107; }
 
+.settings-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--sp-lg) calc(var(--sp-xl) * 2) var(--sp-xl);
+}
+
 /* ── R-20261204-100⑫：设置页标签页行 sticky 固定 + 真 toggle 开关 ─────────── */
 /* 标签页行固定：滚动设置页时长置顶（底色遮盖滚过的卡片；z 高于卡片低于弹层） */
-.settings-page { position: relative; }
 .settings-tabs {
-  position: sticky; top: 0; z-index: 20;
+  flex: 0 0 auto;
   background: var(--c-bg);
-  padding-top: 2px;
-  margin-top: calc(-1 * var(--sp-lg));
-  padding-bottom: 2px;
+  padding: 0 calc(var(--sp-xl) * 2);
+  margin-bottom: 0;
+  z-index: 20;
 }
 /* 真 toggle 开关（「阅读后立即标记为已读」等）——tokens 驱动双皮肤 */
 button.switch {

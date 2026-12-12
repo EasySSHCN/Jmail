@@ -2913,6 +2913,8 @@ dependencies = [
  "jmail-rules",
  "jmail-store",
  "jmail-sync",
+ "rand 0.8.8",
+ "ring",
  "rusqlite",
  "rustls-pki-types",
  "serde",

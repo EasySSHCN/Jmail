@@ -11,6 +11,8 @@
 //!
 //! ID 口径（D-24）：UniFFI 侧 i64 rowid；跨端持久引用才用 ULID 字符串；list_threads 命名。
 
+pub mod oauth2;
+pub mod pro;
 pub mod records;
 mod zipstore;
 
@@ -1293,9 +1295,11 @@ impl JmailCore {
             ));
         }
         let enabled = self.db_call(|s| s.count_enabled_accounts()).await?;
-        if enabled >= FREE_ACCOUNT_LIMIT {
+        // 2026-12-12：上限感知 Pro——激活后不限（-1）
+        let limit = self.effective_account_limit().await;
+        if limit >= 0 && enabled >= limit {
             return Err(JmailError::Config(format!(
-                "免费版最多 {FREE_ACCOUNT_LIMIT} 个账户（当前 {enabled} 个）"
+                "免费版最多 {limit} 个账户（当前 {enabled} 个）；激活 Pro 可解除此限制"
             )));
         }
         let uuid = jmail_model::new_ulid();
@@ -5731,3 +5735,144 @@ async fn pop3_params(this: &JmailCore, account_id: i64)
         let pcfg = jmail_protocol::pop3::Pop3Config::new(host, port, security);
         Ok((pcfg, acc.email.clone(), secret, is_oauth))
     }
+
+// ---------------------------------------------------------------- OAuth2 FFI 面
+//
+// 2026-12-12：把 oauth2 模块的纯函数导出到三端。
+// HTTP 发送交给平台侧（core 不带 HTTP 客户端），平台拿到 (url, body) 发出去，
+// 把响应体回传给 oauth2_parse_token_response。
+
+#[uniffi::export]
+impl JmailCore {
+    /// 生成 PKCE 密钥对（若平台侧想自己管理 verifier 生命周期可用这个）。
+    pub fn oauth2_pkce_pair_ffi(&self) -> crate::oauth2::OAuth2Pkce {
+        crate::oauth2::oauth2_pkce_pair()
+    }
+
+    /// 构建 OAuth2 授权 URL。CLIENT_ID 为空时返回明确的 Config 错误。
+    pub fn oauth2_build_auth_url_ffi(
+        &self,
+        provider: crate::oauth2::OAuth2Provider,
+        client_id: String,
+        redirect_uri: String,
+        scope: Option<String>,
+    ) -> Result<crate::oauth2::OAuth2AuthRequest, JmailError> {
+        crate::oauth2::oauth2_build_auth_url(provider, &client_id, &redirect_uri, scope.as_deref())
+    }
+
+    /// 构建 token 交换请求（平台侧负责 POST 发送）。
+    pub fn oauth2_build_token_request_ffi(
+        &self,
+        provider: crate::oauth2::OAuth2Provider,
+        client_id: String,
+        client_secret: String,
+        code: String,
+        redirect_uri: String,
+        code_verifier: String,
+    ) -> Result<crate::oauth2::OAuth2TokenRequest, JmailError> {
+        crate::oauth2::oauth2_build_token_request(
+            provider,
+            &client_id,
+            &client_secret,
+            &code,
+            &redirect_uri,
+            &code_verifier,
+        )
+    }
+
+    /// 解析 token 端点响应。
+    pub fn oauth2_parse_token_response_ffi(
+        &self,
+        json_body: String,
+    ) -> Result<crate::oauth2::OAuth2TokenBundle, JmailError> {
+        crate::oauth2::oauth2_parse_token_response(&json_body)
+    }
+
+    /// 从回调 URL 取 code 与 state。
+    pub fn oauth2_parse_callback_ffi(
+        &self,
+        callback_url: String,
+    ) -> Result<OAuth2CallbackParams, JmailError> {
+        let (code, state) = crate::oauth2::oauth2_parse_callback(&callback_url)?;
+        Ok(OAuth2CallbackParams { code, state })
+    }
+}
+
+/// 回调解析结果。
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct OAuth2CallbackParams {
+    pub code: String,
+    pub state: Option<String>,
+}
+
+
+// ---------------------------------------------------------------- Pro 激活码 FFI 面
+//
+// 2026-12-12：Pro 走**离线签名许可**（Ed25519），不依赖服务端。
+// 激活码存在 keystore 的固定 key 下；每次判上限时读出来验签（Ed25519 验签开销可忽略）。
+
+/// Pro 激活码在 keystore 里的 key。
+const PRO_LICENSE_KEY: &str = "pro:license";
+
+#[uniffi::export(async_runtime = "tokio")]
+impl JmailCore {
+    /// 校验激活码（不落盘）。UI 可用来做"先验后存"。
+    pub fn verify_license_ffi(&self, code: String) -> crate::pro::LicenseVerifyResult {
+        crate::pro::verify_license(&code, "")
+    }
+
+    /// 激活 Pro：验签通过才写入 keystore。返回验签结果（valid=false 时未写入）。
+    pub async fn activate_pro_ffi(&self, code: String) -> Result<crate::pro::LicenseVerifyResult, JmailError> {
+        let r = crate::pro::verify_license(&code, "");
+        if r.valid {
+            self.keystore()
+                .put(PRO_LICENSE_KEY, SecretVec::new(code.into_bytes()))
+                .await
+                .map_err(JmailError::from)?;
+        }
+        Ok(r)
+    }
+
+    /// 当前 Pro 状态（读 keystore + 验签；无码或码失效都返回 valid=false）。
+    pub async fn pro_status_ffi(&self) -> crate::pro::LicenseVerifyResult {
+        match self.keystore().get(PRO_LICENSE_KEY).await {
+            Ok(sv) if !sv.as_bytes().is_empty() => {
+                let code = String::from_utf8_lossy(sv.as_bytes()).to_string();
+                crate::pro::verify_license(&code, "")
+            }
+            _ => crate::pro::LicenseVerifyResult {
+                valid: false,
+                payload: None,
+                message: "未激活 Pro".into(),
+                expired: false,
+            },
+        }
+    }
+
+    /// 解除激活（存空值覆盖，等价于回到免费档）。
+    pub async fn deactivate_pro_ffi(&self) -> Result<(), JmailError> {
+        self.keystore()
+            .put(PRO_LICENSE_KEY, SecretVec::new(Vec::new()))
+            .await
+            .map_err(JmailError::from)
+    }
+
+    /// 有效账户上限：Pro 激活后 -1（不限），否则 FREE_ACCOUNT_LIMIT。
+    pub async fn effective_account_limit_ffi(&self) -> i64 {
+        self.effective_account_limit().await
+    }
+}
+
+impl JmailCore {
+    /// 内部用：有效账户上限（-1 = 不限）。
+    async fn effective_account_limit(&self) -> i64 {
+        let is_pro = match self.keystore().get(PRO_LICENSE_KEY).await {
+            Ok(sv) if !sv.as_bytes().is_empty() => {
+                let code = String::from_utf8_lossy(sv.as_bytes()).to_string();
+                crate::pro::verify_license(&code, "").valid
+            }
+            _ => false,
+        };
+        crate::pro::account_limit(is_pro, FREE_ACCOUNT_LIMIT)
+    }
+}

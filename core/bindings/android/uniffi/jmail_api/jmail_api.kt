@@ -985,6 +985,16 @@ internal open class UniffiVTableCallbackInterfaceSyncProgressCallback(
 
 
 
+
+
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -1141,6 +1151,16 @@ internal interface UniffiLib : Library {
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_move_message(`ptr`: Pointer,`messageId`: Long,`targetFolderId`: Long,
     ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_oauth2_build_auth_url_ffi(`ptr`: Pointer,`provider`: RustBuffer.ByValue,`clientId`: RustBuffer.ByValue,`redirectUri`: RustBuffer.ByValue,`scope`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_jmail_api_fn_method_jmailcore_oauth2_build_token_request_ffi(`ptr`: Pointer,`provider`: RustBuffer.ByValue,`clientId`: RustBuffer.ByValue,`clientSecret`: RustBuffer.ByValue,`code`: RustBuffer.ByValue,`redirectUri`: RustBuffer.ByValue,`codeVerifier`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_jmail_api_fn_method_jmailcore_oauth2_parse_callback_ffi(`ptr`: Pointer,`callbackUrl`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_jmail_api_fn_method_jmailcore_oauth2_parse_token_response_ffi(`ptr`: Pointer,`jsonBody`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_jmail_api_fn_method_jmailcore_oauth2_pkce_pair_ffi(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_jmail_api_fn_method_jmailcore_pgp_decrypt_text(`ptr`: Pointer,`recipientSecretArmored`: RustBuffer.ByValue,`passphrase`: RustBuffer.ByValue,`cipherArmored`: RustBuffer.ByValue,`senderPublicArmored`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_jmail_api_fn_method_jmailcore_pgp_delete_key(`ptr`: Pointer,`email`: RustBuffer.ByValue,
@@ -1483,6 +1503,16 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_move_message(
     ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_oauth2_build_auth_url_ffi(
+    ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_oauth2_build_token_request_ffi(
+    ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_oauth2_parse_callback_ffi(
+    ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_oauth2_parse_token_response_ffi(
+    ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_oauth2_pkce_pair_ffi(
+    ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_pgp_decrypt_text(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_pgp_delete_key(
@@ -1796,6 +1826,21 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_move_message() != 3596.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_oauth2_build_auth_url_ffi() != 50530.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_oauth2_build_token_request_ffi() != 28180.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_oauth2_parse_callback_ffi() != 31660.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_oauth2_parse_token_response_ffi() != 50936.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_oauth2_pkce_pair_ffi() != 19064.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_pgp_decrypt_text() != 50994.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2073,6 +2118,29 @@ public object FfiConverterUInt: FfiConverter<UInt, Int> {
 
     override fun write(value: UInt, buf: ByteBuffer) {
         buf.putInt(value.toInt())
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterULong: FfiConverter<ULong, Long> {
+    override fun lift(value: Long): ULong {
+        return value.toULong()
+    }
+
+    override fun read(buf: ByteBuffer): ULong {
+        return lift(buf.getLong())
+    }
+
+    override fun lower(value: ULong): Long {
+        return value.toLong()
+    }
+
+    override fun allocationSize(value: ULong) = 8UL
+
+    override fun write(value: ULong, buf: ByteBuffer) {
+        buf.putLong(value.toLong())
     }
 }
 
@@ -2741,6 +2809,31 @@ public interface JmailCoreInterface {
      * 本地 folder 迁移；目标须同账号。OAuth 账户远端操作暂未支持）。
      */
     suspend fun `moveMessage`(`messageId`: kotlin.Long, `targetFolderId`: kotlin.Long)
+    
+    /**
+     * 构建 OAuth2 授权 URL。CLIENT_ID 为空时返回明确的 Config 错误。
+     */
+    fun `oauth2BuildAuthUrlFfi`(`provider`: OAuth2Provider, `clientId`: kotlin.String, `redirectUri`: kotlin.String, `scope`: kotlin.String?): OAuth2AuthRequest
+    
+    /**
+     * 构建 token 交换请求（平台侧负责 POST 发送）。
+     */
+    fun `oauth2BuildTokenRequestFfi`(`provider`: OAuth2Provider, `clientId`: kotlin.String, `clientSecret`: kotlin.String, `code`: kotlin.String, `redirectUri`: kotlin.String, `codeVerifier`: kotlin.String): OAuth2TokenRequest
+    
+    /**
+     * 从回调 URL 取 code 与 state。
+     */
+    fun `oauth2ParseCallbackFfi`(`callbackUrl`: kotlin.String): OAuth2CallbackParams
+    
+    /**
+     * 解析 token 端点响应。
+     */
+    fun `oauth2ParseTokenResponseFfi`(`jsonBody`: kotlin.String): OAuth2TokenBundle
+    
+    /**
+     * 生成 PKCE 密钥对（若平台侧想自己管理 verifier 生命周期可用这个）。
+     */
+    fun `oauth2PkcePairFfi`(): OAuth2Pkce
     
     /**
      * 解密 + 可选验签（错误私钥/口令 → 显式错误，绝不静默降级）。
@@ -4718,6 +4811,85 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
         JmailException.ErrorHandler,
     )
     }
+
+    
+    /**
+     * 构建 OAuth2 授权 URL。CLIENT_ID 为空时返回明确的 Config 错误。
+     */
+    @Throws(JmailException::class)override fun `oauth2BuildAuthUrlFfi`(`provider`: OAuth2Provider, `clientId`: kotlin.String, `redirectUri`: kotlin.String, `scope`: kotlin.String?): OAuth2AuthRequest {
+            return FfiConverterTypeOAuth2AuthRequest.lift(
+    callWithPointer {
+    uniffiRustCallWithError(JmailException) { _status ->
+    UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_oauth2_build_auth_url_ffi(
+        it, FfiConverterTypeOAuth2Provider.lower(`provider`),FfiConverterString.lower(`clientId`),FfiConverterString.lower(`redirectUri`),FfiConverterOptionalString.lower(`scope`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * 构建 token 交换请求（平台侧负责 POST 发送）。
+     */
+    @Throws(JmailException::class)override fun `oauth2BuildTokenRequestFfi`(`provider`: OAuth2Provider, `clientId`: kotlin.String, `clientSecret`: kotlin.String, `code`: kotlin.String, `redirectUri`: kotlin.String, `codeVerifier`: kotlin.String): OAuth2TokenRequest {
+            return FfiConverterTypeOAuth2TokenRequest.lift(
+    callWithPointer {
+    uniffiRustCallWithError(JmailException) { _status ->
+    UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_oauth2_build_token_request_ffi(
+        it, FfiConverterTypeOAuth2Provider.lower(`provider`),FfiConverterString.lower(`clientId`),FfiConverterString.lower(`clientSecret`),FfiConverterString.lower(`code`),FfiConverterString.lower(`redirectUri`),FfiConverterString.lower(`codeVerifier`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * 从回调 URL 取 code 与 state。
+     */
+    @Throws(JmailException::class)override fun `oauth2ParseCallbackFfi`(`callbackUrl`: kotlin.String): OAuth2CallbackParams {
+            return FfiConverterTypeOAuth2CallbackParams.lift(
+    callWithPointer {
+    uniffiRustCallWithError(JmailException) { _status ->
+    UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_oauth2_parse_callback_ffi(
+        it, FfiConverterString.lower(`callbackUrl`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * 解析 token 端点响应。
+     */
+    @Throws(JmailException::class)override fun `oauth2ParseTokenResponseFfi`(`jsonBody`: kotlin.String): OAuth2TokenBundle {
+            return FfiConverterTypeOAuth2TokenBundle.lift(
+    callWithPointer {
+    uniffiRustCallWithError(JmailException) { _status ->
+    UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_oauth2_parse_token_response_ffi(
+        it, FfiConverterString.lower(`jsonBody`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * 生成 PKCE 密钥对（若平台侧想自己管理 verifier 生命周期可用这个）。
+     */override fun `oauth2PkcePairFfi`(): OAuth2Pkce {
+            return FfiConverterTypeOAuth2Pkce.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_oauth2_pkce_pair_ffi(
+        it, _status)
+}
+    }
+    )
+    }
+    
 
     
     /**
@@ -7447,6 +7619,217 @@ public object FfiConverterTypeMessageRecord: FfiConverterRustBuffer<MessageRecor
 
 
 /**
+ * 授权 URL 构建结果（同时把 state 与 verifier 带回去，调用方需保存到授权完成）。
+ */
+data class OAuth2AuthRequest (
+    var `url`: kotlin.String, 
+    var `state`: kotlin.String, 
+    var `codeVerifier`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeOAuth2AuthRequest: FfiConverterRustBuffer<OAuth2AuthRequest> {
+    override fun read(buf: ByteBuffer): OAuth2AuthRequest {
+        return OAuth2AuthRequest(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: OAuth2AuthRequest) = (
+            FfiConverterString.allocationSize(value.`url`) +
+            FfiConverterString.allocationSize(value.`state`) +
+            FfiConverterString.allocationSize(value.`codeVerifier`)
+    )
+
+    override fun write(value: OAuth2AuthRequest, buf: ByteBuffer) {
+            FfiConverterString.write(value.`url`, buf)
+            FfiConverterString.write(value.`state`, buf)
+            FfiConverterString.write(value.`codeVerifier`, buf)
+    }
+}
+
+
+
+/**
+ * 回调解析结果。
+ */
+data class OAuth2CallbackParams (
+    var `code`: kotlin.String, 
+    var `state`: kotlin.String?
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeOAuth2CallbackParams: FfiConverterRustBuffer<OAuth2CallbackParams> {
+    override fun read(buf: ByteBuffer): OAuth2CallbackParams {
+        return OAuth2CallbackParams(
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: OAuth2CallbackParams) = (
+            FfiConverterString.allocationSize(value.`code`) +
+            FfiConverterOptionalString.allocationSize(value.`state`)
+    )
+
+    override fun write(value: OAuth2CallbackParams, buf: ByteBuffer) {
+            FfiConverterString.write(value.`code`, buf)
+            FfiConverterOptionalString.write(value.`state`, buf)
+    }
+}
+
+
+
+/**
+ * PKCE 密钥对。
+ */
+data class OAuth2Pkce (
+    var `codeVerifier`: kotlin.String, 
+    var `codeChallenge`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeOAuth2Pkce: FfiConverterRustBuffer<OAuth2Pkce> {
+    override fun read(buf: ByteBuffer): OAuth2Pkce {
+        return OAuth2Pkce(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: OAuth2Pkce) = (
+            FfiConverterString.allocationSize(value.`codeVerifier`) +
+            FfiConverterString.allocationSize(value.`codeChallenge`)
+    )
+
+    override fun write(value: OAuth2Pkce, buf: ByteBuffer) {
+            FfiConverterString.write(value.`codeVerifier`, buf)
+            FfiConverterString.write(value.`codeChallenge`, buf)
+    }
+}
+
+
+
+/**
+ * token 交换结果。
+ */
+data class OAuth2TokenBundle (
+    /**
+     * 访问令牌（**已加 `oauth2:` 前缀**，可直接作为账户凭据落 keystore——
+     * 与 `jmail-api::OAUTH2_TOKEN_PREFIX` 的约定一致）
+     */
+    var `accessTokenPrefixed`: kotlin.String, 
+    /**
+     * 原始 access token（不含前缀，供诊断/测试使用，落库时不要用这个）
+     */
+    var `accessTokenRaw`: kotlin.String, 
+    /**
+     * refresh token（可能为空：Gmail 只在首次授权给，Outlook 需要 offline_access）
+     */
+    var `refreshToken`: kotlin.String?, 
+    /**
+     * access token 有效期（秒），未知时为 None
+     */
+    var `expiresIn`: kotlin.ULong?, 
+    /**
+     * scope（服务端可能缩减）
+     */
+    var `scope`: kotlin.String?
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeOAuth2TokenBundle: FfiConverterRustBuffer<OAuth2TokenBundle> {
+    override fun read(buf: ByteBuffer): OAuth2TokenBundle {
+        return OAuth2TokenBundle(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalULong.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: OAuth2TokenBundle) = (
+            FfiConverterString.allocationSize(value.`accessTokenPrefixed`) +
+            FfiConverterString.allocationSize(value.`accessTokenRaw`) +
+            FfiConverterOptionalString.allocationSize(value.`refreshToken`) +
+            FfiConverterOptionalULong.allocationSize(value.`expiresIn`) +
+            FfiConverterOptionalString.allocationSize(value.`scope`)
+    )
+
+    override fun write(value: OAuth2TokenBundle, buf: ByteBuffer) {
+            FfiConverterString.write(value.`accessTokenPrefixed`, buf)
+            FfiConverterString.write(value.`accessTokenRaw`, buf)
+            FfiConverterOptionalString.write(value.`refreshToken`, buf)
+            FfiConverterOptionalULong.write(value.`expiresIn`, buf)
+            FfiConverterOptionalString.write(value.`scope`, buf)
+    }
+}
+
+
+
+/**
+ * token 交换请求（URL + 表单体 + Content-Type），由平台侧发送。
+ */
+data class OAuth2TokenRequest (
+    var `url`: kotlin.String, 
+    var `contentType`: kotlin.String, 
+    var `body`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeOAuth2TokenRequest: FfiConverterRustBuffer<OAuth2TokenRequest> {
+    override fun read(buf: ByteBuffer): OAuth2TokenRequest {
+        return OAuth2TokenRequest(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: OAuth2TokenRequest) = (
+            FfiConverterString.allocationSize(value.`url`) +
+            FfiConverterString.allocationSize(value.`contentType`) +
+            FfiConverterString.allocationSize(value.`body`)
+    )
+
+    override fun write(value: OAuth2TokenRequest, buf: ByteBuffer) {
+            FfiConverterString.write(value.`url`, buf)
+            FfiConverterString.write(value.`contentType`, buf)
+            FfiConverterString.write(value.`body`, buf)
+    }
+}
+
+
+
+/**
  * 发件队列项投影（list_outbox / get_outbox_item，M1-W3 缺口 #6/#7）。
  */
 data class OutboxRecord (
@@ -8742,6 +9125,39 @@ public object FfiConverterTypeKeepSide: FfiConverterRustBuffer<KeepSide> {
 
 
 
+/**
+ * 支持的 OAuth2 提供方。
+ */
+
+enum class OAuth2Provider {
+    
+    GMAIL,
+    OUTLOOK;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeOAuth2Provider: FfiConverterRustBuffer<OAuth2Provider> {
+    override fun read(buf: ByteBuffer) = try {
+        OAuth2Provider.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: OAuth2Provider) = 4UL
+
+    override fun write(value: OAuth2Provider, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
 
 
 /**
@@ -8826,6 +9242,38 @@ internal object uniffiCallbackInterfaceSyncProgressCallback {
  * @suppress
  */
 public object FfiConverterTypeSyncProgressCallback: FfiConverterCallbackInterface<SyncProgressCallback>()
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalULong: FfiConverterRustBuffer<kotlin.ULong?> {
+    override fun read(buf: ByteBuffer): kotlin.ULong? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterULong.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.ULong?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterULong.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.ULong?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterULong.write(value, buf)
+        }
+    }
+}
 
 
 
