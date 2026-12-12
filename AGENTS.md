@@ -508,3 +508,27 @@ Jmail 用 20 分钟等待式窗口验证 WorkManager 周期同步（15 分钟一
 
 ### 自检问句
 「我这个窗口里，被测端到测试服务端的通路，会不会在我等待的时候自己断掉？我多久检查一次？」
+## 共用真机：脚本必须先校验前台包名（2026-12-12 事故）
+
+### 事故
+Jmail 的五动作脚本 `run-five-actions-test.ps1` 假设"设备前台就是 Jmail"，从未校验包名。
+真机测试时前台实际是 **EasyRDP**，脚本照样按坐标点击，把 EasyRDP 当成 Jmail 操作了一通：
+
+```
+after submit: EasyRDP / EasyRDP / v0.7.0+b12130 / 暂无连接 / ＋ / 🔗 连接
+fields: email=False imap=False port=False pass=False
+```
+
+### 规则（任何自动化脚本，共用设备时必须遵守）
+1. **操作前断言前台包名** —— `dumpsys activity activities | grep mResumedActivity` 必须含目标包名
+2. **不符则先 `am start` 拉起，再断言一次**
+3. **仍不符就抛错中止**，绝不带着错误前台继续点坐标
+4. 日志里记录断言结果（前后各一次），便于事后追责
+
+### 已实现
+`scripts/run-five-actions-test.ps1` 现含两处断言（`$Pkg = "cn.jmail.app.debug"`）：
+- L71 `=== 2b. assert foreground package ===`（启动前，记录 + 必要时 force-stop）
+- L87 `foreground after launch:`（启动后，不符则 `throw "foreground-mismatch: refusing to operate on another app"`）
+
+### 自检问句
+「我这个脚本，怎么知道眼前的界面是我要测的那个 App？别的会话刚把别的 App 拉到前台，我怎么办？」
