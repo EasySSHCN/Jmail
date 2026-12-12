@@ -57,8 +57,11 @@ Log "=== notification check window ==="
 # ---- 0. 通知权限必须已授予 ----
 Log "=== step 0: verify POST_NOTIFICATIONS granted ==="
 $perm = (& $Adb -s $Serial shell "dumpsys package $Pkg | grep -A2 POST_NOTIFICATIONS" 2>&1) -join ' '
-Log ("  " + $perm.Trim())
-$granted = $perm -match 'granted=true'
+Log ("  dumpsys: " + $perm.Trim())
+# LEAD 建议的第二重确认：appops（更直接反映"允许"是否真的生效）
+$appops = (& $Adb -s $Serial shell "appops get $Pkg POST_NOTIFICATION" 2>&1) -join ' '
+Log ("  appops : " + $appops.Trim())
+$granted = ($perm -match 'granted=true') -or ($appops -match 'allow')
 Log ("  granted = $granted")
 if (-not $granted) {
     Log "  !!! POST_NOTIFICATIONS not granted - notifications CANNOT be delivered."
