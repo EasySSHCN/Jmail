@@ -688,3 +688,23 @@ coord_release     → 回读 coord_status（不是 active）
 
 ### 自检问句
 「我清理的时候，还有谁在自动重建它？我删完验证过一次，但那个验证是在其他进程也在动的情况下做的吗？」
+## 真机测试收尾：用 `teardown-verify.ps1` 做回读验证（工作区共享）
+
+收尾不能只"执行了命令"就报完成——必须逐项回读并拿到 `TEARDOWN-RESULT=PASS`。
+
+```powershell
+# Android
+powershell -NoProfile -File ..\scripts\teardown-verify.ps1 `
+    -Platform android -Package cn.jmail.app.debug -ReversePorts 1143 `
+    -ExpectForeground launcher -ClearData
+
+# HarmonyOS
+powershell -NoProfile -File ..\scripts\teardown-verify.ps1 `
+    -Platform harmony -Package com.jmail.app -ExpectForeground desktop
+```
+
+**五项检查**：①前台是否为 launcher/桌面 ②`reverse --list`（隔 `-SettleSeconds` 秒**二次回读**，证明稳定而非瞬间）③包是否仍在 ④测试进程是否清零 ⑤`-ClearData` 时数据是否已清。
+
+**输出**：一行一项 `[PASS]/[FAIL] <项> :: <证据原文>`，末行 `TEARDOWN-RESULT=PASS|FAIL`（exit 0/1）。
+
+**配套**：`adb-guard.ps1` 管操作前（前台断言 + 看门狗），本脚本管操作后。两者配对使用。
