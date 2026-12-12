@@ -181,8 +181,17 @@ class Session(threading.Thread):
         cmd = parts[1].upper() if len(parts) > 1 else ""
         print(f"[mock-imap] CMD> {line}", flush=True)  # log every command verbatim
 
+        if cmd == "IDLE":
+            self.handle_idle(tag, line)
+            return
+
+        if cmd == "DONE":
+            # a stray DONE outside IDLE -- acknowledge so the client is not stuck
+            self.send(f"{tag} OK DONE completed")
+            return
+
         if cmd == "CAPABILITY":
-            self.send("* CAPABILITY IMAP4rev1 AUTH=PLAIN")
+            self.send("* CAPABILITY IMAP4rev1 AUTH=PLAIN IDLE")  # IDLE advertised so the app enters the realtime path
             self.send(f"{tag} OK CAPABILITY completed")
             return
 
@@ -482,6 +491,33 @@ class Session(threading.Thread):
             if not silent:
                 self.send("* %d FETCH (%s)" % (uid, flags_str(m) or "FLAGS ()"))
         self.send("%s OK UID STORE completed" % tag)
+
+    # ------------------------------------------------------------------ IDLE
+    def handle_idle(self, tag, line):
+        """Minimal IDLE: announce idling, push one EXISTS, wait for DONE."""
+        self.send("+ idling")
+        # 模拟"空闲期间来了一封新邮件"
+        self.send("* %d EXISTS" % len(MESSAGES))
+        # 阻塞读下一行，期望是 DONE（客户端结束 IDLE）
+        deadline_seconds = 30
+        import select as _select
+        got_done = False
+        try:
+            ready, _, _ = _select.select([self.conn], [], [], deadline_seconds)
+            if ready:
+                raw = self.f.readline()
+                if raw:
+                    txt = raw.decode("utf-8", "replace").strip()
+                    if "DONE" in txt.upper():
+                        got_done = True
+        except Exception as e:
+            print("[mock-imap] IDLE read error: %s" % e, flush=True)
+        if got_done:
+            self.send(f"{tag} OK IDLE terminated")
+        else:
+            # 超时未收到 DONE：服务端主动结束本轮 IDLE（真实服务端也会在 29 分钟后这么做）
+            self.send(f"{tag} OK IDLE timeout, session kept")
+        print("[mock-imap] IDLE session ended (done=%s)" % got_done, flush=True)
 
     def handle_store(self, tag, line):
         upper = line.upper()

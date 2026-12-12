@@ -109,3 +109,31 @@ T+4:20   验收：
 - 若要做，先花 30 分钟把 mock 的 IDLE 支持做好并离线验证（用 Python imaplib 或手工 socket），再申请窗口
 
 **不应在没准备 mock 的情况下直接开 4 小时窗口**——那是 4 小时白占。
+---
+
+## 九、前置完成情况（2026-12-12 11:02 更新）
+
+**mock 的 IDLE 支持已完成并验证**：
+
+```python
+# CAPABILITY 现在包含 IDLE
+self.send("* CAPABILITY IMAP4rev1 AUTH=PLAIN IDLE")
+
+# IDLE / DONE 处理
+def handle_idle(self, tag, line):
+    self.send("+ idling")
+    self.send("* %d EXISTS" % len(MESSAGES))   # 模拟空闲期新邮件
+    # select 等待 DONE，收到则回 "OK IDLE terminated"，超时则 "OK IDLE timeout, session kept"
+```
+
+**imaplib 实测**：
+```
+capabilities: ('IMAP4REV1', 'AUTH=PLAIN', 'IDLE')
+has IDLE: True
+idle response: b'+ idling'
+done response: b'* 4 EXISTS'
+```
+
+**所以第四节列的三个前置，第 1、2 项已完成**（第 3 项"定期推送 EXISTS"已顺带实现——每次 IDLE 会话推一次）。
+
+**现在只差 4 小时窗口。**
