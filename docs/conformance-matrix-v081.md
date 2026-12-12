@@ -55,6 +55,8 @@ A+B 可用率      M2  25/26 = 96.2%       M3  22/27 = 81.5%
 
 ## 五、已验证 vs 未取证（诚实分层）
 
+| **R-004 会话行多选**（长按 → 菜单 → 多选） | `r4-menu-dump.xml`（菜单 7 项）+ `r4-batchbar-dump.xml`（**`已选 1`**）+ `v081-r4-success-r5-fail.log` |
+| **R-005 附件条**（附件 · 1 / mock-attachment.txt / 512 B / 另存为 + 点击有响应） | `v081-r5-attachment-bar.png`（115,421B）+ `r5-attachment-bar-dump.xml`（17,737B）+ `r5-save-response-dump.xml`（18,183B） |
 ### 5.1 已真机验证（**有可复算的证据文件**）
 
 | 项 | 证据文件 |
