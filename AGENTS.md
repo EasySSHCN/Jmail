@@ -580,3 +580,33 @@ $g.Shell('uiautomator dump /sdcard/x.xml')
 
 ### 自检问句
 「我现在执行的这条 adb 命令，凭什么确定眼前的界面是我要测的 App？如果窗口已经被收回，我的脚本知道吗？」
+## 否定性结论必须双方式确认（2026-12-12，R-005 误判教训）
+
+### 事故
+Jmail R-005「阅读页附件条」取证前，我用一条 grep 搜 `attachments`，看到 Android 侧只有 `ComposeScreen.kt`（撰写页），就向 LEAD 报告「**阅读页附件条未实现**」，并建议开一条新需求。
+
+**实际它实现了**：
+```
+AttachmentBar.kt:54   * 数据源 = MessageRecord.attachments（core 已下发 id/filename/mimeType/size/isInline）
+AttachmentBar.kt:63   fun MessageAttachmentBar(...)          ← 245 行的完整组件
+AttachmentBar.kt:140  read_attachments_title = "附件 · N"
+AttachmentBar.kt:185  read_attachment_open = "下载并打开"
+AttachmentBar.kt:195  read_attachment_save = "另存为"
+ReadScreen.kt:201     if (m.hasAttachments && m.attachments.isEmpty())
+ReadScreen.kt:701     if (record.attachments.isNotEmpty()) { MessageAttachmentBar(...) }
+```
+
+### 为什么搜漏
+搜索模式带了不必要的限定（`\.attachments` 要求前面有点），且**从未按文件名扫过 `*Attachment*`**。
+
+### 规则：任何"未实现 / 不存在 / 无此代码"的结论，必须两种方式都确认
+1. **按目录/文件名扫描**：`Get-ChildItem -Recurse -Filter '*Attachment*'`、`'*Bar*'`、`'*Screen*'`
+2. **宽松关键词检索**：不加前缀限定的 `attachments`（不是 `\.attachments`）
+3. **任一种命中，即推翻否定结论**
+
+### 为什么这条比"误判通过"更严重
+- 误判「通过」→ 上线后被发现 → 可修
+- 误判「未实现」→ 开发去实现一个**已有功能** → 重复劳动 + 可能覆盖正确实现 + 团队对探针信任度下降
+
+### 自检问句
+「我说'没有'之前，是按文件名找过一遍，还是只 grep 了一个可能写得太窄的关键词？」
