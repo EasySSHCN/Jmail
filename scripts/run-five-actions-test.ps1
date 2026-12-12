@@ -66,10 +66,31 @@ Log "=== 2. adb reverse ==="
 & $Adb -s $Serial reverse ("tcp:{0}" -f $ImapPort) ("tcp:{0}" -f $ImapPort) 2>&1 | Out-Null
 (& $Adb -s $Serial reverse --list 2>&1) | ForEach-Object { Log ("  " + $_) }
 
+$Pkg = "cn.jmail.app.debug"
+
+Log "=== 2b. assert foreground package ==="
+$fgNow = ((& $Adb -s $Serial shell "dumpsys activity activities | grep -m1 mResumedActivity" 2>&1) -join " ")
+Log ("  foreground before launch: " + $fgNow.Trim())
+if ($fgNow -notmatch [regex]::Escape($Pkg)) {
+    Log "  WRONG foreground -> force-stop our package before launch"
+    & $Adb -s $Serial shell am force-stop $Pkg 2>&1 | Out-Null
+    Start-Sleep -Seconds 1
+}
+
 Log "=== 3. launch + onboarding ==="
 & $Adb -s $Serial logcat -c 2>&1 | Out-Null
 & $Adb -s $Serial shell am start -W -n cn.jmail.app.debug/com.jmail.app.MainActivity 2>&1 | Where-Object { $_ -match 'TotalTime|Status' } | ForEach-Object { Log ("  " + $_) }
 Start-Sleep -Seconds 4
+
+# assert-after-launch: never tap coordinates if another app owns the foreground
+$fgAfter = ((& $Adb -s $Serial shell "dumpsys activity activities | grep -m1 mResumedActivity" 2>&1) -join " ")
+Log ("  foreground after launch: " + $fgAfter.Trim())
+if ($fgAfter -notmatch [regex]::Escape($Pkg)) {
+    Log "ABORT: foreground is NOT our package after launch"
+    Log ("  actual: " + $fgAfter.Trim())
+    SaveLog
+    throw "foreground-mismatch: refusing to operate on another app"
+}
 
 . (Join-Path $PSScriptRoot 'adb-ui.ps1')
 $u = New-UiSession -Serial $Serial
