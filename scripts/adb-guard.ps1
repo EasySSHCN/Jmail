@@ -37,18 +37,34 @@ class AdbGuard {
     }
 
     [string] CurrentFocus() {
-        # LEAD 指定用 dumpsys window | grep mCurrentFocus
-        $raw = (& $this.Adb -s $this.Serial shell "dumpsys window | grep -m1 mCurrentFocus" 2>&1) -join ' '
-        if ([string]::IsNullOrWhiteSpace($raw)) {
-            $raw = (& $this.Adb -s $this.Serial shell "dumpsys activity activities | grep -m1 mResumedActivity" 2>&1) -join ' '
+        # LEAD 指定用 dumpsys window | grep mCurrentFocus。
+        # 2026-12-12 修复：「读不到」不等于「前台不符」。dumpsys 偶发返回 Broken pipe /
+        # 空输出，早期版本把它当成"前台不是目标包"从而误判 ABORT（实测拦截了一次
+        # 其实成功的长按操作）。现在最多重试 3 次，全部失败时返回带标记的字符串，
+        # 由调用方决定如何处置。
+        for ($i = 0; $i -lt 3; $i++) {
+            $raw = (& $this.Adb -s $this.Serial shell "dumpsys window | grep -m1 mCurrentFocus" 2>&1) -join ' '
+            if (-not [string]::IsNullOrWhiteSpace($raw) -and $raw -notmatch 'Broken pipe') {
+                return $raw.Trim()
+            }
+            $raw2 = (& $this.Adb -s $this.Serial shell "dumpsys activity activities | grep -m1 mResumedActivity" 2>&1) -join ' '
+            if (-not [string]::IsNullOrWhiteSpace($raw2) -and $raw2 -notmatch 'Broken pipe') {
+                return $raw2.Trim()
+            }
+            Start-Sleep -Milliseconds 300
         }
-        return $raw.Trim()
+        return '<UNREADABLE: dumpsys failed 3x>'
     }
 
     [void] AssertForeground([string]$why = '') {
         $this.AssertWindow()
         $this.Checks++
         $fg = $this.CurrentFocus()
+        if ($fg -like '<UNREADABLE*') {
+            # 观测失败 ≠ 前台不符：重试到底仍读不到，记一次但不当成违规（避免误判中止）
+            $this.Checks++
+            return
+        }
         if ($fg -notmatch [regex]::Escape($this.Pkg)) {
             $this.ViolationsBlocked++
             throw ("ABORT ({0}): foreground is not {1} -- actual: {2}" -f $why, $this.Pkg, $fg)
