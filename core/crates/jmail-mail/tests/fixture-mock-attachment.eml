@@ -1,0 +1,32 @@
+Return-Path: <sender4@example.invalid>
+Delivered-To: test@example.invalid
+Message-ID: <mock-4@example.invalid>
+Date: Thu, 04 Dec 2026 14:20:00 +0800
+From: sender4 <sender4@example.invalid>
+To: test@example.invalid
+Subject: Mock Mail Four - with attachment
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="----mockboundary4"
+
+------mockboundary4
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 8bit
+
+FOURTH mock message. This one carries an attachment.
+
+------mockboundary4
+Content-Type: application/octet-stream; name="mock-attachment.txt"
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="mock-attachment.txt"
+
+VGhpcyBpcyBtb2NrIGF0dGFjaG1lbnQgY29udGVudC4gVGhpcyBpcyBtb2NrIGF0dGFjaG1lbnQg
+Y29udGVudC4gVGhpcyBpcyBtb2NrIGF0dGFjaG1lbnQgY29udGVudC4gVGhpcyBpcyBtb2NrIGF0
+dGFjaG1lbnQgY29udGVudC4gVGhpcyBpcyBtb2NrIGF0dGFjaG1lbnQgY29udGVudC4gVGhpcyBp
+cyBtb2NrIGF0dGFjaG1lbnQgY29udGVudC4gVGhpcyBpcyBtb2NrIGF0dGFjaG1lbnQgY29udGVu
+dC4gVGhpcyBpcyBtb2NrIGF0dGFjaG1lbnQgY29udGVudC4gVGhpcyBpcyBtb2NrIGF0dGFjaG1l
+bnQgY29udGVudC4gVGhpcyBpcyBtb2NrIGF0dGFjaG1lbnQgY29udGVudC4gVGhpcyBpcyBtb2Nr
+IGF0dGFjaG1lbnQgY29udGVudC4gVGhpcyBpcyBtb2NrIGF0dGFjaG1lbnQgY29udGVudC4gVGhp
+cyBpcyBtb2NrIGF0dGFjaG1lbnQgY29udGVudC4gVGhpcyBpcyBtb2NrIGF0dGFjaG1lbnQgY29u
+dGVudC4gVGhpcyBpcyBtb2NrIGF0dGFjaG1lbnQgY29udGVudC4gVGhpcyBpcyBtb2NrIGF0dGE=
+
+------mockboundary4--
