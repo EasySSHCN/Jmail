@@ -105,7 +105,9 @@ if ($listXml) {
                 Log ("  detail texts: " + (($dtexts | Select-Object -First 10) -join ' / '))
                 Log ("  detail descs: " + (($ddescs | Select-Object -First 10) -join ' / '))
                 $joined = ($dtexts -join ' ') + ' ' + ($ddescs -join ' ')
-                $attFound = $joined -match 'mock-attachment|附件|attachment'
+                # 2026-12-12: AttachmentBar.kt 已实现（read_attachments_title="附件 · N" / open="下载并打开" / save="另存为"）
+                # 用这三个确切文案断言，而不是模糊的"附件"
+                $attFound = ($joined -match '附件 · ') -or ($joined -match '下载并打开') -or ($joined -match '另存为') -or ($joined -match 'mock-attachment')
                 $attDetail = if ($attFound) { 'found' } else { 'NOT found' }
                 Log ("  >>> R-005 attachment element: " + $attDetail)
             }
@@ -151,7 +153,8 @@ if ($lpDone) {
         Log ("  after long-press texts: " + (($stexts | Select-Object -First 12) -join ' / '))
         Log ("  after long-press descs: " + (($sdescs | Select-Object -First 12) -join ' / '))
         $joined = ($stexts -join ' ') + ' ' + ($sdescs -join ' ')
-        $batchBar = $joined -match '已选|全选|选中|批量|归档|删除|移动'
+        # batch_* 字符串资源：已选 N / 全选本页 / 星标 / 归档 / 删除 / 移动
+        $batchBar = ($joined -match '已选 \d+') -or ($joined -match '全选本页') -or ($joined -match '星标')
         Log ("  >>> R-004 batch bar: " + $(if ($batchBar) { 'PRESENT' } else { 'NOT present' }))
     }
 }
