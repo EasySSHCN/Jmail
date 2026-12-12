@@ -6,6 +6,7 @@ import { DEFAULT_TOOLBAR, MsgFlags, TOOLBAR_POOL } from "./api/types";
 import { translate, type Lang } from "./i18n";
 import type {
   AccountIndexEntry,
+  AppInfo,
   AttachmentDto,
   ComposeDto,
   DeviceRecord,
@@ -468,9 +469,25 @@ export const useStore = create<Store>((set, get) => ({
 
   async init() {
     try {
-      const info = await api.appInfo();
-      const accounts = await api.listAccounts();
-      set({ info, accounts, ready: true });
+      // 2026-12-12 修：原来 appInfo() 与 listAccounts() 串在同一个 try 里，
+      // appInfo 一失败（例如 DB 文件锁、core 未就绪）就整块跳过，
+      // 连带 accounts 不设置 → 左栏「账户管理」空、列表恒空，而且没有任何提示。
+      // 现在两者各自独立获取，互不牵连；失败要能被看见。
+      let info: AppInfo | null = null;
+      try {
+        info = await api.appInfo();
+      } catch (e) {
+        console.error("[init] appInfo 失败", e);
+      }
+      let accounts: AccountIndexEntry[] = [];
+      try {
+        accounts = await api.listAccounts();
+      } catch (e) {
+        console.error("[init] listAccounts 失败", e);
+        // 账号拿不到是用户可见的严重问题，必须浮出而不是静默空列表
+        get().showError(`读取账户失败：${(e as Error)?.message ?? String(e)}`);
+      }
+      set({ ...(info ? { info } : {}), accounts, ready: true });
       // R-010：工具栏配置载入（data\ui-config.json；null → 默认集）
       try {
         const raw = await api.uiConfigGet();
@@ -715,7 +732,32 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   async selectFolder(id) {
-    set({ selectedFolderId: id });
+    // 2026-12-12 修（真机复现：点任何文件夹列表都空）：
+    // 原来这里只设 selectedFolderId，不设 selectedAccountId；
+    // 而 loadThreads 的守卫是「accountId 或 folderId 任一为 null 就清空」，
+    // 于是"启动 → 直接点文件夹"（没先点账号）永远看不到邮件。
+    // 现在从 folders 反查该夹所属账号补上。
+    let aid = get().selectedAccountId;
+    if (aid == null) {
+      const f = get().folders.find((x) => x.id === id);
+      if (f) aid = f.accountId;
+    }
+    if (aid == null) {
+      set({ selectedFolderId: id });
+      await get().loadThreads(true);
+      return;
+    }
+    if (get().selectedAccountId !== aid) {
+      set({ selectedAccountId: aid, selectedFolderId: id, folders: [] });
+      try {
+        const folders0 = await api.listFolders(aid);
+        set({ folders: get().normalizeFolders(folders0) });
+      } catch (e) {
+        get().showError(e);
+      }
+    } else {
+      set({ selectedFolderId: id });
+    }
     await get().loadThreads(true);
   },
 

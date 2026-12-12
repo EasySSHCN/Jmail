@@ -86,3 +86,7 @@ path = "bin/w35_raw_probe.rs"
 [[bin]]
 name = "f5_flags_probe"
 path = "bin/f5_flags_probe.rs"
+
+[[bin]]
+name = "diag_query"
+path = "bin/diag_query.rs"

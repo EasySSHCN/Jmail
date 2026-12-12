@@ -1760,8 +1760,27 @@ impl JmailCore {
                 let mut c = ImapClient::new(icfg);
                 c.connect().await?;
                 c.login(&email, &secret).await?;
-                // 父夹（首位）必须成功
-                c.delete_folder(&names[0]).await?;
+                // 父夹（首位）：2026-12-12 改为**幂等**。
+                // 原实现「远端删失败即不落本地」，导致服务器上本就不存在的残留夹
+                // （例如同步早先建过、后来在别处被删的 "INBOX/111"）永远删不掉——
+                // 用户在本地右键删除时远端报 NO such folder，本地级联被跳过。
+                // 现在：远端报「不存在」视为已达成，继续走本地清理；其它错误仍然中止。
+                match c.delete_folder(&names[0]).await {
+                    Ok(_) => {}
+                    Err(e) => {
+                        let msg = format!("{e}");
+                        let lower = msg.to_lowercase();
+                        let not_found = lower.contains("does not exist")
+                            || lower.contains("nonexistent")
+                            || lower.contains("unknown mailbox")
+                            || lower.contains("no such");
+                        if not_found {
+                            eprintln!("Jmail: 远端夹不存在，按幂等继续本地清理: {} ({msg})", names[0]);
+                        } else {
+                            return Err(e);
+                        }
+                    }
+                }
                 // 子夹尽力而为
                 for name in &names[1..] {
                     if let Err(e) = c.delete_folder(name).await {
