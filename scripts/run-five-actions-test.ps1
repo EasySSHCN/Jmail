@@ -308,7 +308,11 @@ $crash = @(Sh "logcat -b crash -d -t 30" | Where-Object { $_ -match 'jmail' })
 Log ("crash lines = {0}" -f $crash.Count)
 
 Log "=== 8. cleanup ==="
-& $Adb -s $Serial reverse --remove-all 2>&1 | Out-Null
+# 2026-12-12 rule: NEVER use "reverse --remove-all" on a shared device.
+# It wipes EVERY session's reverse tunnels, not just ours. Another session doing this
+# at 08:50 is what silently killed our tcp:1143 mid-wait and invalidated a 20-min window.
+# Always remove only our own port.
+& $Adb -s $Serial reverse --remove ("tcp:{0}" -f $ImapPort) 2>&1 | Out-Null
 if (-not $KeepInstalled) {
     & $Adb -s $Serial shell am force-stop cn.jmail.app.debug 2>&1 | Out-Null
     & $Adb -s $Serial shell pm clear cn.jmail.app.debug 2>&1 | ForEach-Object { Log ("  pm clear: " + $_) }

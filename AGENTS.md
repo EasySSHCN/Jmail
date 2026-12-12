@@ -532,3 +532,26 @@ fields: email=False imap=False port=False pass=False
 
 ### 自检问句
 「我这个脚本，怎么知道眼前的界面是我要测的那个 App？别的会话刚把别的 App 拉到前台，我怎么办？」
+## 共用真机：禁用 `adb reverse --remove-all`（2026-12-12，Jmail 白等一轮的真因）
+
+### 事故
+Jmail 用 20 分钟等待式窗口验证 WorkManager 周期同步。等待到第 10 分钟时，`reverse --list` 变空 —— 我最初归因为"系统清理 / 设备休眠"。
+
+**真因（LEAD 查证）：另一个会话在同一台设备上执行了 `adb reverse --remove-all`**，把所有人的反向隧道一起清掉了（包括我的 `tcp:1143`）。
+
+后果：WorkManager 若在掉线期间跑过，会因连不上 mock 而失败；整轮窗口作废，无法判定任何一边。
+
+### 规则（共用设备时必须遵守）
+1. **绝不使用 `adb reverse --remove-all`** —— 它清的是**整台设备所有会话**的隧道
+2. 只删自己建立的端口：`adb reverse --remove tcp:<自己的端口>`
+3. 建隧道后**定期校验** `reverse --list`，掉线立即重建并**重置等待计时**
+4. 收尾时也只删自己的端口，不碰别人的
+
+### 已实现
+`scripts/run-five-actions-test.ps1` 收尾段已改为：
+```powershell
+& $Adb -s $Serial reverse --remove ("tcp:{0}" -f $ImapPort)
+```
+
+### 自检问句
+「我这个清理命令，只会动我自己的东西吗？会不会把别人的现场一起清掉？」
