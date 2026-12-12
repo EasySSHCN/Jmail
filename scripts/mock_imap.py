@@ -469,7 +469,12 @@ class Session(threading.Thread):
             elif remove:
                 for fl in flags:
                     m["flags"].discard(fl)
-            print("[mock-imap] UID STORE uid=%d flags=%s" % (uid, sorted(m["flags"])), flush=True)
+            else:
+                # 2026-12-12 fix: bare "FLAGS (...)" (no +/-) means REPLACE the whole set.
+                # Jmail sends "UID STORE 4 FLAGS.SILENT (\Flagged)" -- the + branch never ran,
+                # which produced the misleading "flags=[]" in earlier evidence logs.
+                m["flags"] = set(flags)
+            print("[mock-imap] UID STORE uid=%d flags=%s raw=%s" % (uid, sorted(m["flags"]), line.strip()), flush=True)
             if not silent:
                 self.send("* %d FETCH (%s)" % (uid, flags_str(m) or "FLAGS ()"))
         self.send("%s OK UID STORE completed" % tag)
@@ -498,6 +503,11 @@ class Session(threading.Thread):
             elif remove:
                 for fl in flags:
                     m["flags"].discard(fl)
+            else:
+                # 2026-12-12 fix: bare "FLAGS (...)" (no +/-) means REPLACE the whole set.
+                # Jmail sends "UID STORE 4 FLAGS.SILENT (\Flagged)" -- the + branch never ran,
+                # which produced the misleading "flags=[]" in earlier evidence logs.
+                m["flags"] = set(flags)
             if not silent:
                 self.send(f"* {seq} FETCH ({flags_str(m) or 'FLAGS ()'})")
             print(f"[mock-imap] STORE seq={seq} flags={sorted(m['flags'])}", flush=True)
