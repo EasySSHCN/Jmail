@@ -3,24 +3,24 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title data-i18n-doc="cl.title">版本更新记录 · Jmail（v0.1.1 → v0.8.0 完整日志）</title>
+<title data-i18n-doc="cl.title">版本更新记录 · Jmail（v0.1.1 → v0.8.2 完整日志）</title>
 <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<meta name="description" content="Jmail 版本更新记录：v0.1.1 → v0.8.0 十二个已发布版本的完整日志，新增 / 修复 / 工程三类逐条陈列，每版公示 SHA-256（取自 releases/ 归档实发值）。当前版本 v0.7.0 正式版（Stable）。">
+<meta name="description" content="Jmail 版本更新记录：v0.1.1 → v0.8.2 十四个已发布版本的完整日志，新增 / 修复 / 工程三类逐条陈列，每版公示 SHA-256（取自 releases/ 归档实发值）。当前版本 v0.8.2 正式版（Stable，2026-12-12 发布）。">
 <meta name="keywords" content="Jmail版本更新记录,Jmail changelog,版本历史,SHA256公示,正式版更新">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Jmail">
 <meta property="og:title" content="Jmail 版本更新记录">
-<meta property="og:description" content="v0.1.1 → v0.8.0 十二版完整日志：新增 / 修复 / 工程逐条陈列，SHA-256 逐版公示。">
+<meta property="og:description" content="v0.1.1 → v0.8.2 十四版完整日志：新增 / 修复 / 工程逐条陈列，SHA-256 逐版公示。">
 <meta property="og:url" content="https://www.jmail.cn/changelog.html">
 <meta property="og:image" content="https://jmail.cn/assets/og-brand.png">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Jmail 版本更新记录">
-<meta name="twitter:description" content="v0.1.1 → v0.8.0 十二版完整日志：新增 / 修复 / 工程逐条陈列，SHA-256 逐版公示。">
+<meta name="twitter:description" content="v0.1.1 → v0.8.2 十四版完整日志：新增 / 修复 / 工程逐条陈列，SHA-256 逐版公示。">
 <meta name="twitter:image" content="https://jmail.cn/assets/og-brand.png">
 <link rel="canonical" href="https://www.jmail.cn/changelog.html">
 <script type="application/ld+json">
@@ -36,23 +36,23 @@
     },
     {
       "@type": "SoftwareRelease",
-      "name": "Jmail v0.8.0（Stable）",
-      "softwareVersion": "0.8.0",
-      "datePublished": "2026-12-11",
+      "name": "Jmail v0.8.2（Stable）",
+      "softwareVersion": "0.8.2",
+      "datePublished": "2026-12-12",
       "operatingSystem": "Windows 10/11 (x64); Android 10+ / HarmonyOS 4.2+",
-      "fileSize": "20.8MB",
-      "downloadUrl": "https://jmail.cn/downloads/Jmail-0.8.0.exe",
-      "releaseNotes": "需求池全量收口：165 条闭环清零（149 完成发布 / 16 已关闭 / 非终态 0）——在线升级 / updater / 鸿蒙 NAPI 完成发布回写，jmail.vip「返回」按钮实修（R-073），R-104/R-105/R-107 关闭与 8 条历史记录收口；jmail.vip .theme-btn 样式统一上线；新增池回写工具 pool-status-update.ps1；Windows 端随版本同步升级（无新特性）。",
+      "fileSize": "SIZE_PLACEHOLDER_EXE",
+      "downloadUrl": "https://jmail.cn/downloads/Jmail-0.8.2.exe",
+      "releaseNotes": "v0.8.2 为验证收口版，本版无用户可见新功能，三端功能面与 v0.8.1 完全一致：Android 真机取证落账（阅读页星标 → 服务端实收 A0006/A0007 UID STORE 4 FLAGS.SILENT (\\Seen)/(\\Flagged)；会话行长按 → 菜单 → 多选；附件条；IMAP IDLE 服务常驻与服务端 A0006 IDLE / + idling 取证，握手失败真因为测试侧 mock 缺陷而非产品缺陷）；修复 debug 包专属「明文测试（本地 fixture）」开关因分支顺序失效（release 包不含该开关，用户侧加密行为不变）；工程侧补齐设备操作红线脚本、mock IMAP 的 UID 前缀命令 / IDLE / 附件 multipart 与离线定位单测。未验证项：IDLE 29 分钟预算与 ≥4 小时连续稳定性、阅读页回复 / 转发 / 标未读 / 删除、附件「另存为」落盘成功路径。",
       "softwareRequirements": "Windows 10/11（WebView2 运行时）；Android 10+ / 鸿蒙 4.2+"
     }
   ]
 }
 </script>
-<link rel="stylesheet" href="assets/style.css?v=20261217">
+<link rel="stylesheet" href="assets/style.css?v=20261218">
 <script>(function(){try{var q=location.search,t=localStorage.getItem("jmail-theme");if(q.indexOf("theme=dark")>=0)t="dark";else if(q.indexOf("theme=light")>=0)t="light";if(t==="dark"||(!t&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}})();</script>
 </head>
 <body data-page="announcement">
-<section id="v081"><h2>v0.8.1 <small>2026-12-12</small></h2><ul><li>鸿蒙端首次纳入正式发布（HAP 22.83MB）</li><li>鸿蒙 NAPI so 在 Windows 宿主重建成功，冷启零 panic 已取证</li><li>Android 底部导航无障碍修复（contentDescription 挂可点击节点）</li><li>免费额度 UI（账户管理 已用/上限）</li><li>POP3 账户不再误写 IMAP 字段；OAuth2 凭据来源校验</li><li>core schema v10（HTML 草稿）</li><li>搜索性能：1 万封 p95 362ms→23ms</li></ul><p><strong>已知限制</strong>：厂商推送/Push Kit/OAuth2 CLIENT_ID/商店上架/鸿蒙 bundleName 未启用；IDLE 4h 保活未测；五动作/手势/附件与 F-37/F-38 真机外观未取证（详见 RELEASE-NOTES §五/§九）。</p></section>
+
 
 
 <header class="site-header">
@@ -79,18 +79,78 @@
 <main>
   <section class="hero container" style="padding-bottom:36px;">
     <h1 data-i18n="cl.h1">版本更新记录</h1>
-    <p class="sub" data-i18n="cl.sub">v0.1.1 → v0.8.0 十二版完整日志 · 新增 / 修复 / 工程逐条陈列</p>
-    <p><span class="status-badge ok" data-i18n="cl.badge">📌 当前版本：v0.8.0 正式版（Stable）· 2026-12-11 发布 · Windows 19.8MB / Android 24.4MB（arm64）/ 鸿蒙 HAP 37.9MB</span></p>
+    <p class="sub" data-i18n="cl.sub">v0.1.1 → v0.8.2 十四版完整日志 · 新增 / 修复 / 工程逐条陈列</p>
+    <p><span class="status-badge ok" data-i18n="cl.badge">📌 当前版本：v0.8.2 正式版（Stable）· 2026-12-12 发布 · Windows SIZE_PLACEHOLDER_EXE / Android SIZE_PLACEHOLDER_APK64（arm64）+ SIZE_PLACEHOLDER_APKV7（armv7）/ 鸿蒙 HAP SIZE_PLACEHOLDER_HAP</span></p>
     <p class="muted" style="max-width:820px;margin:0 auto;" data-i18n-html="cl.note.html">本页为完整更新记录；已安装用户由客户端自动升级（见<a href="download.html">自动更新说明</a>）。所有 SHA-256 一律取自 <code class="inline">releases/</code> 归档实发值（SHA256SUMS）；与波次报告口径不一致时以归档为准。</p>
   </section>
 
   <section class="section container" style="padding-top:0;max-width:880px;">
+    <!-- ============ v0.8.2 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.8.2</span>
+        <span class="cl-tag stable" data-i18n="an.tag.stable">正式版</span>
+        <span class="cl-tag latest" data-i18n="an.tag.latest">最新</span>
+        <span class="cl-meta">2026-12-12 · Windows SIZE_PLACEHOLDER_EXE / Android SIZE_PLACEHOLDER_APK64（arm64）+ SIZE_PLACEHOLDER_APKV7（armv7）/ 鸿蒙 HAP SIZE_PLACEHOLDER_HAP · Stable</span>
+      </div>
+      <h4 data-i18n="an.added">✨ 新增 / 优化</h4>
+      <ul>
+        <li><strong>本版功能面零变化</strong>：v0.8.2 是验证收口版，三端（Windows / Android / 鸿蒙）行为与 v0.8.1 完全一致，无用户可见新功能；普通用户不必为此升级</li>
+        <li>Android 真机取证落账：阅读页星标 → 服务端实收 <code class="inline">A0006 UID STORE 4 FLAGS.SILENT (\Seen)</code> 与 <code class="inline">A0007 UID STORE 4 FLAGS.SILENT (\Flagged)</code>；会话行长按 → 菜单 → 多选（列表出现「已选 1」）；附件条 <code class="inline">附件 · 1</code> / <code class="inline">mock-attachment.txt</code> / <code class="inline">512 B</code> / <code class="inline">另存为</code> 同屏可见</li>
+        <li>IMAP IDLE 取证：服务常驻，服务端日志出现 <code class="inline">A0006 IDLE</code> 与 <code class="inline">+ idling</code>；此前记录的「握手失败」真因是<strong>测试侧 mock 缺陷</strong>，非产品缺陷</li>
+      </ul>
+      <h4 data-i18n="an.fixed">🛠 修复</h4>
+      <ul>
+        <li><strong>debug 包专属「明文测试（本地 fixture）」开关失效</strong>：根因为 <code class="inline">ssl</code> 分支排在 <code class="inline">plainFixture</code> 判断之前，开关成为死代码；按分支顺序修正后生效。该开关位于 <code class="inline">if (BuildConfig.DEBUG)</code> 内，<strong>release 包不含该开关，用户侧加密行为不变</strong></li>
+      </ul>
+      <h4 data-i18n="an.sec">🔒 安全 / 工程</h4>
+      <ul>
+        <li>新增设备操作红线脚本（真机取证前后自动收尾：退出应用 → 清测试数据 → 保留干净应用）</li>
+        <li>mock IMAP 补齐 UID 前缀命令（<code class="inline">UID FETCH</code> / <code class="inline">UID SEARCH</code> / <code class="inline">UID STORE</code>）、IDLE 与附件 multipart 支持——此前通用客户端验证只覆盖无前缀命令，缺口由本轮补齐</li>
+        <li>新增离线定位单测：以界面 dump fixture 断言字段与控件映射，减少真机窗口试错</li>
+      </ul>
+      <h4>⚠️ 已知限制（本次未验证，如实披露）</h4>
+      <ul>
+        <li>IDLE 29 分钟预算与 ≥4 小时连续稳定性<strong>未测</strong></li>
+        <li>阅读页「回复 / 转发 / 标未读 / 删除」<strong>未逐项取证</strong></li>
+        <li>附件「另存为」<strong>落盘成功路径未验证</strong></li>
+        <li>本版无功能变化：不建议普通用户为 v0.8.2 升级，等待后续含功能变更的版本</li>
+      </ul>
+      <div class="cl-sha">SHA-256（Windows exe）：<code class="inline">SHA256_PLACEHOLDER_EXE</code><br>SHA-256（Android APK arm64）：<code class="inline">SHA256_PLACEHOLDER_APK64</code><br>SHA-256（Android APK armv7）：<code class="inline">SHA256_PLACEHOLDER_APKV7</code><br>SHA-256（鸿蒙 HAP）：<code class="inline">SHA256_PLACEHOLDER_HAP</code>　·　<a href="download.html">下载页</a> · <a href="https://jmail.cn/downloads/Jmail-0.8.2.exe">exe</a> · <a href="https://jmail.cn/downloads/Jmail-0.8.2-cn-arm64.apk">APK</a></div>
+    </div>
+
+    <!-- ============ v0.8.1 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.8.1</span>
+        <span class="cl-tag stable" data-i18n="an.tag.stable">正式版</span>
+        <span class="cl-meta">2026-12-12 · Windows SIZE_PLACEHOLDER_EXE / Android SIZE_PLACEHOLDER_APK64（arm64）+ SIZE_PLACEHOLDER_APKV7（armv7）/ 鸿蒙 HAP SIZE_PLACEHOLDER_HAP · Stable</span>
+      </div>
+      <h4 data-i18n="an.added">✨ 新增 / 优化</h4>
+      <ul>
+        <li><strong>鸿蒙端首次纳入正式发布</strong>：HAP 与 Windows exe / Android APK 同版本发布（versionCode 10）</li>
+        <li>POP3 账户真实可用：schema v9 新增 <code class="inline">pop3_host</code> / <code class="inline">port</code> / <code class="inline">security</code> 字段，账户向导放开 POP3 分支，字段标签按 provider 分支显示</li>
+        <li>core schema v10（HTML 草稿）；跨端备份包；免费额度 UI</li>
+      </ul>
+      <h4 data-i18n="an.fixed">🛠 修复</h4>
+      <ul>
+        <li>鸿蒙 NAPI so 在 Windows 宿主重建成功，冷启零 panic</li>
+        <li>向导输入框被输入法遮挡：加 <code class="inline">imePadding</code> 让字段随键盘上移</li>
+        <li>Android 无障碍底部导航：<code class="inline">contentDescription</code> 改挂到可点击节点（原挂在图标上，导致可点项 bounds 为 0）</li>
+      </ul>
+      <h4 data-i18n="an.sec">🔒 安全 / 工程</h4>
+      <ul>
+        <li>OAuth2 凭据来源校验：凭据仅接受 <code class="inline">oauth2:</code> 前缀，向导阶段拒绝手填口令，避免把 OAuth 账户误配成口令登录</li>
+        <li>SHA-256 三端产物取 <code class="inline">releases/v0.8.1/</code> 归档实发值（本站公示值待发布流水线回填）</li>
+      </ul>
+      <div class="cl-sha">SHA-256（Windows exe）：<code class="inline">SHA256_PLACEHOLDER_EXE</code><br>SHA-256（Android APK arm64）：<code class="inline">SHA256_PLACEHOLDER_APK64</code><br>SHA-256（Android APK armv7）：<code class="inline">SHA256_PLACEHOLDER_APKV7</code><br>SHA-256（鸿蒙 HAP）：<code class="inline">SHA256_PLACEHOLDER_HAP</code>　·　<a href="download.html">下载页</a> · <a href="https://jmail.cn/downloads/Jmail-0.8.1.exe">exe</a> · <a href="https://jmail.cn/downloads/Jmail-0.8.1-cn-arm64.apk">APK</a></div>
+    </div>
+
     <!-- ============ v0.8.0 ============ -->
     <div class="cl-entry">
       <div class="cl-head">
         <span class="cl-ver">v0.8.0</span>
         <span class="cl-tag stable">正式版</span>
-        <span class="cl-tag latest">最新</span>
         <span class="cl-meta">2026-12-11 · Windows 20.8MB / Android 24.4MB（arm64）/ 鸿蒙 HAP 39.7MB · Stable</span>
       </div>
       <h4>✨ 新增 / 优化</h4>

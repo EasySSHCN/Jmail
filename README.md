@@ -10,6 +10,38 @@
 
 ## 发布记录
 
+### v0.8.2（2026-12-12 · 验证收口：真机取证落账 + debug 明文开关修复）
+
+**本版不含用户可见的新功能**，三端行为与 v0.8.1 一致；用途是把上一版遗留的**真机取证项逐条落账**，并修掉一个只影响 debug 冒烟包的向导缺陷。诚实口径：功能面零变化，因此不建议普通用户为此升级。
+
+真机取证（Android，CH-A，证据在 `docs/evidence/pending-merge/`）：
+
+- **阅读页五动作**：星标 → 服务端实收 `A0006 UID STORE 4 FLAGS.SILENT (\Seen)` / `A0007 UID STORE 4 FLAGS.SILENT (\Flagged)`，`A0001` 由 1→2 证明 WorkManager 触发第二轮 full_sync；调用链逐跳核实 `lib.rs:3009` 入队 → `engine.rs:417` 回放 → `:1015-1018` 发 `store_flags` → `imap.rs:661` 发 `UID STORE`。**未逐项验**：回复、转发、标未读、删除
+- **会话行长按菜单多选**：长按 → 菜单（归档/删除/星标切换/标为未读/多选/标签/稍后处理）→ 点「多选」→ 列表页出现 `已选 1`（池标题原写「手势滑动」，与实际不符：滑动为左滑归档/右滑删除，见 `MailboxScreen.kt:731-740`，已更正）
+- **附件条**：打开带附件邮件后命中 `附件 · 1` / `mock-attachment.txt` / `512 B` / `另存为`；点「另存为」有响应（当时 adb reverse 已断，落盘成功路径未验）
+- **IDLE 通道**：服务常驻、`isForeground=true`、服务端实收 `A0006 IDLE` 与仅 `+ idling` 的续行；此前「握手失败」真因是测试侧 mock 的 `self.server` 属性异常（已修），非产品缺陷。**未测**：29 分钟预算重跑、≥4h 连续稳定性
+
+缺陷修复：
+
+- **debug 专属「明文测试（本地 fixture）」开关失效**（`WizardScreen.kt` `buildConfig()` 中 `ssl` 分支排在 `plainFixture` 之前，而 `ssl` 默认 true → `plainFixture` 为死代码）：改为 `plainFixture` 优先。该开关整体包在 `if (BuildConfig.DEBUG)` 内，**release 包不含此开关，用户侧加密行为不变**（SSL=TLS / 非 SSL=STARTTLS）
+
+工程与验证基础设施（不进用户产物）：
+
+- 设备操作红线脚本 `scripts/adb-guard.ps1`（每条命令前台断言 / 输入包裹 / 包名版本预检 / 窗口看门狗，附回归自测）
+- mock IMAP 补齐 Jmail 真实使用的 UID 前缀命令（`UID FETCH/SEARCH/STORE/COPY`）、IDLE、附件 multipart、`FLAGS (...)` 覆盖语义——此前「LOGIN 后无 SELECT」「附件不显示」「IDLE 握手失败」三次误判均源于 mock 侧缺陷
+- 离线定位单测 `scripts/test_wizard_locate.py`（fixture 驱动的表单字段映射断言，不再拿真机窗口当试错环境）
+
+产物：`Jmail-0.8.2.exe` · `Jmail-0.8.2-cn-arm64.apk` · `Jmail-0.8.2-cn-armv7.apk` · `Jmail-0.8.2-harmony-signed.hap`（`versionCode=11`）· SHA256 见 `releases/v0.8.2/SHA256SUMS.txt`；core 本版零功能变更，Android/鸿蒙 **core so 复用 v0.8.1 构建**（`core_version` 常量仍为 0.8.1，仅备份清单展示字段受影响）
+
+### v0.8.1（2026-12-12 · 鸿蒙端首次纳入正式发布）
+
+- **鸿蒙正式入列**：NAPI so 在 Windows 宿主重建成功，冷启零 panic 已取证；HAP 与 exe/APK 同版本号发布（`versionCode=10`）
+- **POP3 账户真实可用**：schema v9 新增 `account.pop3_host/pop3_port/pop3_security`，门面按 `sync_plan(provider)` 分流到 `Pop3SyncEngine`；向导 POP3 档放开，字段标签按 provider 分支（不再显示「IMAP 服务器」）
+- **OAuth2 凭据来源校验**：`oauth2:` 前缀强制，`add_account` 阶段拒绝手填口令
+- **向导输入法遮挡修复**：填表后「添加并同步」被输入法顶出可视区 → 加 `imePadding`
+- **Android 无障碍底部导航修复**：`contentDescription` 挂到可点击 item 的 modifier（此前只挂 icon 导致合并节点 bounds 恒为 0）
+- core 迁移至 schema v10（HTML 草稿）、跨端备份包、免费额度 UI
+
 ### v0.8.0（2026-12-11 · 移动端能力补齐：收信/通知/附件/草稿/安全/运维 22 条）
 
 三端同步升版（版本四处一致 PASS），本波按 LB「逐条核实手机版」指令把移动端从骨架推到可用：
