@@ -1299,7 +1299,7 @@ impl JmailCore {
         let limit = self.effective_account_limit().await;
         if limit >= 0 && enabled >= limit {
             return Err(JmailError::Config(format!(
-                "免费版最多 {limit} 个账户（当前 {enabled} 个）；激活 Pro 可解除此限制"
+                "免费版最多 {limit} 个账户（当前 {enabled} 个）；激活 VIP 可解除此限制"
             )));
         }
         let uuid = jmail_model::new_ulid();
@@ -5840,7 +5840,7 @@ impl JmailCore {
         crate::pro::verify_license(&code, "")
     }
 
-    /// 激活 Pro：验签通过才写入 keystore。返回验签结果（valid=false 时未写入）。
+    /// 激活 VIP：验签通过才写入 keystore。返回验签结果（valid=false 时未写入）。
     pub async fn activate_pro_ffi(&self, code: String) -> Result<crate::pro::LicenseVerifyResult, JmailError> {
         let r = crate::pro::verify_license(&code, "");
         if r.valid {
@@ -5862,7 +5862,7 @@ impl JmailCore {
             _ => crate::pro::LicenseVerifyResult {
                 valid: false,
                 payload: None,
-                message: "未激活 Pro".into(),
+                message: "未激活 VIP".into(),
                 expired: false,
             },
         }

@@ -175,8 +175,8 @@ pub fn verify_license(code: &str, public_key_b64: &str) -> LicenseVerifyResult {
     }
 
     let msg = match payload.expires_at {
-        Some(exp) => format!("Pro 已激活（{}，到期 {}）", payload.email, exp),
-        None => format!("Pro 已激活（{}，永久）", payload.email),
+        Some(exp) => format!("VIP 已激活（{}，到期 {}）", payload.email, exp),
+        None => format!("VIP 已激活（{}，永久）", payload.email),
     };
     LicenseVerifyResult {
         valid: true,
@@ -186,7 +186,7 @@ pub fn verify_license(code: &str, public_key_b64: &str) -> LicenseVerifyResult {
     }
 }
 
-/// 可用账户上限：Pro 激活后返回 -1（表示不限），否则返回免费档上限。
+/// 可用账户上限：VIP 激活后返回 -1（表示不限），否则返回免费档上限。
 pub fn account_limit(is_pro: bool, free_limit: i64) -> i64 {
     if is_pro {
         -1

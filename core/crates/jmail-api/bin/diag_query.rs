@@ -303,6 +303,72 @@ fn main() {
         }
     }
 
+
+    println!("=== 未读邮件在哪（flags & 1 == 0）===");
+    if let Ok(mut st) = store.conn.prepare(
+        "SELECT m.id, m.folder_id, m.thread_id, m.flags, COALESCE(m.subject,''), COALESCE(m.from_text,'') \
+         FROM message m WHERE (m.flags & 1) = 0 AND m.orphaned = 0 ORDER BY m.id") {
+        if let Ok(rows) = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?,
+            r.get::<_, i64>(3)?, r.get::<_, String>(4).unwrap_or_default(), r.get::<_, String>(5).unwrap_or_default()))) {
+            let mut n = 0;
+            for r in rows.flatten() {
+                n += 1;
+                println!("  msg_id={} folder_id={} thread_id={} flags={} subj='{}' from='{}'", r.0, r.1, r.2, r.3, r.4, r.5);
+            }
+            println!("  未读邮件共 {n} 封");
+        }
+    }
+    println!("=== Sent(3) 里 thread 的 unread_count ===");
+    if let Ok(mut st) = store.conn.prepare(
+        "SELECT t.id, t.unread_count, t.message_count, COALESCE(t.norm_subject,'') FROM thread t \
+         WHERE EXISTS(SELECT 1 FROM message mm WHERE mm.thread_id=t.id AND mm.folder_id=3 AND mm.orphaned=0)") {
+        if let Ok(rows) = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?, r.get::<_, String>(3).unwrap_or_default()))) {
+            for r in rows.flatten() {
+                if r.1 != 0 { println!("  thread={} unread_count={} msg_count={} subj='{}'", r.0, r.1, r.2, r.3); }
+            }
+            println!("  （只列出 unread_count != 0 的）");
+        }
+    }
+    println!("=== folder_unread_counts 的实际口径 ===");
+    if let Ok(mut st) = store.conn.prepare(
+        "SELECT folder_id, COUNT(*) FROM message WHERE (flags & 1) = 0 AND orphaned = 0 GROUP BY folder_id ORDER BY folder_id") {
+        if let Ok(rows) = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?))) {
+            for r in rows.flatten() { println!("  folder_id={} 未读 message 数={}", r.0, r.1); }
+        }
+    }
+
+
+    println!("=== list_threads(1, Sent=3) 的完整清单（看 thread 9 在不在）===");
+    match store.list_threads(1, Some(3), 0, 50) {
+        Ok(rows) => {
+            println!("  返回 {} 条", rows.len());
+            for (i, t) in rows.iter().enumerate() {
+                if t.thread_id == 9 || t.unread_count > 0 {
+                    println!("  [{}] thread={} unread={} msgs={} last_at={} subject={:?}", i, t.thread_id, t.unread_count, t.message_count, t.last_at, t.subject);
+                }
+            }
+            let has9 = rows.iter().any(|t| t.thread_id == 9);
+            println!("  thread 9 在列表里 = {has9}");
+        }
+        Err(e) => println!("  ERR {e}"),
+    }
+    println!("=== thread 9 的原始字段 ===");
+    if let Ok(mut st) = store.conn.prepare("SELECT id, account_id, unread_count, message_count, is_pinned, is_muted, last_at, snoozed_until, COALESCE(norm_subject,'') FROM thread WHERE id = 9") {
+        if let Ok(rows) = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?, r.get::<_, i64>(3)?, r.get::<_, i64>(4)?, r.get::<_, i64>(5)?, r.get::<_, i64>(6)?, r.get::<_, Option<i64>>(7)?, r.get::<_, String>(8).unwrap_or_default()))) {
+            for r in rows.flatten() {
+                println!("  id={} account={} unread={} msgs={} pinned={} muted={} last_at={} snoozed={:?} subj={:?}", r.0, r.1, r.2, r.3, r.4, r.5, r.6, r.7, r.8);
+            }
+        }
+    }
+    println!("=== thread 9 的 message（folder/flags/orphaned）===");
+    if let Ok(mut st) = store.conn.prepare("SELECT id, folder_id, uid, flags, orphaned, COALESCE(subject,'') FROM message WHERE thread_id = 9") {
+        if let Ok(rows) = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?, r.get::<_, i64>(3)?, r.get::<_, i64>(4)?, r.get::<_, String>(5).unwrap_or_default()))) {
+            for r in rows.flatten() {
+                println!("  msg={} folder={} uid={} flags={} orphaned={} subj={:?}", r.0, r.1, r.2, r.3, r.4, r.5);
+            }
+        }
+    }
+
     // 关连接（不写盘：没有未提交事务）
     drop(store);
     println!("done");

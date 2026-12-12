@@ -1656,8 +1656,8 @@ export function SettingsView() {
 
         {tab === "advanced" && (
           <>
-            {/* 2026-12-12: Pro 激活（离线 Ed25519 验签，不依赖服务端） */}
-            <ProCard />
+            {/* 2026-12-12: VIP 激活（离线 Ed25519 验签，不依赖服务端） */}
+            <VipCard />
             <div className="card">
               <h3>{t("settings.tabAdvanced")}</h3>
               <div className="rowline">
@@ -1709,12 +1709,12 @@ export function SettingsView() {
 }
 
 
-/** 2026-12-12：Pro 激活卡片（离线 Ed25519 验签）。
+/** 2026-12-12：VIP 激活卡片（离线 Ed25519 验签）。
  *
  * 为什么放「高级」tab：Pro 只解除 5 账户上限，属进阶功能，不占常用面板。
  * 激活码形如 JMAILPRO1.<payload>.<signature>，验签在 core 里做，本组件只管交互。
  */
-function ProCard() {
+function VipCard() {
   const [code, setCode] = React.useState("");
   const [status, setStatus] = React.useState<{ valid: boolean; message: string; payload?: { email: string; expires_at: number | null } | null } | null>(null);
   const [busy, setBusy] = React.useState(false);
@@ -1758,7 +1758,7 @@ function ProCard() {
 
   return (
     <div className="card">
-      <h3>Pro 激活</h3>
+      <h3>VIP 激活</h3>
       <div className="rowline">
         <span className="label">当前状态</span>
         <span style={{ color: status?.valid ? "var(--c-success)" : "var(--c-text-secondary)" }}>
@@ -1790,7 +1790,7 @@ function ProCard() {
         )}
       </div>
       <div className="muted" style={{ marginTop: 4 }}>
-        激活后解除免费版 5 账户上限。激活码为离线签名许可，校验在本地完成，不需要联网。
+        激活 VIP 后解除免费版 5 账户上限。激活码为离线签名许可，校验在本地完成，不需要联网。
       </div>
     </div>
   );

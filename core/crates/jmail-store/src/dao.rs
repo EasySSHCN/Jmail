@@ -1863,8 +1863,19 @@ impl Store {
             is_muted: r.get::<_, i64>(5)? != 0,
             last_at: r.get(6)?,
             last_message_id: r.get(7)?,
-            subject: r.get(8)?,
-            from_text: r.get::<_, Option<String>>(9)?.unwrap_or_default(),
+            // 2026-12-12 修：列表投影此前完全不解 RFC 2047，含 "=?utf-8?B?...?="
+            // 的主题在会话列表显示为乱码原文（单封邮件路径有解码兜底，这条漏了）。
+            subject: {
+                let v: Option<String> = r.get(8)?;
+                match v {
+                    Some(s) if jmail_mail::has_encoded_words(&s) => Some(jmail_mail::decode_rfc2047(&s)),
+                    other => other,
+                }
+            },
+            from_text: {
+                let v: String = r.get::<_, Option<String>>(9)?.unwrap_or_default();
+                if jmail_mail::has_encoded_words(&v) { jmail_mail::decode_rfc2047(&v) } else { v }
+            },
             snippet: r.get::<_, Option<String>>(10)?.unwrap_or_default(),
             flags: r.get(11)?,
             starred: r.get::<_, i64>(11)? & jmail_model::msg_flags::FLAGGED != 0,
