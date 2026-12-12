@@ -19,6 +19,8 @@ import time
 
 # ---------------------------------------------------------------- mailbox data
 
+ATTACHMENT_NAME = "mock-attachment.txt"  # 4th message carries this attachment
+
 MESSAGES = [
     {
         "uid": 1,
@@ -47,11 +49,56 @@ MESSAGES = [
         "body": "THIRD mock message body.\r\n",
         "flags": set(),
     },
+    {
+        "uid": 4,
+        "subject": "Mock Mail Four - with attachment",
+        "from": "sender4 <sender4@example.invalid>",
+        "to": "test@example.invalid",
+        "date": "Thu, 04 Dec 2026 14:20:00 +0800",
+        "body": "FOURTH mock message. This one carries an attachment.\r\n",
+        "attachment": ATTACHMENT_NAME,
+        "flags": set(),
+    },
 ]
 
 
 def build_raw(msg, uid):
-    """Return a complete RFC822 message."""
+    """Return a complete RFC822 message (multipart/mixed when msg has attachments)."""
+    if msg.get("attachment"):
+        import base64
+        boundary = "----mockboundary%d" % uid
+        filler = ("This is mock attachment content. " * 16).encode("utf-8")[:512]
+        b64 = base64.encodebytes(filler).decode("ascii").replace("\n", "\r\n").rstrip()
+        part_text = msg["body"].rstrip("\r\n")
+        lines = [
+            "Return-Path: <sender4@example.invalid>",
+            "Delivered-To: " + msg["to"],
+            "Message-ID: <mock-%d@example.invalid>" % uid,
+            "Date: " + msg["date"],
+            "From: " + msg["from"],
+            "To: " + msg["to"],
+            "Subject: " + msg["subject"],
+            "MIME-Version: 1.0",
+            'Content-Type: multipart/mixed; boundary="%s"' % boundary,
+            "",
+            "--" + boundary,
+            'Content-Type: text/plain; charset="utf-8"',
+            "Content-Transfer-Encoding: 8bit",
+            "",
+            part_text,
+            "",
+            "--" + boundary,
+            'Content-Type: application/octet-stream; name="%s"' % ATTACHMENT_NAME,
+            "Content-Transfer-Encoding: base64",
+            'Content-Disposition: attachment; filename="%s"' % ATTACHMENT_NAME,
+            "",
+            b64,
+            "",
+            "--" + boundary + "--",
+            "",
+        ]
+        return "\r\n".join(lines)
+
     lines = [
         f"Return-Path: <{msg['from'].split('<')[-1].rstrip('>')}>",
         f"Delivered-To: {msg['to']}",
