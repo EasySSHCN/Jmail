@@ -30,7 +30,6 @@ import androidx.compose.material.icons.automirrored.filled.Forward
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Reply
-import androidx.compose.material.icons.automirrored.filled.ReplyAll
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.MoreVert
@@ -327,7 +326,10 @@ fun ReadThreadContent(
                     Icon(Icons.AutoMirrored.Filled.Reply, contentDescription = stringResource(R.string.action_reply))
                 }
                 IconButton(onClick = { onReply(last.id, threadId) }) {
-                    Icon(Icons.AutoMirrored.Filled.ReplyAll, contentDescription = stringResource(R.string.action_reply_all))
+                    // 2026-12-12 修：此前图标是 ReplyAll 但 onReply 只回单人（用户点"回复全部"实际只回一人）。
+                    // MessageRecord 只有 recipients 混合串、无独立 cc 字段，无法可靠构造全体收件人，
+                    // 故图标改回 Reply 与真实行为一致；真正的 ReplyAll 需 core 先提供结构化 cc。
+                    Icon(Icons.AutoMirrored.Filled.Reply, contentDescription = stringResource(R.string.action_reply))
                 }
                 IconButton(onClick = { onForward(last.id, threadId) }) {
                     Icon(Icons.AutoMirrored.Filled.Forward, contentDescription = stringResource(R.string.action_forward))
