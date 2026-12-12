@@ -710,3 +710,19 @@ powershell -NoProfile -File ..\scripts\teardown-verify.ps1 `
 **输出**：一行一项 `[PASS]/[FAIL] <项> :: <证据原文>`，末行 `TEARDOWN-RESULT=PASS|FAIL`（exit 0/1）。
 
 **配套**：`adb-guard.ps1` 管操作前（前台断言 + 看门狗），本脚本管操作后。两者配对使用。
+### 收尾第 4 步：卸载 debug 必须回读 release（2026-12-12 事故）
+
+`pm uninstall cn.jmail.app.debug` 之后，**release 包 `cn.jmail.app` 也可能一起消失**（本机 HarmonyOS 复现一次，19:11:18；logcat 无 PackageManager 卸载记录，**机制未明**）。
+
+**所以收尾清单增一步**：卸载测试包之后，**必须**回读 release 是否还在：
+
+```bash
+# 卸载 debug 之后立刻执行
+adb -s <serial> shell "pm list packages | grep -x 'package:cn.jmail.app'"
+adb -s <serial> shell "dumpsys package cn.jmail.app | grep versionName"
+# 期望：包在、版本号符合预期。不在 → 立即重装并报告事故
+```
+
+`teardown-verify.ps1 -AlsoRequireRelease cn.jmail.app` 已内置这项检查，但**不能只靠脚本参数**——手工收尾时也要查。
+
+**教训层级**：这是「执行了动作 ≠ 结果达成」的第三次变体。前两次是（①coord_release 没提交 ②reverse 被保活循环重建），这次是「删 A 连带了 B」——**动作的作用域比预期大**。
