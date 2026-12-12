@@ -150,6 +150,28 @@ if ($listXml2) {
     }
 }
 if ($lpDone) {
+    # STEP 2: long-press opens a DropdownMenu (NOT multi-select directly).
+    # Menu items: 归档 / 删除 / 星标切换 / 标为未读 / 多选 / 标签 / 稍后处理
+    # (MailboxScreen.kt:752-800; row_menu_multiselect = "多选")
+    $menuXml = DumpUi 'r4r5-menu'
+    if ($menuXml) {
+        $mtexts = @($menuXml.SelectNodes('//node[@text!=""]') | ForEach-Object { $_.text })
+        Log ("  menu texts: " + (($mtexts | Select-Object -First 12) -join ' / '))
+        $multi = $menuXml.SelectNodes('//node[@text="多选"]') | Select-Object -First 1
+        if ($multi) {
+            $mb = [regex]::Matches($multi.bounds, '\d+') | ForEach-Object { [int]$_.Value }
+            if ($mb.Count -ge 4) {
+                $mx = [int](($mb[0] + $mb[2]) / 2)
+                $my = [int](($mb[1] + $mb[3]) / 2)
+                Log ("  STEP 2: tapping menu item '多选' at ($mx,$my)")
+                $g.Tap($mx, $my)
+                Start-Sleep -Seconds 2
+            }
+        } else {
+            Log "  STEP 2: menu item '多选' NOT FOUND - menu may not have opened"
+        }
+    }
+
     $selXml = DumpUi 'r4r5-selected'
     if ($selXml) {
         $stexts = @($selXml.SelectNodes('//node[@text!=""]') | ForEach-Object { $_.text })
