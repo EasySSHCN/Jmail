@@ -134,3 +134,35 @@ UID STORE 4 +FLAGS.SILENT (\Flagged)   ← 有 + 号 = 追加
 证据文件：
 - `docs/evidence/pending-merge/v081-write-action-VERIFIED.log`
 - `docs/evidence/pending-merge/w17-mock-imap.log`
+---
+
+## 七、附带机会：同一次 WorkManager 触发可同时验"后台同步 + 新邮件通知"
+
+写动作取证那次（09:17:55 WorkManager 触发）**其实还顺带跑通了后台同步**——只是我当时只盯着 `UID STORE`，没看通知栏。
+
+### 代码依据
+```
+SyncWorker.doWork()                     ← WorkManager 每 15 分钟调用
+  → 隐私门禁 → core 初始化 → 遍历启用账户 syncAccount
+  → 新邮件 → SyncWorker.kt:81 NotifyHelper.newMail(...)      ← 通知在这里发
+  → 失败命中 TLS 关键词 → NotifyHelper.notifyTlsOnce(...)     ← 安全提醒
+IdleForegroundService.kt:212 NotifyHelper.newMail(...)         ← IDLE 通道也发
+```
+
+### 所以一次等待可验三件事
+| 判据 | 观测点 |
+|---|---|
+| 后台同步发生 | mock `CMD> A0001` 计数 +1 |
+| 写动作上推 | mock `UID STORE` 原文 |
+| **新邮件通知** | `dumpsys notification --noredact \| grep -i jmail` 或通知栏 dump |
+
+**下次跑 WriteManager 等待窗口时，第 6 步（保活循环）里应同时记录通知状态**：
+```powershell
+$notif = (& $adb -s $S shell "dumpsys notification --noredact 2>/dev/null | grep -i 'pkg=cn.jmail'" 2>&1) -join ' '
+# 有输出 = 通知已发
+```
+
+### 注意
+- 通知只在**后台通道**发（前台手动同步不弹），所以必须处于后台状态
+- `NotifyHelper.newMail` 内部有 `allowed(context, accountId)` 门禁（通知总开关 + 账户静音）
+- 首次启动会弹 `POST_NOTIFICATIONS` 权限框，**必须点"允许"**，否则通知发不出来（`notificationsGranted` 为 false）
