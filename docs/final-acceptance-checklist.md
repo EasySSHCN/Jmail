@@ -112,7 +112,7 @@ FTP 三凭据：JMAIL_FTP_HOST / JMAIL_FTP_USER / JMAIL_FTP_PASS
 
 ---
 
-## 七、验收结论（我的判断）
+## 七、项目自评（待 LEAD 复核签收）
 
 | 维度 | 结论 |
 |---|---|
