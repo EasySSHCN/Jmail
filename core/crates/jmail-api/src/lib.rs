@@ -12,8 +12,10 @@
 //! ID 口径（D-24）：UniFFI 侧 i64 rowid；跨端持久引用才用 ULID 字符串；list_threads 命名。
 
 pub mod oauth2;
-pub mod pro;
 pub mod records;
+pub mod vip;
+/// 兼容别名（2026-12-13 Pro→VIP 改名）：历史路径 `jmail_api::pro::*` 继续可用。
+pub use vip as pro;
 mod zipstore;
 
 pub use records::{
@@ -5825,41 +5827,49 @@ pub struct OAuth2CallbackParams {
 }
 
 
-// ---------------------------------------------------------------- Pro 激活码 FFI 面
+// ---------------------------------------------------------------- VIP 激活码 FFI 面
 //
 // 2026-12-12：Pro 走**离线签名许可**（Ed25519），不依赖服务端。
-// 激活码存在 keystore 的固定 key 下；每次判上限时读出来验签（Ed25519 验签开销可忽略）。
+// 2026-12-13：实现抽到 `jmail-license` crate（唯一实现，签发器与三端共用），本处只做
+// keystore 读写 + 调 `crate::vip`；keystore key 由 `pro:license` 迁到 `vip:license`，
+// 旧 key 保留**双读**（方案 §9.2：不做双读会让已激活用户静默掉档）。
+//
+// 接口稳定性（硬约束）：5 个 FFI 函数名/签名/文档注释一律不动 —— 它们参与 UniFFI
+// 接口校验和，改名或改注释会让 Android/鸿蒙已发布的绑定在运行期 checksum 不匹配。
 
-/// Pro 激活码在 keystore 里的 key。
+/// VIP 激活码在 keystore 里的 key（**当前唯一写入点**）。
+const VIP_LICENSE_KEY: &str = "vip:license";
+
+/// 历史 key（Pro 时代写入）。只读兼容：命中即等同已激活，**不回写**——
+/// 等价于惰性迁移，下一次激活/解除自然收敛到新 key。
 const PRO_LICENSE_KEY: &str = "pro:license";
 
 #[uniffi::export(async_runtime = "tokio")]
 impl JmailCore {
     /// 校验激活码（不落盘）。UI 可用来做"先验后存"。
-    pub fn verify_license_ffi(&self, code: String) -> crate::pro::LicenseVerifyResult {
-        crate::pro::verify_license(&code, "")
+    pub fn verify_license_ffi(&self, code: String) -> crate::vip::LicenseVerifyResult {
+        crate::vip::verify_license(&code, "")
     }
 
     /// 激活 VIP：验签通过才写入 keystore。返回验签结果（valid=false 时未写入）。
-    pub async fn activate_pro_ffi(&self, code: String) -> Result<crate::pro::LicenseVerifyResult, JmailError> {
-        let r = crate::pro::verify_license(&code, "");
+    pub async fn activate_pro_ffi(&self, code: String) -> Result<crate::vip::LicenseVerifyResult, JmailError> {
+        let r = crate::vip::verify_license(&code, "");
         if r.valid {
             self.keystore()
-                .put(PRO_LICENSE_KEY, SecretVec::new(code.into_bytes()))
+                .put(VIP_LICENSE_KEY, SecretVec::new(code.into_bytes()))
                 .await
                 .map_err(JmailError::from)?;
+            // 旧 key 同步删除（不留双份状态）；不存在时 delete 返回 NotFound，忽略即可
+            let _ = self.keystore().delete(PRO_LICENSE_KEY).await;
         }
         Ok(r)
     }
 
     /// 当前 Pro 状态（读 keystore + 验签；无码或码失效都返回 valid=false）。
-    pub async fn pro_status_ffi(&self) -> crate::pro::LicenseVerifyResult {
-        match self.keystore().get(PRO_LICENSE_KEY).await {
-            Ok(sv) if !sv.as_bytes().is_empty() => {
-                let code = String::from_utf8_lossy(sv.as_bytes()).to_string();
-                crate::pro::verify_license(&code, "")
-            }
-            _ => crate::pro::LicenseVerifyResult {
+    pub async fn pro_status_ffi(&self) -> crate::vip::LicenseVerifyResult {
+        match self.read_license_code().await {
+            Some(code) => crate::vip::verify_license(&code, ""),
+            None => crate::vip::LicenseVerifyResult {
                 valid: false,
                 payload: None,
                 message: "未激活 VIP".into(),
@@ -5870,10 +5880,13 @@ impl JmailCore {
 
     /// 解除激活（存空值覆盖，等价于回到免费档）。
     pub async fn deactivate_pro_ffi(&self) -> Result<(), JmailError> {
+        // 两个 key 都清：否则旧 key 命中会让「解除」后又变回已激活
         self.keystore()
-            .put(PRO_LICENSE_KEY, SecretVec::new(Vec::new()))
+            .put(VIP_LICENSE_KEY, SecretVec::new(Vec::new()))
             .await
-            .map_err(JmailError::from)
+            .map_err(JmailError::from)?;
+        let _ = self.keystore().delete(PRO_LICENSE_KEY).await;
+        Ok(())
     }
 
     /// 有效账户上限：Pro 激活后 -1（不限），否则 FREE_ACCOUNT_LIMIT。
@@ -5883,15 +5896,128 @@ impl JmailCore {
 }
 
 impl JmailCore {
+    /// 读激活码：**先读 `vip:license`，为空再读 `pro:license`**（旧用户不掉档）。
+    ///
+    /// 两条都不命中即视为未激活。命中旧 key 不回写（惰性迁移，见上面常量注释）。
+    async fn read_license_code(&self) -> Option<String> {
+        for key in [VIP_LICENSE_KEY, PRO_LICENSE_KEY] {
+            if let Ok(sv) = self.keystore().get(key).await {
+                if !sv.as_bytes().is_empty() {
+                    return Some(String::from_utf8_lossy(sv.as_bytes()).to_string());
+                }
+            }
+        }
+        None
+    }
+
+    /// 内部用：有效账户上限（-1 = 不限）。`public_key_b64` 为空 = 用内置产品公钥
+    /// （测试注入密钥时才传非空，与 `vip::verify_license` 同口径）。
+    async fn effective_account_limit_with_key(&self, public_key_b64: &str) -> i64 {
+        let is_vip = match self.read_license_code().await {
+            Some(code) => crate::vip::verify_license(&code, public_key_b64).valid,
+            None => false,
+        };
+        crate::vip::account_limit(is_vip, FREE_ACCOUNT_LIMIT)
+    }
+
     /// 内部用：有效账户上限（-1 = 不限）。
     async fn effective_account_limit(&self) -> i64 {
-        let is_pro = match self.keystore().get(PRO_LICENSE_KEY).await {
-            Ok(sv) if !sv.as_bytes().is_empty() => {
-                let code = String::from_utf8_lossy(sv.as_bytes()).to_string();
-                crate::pro::verify_license(&code, "").valid
-            }
-            _ => false,
+        self.effective_account_limit_with_key("").await
+    }
+}
+
+// ---------------------------------------------------------------- VIP key 迁移单测
+//
+// 覆盖方案 §9.2 的 keystore 双读要求：旧 key 命中不掉档、新 key 优先、占位公钥 fail-closed。
+
+#[cfg(test)]
+mod vip_keystore_tests {
+    use super::*;
+
+    /// 造一把测试密钥 + 一张**旧前缀**签名码（模拟改名前的用户手里的码）。
+    fn legacy_code() -> (String, String) {
+        let rng = ring::rand::SystemRandom::new();
+        let pkcs8 = ring::signature::Ed25519KeyPair::generate_pkcs8(&rng).expect("测试密钥");
+        let kp = ring::signature::Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).expect("解析测试密钥");
+        let pk = jmail_license::public_key_b64(&kp);
+        let payload = jmail_license::LicensePayload {
+            email: "legacy@example.com".into(),
+            tier: "pro".into(),
+            issued_at: 1_767_000_000,
+            expires_at: None,
         };
-        crate::pro::account_limit(is_pro, FREE_ACCOUNT_LIMIT)
+        (pk, jmail_license::sign(&kp, &payload, jmail_license::PREFIX_V0))
+    }
+
+    fn temp_dir(tag: &str) -> String {
+        std::env::temp_dir()
+            .join(format!("jmail_vip_{}_{}", tag, std::process::id()))
+            .to_string_lossy()
+            .into_owned()
+    }
+
+    /// 只有旧 key `pro:license` 时仍按 VIP 计（-1）；清空后回落免费档 5。
+    #[tokio::test]
+    async fn legacy_pro_license_key_still_counts_then_falls_back() {
+        let core = JmailCore::new_ephemeral(temp_dir("legacy_key")).expect("core");
+        let (pk, code) = legacy_code();
+        core.keystore()
+            .put(PRO_LICENSE_KEY, SecretVec::new(code.into_bytes()))
+            .await
+            .expect("put legacy key");
+        assert_eq!(
+            core.effective_account_limit_with_key(&pk).await,
+            -1,
+            "旧 key 命中必须仍按 VIP 计（不掉档）"
+        );
+        core.keystore()
+            .put(PRO_LICENSE_KEY, SecretVec::new(Vec::new()))
+            .await
+            .expect("clear legacy key");
+        assert_eq!(
+            core.effective_account_limit_with_key(&pk).await,
+            FREE_ACCOUNT_LIMIT,
+            "清空后应回落 5"
+        );
+    }
+
+    /// 新 key 非空即优先：旧 key 里的好码不得盖过新 key 里的坏码（读序唯一）。
+    #[tokio::test]
+    async fn new_key_takes_precedence_over_legacy_key() {
+        let core = JmailCore::new_ephemeral(temp_dir("prefer_new")).expect("core");
+        let (pk, code) = legacy_code();
+        core.keystore()
+            .put(PRO_LICENSE_KEY, SecretVec::new(code.into_bytes()))
+            .await
+            .expect("put legacy key");
+        core.keystore()
+            .put(VIP_LICENSE_KEY, SecretVec::new(b"JMAILVIP1.bad.bad".to_vec()))
+            .await
+            .expect("put new key");
+        assert_eq!(
+            core.effective_account_limit_with_key(&pk).await,
+            FREE_ACCOUNT_LIMIT,
+            "新 key 非空时必须只看新 key"
+        );
+    }
+
+    /// 验签不通过时必须 fail-closed（不解锁账户上限）。
+    ///
+    /// 2026-12-13 起内置公钥已是真实生产公钥，本用例因此**不再**走"占位公钥"分支，
+    /// 而是走"码不是本产品签发（公钥不匹配）"分支 —— 二者对上限的效果相同（都回落免费档）。
+    /// 占位公钥分支本身的文案断言在 `vip.rs::placeholder_key_gives_specific_hint`（显式注入占位串）。
+    #[tokio::test]
+    async fn foreign_code_never_unlocks() {
+        let core = JmailCore::new_ephemeral(temp_dir("placeholder_key")).expect("core");
+        let (_pk, code) = legacy_code();
+        core.keystore()
+            .put(VIP_LICENSE_KEY, SecretVec::new(code.into_bytes()))
+            .await
+            .expect("put new key");
+        assert_eq!(
+            core.effective_account_limit().await,
+            FREE_ACCOUNT_LIMIT,
+            "占位公钥必须 fail-closed"
+        );
     }
 }

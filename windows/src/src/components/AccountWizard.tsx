@@ -5,7 +5,7 @@ import { useT } from "../i18n";
 import { api } from "../api/client";
 import type { AuthTypeStr, Security } from "../api/types";
 import { accountColorPalette } from "../tokens";
-import { FREE_ACCOUNT_LIMIT, useStore } from "../store";
+import { useStore } from "../store";
 
 interface Preset {
   key: "qq" | "163" | "126" | "custom";
@@ -45,7 +45,17 @@ export function AccountWizard() {
   const [adding, setAdding] = React.useState(false);
   const [localErr, setLocalErr] = React.useState<string | null>(null);
 
-  const overLimit = s.accounts.length >= FREE_ACCOUNT_LIMIT;
+  // 账户上限判据必须读 core 真值（-1 = VIP 不限），不能用本地常量：
+  // 否则 core 已放行、UI 仍拦住第 6 个账户（方案 §0 待修项 3）。
+  const limit = s.effectiveLimit;
+  const overLimit = limit >= 0 && s.accounts.length >= limit;
+
+  // 激活/解除 VIP 可能发生在别的页面（设置页 VIP 卡），进向导时重拉一次，
+  // 避免"刚激活完就来加账户"仍被旧值拦住。
+  React.useEffect(() => {
+    void s.refreshVipState();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const applyPreset = (p: Preset) => {
     setPreset(p);

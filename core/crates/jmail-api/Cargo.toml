@@ -11,6 +11,8 @@ crate-type = ["lib", "cdylib"]
 
 [dependencies]
 jmail-model.workspace = true
+# 2026-12-13 VIP 许可码唯一实现（方案 §6.3/§9.1）：sign/parse/verify_with_key/双前缀/档位白名单
+jmail-license.workspace = true
 jmail-platform.workspace = true
 jmail-store.workspace = true
 jmail-crypto.workspace = true

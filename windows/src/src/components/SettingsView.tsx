@@ -1715,6 +1715,7 @@ export function SettingsView() {
  * 激活码形如 JMAILPRO1.<payload>.<signature>，验签在 core 里做，本组件只管交互。
  */
 function VipCard() {
+  const s = useStore();
   const [code, setCode] = React.useState("");
   const [status, setStatus] = React.useState<{ valid: boolean; message: string; payload?: { email: string; expires_at: number | null } | null } | null>(null);
   const [busy, setBusy] = React.useState(false);
@@ -1739,6 +1740,8 @@ function VipCard() {
       const r = await api.activatePro(code.trim());
       setStatus({ valid: r.valid, message: r.message, payload: r.payload ? { email: r.payload.email, expires_at: r.payload.expires_at } : null });
       if (r.valid) setCode("");
+      // 激活成功后立刻刷新全局账户上限，否则向导/左栏仍按免费档拦人
+      await s.refreshVipState();
     } catch (e) {
       setStatus({ valid: false, message: String(e) });
     } finally {
@@ -1752,6 +1755,8 @@ function VipCard() {
       await api.deactivatePro();
       await refresh();
     } finally {
+      // 解除成功与否都重拉一次上限，避免 UI 与 core 真值分叉
+      await s.refreshVipState();
       setBusy(false);
     }
   };
@@ -1777,7 +1782,7 @@ function VipCard() {
           type="text"
           value={code}
           onChange={(e) => setCode(e.target.value)}
-          placeholder="JMAILPRO1.…"
+          placeholder="JMAILVIP1.…"
           style={{ flex: 1, minWidth: 240, fontFamily: "Consolas, monospace", fontSize: "var(--fs-sm)" }}
         />
         <button className="primary" disabled={busy || !code.trim()} onClick={() => void doActivate()}>

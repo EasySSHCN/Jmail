@@ -7,7 +7,7 @@
 //   * 账号锁：点击锁定账号先解锁（本地 hash 比对，软锁非安全边界）。
 import React from "react";
 import { useT } from "../i18n";
-import { FREE_ACCOUNT_LIMIT, useStore } from "../store";
+import { useStore } from "../store";
 import { api } from "../api/client";
 import type { FolderDto, SpecialUse } from "../api/types";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -390,12 +390,12 @@ export function Sidebar() {
             </React.Fragment>
           );
         })}
-        {s.accounts.length > 0 && s.accounts.length < FREE_ACCOUNT_LIMIT && (
+        {s.accounts.length > 0 && (s.effectiveLimit < 0 || s.accounts.length < s.effectiveLimit) && (
           <button className="add-account" onClick={s.openWizard}>
             ✚ {t("wizard.title")}
           </button>
         )}
-        {s.accounts.length >= FREE_ACCOUNT_LIMIT && (
+        {s.effectiveLimit >= 0 && s.accounts.length >= s.effectiveLimit && (
           <div className="muted" style={{ padding: "8px 16px" }}>
             {t("wizard.accountLimit")}
           </div>

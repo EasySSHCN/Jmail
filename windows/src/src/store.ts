@@ -121,6 +121,12 @@ interface Store {
   updateCheckUnits: { hour: number; day: number; week: number; month: number; year: number };
   setUpdateCheckIntervalUnits(u: { hour: number; day: number; week: number; month: number; year: number }): Promise<void>;
 
+  /** VIP：当前生效的账户上限（-1 = 不限）。启动 / 激活 / 解除后刷新；
+   *  权威拦截仍在 core `add_account`（effective_account_limit），UI 只做前置提示。 */
+  effectiveLimit: number;
+  /** VIP：从 core 拉一次许可状态对应的账户上限（失败静默降级为免费档）。 */
+  refreshVipState(): Promise<void>;
+
   accounts: AccountIndexEntry[];
   selectedAccountId: number | null; // null = 聚合收件箱
   folders: FolderDto[];
@@ -466,6 +472,8 @@ export const useStore = create<Store>((set, get) => ({
   devices: [],
   devicesLoading: false,
   notifyOn: true,
+  // VIP 账户上限（-1 = 不限）；启动后由 refreshVipState() 用 core 真值覆盖
+  effectiveLimit: FREE_ACCOUNT_LIMIT,
 
   async init() {
     try {
@@ -488,6 +496,9 @@ export const useStore = create<Store>((set, get) => ({
         get().showError(`读取账户失败：${(e as Error)?.message ?? String(e)}`);
       }
       set({ ...(info ? { info } : {}), accounts, ready: true });
+      // VIP 账户上限：core 是唯一权威（-1 = 不限）；UI 的 overLimit 只做前置提示。
+      // 必须在此拉一次，否则已激活 VIP 的用户重启后仍按免费档 5 拦人。
+      void get().refreshVipState();
       // R-010：工具栏配置载入（data\ui-config.json；null → 默认集）
       try {
         const raw = await api.uiConfigGet();
@@ -1212,6 +1223,18 @@ export const useStore = create<Store>((set, get) => ({
       set({ accounts });
     } catch (e) {
       get().showError(e);
+    }
+  },
+
+  async refreshVipState() {
+    // core 的 effective_account_limit：VIP 已激活且未过期 → -1（不限），否则免费档上限。
+    // 失败不打扰用户（读不到上限时保守按免费档处理，权威拦截仍在 add_account）。
+    try {
+      const limit = await api.effectiveAccountLimit();
+      set({ effectiveLimit: Number.isFinite(limit) ? limit : FREE_ACCOUNT_LIMIT });
+    } catch (e) {
+      console.error("[vip] effectiveAccountLimit 失败，按免费档处理", e);
+      set({ effectiveLimit: FREE_ACCOUNT_LIMIT });
     }
   },
 

@@ -59,3 +59,17 @@ harmony/itest-x64/
 
 # 本地产物/临时（构建中间态、绑定临时副本、构建日志，不入库）
 .tmp/
+
+# ── VIP 签名私钥与本地库（方案 §7.1：私钥绝不入仓 / 泄漏面收口）── # JMAIL_VIP_KEYS_MARK
+*.pk8
+*.pk8.enc
+*.age
+jmail-keys/
+*.db-wal
+*.db-shm
+
+# VIP 专项密钥目录：只放指纹与纪律，私钥本体一律不进仓
+VIP/keys/*
+!VIP/keys/README.md
+!VIP/keys/FINGERPRINT.txt
+# VIP_KEYS_DIR_MARK

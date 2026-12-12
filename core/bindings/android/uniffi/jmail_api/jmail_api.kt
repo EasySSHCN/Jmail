@@ -995,6 +995,16 @@ internal open class UniffiVTableCallbackInterfaceSyncProgressCallback(
 
 
 
+
+
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -1023,6 +1033,8 @@ internal interface UniffiLib : Library {
     ): Pointer
     fun uniffi_jmail_api_fn_constructor_jmailcore_new_ephemeral(`dataDir`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Pointer
+    fun uniffi_jmail_api_fn_method_jmailcore_activate_pro_ffi(`ptr`: Pointer,`code`: RustBuffer.ByValue,
+    ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_add_account(`ptr`: Pointer,`cfg`: RustBuffer.ByValue,`secret`: RustBuffer.ByValue,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_append_sent_copy(`ptr`: Pointer,`accountId`: Long,`outboxId`: Long,
@@ -1049,6 +1061,8 @@ internal interface UniffiLib : Library {
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_deactivate_device(`ptr`: Pointer,`deviceId`: RustBuffer.ByValue,
     ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_deactivate_pro_ffi(`ptr`: Pointer,
+    ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_decrypt_message(`ptr`: Pointer,`messageId`: Long,`passphrase`: RustBuffer.ByValue,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_decrypt_message_inner(`ptr`: Pointer,`messageId`: Long,`passphrase`: RustBuffer.ByValue,
@@ -1070,6 +1084,8 @@ internal interface UniffiLib : Library {
     fun uniffi_jmail_api_fn_method_jmailcore_do_send_mail(`ptr`: Pointer,`compose`: RustBuffer.ByValue,`attachments`: RustBuffer.ByValue,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_download_attachment(`ptr`: Pointer,`messageId`: Long,`attachmentId`: Long,`savePath`: RustBuffer.ByValue,
+    ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_effective_account_limit_ffi(`ptr`: Pointer,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_export_eml(`ptr`: Pointer,`messageIds`: RustBuffer.ByValue,`dir`: RustBuffer.ByValue,
     ): Long
@@ -1179,6 +1195,8 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_jmail_api_fn_method_jmailcore_pgp_store_secret_key(`ptr`: Pointer,`email`: RustBuffer.ByValue,`secretArmored`: RustBuffer.ByValue,
     ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_pro_status_ffi(`ptr`: Pointer,
+    ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_process_outbox(`ptr`: Pointer,`accountId`: Long,`maxItems`: Long,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_proxy_config_get(`ptr`: Pointer,
@@ -1253,6 +1271,8 @@ internal interface UniffiLib : Library {
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_upsert_identity(`ptr`: Pointer,`input`: RustBuffer.ByValue,
     ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_verify_license_ffi(`ptr`: Pointer,`code`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_jmail_api_fn_init_callback_vtable_syncprogresscallback(`vtable`: UniffiVTableCallbackInterfaceSyncProgressCallback,
     ): Unit
     fun uniffi_jmail_api_fn_func_api_version(uniffi_out_err: UniffiRustCallStatus, 
@@ -1375,6 +1395,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_jmail_api_checksum_func_schema_version(
     ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_activate_pro_ffi(
+    ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_add_account(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_append_sent_copy(
@@ -1401,6 +1423,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_deactivate_device(
     ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_deactivate_pro_ffi(
+    ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_decrypt_message(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_decrypt_message_inner(
@@ -1422,6 +1446,8 @@ internal interface UniffiLib : Library {
     fun uniffi_jmail_api_checksum_method_jmailcore_do_send_mail(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_download_attachment(
+    ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_effective_account_limit_ffi(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_export_eml(
     ): Short
@@ -1531,6 +1557,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_pgp_store_secret_key(
     ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_pro_status_ffi(
+    ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_process_outbox(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_proxy_config_get(
@@ -1605,6 +1633,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_upsert_identity(
     ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_verify_license_ffi(
+    ): Short
     fun uniffi_jmail_api_checksum_constructor_jmailcore_new(
     ): Short
     fun uniffi_jmail_api_checksum_constructor_jmailcore_new_ephemeral(
@@ -1632,6 +1662,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_func_schema_version() != 51108.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_activate_pro_ffi() != 3089.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_add_account() != 60641.toShort()) {
@@ -1673,6 +1706,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_deactivate_device() != 63362.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_deactivate_pro_ffi() != 7418.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_decrypt_message() != 27004.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1704,6 +1740,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_download_attachment() != 30959.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_effective_account_limit_ffi() != 55616.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_export_eml() != 39874.toShort()) {
@@ -1868,6 +1907,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_pgp_store_secret_key() != 45545.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_pro_status_ffi() != 2554.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_process_outbox() != 40608.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1977,6 +2019,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_upsert_identity() != 37643.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_verify_license_ffi() != 56859.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_constructor_jmailcore_new() != 4964.toShort()) {
@@ -2433,6 +2478,11 @@ private class JavaLangRefCleanable(
  */
 public interface JmailCoreInterface {
     
+    /**
+     * 激活 VIP：验签通过才写入 keystore。返回验签结果（valid=false 时未写入）。
+     */
+    suspend fun `activateProFfi`(`code`: kotlin.String): LicenseVerifyResult
+    
     suspend fun `addAccount`(`cfg`: AccountConfig, `secret`: kotlin.String): kotlin.Long
     
     /**
@@ -2513,6 +2563,11 @@ public interface JmailCoreInterface {
     suspend fun `deactivateDevice`(`deviceId`: kotlin.String)
     
     /**
+     * 解除激活（存空值覆盖，等价于回到免费档）。
+     */
+    suspend fun `deactivateProFfi`()
+    
+    /**
      * 加密邮件解密阅读（口令解锁通道；get_message 自动解密失败/口令保护邮件用）。
      * 签名验证：发件人地址在联系人/钥匙环有公钥时自动验（verified=✓ / invalid=⚠）。
      */
@@ -2579,6 +2634,11 @@ public interface JmailCoreInterface {
      * 回填 blob（下次离线可下）→ 写 save_path。离线时错误文案明确「需联网」）。
      */
     suspend fun `downloadAttachment`(`messageId`: kotlin.Long, `attachmentId`: kotlin.Long, `savePath`: kotlin.String): AttachmentSaved
+    
+    /**
+     * 有效账户上限：Pro 激活后 -1（不限），否则 FREE_ACCOUNT_LIMIT。
+     */
+    suspend fun `effectiveAccountLimitFfi`(): kotlin.Long
     
     /**
      * 导出单封邮件为 .eml 文件（原始 MIME 优先；无 raw 时按字段重建 RFC822）。
@@ -2881,6 +2941,11 @@ public interface JmailCoreInterface {
     suspend fun `pgpStoreSecretKey`(`email`: kotlin.String, `secretArmored`: kotlin.String): PgpKeyRecord
     
     /**
+     * 当前 Pro 状态（读 keystore + 验签；无码或码失效都返回 valid=false）。
+     */
+    suspend fun `proStatusFfi`(): LicenseVerifyResult
+    
+    /**
      * 发件队列处理（07 §5：attempts ≤5，退避 1m/5m/15m/1h/6h）。返回本次处理条数。
      */
     suspend fun `processOutbox`(`accountId`: kotlin.Long, `maxItems`: kotlin.Long): kotlin.Long
@@ -3129,6 +3194,11 @@ public interface JmailCoreInterface {
      */
     suspend fun `upsertIdentity`(`input`: IdentityInput): IdentityRecord
     
+    /**
+     * 校验激活码（不落盘）。UI 可用来做"先验后存"。
+     */
+    fun `verifyLicenseFfi`(`code`: kotlin.String): LicenseVerifyResult
+    
     companion object
 }
 
@@ -3229,6 +3299,30 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
         return uniffiRustCall() { status ->
             UniffiLib.INSTANCE.uniffi_jmail_api_fn_clone_jmailcore(pointer!!, status)
         }
+    }
+
+    
+    /**
+     * 激活 VIP：验签通过才写入 keystore。返回验签结果（valid=false 时未写入）。
+     */
+    @Throws(JmailException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `activateProFfi`(`code`: kotlin.String) : LicenseVerifyResult {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_activate_pro_ffi(
+                thisPtr,
+                FfiConverterString.lower(`code`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeLicenseVerifyResult.lift(it) },
+        // Error FFI converter
+        JmailException.ErrorHandler,
+    )
     }
 
     
@@ -3554,6 +3648,31 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
+     * 解除激活（存空值覆盖，等价于回到免费档）。
+     */
+    @Throws(JmailException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `deactivateProFfi`() {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_deactivate_pro_ffi(
+                thisPtr,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        JmailException.ErrorHandler,
+    )
+    }
+
+    
+    /**
      * 加密邮件解密阅读（口令解锁通道；get_message 自动解密失败/口令保护邮件用）。
      * 签名验证：发件人地址在联系人/钥匙环有公钥时自动验（verified=✓ / invalid=⚠）。
      */
@@ -3830,6 +3949,29 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
         { FfiConverterTypeAttachmentSaved.lift(it) },
         // Error FFI converter
         JmailException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * 有效账户上限：Pro 激活后 -1（不限），否则 FREE_ACCOUNT_LIMIT。
+     */
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `effectiveAccountLimitFfi`() : kotlin.Long {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_effective_account_limit_ffi(
+                thisPtr,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_i64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_i64(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_i64(future) },
+        // lift function
+        { FfiConverterLong.lift(it) },
+        // Error FFI converter
+        UniffiNullRustCallStatusErrorHandler,
     )
     }
 
@@ -5078,6 +5220,29 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
+     * 当前 Pro 状态（读 keystore + 验签；无码或码失效都返回 valid=false）。
+     */
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `proStatusFfi`() : LicenseVerifyResult {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_pro_status_ffi(
+                thisPtr,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeLicenseVerifyResult.lift(it) },
+        // Error FFI converter
+        UniffiNullRustCallStatusErrorHandler,
+    )
+    }
+
+    
+    /**
      * 发件队列处理（07 §5：attempts ≤5，退避 1m/5m/15m/1h/6h）。返回本次处理条数。
      */
     @Throws(JmailException::class)
@@ -6035,6 +6200,21 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
         JmailException.ErrorHandler,
     )
     }
+
+    
+    /**
+     * 校验激活码（不落盘）。UI 可用来做"先验后存"。
+     */override fun `verifyLicenseFfi`(`code`: kotlin.String): LicenseVerifyResult {
+            return FfiConverterTypeLicenseVerifyResult.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_verify_license_ffi(
+        it, FfiConverterString.lower(`code`),_status)
+}
+    }
+    )
+    }
+    
 
     
 
@@ -7368,6 +7548,119 @@ public object FfiConverterTypeLabelRecord: FfiConverterRustBuffer<LabelRecord> {
             FfiConverterLong.write(value.`accountId`, buf)
             FfiConverterString.write(value.`name`, buf)
             FfiConverterOptionalString.write(value.`color`, buf)
+    }
+}
+
+
+
+/**
+ * 许可 payload（FFI 面 DTO）。
+ *
+ * 与 `jmail_license::LicensePayload` **字段集、字段顺序、类型逐字相同**（见 `From` 两个方向
+ * 的转换与 `payload_mirror_matches_core_encoding` 单测）；差别只有本结构多了 `uniffi::Record`。
+ */
+data class LicensePayload (
+    /**
+     * 授权邮箱（用于展示与绑定意识；本实现不做硬绑定）
+     */
+    var `email`: kotlin.String, 
+    /**
+     * 档位，目前只有 "pro"
+     */
+    var `tier`: kotlin.String, 
+    /**
+     * 签发时间（unix 秒）
+     */
+    var `issuedAt`: kotlin.Long, 
+    /**
+     * 到期时间（unix 秒）；None = 永久
+     */
+    var `expiresAt`: kotlin.Long?
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeLicensePayload: FfiConverterRustBuffer<LicensePayload> {
+    override fun read(buf: ByteBuffer): LicensePayload {
+        return LicensePayload(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterOptionalLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: LicensePayload) = (
+            FfiConverterString.allocationSize(value.`email`) +
+            FfiConverterString.allocationSize(value.`tier`) +
+            FfiConverterLong.allocationSize(value.`issuedAt`) +
+            FfiConverterOptionalLong.allocationSize(value.`expiresAt`)
+    )
+
+    override fun write(value: LicensePayload, buf: ByteBuffer) {
+            FfiConverterString.write(value.`email`, buf)
+            FfiConverterString.write(value.`tier`, buf)
+            FfiConverterLong.write(value.`issuedAt`, buf)
+            FfiConverterOptionalLong.write(value.`expiresAt`, buf)
+    }
+}
+
+
+
+/**
+ * 验签结果。
+ */
+data class LicenseVerifyResult (
+    /**
+     * 是否有效
+     */
+    var `valid`: kotlin.Boolean, 
+    /**
+     * 解析出的 payload（验签失败时为 None）
+     */
+    var `payload`: LicensePayload?, 
+    /**
+     * 人可读的说明（成功或失败原因）
+     */
+    var `message`: kotlin.String, 
+    /**
+     * 是否已过期（valid=false 时也给出这一项，便于 UI 区分"码错了"与"码过期了"）
+     */
+    var `expired`: kotlin.Boolean
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeLicenseVerifyResult: FfiConverterRustBuffer<LicenseVerifyResult> {
+    override fun read(buf: ByteBuffer): LicenseVerifyResult {
+        return LicenseVerifyResult(
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalTypeLicensePayload.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: LicenseVerifyResult) = (
+            FfiConverterBoolean.allocationSize(value.`valid`) +
+            FfiConverterOptionalTypeLicensePayload.allocationSize(value.`payload`) +
+            FfiConverterString.allocationSize(value.`message`) +
+            FfiConverterBoolean.allocationSize(value.`expired`)
+    )
+
+    override fun write(value: LicenseVerifyResult, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`valid`, buf)
+            FfiConverterOptionalTypeLicensePayload.write(value.`payload`, buf)
+            FfiConverterString.write(value.`message`, buf)
+            FfiConverterBoolean.write(value.`expired`, buf)
     }
 }
 
@@ -9335,6 +9628,38 @@ public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?>
         } else {
             buf.put(1)
             FfiConverterString.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeLicensePayload: FfiConverterRustBuffer<LicensePayload?> {
+    override fun read(buf: ByteBuffer): LicensePayload? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeLicensePayload.read(buf)
+    }
+
+    override fun allocationSize(value: LicensePayload?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeLicensePayload.allocationSize(value)
+        }
+    }
+
+    override fun write(value: LicensePayload?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeLicensePayload.write(value, buf)
         }
     }
 }

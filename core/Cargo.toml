@@ -14,6 +14,7 @@ members = [
     "crates/jmail-rules",
     "crates/jmail-crypto",
     "crates/jmail-platform",
+    "crates/jmail-license",
 ]
 
 [workspace.package]
@@ -291,6 +292,8 @@ jmail-search = { path = "crates/jmail-search" }
 jmail-rules = { path = "crates/jmail-rules" }
 jmail-crypto = { path = "crates/jmail-crypto" }
 jmail-platform = { path = "crates/jmail-platform" }
+# VIP 许可码唯一实现（ring/base64/serde/serde_json —— 零平台依赖，签发器 CLI 与门面共用）
+jmail-license = { path = "crates/jmail-license" }
 
 # 发布档与 docs/04 §4.1 / windows/src-tauri [profile.release] 对齐（W10 体积收口）。
 # TOML 段序注意：本段必须在文件末尾，否则截断后续依赖。

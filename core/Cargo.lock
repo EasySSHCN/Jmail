@@ -1493,6 +1493,7 @@ dependencies = [
  "crc32fast",
  "hex",
  "jmail-crypto",
+ "jmail-license",
  "jmail-mail",
  "jmail-model",
  "jmail-platform",
@@ -1534,6 +1535,16 @@ dependencies = [
  "ulid",
  "webpki-roots 0.26.11",
  "zeroize",
+]
+
+[[package]]
+name = "jmail-license"
+version = "0.8.4"
+dependencies = [
+ "base64",
+ "ring",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
