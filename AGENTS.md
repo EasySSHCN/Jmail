@@ -726,3 +726,17 @@ adb -s <serial> shell "dumpsys package cn.jmail.app | grep versionName"
 `teardown-verify.ps1 -AlsoRequireRelease cn.jmail.app` 已内置这项检查，但**不能只靠脚本参数**——手工收尾时也要查。
 
 **教训层级**：这是「执行了动作 ≠ 结果达成」的第三次变体。前两次是（①coord_release 没提交 ②reverse 被保活循环重建），这次是「删 A 连带了 B」——**动作的作用域比预期大**。
+
+## 真机通道交接纪律（LEAD 2026-12-13 02:47 定，夜间事故后补）
+
+**事故**：CH-A 上同一会话两条申请顺序执行，第一路 02:37:12 释放、第二路 02:38 接手并在 02:37:29 重装 debug 包——把上一路**未收完的测试环境顶掉了**。不是两路并行驱动设备，而是「释放太急 + 接手太快」。
+
+1. **「释放」只能在本路测试结束且收尾完成之后提交。** 释放即表示「我已不可打扰」，别人接手会重装包 / 清数据。
+2. **接手方在获批前不得触碰设备**（含 install / uninstall / pm clear / m clean / a force-stop）。获批后先 pidof + 包清单复核，确认上一路已干净再动手。
+
+**装包必须做设备侧内容绑定**（本轮第二次踩到同类缺陷）：
+- Android：db shell pm path <pkg> → pull → sha256 与本地构建物逐字节对齐
+- Harmony：hdc install 后以 **HAP 字节数 + sha256** 对齐基线（该 SDK 的 m dump -n 返回空 versionName）
+- 对不上立刻停手报告，不要在不一致的包上跑判据
+
+**根因同源**：ip.rs 00:30 改了前缀、.so 00:11 编的 → APK/HAP 内没有 JMAILVIP1。**核心改了必须重编 native 库再打包**，只有上机才暴露。
