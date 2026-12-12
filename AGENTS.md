@@ -646,3 +646,37 @@ R-005 附件条真机验证失败。我用 Rust 测试证明 `extract_attachment
 | 3 | 「R-005 疑 App 缺陷」 | Rust 测试用完整邮件，IMAP 路径用 BODY[TEXT] |
 
 **共同点：用一个"看起来等价"的观测替代了真实路径，然后用它下结论。**
+## 收尾前必须先停监控脚本（2026-12-12，reverse 反复重建的真因）
+
+### 事故
+R-006 窗口收尾时我执行 `reverse --remove tcp:1143`，回读"空"就报告"已删除"。
+但 LEAD 14:28 实测 `reverse --list` 仍有 `host-23 tcp:1143`。
+
+**真因不是命令失效，是我的监控脚本还在跑**：
+
+```
+[14:25:17] ★ reverse rebuilt #1     ← 我 14:25:11 删除后，脚本保活循环 6 秒后重建
+[14:28:20] ★ reverse rebuilt #2     ← LEAD 实测那一刻
+[14:29:21] ★ reverse rebuilt #3
+[14:30:21] VERDICT（脚本这时才结束）
+```
+
+`run-idle-check.ps1` 的保活循环只认自己的 `$deadline`，**不知道窗口已经提前结束**。我删一次它建一次。
+
+### 规则
+1. **收尾顺序**：先停所有监控脚本/后台 job，**再**清理设备，**最后**回读验证
+2. 监控脚本的保活循环应能在"外部要求提前结束"时退出（读一个 stop 标志文件）
+3. `| Out-Null` 会同时吞掉 stdout 和 stderr —— **清理类命令不要 Out-Null，要留输出**
+
+### 回读纪律（配合上一条）
+```
+pm clear          → 回读 dumpsys package
+uninstall debug   → 回读 pm list packages（只 1 个）
+恢复 release      → 回读 dumpsys package versionName
+reverse --remove  → 回读 reverse --list（空）
+coord_release     → 回读 coord_status（不是 active）
+```
+**每一条都要贴回读原文，不写"已删除/已释放"这种结论句。**
+
+### 自检问句
+「我清理的时候，还有谁在自动重建它？我删完验证过一次，但那个验证是在其他进程也在动的情况下做的吗？」
