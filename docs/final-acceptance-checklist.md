@@ -23,8 +23,9 @@
 | 项 | 状态 | 证据 |
 |---|---|---|
 | git tag | ✅ `v0.8.1` → annotated `12b4b0ec` → commit `1a77d7e` | `git tag -v` |
-| GitHub | ⚠️ 网络不可达，本地提交齐全 | `git push origin` 失败（443 超时） |
-| Gitee | ✅ 已同步 | `gitee/main = 03a2d1b` |
+| GitHub | ✅ **已同步**（2026-12-12 10:55 网络恢复后推送成功） | `origin/main = fa9f588` |
+| Gitee | ✅ 已同步 | `gitee/main = fa9f588` |
+| tag 双仓 | ✅ `v0.8.1` → annotated `12b4b0ec` 双仓一致 | `origin` = `gitee` = `local` = `12b4b0ecc3a1…` |
 | 归档 | ✅ `releases/v0.8.1/`（含 DELIVERY 11,229B） | 哈希校验一致 |
 | **线上** | ❌ **仍 0.8.0** | `jmail.cn/update/latest.json` 待 FTP 三凭据 |
 
