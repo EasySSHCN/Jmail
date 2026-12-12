@@ -555,3 +555,28 @@ Jmail 用 20 分钟等待式窗口验证 WorkManager 周期同步。等待到第
 
 ### 自检问句
 「我这个清理命令，只会动我自己的东西吗？会不会把别人的现场一起清掉？」
+## 四条真机操作红线（2026-12-12 通道冲突事故后，LEAD 强制要求）
+
+**事故**：08:47 窗口被 LEAD 收回并转给 EasyRDP（08:50–09:02）。我 08:50 之后仍对 CH-A 做设备操作，且脚本未校验前台包名，点击落在 **EasyRDP 界面**上 → 认定「**已收回后继续占用 + 跨应用误操作**」两项违规，记违规一次。
+
+### 红线（缺一不许上设备）
+1. **每条 adb 命令前**先 `dumpsys window | grep mCurrentFocus` 断言前台包名 == 目标包；不符**立即中止并退出**，不得继续点击
+2. `input tap/swipe/keyevent` **统一走封装函数**，函数内部做上述断言；**禁止裸调 input**
+3. 脚本启动时校验：`pm list packages` 中目标包唯一 + `dumpsys package` 的 versionName 与待测版本一致
+4. 窗口被收回/到期后，脚本必须有**看门狗**：超过批准窗口时间即自行终止
+
+### 实现
+`scripts/adb-guard.ps1` 提供 `AdbGuard` 类与 `New-AdbGuard` 工厂：
+```powershell
+. ./scripts/adb-guard.ps1
+$g = New-AdbGuard -Serial $S -Adb $Adb -Pkg 'cn.jmail.app.debug' `
+                  -ExpectedVersion '0.8.1-cn' -WindowEnd (Get-Date '09:25:00')
+$g.Tap(576, 396)        # 自动断言前台
+$g.Swipe(576,500,576,1900,300)
+$g.Key(3)
+$g.Shell('uiautomator dump /sdcard/x.xml')
+```
+已实测：看门狗拦截 `WATCHDOG: window expired at 09:24:35 - refusing further device operations`；前台不符拦截 `ABORT (test): foreground is not cn.jmail.app.debug`。
+
+### 自检问句
+「我现在执行的这条 adb 命令，凭什么确定眼前的界面是我要测的 App？如果窗口已经被收回，我的脚本知道吗？」
