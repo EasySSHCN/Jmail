@@ -421,7 +421,11 @@ class Session(threading.Thread):
                 body = raw.split("\r\n\r\n")[0] + "\r\n\r\n"
                 label = "BODY[HEADER]"
             elif want_text:
-                body = m["body"]
+                # BODY[TEXT] = the message body section (after the first blank line).
+                # For an attachment message this is the multipart structure; returning
+                # the plain-text field here makes extract_attachments see nothing.
+                parts_split = raw.split("\r\n\r\n", 1)
+                body = parts_split[1] if len(parts_split) > 1 else m["body"]
                 label = "BODY[TEXT]"
             elif want_full:
                 body = raw
