@@ -7,6 +7,7 @@
  */
 
 import { JmailRepository } from '../commons/core/JmailRepository';
+import { AppLock } from '../security/AppLock';
 import { LocalePrefs } from '../commons/LocalePrefs';
 import { ThemePrefs } from '../commons/ThemePrefs';
 import { ThreadDto } from '../commons/core/JmailDtos';
@@ -311,6 +312,8 @@ export struct SettingsPane {
   @Local langSheetVisible: boolean = false;
   @Local currentLang: string = LocalePrefs.SYSTEM;
   @Local themeLabel: ResourceStr = $r('app.string.appearance_theme_system');
+  /** 2026-12-12: app lock switch state (userAuth ATL1) */
+  @Local appLockOn: boolean = false;
 
   aboutToAppear(): void {
     const ctx = this.getUIContext().getHostContext();
@@ -321,9 +324,46 @@ export struct SettingsPane {
   }
 
   /**
-   * 应用锁说明弹窗（H7 / R-20261211-022）：本期能力显式挂起，点行给明确说明，
-   * 不留死链、不做假开关。
+   * 2026-12-12：应用锁真开关。
+   *
+   * 打开前必须先探测认证器能力——若设备既没录人脸/指纹、也没设锁屏口令，
+   * 打开应用锁等于把自己锁在外面。探测不通过就明确拒绝，不做死锁。
    */
+  private toggleAppLock(): void {
+    const ctx = this.getUIContext().getHostContext();
+    if (ctx === undefined) {
+      toast('无法获取上下文，请重试');
+      return;
+    }
+    const want = !AppLock.isEnabled(ctx);
+    if (!want) {
+      AppLock.setEnabled(ctx, false);
+      this.appLockOn = false;
+      toast(this.resStrOf($r('app.string.applock_turned_off')));
+      return;
+    }
+    // 要打开：先探能力（checkCapability 是同步 API，不返回 Promise）
+    const cap = AppLock.checkCapability();
+    if (!cap.available) {
+      // 明确告知原因，且不打开开关
+      this.getUIContext().showAlertDialog({
+        title: $r('app.string.settings_row_applock'),
+        message: cap.message,
+        confirm: {
+          value: $r('app.string.common_ok'),
+          action: (): void => {
+          }
+        }
+      });
+      return;
+    }
+    AppLock.setEnabled(ctx, true);
+    this.appLockOn = true;
+    AppLock.lockIfEnabled(ctx);
+    toast(this.resStrOf($r('app.string.applock_turned_on')) + ' — ' + cap.message);
+  }
+
+  /** 保留：旧挂起说明（不再从 UI 调用，留作回溯上下文） */
   private showAppLockNote(): void {
     try {
       this.getUIContext().showAlertDialog({
@@ -514,13 +554,15 @@ export struct SettingsPane {
               this.onOpenPage('diag');
             }
           })
-          // H7 / R-20261211-022：应用锁本期显式挂起（弹说明，不留死链）
+          // 2026-12-12：应用锁从"本期挂起"改为真开关（AppLock.ets，userAuth ATL1）
           SettingsRow({
             icon: '🔒',
             label: $r('app.string.settings_row_applock'),
-            summary: $r('app.string.settings_row_applock_summary'),
+            summary: this.appLockOn
+              ? $r('app.string.applock_summary_on')
+              : $r('app.string.settings_row_applock_summary'),
             onSelectRow: (): void => {
-              this.showAppLockNote();
+              this.toggleAppLock();
             }
           })
           SettingsRow({

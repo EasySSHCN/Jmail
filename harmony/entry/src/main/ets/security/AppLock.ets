@@ -6,10 +6,18 @@
  *
  *   - 闸门时机：冷启动 + 回前台（后台停留超过 GRACE_MS 才重新上锁，
  *     避免权限弹窗 / 系统设置往返被反复拦）
- *   - 认证器：人脸 / 指纹 / 锁屏口令，`ATL1`（"证明是本人"这个强度；ATL4 是支付级，弹窗更重）
+ *   - 认证器：人脸 / 指纹 / 锁屏 PIN，`ATL1`（"证明是本人"这个强度；
+ *     ATL4 是支付级，弹窗更重、且对设备能力要求更高）
  *   - **解锁只解 UI 闸门，不触碰 Keystore 主密码 KEK**——与 Android 同一条纪律：
  *     主密码不绑生物识别，否则后台收信（独立进程）会整体失效
  *   - 无可用认证器时明确告知并提供关闭入口，不做"开了锁却打不开"的死锁
+ *
+ * API 依据（SDK `@ohos.userIAM.userAuth.d.ts`，DevEco 默认 SDK）：
+ *   enum UserAuthType { PIN = 1, FACE = 2, FINGERPRINT = 4, COMPANION_DEVICE = 64 }
+ *   interface EnrolledState { credentialDigest: number; credentialCount: number }
+ *   function getEnrolledState(authType: UserAuthType): EnrolledState   // 同步
+ *   UserAuthInstance.start(): void                                      // 同步，非 Promise
+ *   UserAuthInstance.on('result', IAuthCallback): void
  *
  * 存储：与 LocalePrefs / NotifyPrefs 同一套 `dataPreferences`（文件 `jmail_prefs`，
  * 键 `app_lock_enabled`），全同步 API。
@@ -37,7 +45,7 @@ export interface AuthCapability {
 
 /**
  * 应用锁状态。放 AppStorage 供各页面 @StorageLink 订阅
- * （鸿蒙侧跨页状态的标准做法，同 NotifyPrefs 的用法）。
+ * （鸿蒙侧跨页状态的标准做法）。
  */
 @Observed
 export class AppLockState {
@@ -118,50 +126,56 @@ export class AppLock {
   // ------------------------------------------------------------ 认证器能力
 
   /**
+   * 单类型探测：该认证方式是否已录入凭证。
+   * `getEnrolledState` 是同步 API，返回 credentialCount。
+   * 单类型失败（旧设备不支持）只记 debug，不影响其它类型。
+   */
+  private static probeEnrolled(type: userAuth.UserAuthType): boolean {
+    try {
+      const state: userAuth.EnrolledState = userAuth.getEnrolledState(type);
+      return state.credentialCount > 0;
+    } catch (e) {
+      hilog.debug(HILOG_DOMAIN, HILOG_TAG, 'probe %{public}d failed', type as number);
+      return false;
+    }
+  }
+
+  /**
    * 探测本机是否有可用认证器。
    *
-   * 为什么必须先问这一句：若设备既没录人脸/指纹、也没设锁屏口令，
-   * "打开应用锁"就等于"把自己锁在外面"。UI 要在开关前给出结论。
+   * 为什么必须先问这一句：若设备既没录人脸/指纹、也没设锁屏 PIN，
+   * "打开应用锁"就等于"把自己锁在外面"。
+   *
+   * `getEnrolledState` 是**同步** API，返回 credentialCount（已录入凭证数）。
    */
-  static async checkCapability(): Promise<AuthCapability> {
-    const candidates: userAuth.UserAuthType[] = [
-      userAuth.UserAuthType.FACE,
-      userAuth.UserAuthType.FINGERPRINT,
-      userAuth.UserAuthType.PRIVATE_PIN,
-      userAuth.UserAuthType.PRIVATE_PASSWORD,
-    ];
-    const names: string[] = [];
-    for (const t of candidates) {
-      try {
-        const state: userAuth.EnrolledState = await userAuth.getEnrolledState(t);
-        // enrolledAuthType !== 0 表示该类型已录入
-        if (state.enrolledAuthType !== 0) {
-          if (t === userAuth.UserAuthType.FACE) {
-            names.push('人脸');
-          } else if (t === userAuth.UserAuthType.FINGERPRINT) {
-            names.push('指纹');
-          } else {
-            names.push('锁屏口令');
-          }
-        }
-      } catch (e) {
-        // 单类型探测失败不影响其它类型
-        hilog.debug(HILOG_DOMAIN, HILOG_TAG, 'probe type %{public}d failed', t as number);
-      }
+  static checkCapability(): AuthCapability {
+    // ArkTS 不允许 Array<{...}> 这种内联对象类型，所以逐个探测
+    const available: string[] = [];
+    if (AppLock.probeEnrolled(userAuth.UserAuthType.FACE)) {
+      available.push('人脸');
     }
-    if (names.length === 0) {
+    if (AppLock.probeEnrolled(userAuth.UserAuthType.FINGERPRINT)) {
+      available.push('指纹');
+    }
+    if (AppLock.probeEnrolled(userAuth.UserAuthType.PIN)) {
+      available.push('锁屏 PIN');
+    }
+    if (available.length === 0) {
       return {
         available: false,
-        message: '本机尚未录入人脸、指纹或锁屏口令。请先在「设置 → 生物识别和密码」录入后再开启应用锁。',
+        message: '本机尚未录入人脸、指纹或锁屏 PIN。请先在「设置 → 生物识别和密码」录入后再开启应用锁。',
       };
     }
-    return { available: true, message: '可用：' + names.join(' / ') };
+    return { available: true, message: '可用：' + available.join(' / ') };
   }
 
   // ------------------------------------------------------------ 解锁
 
   /**
    * 触发一次认证。成功 → 解锁并返回 true；取消/失败 → 保持锁定并返回 false。
+   *
+   * 注意 `start()` 返回 void（同步），错误以同步 throw 或通过 result 回调给出，
+   * 因此这里用 try/catch 包住 start()，并给一个 60 秒兜底避免 UI 永卡。
    */
   static async authenticate(): Promise<boolean> {
     if (AppLock.authenticating) {
@@ -176,17 +190,16 @@ export class AppLock {
         authType: [
           userAuth.UserAuthType.FACE,
           userAuth.UserAuthType.FINGERPRINT,
-          userAuth.UserAuthType.PRIVATE_PIN,
-          userAuth.UserAuthType.PRIVATE_PASSWORD,
+          userAuth.UserAuthType.PIN,
         ],
         authTrustLevel: userAuth.AuthTrustLevel.ATL1,
       };
       const widgetParam: userAuth.WidgetParam = { title: '解锁 Jmail' };
       const instance = userAuth.getUserAuthInstance(authParam, widgetParam);
 
-      const ok = await new Promise<boolean>((resolve) => {
-        let settled = false;
-        const finish = (v: boolean) => {
+      const ok: boolean = await new Promise<boolean>((resolve: (v: boolean) => void) => {
+        let settled: boolean = false;
+        const finish = (v: boolean): void => {
           if (settled) {
             return;
           }
@@ -198,18 +211,22 @@ export class AppLock {
           }
           resolve(v);
         };
-        instance.on('result', {
-          onResult: (result: userAuth.UserAuthResult) => {
+        const callback: userAuth.IAuthCallback = {
+          onResult: (result: userAuth.UserAuthResult): void => {
             // result === 0 表示 SUCCESS
             finish(result.result === 0);
           },
-        });
-        instance.start().catch((e: BusinessError) => {
-          hilog.warn(HILOG_DOMAIN, HILOG_TAG, 'auth start failed: %{public}d %{public}s', e.code, e.message);
+        };
+        instance.on('result', callback);
+        try {
+          instance.start();
+        } catch (e) {
+          const err = e as BusinessError;
+          hilog.warn(HILOG_DOMAIN, HILOG_TAG, 'auth start threw: %{public}d %{public}s', err.code, err.message);
           finish(false);
-        });
+        }
         // 兜底：60 秒无结果视为放弃，避免 UI 永卡在锁定态
-        setTimeout(() => finish(false), 60_000);
+        setTimeout((): void => finish(false), 60_000);
       });
 
       if (ok) {
@@ -234,14 +251,14 @@ export class AppLock {
   /** 当前是否锁定（供 UI 主动查询；订阅请用 @StorageLink(AppLock.STATE_KEY)）。 */
   static isLocked(): boolean {
     const st = AppStorage.get<AppLockState>(AppLock.STATE_KEY);
-    return st ? st.locked : false;
+    return st !== undefined ? st.locked : false;
   }
 
   static setLocked(locked: boolean): void {
     let st = AppStorage.get<AppLockState>(AppLock.STATE_KEY);
-    if (!st) {
+    if (st === undefined) {
       st = new AppLockState();
-      AppStorage.setOrCreate(AppLock.STATE_KEY, st);
+      AppStorage.setOrCreate<AppLockState>(AppLock.STATE_KEY, st);
     }
     st.locked = locked;
   }
