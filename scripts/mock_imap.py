@@ -494,12 +494,30 @@ class Session(threading.Thread):
 
     # ------------------------------------------------------------------ IDLE
     def handle_idle(self, tag, line):
-        """Minimal IDLE: announce idling, push one EXISTS, wait for DONE."""
+        """IDLE: announce idling and HOLD until the client sends DONE.
+
+        2026-12-12（LEAD 纠正）：超时值必须是"远大于 App 的 29 分钟预算"，
+        否则 mock 每 30 秒 timeout 会强制结束 IDLE，客户端被迫重连，
+        App 侧 29 分钟主动重发那条判据就永远观察不到。
+        """
+        deadline_seconds = 3600
         self.send("+ idling")
-        # 模拟"空闲期间来了一封新邮件"
-        self.send("* %d EXISTS" % len(MESSAGES))
+        # 2026-12-12 fix: 不要在 IDLE 一开始就推 EXISTS。
+        # 客户端收到 EXISTS 会立即 DONE -> SELECT -> FETCH -> 再 IDLE，
+        # 造成秒级重连（实测 A0290-A0293 四次命令在一秒内完成）与日志爆炸。
+        # 现在改为：IDLE 保持住，只有到达 deadline 时才推一次 EXISTS。
+        # 需要"空闲期来新邮件"场景时，用 --idle-push-after 参数控制秒数。
+        # 2026-12-12（LEAD 纠正）：IDLE 期间**绝不主动推 EXISTS**。
+        # 推 EXISTS 会让客户端立刻 DONE -> SELECT -> FETCH -> 再 IDLE，
+        # 连接永远是新的，App 侧的 29 分钟预算永远触发不了 —— 那个判据就废了。
+        # 正确做法：纯保持连接，让客户端自己数到 29 分钟后主动重发。
+        # 需要"空闲期来新邮件"场景时，另开 --idle-push-after 参数（默认关闭）。
+        push_after = getattr(self.server, "idle_push_after", 0)
+        if push_after > 0:
+            import time as _t
+            _t.sleep(push_after)
+            self.send("* %d EXISTS" % len(MESSAGES))
         # 阻塞读下一行，期望是 DONE（客户端结束 IDLE）
-        deadline_seconds = 30
         import select as _select
         got_done = False
         try:
