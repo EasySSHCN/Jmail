@@ -19,7 +19,8 @@ import time
 
 # ---------------------------------------------------------------- mailbox data
 
-ATTACHMENT_NAME = "mock-attachment.txt"  # 4th message carries this attachment
+ATTACHMENT_NAME = "mock-attachment.txt"
+IDLE_PUSH_AFTER_SECONDS = 0   # >0 才在 IDLE 期间推 EXISTS；默认 0 = 纯保持  # 4th message carries this attachment
 
 MESSAGES = [
     {
@@ -512,7 +513,13 @@ class Session(threading.Thread):
         # 连接永远是新的，App 侧的 29 分钟预算永远触发不了 —— 那个判据就废了。
         # 正确做法：纯保持连接，让客户端自己数到 29 分钟后主动重发。
         # 需要"空闲期来新邮件"场景时，另开 --idle-push-after 参数（默认关闭）。
-        push_after = getattr(self.server, "idle_push_after", 0)
+        # 2026-12-12 真凶：Session 类没有 server 属性。
+        # 原写法 getattr(self.server, ...) 抛 AttributeError，
+        # 异常处理器随即发出 "A3 NO server error: ..."，
+        # 客户端等 "A3 OK IDLE terminated" 却收到 NO → idle_once 返回 Err
+        # → failures 累积 → 退避到 5 分钟。IDLE 从未真正建立。
+        # 现在用一个模块级开关，默认关闭（纯保持，不推 EXISTS）。
+        push_after = IDLE_PUSH_AFTER_SECONDS
         if push_after > 0:
             import time as _t
             _t.sleep(push_after)
