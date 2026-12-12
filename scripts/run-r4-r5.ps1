@@ -139,8 +139,12 @@ if ($listXml2) {
         $cx = [int](($bb[0] + $bb[2]) / 2)
         $cy = [int](($bb[1] + $bb[3]) / 2)
         Log ("  long-pressing row at ($cx,$cy) bounds=" + $clickables[0].bounds)
-        # long press: same start/end point, 1000ms hold
-        $g.Swipe($cx, $cy, $cx, $cy, 1000)
+        # long press via explicit motionevent sequence (more reliable than swipe x y x y,
+        # which some input stacks treat as a zero-distance move instead of a press-hold).
+        # Android long-press threshold is 500ms; hold 1200ms to be safe.
+        $g.MotionEvent('DOWN', $cx, $cy)
+        Start-Sleep -Milliseconds 1200
+        $g.MotionEvent('UP', $cx, $cy)
         Start-Sleep -Seconds 2
         $lpDone = $true
     }
