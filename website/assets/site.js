@@ -73,8 +73,8 @@
 
   function bindPlaceholderActions() {
     // 下载按钮（v0.8.5 正式版上线）：Windows=官网自营直链；Android=cn APK 官网直下（arm64）；鸿蒙=signed HAP sideload 官网直下
-    var WIN_DL = "https://jmail.cn/downloads/Jmail-0.8.5.exe";
-    var WIN_SHA = "ab1ef6329d8b50fcf8dc4152aa9024fcc4b5adec6f95cf94cedbb6344ed0c452";
+    var WIN_DL = "https://jmail.cn/downloads/Jmail-0.8.6.exe";
+    var WIN_SHA = "05ba65e8f6955410dd619ae42cd5d18a5a4c957eaf7408fa4b173c280abe3f3e";
     var APK_DL = "https://jmail.cn/downloads/Jmail-0.8.5-cn-arm64.apk";
     var HAP_DL = "https://jmail.cn/downloads/Jmail-0.8.5-harmony-signed.hap";
     var dl = document.querySelectorAll("a[data-download]");
@@ -83,11 +83,11 @@
         var plat = a.getAttribute("data-download");
         if (plat === "win") {
           a.setAttribute("href", WIN_DL);
-          a.setAttribute("download", "Jmail-0.8.5.exe");
+          a.setAttribute("download", "Jmail-0.8.6.exe");
           var badge = a.parentElement.querySelector(".dl-sha");
           if (badge) badge.textContent = "v0.8.5 正式版 · 20.0MB · SHA256 " + WIN_SHA.slice(0, 16) + "…";
           a.addEventListener("click", function () {
-            showToast(JM("msg.dlStarted", "下载已开始：Jmail-0.8.5.exe（正式版）。首次运行 SmartScreen 提示选「仍要运行」。"));
+            showToast(JM("msg.dlStarted", "下载已开始：Jmail-0.8.6.exe（正式版）。首次运行 SmartScreen 提示选「仍要运行」。"));
           });
         } else if (plat === "android") {
           a.setAttribute("href", APK_DL);
