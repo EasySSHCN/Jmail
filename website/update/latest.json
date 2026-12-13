@@ -1,10 +1,10 @@
 {
-    "$comment":  "v0.8.5 由 scripts\\gen-latest-json.ps1 从版本源生成（tauri.conf.json=cargo=gradle=harmony 四处一致）；version/pub_date/url/sha256 均为本次实测值，sha256 取自 Jmail.exe（20,957,184 B）。signature 为空（未签名清单，CI 签名链未接入）。契约见 docs/09 §4.1 与 docs/04 §6.1。",
-    "version":  "0.8.5",
+    "$comment":  "v0.8.6 由 scripts\\gen-latest-json.ps1 从版本源生成（tauri.conf.json=cargo=gradle=harmony 四处一致）；version/pub_date/url/sha256 均为本次实测值，sha256 取自 Jmail-0.8.6.exe（21,002,752 B）。signature 为空（未签名清单，CI 签名链未接入）。契约见 docs/09 §4.1 与 docs/04 §6.1。",
+    "version":  "0.8.6",
     "pub_date":  "2026-12-13",
-    "notes":  "v0.8.5（同步修复版）：修复 v0.8.4 的 Windows 与 Android 产物只认 JMAILPRO1、不认 JMAILVIP1 的问题——此前 VIP 激活码在这两端不可用。三端版本四处一致（0.8.5），鸿蒙 versionCode 14。已激活用户升级后无需重新激活；未激活用户行为不变。",
+    "notes":  "v0.8.6（Windows hotfix）：修复在「已删除邮件」视图点「标记垃圾」必报「该会话在已删除夹中没有邮件」、以及移动成功后会话仍留在已删除视图（感知为点了没反应）的问题。根因两处：①已删除视图是 trash 夹与 DELETED 位会话的并集，而标记垃圾只从 trash 夹按主题匹配，DELETED 位会话必然 0 命中；②MOVE 只改 folder_id 不清 flags。本版回落 lastMessageId 并清除 DELETED 位。仅发布 Windows 端；Android/鸿蒙不带本修复（其标记垃圾路径不受该缺陷影响）。Windows 端未在本机运行验证（LB 2026-12-13 21:41 红线），行为正确性由 verify-junk-trash.ps1（tsc/STUB-TSC 双闸门 + 5 断言）与独立复审 PASS 6/6 支撑。",
     "min_version":  "0.1.0",
-    "url":  "https://jmail.cn/downloads/Jmail-0.8.5.exe",
-    "sha256":  "ab1ef6329d8b50fcf8dc4152aa9024fcc4b5adec6f95cf94cedbb6344ed0c452",
+    "url":  "https://jmail.cn/downloads/Jmail-0.8.6.exe",
+    "sha256":  "05ba65e8f6955410dd619ae42cd5d18a5a4c957eaf7408fa4b173c280abe3f3e",
     "signature":  ""
 }
