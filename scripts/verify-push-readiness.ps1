@@ -32,6 +32,8 @@ if ([string]::IsNullOrWhiteSpace($RepoRoot)) {
 Set-Location $RepoRoot
 $fails = @()
 $passed = 0
+$chkScope = 'changed'; if (-not $ChangedOnly) { $chkScope = 'full' }
+Write-Output ("PUSH-READINESS-CHECKS=text(+bytes),bytes(scope={0}),index(allowlist+baseline),version(4files)" -f $chkScope)
 # 检测器必须排除自身（否则脚本里的模式常量会把 0 命中变成 1 命中）
 $selfExcl = @(':(exclude)scripts/verify-push-readiness.ps1')
 
@@ -93,7 +95,11 @@ foreach ($l in $rawAllow) {
     $mm = [regex]::Match($l, '白名单基线[：:]\s*(\d+)\s*个')
     if ($mm.Success) { $baselineDeclared = [int]$mm.Groups[1].Value; break }
 }
-if ($null -ne $baselineDeclared -and $baselineDeclared -ne $allow.Count) {
+if ($null -eq $baselineDeclared) {
+    Write-Output "        FAIL  基线行缺失：allowlist 无「白名单基线：N 个」行 ⇒ 基线检查未启用（视为未检查，不可放行）"
+    $fails += 'baseline-absent'
+    $baselineOk = $false
+} elseif ($baselineDeclared -ne $allow.Count) {
     Write-Output ("        FAIL  白名单基线不符：声明 {0} 个，实际 {1} 个（新增条目须同时改基线行数字）" -f $baselineDeclared, $allow.Count)
     $fails += 'allowlist-baseline'
     $baselineOk = $false
@@ -136,6 +142,7 @@ if (($badVer.Count -eq 0) -and -not [string]::IsNullOrWhiteSpace($ExpectedVersio
 }
 
 Write-Output ("PUSH-READINESS-ITEMS={0}/4" -f $passed)
+Write-Output ("PUSH-READINESS-CHECKS-END=text(+bytes),bytes(scope={0}),index(allowlist+baseline),version(4files)" -f $chkScope)
 if ($fails.Count -eq 0) { Write-Output 'PUSH-READINESS=PASS'; exit 0 }
 Write-Output ("PUSH-READINESS=FAIL ({0})" -f ($fails -join ','))
 exit 1
