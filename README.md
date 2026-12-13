@@ -8,6 +8,14 @@
 - PGP 端到端加密、规则引擎、定时发送、智能通知、追踪像素防护
 - 在线自更新（latest.json 契约），官网 [changelog](https://jmail.cn/changelog.html) 逐版公示 SHA256
 
+## 构建产物脱敏声明（2026-12-14）
+
+本仓库 `harmony/entry/libs/arm64-v8a/libjmail_core_ohos.so` 是提交入库的构建产物（见 `scripts/push-readiness-allowlist.txt` 说明）。
+
+- **自 commit `e45991a`（2026-12-14 07:12）起，HEAD 中的 `.so` 已脱敏**：编译期用 `--remap-path-prefix` 把本机绝对路径（用户名 / 工作区名 / cargo home）重映射为中性短名（`Jmail` / `workspace` / `~` / `cargo` / `dev`）。校验：9 类禁用词 0 命中，对照词 `napi_register_module_v1` 命中 1。
+- **早于该 commit 的历史提交中，该 `.so` 含旧的构建路径**（如 `B:\Users\<user>\...\Jmail\core\crates\...`、`B:\dev\.cargo\registry\...`），来源是 Rust `core::panic::Location` 的 `file!()` 常量被烧进 `.rodata`。**这些路径不含任何凭据、密钥或账户信息**，仅暴露构建机的用户名与目录结构。经评估**不做历史重写**（重写会破坏所有既有 clone 与 commit 校验），依"凭据先轮换、路径类不重写"的分级处置规则处理。
+- **公开发布的产物（官网 / Gitee Release / OTA）自 2026-12-14 07:12 起一律为脱敏 + `buildMode=release` 版本**；此前发布过的首个 0.8.7 HAP（`505f0ea5…`，22,724,196B）已被替换，旧件保留在官网 `downloads/_superseded/`，哈希历史公开可查。
+- **门禁**：`scripts/verify-hap-desensitized.ps1`（结构 / 脱敏+对照 / 构建模式三层）、`scripts/verify-hap-content-binding.ps1` 的 L3/L3b 段、`scripts/verify-online-hap.ps1`（替换后从线上再扫）。
 ## 开源范围与父子仓拆分（2026-12-13 起）
 
 本仓（`Jmail.CN`，父级）为**免费功能全量开源**的软件仓；付费能力由子级项目 `Jmail.VIP` 独立维护，两仓通过 [docs/父子对接接口标准-v1.md](docs/父子对接接口标准-v1.md) 对接（接口解释权在父级）。

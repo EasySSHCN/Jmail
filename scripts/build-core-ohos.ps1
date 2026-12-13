@@ -105,6 +105,27 @@ if ($reuseStable) {
         Write-Host '[OpenSSL] 警告：既无复用库、也无 perl —— vendored 编译会失败' -ForegroundColor Yellow
     }
 }
+# ── 脱敏：显式设 CARGO_TARGET_*_RUSTFLAGS（不依赖 .cargo/config.toml 的搜索位置）──
+# 理由（LEAD 2026-12-14 提醒 + Jmail 实测）：`.cargo/config.toml` 只从 cargo **当前工作目录向上**搜索，
+#   若 cargo 从别的目录启动 ⇒ 读不到那份 config ⇒ remap **静默不生效**（不报错，产物里路径还在）。
+# 这里把 remap 直接放进环境变量，与 config.toml 双保险；sysroot 用 8.3 短路径以免 RUSTFLAGS 空格切分。
+$rustflagsParts = @(
+    '-C', 'link-arg=--target=aarch64-linux-ohos',
+    '-C', ("link-arg=--sysroot={0}" -f $sysrootShort),
+    '-C', 'link-arg=-D__MUSL__',
+    '--remap-path-prefix=B:/dev=dev',
+    '--remap-path-prefix=B:\dev=dev',
+    '--remap-path-prefix=B:/dev/.cargo=cargo',
+    '--remap-path-prefix=B:\dev\.cargo=cargo',
+    '--remap-path-prefix=B:/Users/ZhenAn=~',
+    '--remap-path-prefix=B:\Users\ZhenAn=~',
+    ('--remap-path-prefix=B:/Users/ZhenAn/Documents/deepseek-harness/default-workspace=workspace'),
+    ('--remap-path-prefix=B:\Users\ZhenAn\Documents\deepseek-harness\default-workspace=workspace'),
+    ('--remap-path-prefix=B:/Users/ZhenAn/Documents/deepseek-harness/default-workspace/Jmail=Jmail'),
+    ('--remap-path-prefix=B:\Users\ZhenAn\Documents\deepseek-harness\default-workspace\Jmail=Jmail')
+)
+$env:CARGO_TARGET_AARCH64_UNKNOWN_LINUX_OHOS_RUSTFLAGS = ($rustflagsParts -join ' ')
+Write-Host ("[脱敏] CARGO_TARGET_AARCH64_UNKNOWN_LINUX_OHOS_RUSTFLAGS 已设（{0} 项，含 {1} 条 remap；顺序宽→窄）" -f $rustflagsParts.Count, (($rustflagsParts | Where-Object { $_ -like '--remap*' }).Count))
 Write-Host "=== cargo build --release --target aarch64-unknown-linux-ohos ==="
 if ($DryRun) { Write-Host '[DryRun] 跳过实际编译。'; exit 0 }
 
