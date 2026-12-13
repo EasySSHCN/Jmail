@@ -1,0 +1,148 @@
+{
+    "version":  "0.8.5",
+    "versionCode":  14,
+    "androidVersionCode":  80050,
+    "archived_at":  "2026-12-13 20:30:37",
+    "artifacts":  [
+                      {
+                          "name":  "DELIVERY.md",
+                          "bytes":  5693,
+                          "sha256":  "425396775c32dae41a49b08ef83d3b5197722994f514fd65312e3da90d299ad5",
+                          "mtime":  "2026-12-13 20:15:08"
+                      },
+                      {
+                          "name":  "Jmail-0.8.5-cn-arm64.apk",
+                          "bytes":  25870210,
+                          "sha256":  "1a4882285e159a2bda61e38b20d76835c763bd3ba3c4680513902a95dd4f1616",
+                          "mtime":  "2026-12-13 11:55:21"
+                      },
+                      {
+                          "name":  "Jmail-0.8.5-cn-armv7.apk",
+                          "bytes":  20499536,
+                          "sha256":  "ff6857f9f21dc02892002416d04890ad1f288079db5220cb12479c56bb0e7096",
+                          "mtime":  "2026-12-13 11:55:21"
+                      },
+                      {
+                          "name":  "Jmail-0.8.5-harmony-signed.hap",
+                          "bytes":  24188435,
+                          "sha256":  "6700f51b8b1220f67cf1da8e86a84d7b9a3ea94b54a2da6a99ca260868f792a7",
+                          "mtime":  "2026-12-13 09:06:53"
+                      },
+                      {
+                          "name":  "Jmail-0.8.5.exe",
+                          "bytes":  20957184,
+                          "sha256":  "ab1ef6329d8b50fcf8dc4152aa9024fcc4b5adec6f95cf94cedbb6344ed0c452",
+                          "mtime":  "2026-12-13 09:16:03"
+                      },
+                      {
+                          "name":  "RELEASE-NOTES.md",
+                          "bytes":  359,
+                          "sha256":  "e9a03529d32c347571da5553119a1893ad61417ef1e571708579f1402f75df09",
+                          "mtime":  "2026-12-13 11:14:26"
+                      },
+                      {
+                          "name":  "SHA256SUMS-dist-windows.txt",
+                          "bytes":  80,
+                          "sha256":  "34dc718d9f6dabb48cb91314def1c81ea0465ccceda68afeaa36472f8b962293",
+                          "mtime":  "2026-12-13 09:16:04"
+                      }
+                  ],
+    "pending":  [
+
+                ],
+    "release_scope":  {
+                          "included_platforms":  [
+                                                     "windows",
+                                                     "android-cn",
+                                                     "harmony"
+                                                 ],
+                          "included_files":  [
+                                                 "Jmail-0.8.5-cn-arm64.apk",
+                                                 "Jmail-0.8.5-cn-armv7.apk",
+                                                 "Jmail-0.8.5-harmony-signed.hap",
+                                                 "Jmail-0.8.5.exe"
+                                             ],
+                          "excluded":  [
+                                           {
+                                               "name":  "app-global-arm64-v8a-release.apk",
+                                               "bytes":  25870214,
+                                               "sha256":  "71907cee0addae48bd731515c816ef737851a8e98d67bdb2099498a51d86a967",
+                                               "reason":  "global flavor 为国际线构建，本轮仅作构建验证，不进 0.8.5 发布物（官网/下载页与商店口径均为 cn）"
+                                           },
+                                           {
+                                               "name":  "app-global-armeabi-v7a-release.apk",
+                                               "bytes":  20499540,
+                                               "sha256":  "69c2d7d82aae46f71c652e80e1453cfca4e44827f820636da45909a97e95e469",
+                                               "reason":  "同上"
+                                           }
+                                       ],
+                          "rule":  "发布物 = releases\\v0.8.5\\ 内实际文件；global 两 ABI 留在 build\\outputs 不归档、不上站、不进 latest.json"
+                      },
+    "not_released_note":  "global flavor 属国际线，不进 v0.8.5 归档/发布（build\\outputs 内的 global 两 ABI 仅构建验证；不归档、不上站、不进 latest.json；如需发布 global 另行立项）",
+    "deployed":  [
+                     {
+                         "file":  "Jmail-0.8.5.exe",
+                         "server_sha256":  "ab1ef6329d8b50fcf8dc4152aa9024fcc4b5adec6f95cf94cedbb6344ed0c452",
+                         "stat_change":  "2026-12-13 12:06:38"
+                     },
+                     {
+                         "file":  "latest.json",
+                         "server_sha256":  "c19ff16c6169f2077aab6e6df62bab268a1230164aec2a22f73cc9b477bae8bf",
+                         "stat_change":  "2026-12-13 12:06:59"
+                     },
+                     {
+                         "file":  "Jmail-0.8.5-cn-arm64.apk",
+                         "server_sha256":  "1a4882285e159a2bda61e38b20d76835c763bd3ba3c4680513902a95dd4f1616",
+                         "stat_change":  "2026-12-13 12:09"
+                     },
+                     {
+                         "file":  "Jmail-0.8.5-cn-armv7.apk",
+                         "server_sha256":  "ff6857f9f21dc02892002416d04890ad1f288079db5220cb12479c56bb0e7096",
+                         "stat_change":  "2026-12-13 12:09"
+                     },
+                     {
+                         "file":  "Jmail-0.8.5-harmony-signed.hap",
+                         "server_sha256":  "6700f51b8b1220f67cf1da8e86a84d7b9a3ea94b54a2da6a99ca260868f792a7",
+                         "stat_change":  "2026-12-13 12:09"
+                     }
+                 ],
+    "ota":  [
+                {
+                    "verify":  "ONLINE-LATEST-RESULT=PASS",
+                    "version":  "0.8.5",
+                    "cache_control":  "no-cache, must-revalidate",
+                    "charset":  "application/json; charset=utf-8",
+                    "checked_at":  "2026-12-13 12:09:21"
+                }
+            ],
+    "channels":  {
+                     "published":  [
+                                       "jmail.cn",
+                                       "gitee"
+                                   ],
+                     "withdrawn":  [
+                                       "github"
+                                   ],
+                     "ruling":  "LB 2026-12-13 20:14：GitHub deploy key 不做；按 Gitee 方式处理，多的不管",
+                     "gitee_release_id":  1447468,
+                     "gitee_tag":  "v0.8.5",
+                     "gitee_release_url":  "https://gitee.com/easyssh/Jmail/releases/tag/v0.8.5",
+                     "gitee_release_assets":  4,
+                     "gitee_release_assets_note":  "四件套（exe/cn-arm64/cn-armv7/hap）；下载后 sha256 与 artifacts 逐一相等；zip/tar.gz 为 Gitee 自动源码包不计入",
+                     "assets_verified":  {
+                                             "verified_at":  "2026-12-13 20:30:37",
+                                             "method":  "GET 跟随 302 到 foruda.gitee.com 后下载，就地算 sha256 与 artifacts 比对",
+                                             "all_match":  true,
+                                             "count":  4,
+                                             "note":  "HEAD 不可用（返回 50B 中转页）；body 已公示四件 sha256 并与本地一致"
+                                         }
+                 },
+    "release_point":  {
+                          "tag_target":  "779441e093e284fc6b454d068600ffd019f70de4",
+                          "note":  "tag 指向产物对应提交；其后 main 前进为发布后文档提交，tag 不随文档移动（口径见 docs/开源剥离-20261213.md §10.4）",
+                          "assets_verified":  true,
+                          "assets_verified_at":  "2026-12-13T20:31:53+08:00",
+                          "assets_verified_by":  "download-and-sha256"
+                      },
+    "note":  "第 6 次重签：channels 增 gitee_release_url / gitee_release_assets=4（与 §10.4 一致）"
+}
