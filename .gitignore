@@ -93,3 +93,10 @@ jmail_vip_data/
 __pycache__/
 *.pyc
 *.pyo
+
+# Python 常规忽略补充（2026-12-13）── # PY_EXTRA_MARK
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+*.pyo
