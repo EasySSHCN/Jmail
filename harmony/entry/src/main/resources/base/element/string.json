@@ -1369,6 +1369,18 @@
       "value": "永久"
     },
     {
+      "name": "vip_limit_label",
+      "value": "账户上限"
+    },
+    {
+      "name": "vip_limit_unlimited",
+      "value": "不限"
+    },
+    {
+      "name": "vip_limit_fmt",
+      "value": "最多 %1$s 个"
+    },
+    {
       "name": "vip_summary_active_fmt",
       "value": "已激活 · %1$s"
     },

@@ -2600,7 +2600,9 @@ struct Index {
           },
           onVipChanged: (): void => {
             this.loadVipAndLimit();
-          }
+          },
+          // 常驻上限读数：由宿主统一持有（启动取一次 + 激活/解除后各刷新一次）
+          accountLimit: this.accountLimit
         })
       }
         .hideTitleBar(true)

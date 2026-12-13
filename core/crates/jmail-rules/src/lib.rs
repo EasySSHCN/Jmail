@@ -173,6 +173,31 @@ pub fn evaluate(rules: &mut [LoadedRule], ctx: &MatchContext) -> Vec<i64> {
     hit
 }
 
+/// 免费档**规则条数**上限（01 §4.1「规则：10 条、单条件单动作」——把商业边界落成 core 常量，
+/// 使"免费 10 条"可判定、可测试；VIP → 不限）。
+///
+/// 计数口径：**全局（跨账户累计）**——判界取 `jmail-store::count_rules_all()`（全库 `COUNT(*)`），
+/// 多账户不能逐账户绕过（R-20261213-001 已实施；此前"按账户计数"的口径缺口已闭合）。
+/// 注意 `jmail-store::list_rules(account_id)` 是**单账户清单**口径，仅供设置页展示，勿用于判界。
+pub const FREE_RULE_LIMIT: i64 = 10;
+
+/// 有效规则上限：VIP → `-1`（不限），否则 `free_limit`。
+///
+/// 与账户上限（`jmail-api::effective_account_limit`）同构：`-1` 是"不限"哨兵值，
+/// 因此调用方必须用 [`exceeds_rule_limit`] 判界，不要直接比大小。
+pub fn effective_rule_limit(is_vip: bool, free_limit: i64) -> i64 {
+    if is_vip {
+        -1
+    } else {
+        free_limit
+    }
+}
+
+/// 越界判定：`limit < 0` 表示不限，恒不越界；否则"已有条数 ≥ 上限"即越界。
+pub fn exceeds_rule_limit(existing: i64, limit: i64) -> bool {
+    limit >= 0 && existing >= limit
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -294,5 +319,23 @@ mod tests {
         assert_eq!(condition_fields::ALL.len(), 5);
         assert_eq!(condition_fields::TEXT_FIELDS.len(), 3);
         assert_eq!(condition_fields::OPS.len(), 4);
+    }
+
+    /// 商业边界门禁：常量值 + 三态判定（01 §4.1 免费 10 条 / VIP 不限）。
+    #[test]
+    fn free_rule_limit_gate() {
+        // 常量口径：免费 10 条（改值必须同步方案 §4.1 与核实表）
+        assert_eq!(FREE_RULE_LIMIT, 10);
+        // 免费：0..9 允许，10 起越界
+        assert!(!exceeds_rule_limit(0, FREE_RULE_LIMIT));
+        assert!(!exceeds_rule_limit(9, FREE_RULE_LIMIT));
+        assert!(exceeds_rule_limit(10, FREE_RULE_LIMIT));
+        assert!(exceeds_rule_limit(11, FREE_RULE_LIMIT));
+        // VIP：-1 哨兵 = 不限
+        assert_eq!(effective_rule_limit(true, FREE_RULE_LIMIT), -1);
+        assert!(!exceeds_rule_limit(0, -1));
+        assert!(!exceeds_rule_limit(9_999, -1));
+        // 免费档返回值直通
+        assert_eq!(effective_rule_limit(false, FREE_RULE_LIMIT), FREE_RULE_LIMIT);
     }
 }

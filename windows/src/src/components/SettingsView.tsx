@@ -1709,16 +1709,21 @@ export function SettingsView() {
 }
 
 
-/** 2026-12-12：VIP 激活卡片（离线 Ed25519 验签）。
+/** 2026-12-13：VIP 入口卡 —— 父级边界收口版。
  *
- * 为什么放「高级」tab：Pro 只解除 5 账户上限，属进阶功能，不占常用面板。
- * 激活码形如 JMAILPRO1.<payload>.<signature>，验签在 core 里做，本组件只管交互。
+ * LB/LEAD 裁定（2026-12-13）：**父级只带「能力探测 + 跳转」，不带计费/激活 UI**；
+ * 激活码、许可签发、购买与计费全部归子级 `Jmail.VIP`（站点 jmail.vip）。
+ * 因此本卡只保留：①读本机许可状态（core verify，纯离线只读）②可配置、可关闭的跳转入口。
+ * 旧版「激活码输入框 + 激活/解除按钮」于本次移除（`api.activatePro` / `api.deactivatePro`
+ * 父级前端不再调用；core 侧 FFI 保留供子级与兼容既有已激活用户的许可校验使用）。
  */
+const VIP_UPGRADE_URL_DEFAULT = "https://jmail.vip/";
+
 function VipCard() {
   const s = useStore();
-  const [code, setCode] = React.useState("");
   const [status, setStatus] = React.useState<{ valid: boolean; message: string; payload?: { email: string; expires_at: number | null } | null } | null>(null);
-  const [busy, setBusy] = React.useState(false);
+  const [url, setUrl] = React.useState(VIP_UPGRADE_URL_DEFAULT);
+  const [entryOn, setEntryOn] = React.useState(true);
 
   const refresh = React.useCallback(async () => {
     try {
@@ -1733,8 +1738,32 @@ function VipCard() {
     void refresh();
   }, [refresh]);
 
-  // 到期感知：许可到期后状态行不会自己变（无轮询）。窗口重新获得焦点时重读一次，
-  // 让「已到期」尽快如实显示（权威判定仍在 core verify_license 的 expired 字段）。
+  // ui-config 读：vipUrl / vipEntryOn（缺省 = 默认链接 + 入口开）
+  React.useEffect(() => {
+    void (async () => {
+      try {
+        const raw = await api.uiConfigGet();
+        const cfg = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+        if (typeof cfg.vipUrl === "string" && cfg.vipUrl.trim()) setUrl(cfg.vipUrl);
+        if (typeof cfg.vipEntryOn === "boolean") setEntryOn(cfg.vipEntryOn);
+      } catch {
+        // 读失败用默认值，不打断设置页
+      }
+    })();
+  }, []);
+
+  /** ui-config 局部补丁（读-改-写，保留其他字段；失败静默，不阻断交互） */
+  const patch = React.useCallback(async (kv: Record<string, unknown>) => {
+    try {
+      const raw = await api.uiConfigGet();
+      const cfg = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+      await api.uiConfigSet(JSON.stringify({ ...cfg, ...kv }));
+    } catch {
+      // 记忆失败不回滚 UI：下次启动回落默认值即可
+    }
+  }, []);
+
+  // 到期感知：窗口重新获得焦点时重读一次（权威判定仍在 core 的 verify 结果）
   React.useEffect(() => {
     const onFocus = () => {
       void refresh();
@@ -1742,43 +1771,14 @@ function VipCard() {
     };
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
-    // refresh/s 都是稳定引用（useCallback / zustand 单例），无需进依赖
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const doActivate = async () => {
-    if (!code.trim()) return;
-    setBusy(true);
-    try {
-      const r = await api.activatePro(code.trim());
-      setStatus({ valid: r.valid, message: r.message, payload: r.payload ? { email: r.payload.email, expires_at: r.payload.expires_at } : null });
-      if (r.valid) setCode("");
-      // 激活成功后立刻刷新全局账户上限，否则向导/左栏仍按免费档拦人
-      await s.refreshVipState();
-    } catch (e) {
-      setStatus({ valid: false, message: String(e) });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const doDeactivate = async () => {
-    setBusy(true);
-    try {
-      await api.deactivatePro();
-      await refresh();
-    } finally {
-      // 解除成功与否都重拉一次上限，避免 UI 与 core 真值分叉
-      await s.refreshVipState();
-      setBusy(false);
-    }
-  };
-
   return (
     <div className="card">
-      <h3>VIP 激活</h3>
+      <h3>VIP（能力探测）</h3>
       <div className="rowline">
-        <span className="label">当前状态</span>
+        <span className="label">本机许可状态</span>
         <span style={{ color: status?.valid ? "var(--c-success)" : "var(--c-text-secondary)" }}>
           {status ? status.message : "读取中…"}
         </span>
@@ -1790,26 +1790,46 @@ function VipCard() {
         </div>
       )}
       <div className="rowline">
-        <span className="label">激活码</span>
-        <input
-          type="text"
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          placeholder="JMAILVIP1.…"
-          style={{ flex: 1, minWidth: 240, fontFamily: "Consolas, monospace", fontSize: "var(--fs-sm)" }}
-        />
-        <button className="primary" disabled={busy || !code.trim()} onClick={() => void doActivate()}>
-          激活
+        <span className="label">升级入口</span>
+        <button
+          className={`switch ${entryOn ? "on" : ""}`}
+          role="switch"
+          aria-checked={entryOn}
+          aria-label="升级入口"
+          onClick={() => {
+            const next = !entryOn;
+            setEntryOn(next);
+            void patch({ vipEntryOn: next });
+          }}
+        >
+          <span className="knob" />
         </button>
-        {status?.valid && (
-          <button disabled={busy} onClick={() => void doDeactivate()}>
-            解除
-          </button>
-        )}
+        <span className="kv" style={{ fontSize: "var(--fs-xs)" }}>{entryOn ? "显示" : "隐藏"}</span>
       </div>
-      <div className="muted" style={{ marginTop: 4 }}>
-        激活 VIP 后解除免费版 5 账户上限。激活码为离线签名许可，校验在本地完成，不需要联网。
-      </div>
+      {entryOn && (
+        <>
+          <div className="rowline">
+            <span className="label">入口链接</span>
+            <input
+              type="text"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              onBlur={() => void patch({ vipUrl: url.trim() || VIP_UPGRADE_URL_DEFAULT })}
+              placeholder={VIP_UPGRADE_URL_DEFAULT}
+              style={{ flex: 1, minWidth: 240, fontSize: "var(--fs-sm)" }}
+            />
+            <button
+              className="primary"
+              onClick={() => void api.openExternal(url.trim() || VIP_UPGRADE_URL_DEFAULT).catch(() => {})}
+            >
+              了解 / 升级 VIP
+            </button>
+          </div>
+          <div className="muted" style={{ marginTop: 4 }}>
+            购买、激活码与许可是子级项目 Jmail.VIP 的能力；父级仅做能力探测与跳转，不含计费与激活界面。
+          </div>
+        </>
+      )}
     </div>
   );
 }

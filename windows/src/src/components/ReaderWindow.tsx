@@ -10,9 +10,10 @@ import React from "react";
 import { LangContext, useT, type Lang } from "../i18n";
 import { applyTokensToDom } from "../tokens";
 import { api, onExternalNavBlocked } from "../api/client";
-import { MsgFlags, RiskFlags, type LinkItem, type MessageView } from "../api/types";
+import { MsgFlags, type LinkItem, type MessageView } from "../api/types";
 import { fmtSize } from "./format";
 import { saveReaderWinRect } from "../readerWin";
+import { RiskBanner } from "./RiskBanner";
 import {
   HtmlWarnDialog,
   LinkConfirmDialog,
@@ -247,12 +248,9 @@ function ReaderWindowInner() {
           ))}
         </select>
         <span className="rwin-spacer" />
-        {m && (
-          <span className="muted" style={{ fontSize: "var(--fs-xs)" }}>
-            {(m.riskFlags & RiskFlags.LINK_TEXT_MISMATCH) !== 0 ? `⚠ ${t("reader.linkRiskyWarn")}` : ""}
-          </span>
-        )}
       </div>
+      {/* §2.1-安全-反钓鱼：全部 risk_flags 位横幅 + 明细（位定义见 core jmail-mail::risk） */}
+      {m && <RiskBanner flags={m.riskFlags} />}
       <div className="rwin-scroll">
         {loadErr && (
           <div className="muted" style={{ padding: 12 }}>

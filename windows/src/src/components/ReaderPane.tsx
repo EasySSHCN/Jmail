@@ -24,6 +24,7 @@ import { useStore } from "../store";
 import { tokens } from "../tokens";
 import { fmtSize } from "./format";
 import { PagerBar } from "./PagerBar";
+import { RiskBanner } from "./RiskBanner";
 import { toForwardInit, toReplyInit } from "./composeInit";
 
 export { toForwardInit, toReplyInit };
@@ -576,6 +577,8 @@ export function ReaderPane() {
     <article className="reader">
       <div className="head">
         <h2 className="subject">{m.subject || "(无主题)"}</h2>
+        {/* §2.1-安全-反钓鱼：全部 risk_flags 位横幅 + 明细（与独立阅读窗 ReaderWindow 同源组件） */}
+        <RiskBanner flags={m.riskFlags} variant="pane" />
         {/* W12 R-20261204-021：Foxmail 式多行结构化信息区（标签列对齐）——
             发件人:（点击复制地址）/ 收件人:（>2 折叠+更多）/ 时间:（完整格式
             含星期与时钟图标）/ 大小:（与 total_size 同源）；tokens 变量驱动，

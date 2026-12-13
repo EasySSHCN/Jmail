@@ -33,6 +33,10 @@ use base64::Engine as _;
 use ring::signature::{UnparsedPublicKey, ED25519};
 use serde::{Deserialize, Serialize};
 
+/// 撤销清单 `revoke.json` 消费端纯函数层（接口标准 §11 / S11 v1）：
+/// 解析 → 验签 → 只增不减合并 → 查表判定；网络拉取留在壳侧。
+pub mod revoke;
+
 /// 调用方需要构造/使用签名密钥时的类型出口（避免下游直接依赖 ring 的具体路径）。
 pub use ring::signature::Ed25519KeyPair;
 

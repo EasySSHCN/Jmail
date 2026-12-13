@@ -247,7 +247,7 @@ $b=[System.IO.File]::ReadAllBytes((Join-Path $R 'website\downloads\SHA256SUMS'))
 | `download.html` 三张平台卡的 `<code class="inline">` | 64 位小写 hex 明文 | SUMS 同行 |
 | `changelog.html` 版本卡 `.cl-sha` 段 | Windows exe / Android arm64 / 鸿蒙 HAP 三段 | SUMS 同行 |
 | `downloads/SHA256SUMS`（可下载） | `"<sha>  <name>"` LF | 上面生成器 |
-| `latest.json.sha256` | 仅 Windows exe | exe 行 |
+| `update/latest.json`（`sha256` 字段） | 仅 Windows exe | sha256 由 `update/latest.json` 的 `sha256` 字段承载（不再单独发布 `latest.json.sha256`） |
 
 ---
 

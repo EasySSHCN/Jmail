@@ -25,6 +25,11 @@ function b64Bytes(b64: string): number {
   return Math.max(0, Math.floor(b64.length * 0.75) - 2);
 }
 
+/** §2.1 大附件提示阈值：与 core 同口径——core/crates/jmail-protocol/src/smtp.rs:22
+ *  `SMTP_UNKNOWN_SIZE_WARN_BYTES: usize = 25 * 1024 * 1024`（服务器未宣告 SIZE 时按
+ *  25MB 预警线拦截，smtp.rs:463）。前端只做投递前提示，不改拦截口径。 */
+const ATT_WARN_BYTES = 25 * 1024 * 1024;
+
 export function ComposeWindow() {
   const t = useT();
   const s = useStore();
@@ -184,6 +189,13 @@ export function ComposeWindow() {
   };
 
   const attTotal = atts.reduce((n, a) => n + b64Bytes(a.dataB64), 0);
+  // §2.1 大附件提示：预计投递体积 = 手动附件字节 +（勾选「带原邮件附件」时）原邮件附件
+  // 元数据 size 之和；超 25MB 预警线即即时提示（选附件/勾选/移除后随渲染自动重算）。
+  const srcAttBytes = bringSourceAtts
+    ? (init?.sourceAttachments ?? []).reduce((n, a) => n + (a.size || 0), 0)
+    : 0;
+  const attSendBytes = attTotal + srcAttBytes;
+  const attTooLarge = attSendBytes > ATT_WARN_BYTES;
   const isReplyFwd = init?.mode != null;
 
   return (
@@ -271,6 +283,13 @@ export function ComposeWindow() {
                   </button>
                 </div>
               ))}
+            </div>
+          )}
+          {/* §2.1 大附件提示：预计投递体积超 25MB 预警线 → 即时警示（不阻断发送，
+              core 侧仍按服务器 SIZE 上限/25MB 口径拦截，见 smtp.rs:456-471） */}
+          {attTooLarge && (
+            <div className="riskbar" role="alert" style={{ marginTop: "var(--sp-sm)" }}>
+              ⚠ {t("compose.attTooLarge", { size: fmtSize(attSendBytes) })}
             </div>
           )}
           {schedOpen && (

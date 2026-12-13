@@ -1130,6 +1130,14 @@ export struct VipPane {
   /** 激活/解除成功 → 宿主刷新账户上限（-1 = 不限）。 */
   @Param onVipChanged: () => void = () => {
   };
+  /**
+   * 当前**生效**的账户上限（宿主从 `effectiveAccountLimit` 取；-1 = 不限）。
+   *
+   * 为什么要这个参数：本页原先只有"账户数量不限"这类**条件式**说明，**没有常驻数值行**，
+   * 导致"VIP 生效 = 上限变为不限"这条判据在 UI 上**无法被观测**（真机验收时 P2 只能记弱证据）。
+   * 现在把上限做成常驻行：未激活显示 `5`、已激活显示「不限」、解除后回到 `5`——任何时刻都可读数。
+   */
+  @Param accountLimit: number = -1;
   @Local state: string = VIP_STATE_LOADING;
   @Local email: string = '';
   /** 到期时间（unix 秒；-1 = 无 payload 或永久）。 */
@@ -1207,6 +1215,17 @@ export struct VipPane {
       return this.resStr($r('app.string.vip_expiry_permanent'));
     }
     return '';
+  }
+
+  /**
+   * 账户上限行文案：常驻可读数（不限 / 具体数字）。
+   * `-1`（或任何负数）= 不限，与 core `effectiveAccountLimit` 的语义一致。
+   */
+  private limitLabel(): string {
+    if (this.accountLimit < 0) {
+      return this.resStr($r('app.string.vip_limit_unlimited'));
+    }
+    return this.resStr($r('app.string.vip_limit_fmt'), `${this.accountLimit}`);
   }
 
   /** 粘贴：读系统剪贴板；受限（授权/空板）不静默，给可执行替代（长按输入框粘贴）。 */
@@ -1315,6 +1334,22 @@ export struct VipPane {
                 .fontColor($r('app.color.c_text_secondary'))
                 .width('100%')
             }
+            // ── 账户上限（常驻读数）：不限 / 具体数字 ──
+            // 判据价值：VIP 生效的唯一"可读数"证据是这一行从 `5` 变成「不限」；
+            // 解除后必须回到 `5`。此前本页只有条件式说明，真机验收无法比对，故补成常驻行。
+            Row({ space: 8 }) {
+              Text(this.resStr($r('app.string.vip_limit_label')))
+                .fontSize(13)
+                .fontColor($r('app.color.c_text_secondary'))
+              Text(this.limitLabel())
+                .fontSize(13)
+                .fontWeight(600)
+                .fontColor($r('app.color.c_text'))
+                .id('vip_account_limit_value')
+            }
+            .width('100%')
+            .accessibilityGroup(true)
+            .accessibilityText(this.resStr($r('app.string.vip_limit_label')) + ':' + this.limitLabel())
             // core 原文（状态/激活结果/过期原因）——不经本页改写
             if (this.coreMsg !== '') {
               Text(this.coreMsg)

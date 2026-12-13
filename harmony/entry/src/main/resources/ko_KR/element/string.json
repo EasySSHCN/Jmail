@@ -1369,6 +1369,18 @@
       "value": "영구"
     },
     {
+      "name": "vip_limit_label",
+      "value": "계정 한도"
+    },
+    {
+      "name": "vip_limit_unlimited",
+      "value": "무제한"
+    },
+    {
+      "name": "vip_limit_fmt",
+      "value": "최대 %1$s개"
+    },
+    {
       "name": "vip_summary_active_fmt",
       "value": "활성화됨 · %1$s"
     },

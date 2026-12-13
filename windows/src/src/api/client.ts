@@ -10,6 +10,7 @@ import type {
   ComposeDto,
   ConnTestInput,
   ConnTestResult,
+  ConflictRecord,
   DeviceRecord,
   DeviceRegisterReport,
   FolderDto,
@@ -30,13 +31,12 @@ import type {
   ThreadSummaryDto,
 } from "./types";
 export const api = {
-  // 2026-12-12：Pro 激活码（core 端 Ed25519 离线验签）
+  // 2026-12-13 父级边界收口（LEAD 裁定）：**父级只做能力探测**——只读 proStatus / 有效账户上限。
+  // 「激活码写入」与「解除激活」属子级 Jmail.VIP 的能力，父级前端不再暴露 activatePro/deactivatePro
+  // （core 的 FFI 仍在，供子级与既有已激活用户的许可校验使用；壳侧 command 亦保留以兼容旧版调用）。
   verifyLicense: (code: string): Promise<LicenseVerifyResult> =>
     invoke("verify_license_cmd", { code }),
-  activatePro: (code: string): Promise<LicenseVerifyResult> =>
-    invoke("activate_pro_cmd", { code }),
   proStatus: (): Promise<LicenseVerifyResult> => invoke("pro_status_cmd"),
-  deactivatePro: (): Promise<void> => invoke("deactivate_pro_cmd"),
   effectiveAccountLimit: (): Promise<number> => invoke("effective_account_limit_cmd"),
 
   appInfo: (): Promise<AppInfo> => invoke("app_info"),
@@ -264,6 +264,14 @@ export const api = {
   /** lang = 前端语言值原样透传（"zh" | "zh-TW" | "en"，壳侧归一化） */
   setTrayLanguage: (lang: string): Promise<void> =>
     invoke("set_tray_language", { lang }),
+
+  // ── 2026-12-13 §2.1-同步-冲突提示：多端同步冲突（列表 / 裁决）──────────────
+  /** 冲突操作清单（OpState::Conflict；按 id 升序分页） */
+  listConflicts: (offset = 0, limit = 100): Promise<ConflictRecord[]> =>
+    invoke("list_conflicts", { offset, limit }),
+  /** 冲突裁决：keepLocal=true 保本地（重推本地意图）/ false 保远端（丢弃本地意图） */
+  resolveConflict: (opId: number, keepLocal: boolean): Promise<boolean> =>
+    invoke("resolve_conflict", { opId, keepLocal }),
 };
 
 /** 订阅同步进度事件流（壳侧 EventBridge → `sync-event`） */

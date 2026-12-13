@@ -2555,6 +2555,74 @@ pub async fn deactivate_device(state: State<'_, AppState>, device_id: String) ->
         .map_err(|e| e.to_string())
 }
 
+// ── 2026-12-13 §2.1-同步-冲突提示：同步冲突清单与裁决桥接 ──────────────────
+// 门面：`jmail_api::JmailApi::list_conflicts(offset, limit)`（core/crates/jmail-api/
+// src/lib.rs:4864）与 `resolve_conflict(op_id, KeepSide)`（:4875）。此前 Windows
+// 壳侧无对应 command（windows/src 全树 conflict 0 命中），本次照设备绑定命令写法补齐。
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct ConflictDto {
+    pub op_id: i64,
+    pub account_id: i64,
+    pub folder_id: Option<i64>,
+    pub message_id: Option<i64>,
+    /// flags | move | delete | append
+    pub op_type: String,
+    /// 本地意图载荷（JSON 原文）
+    pub payload_json: String,
+    pub attempts: i64,
+    pub created_at: i64,
+}
+
+fn conflict_dto(c: jmail_api::ConflictRecord) -> ConflictDto {
+    ConflictDto {
+        op_id: c.op_id,
+        account_id: c.account_id,
+        folder_id: c.folder_id,
+        message_id: c.message_id,
+        op_type: c.op_type,
+        payload_json: c.payload_json,
+        attempts: c.attempts,
+        created_at: c.created_at,
+    }
+}
+
+/// 冲突操作清单（`OpState::Conflict`；按 id 升序分页）。
+#[tauri::command]
+pub async fn list_conflicts(
+    state: State<'_, AppState>,
+    offset: i64,
+    limit: i64,
+) -> Result<Vec<ConflictDto>, String> {
+    let rows = state
+        .core()?
+        .list_conflicts(offset, limit)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(rows.into_iter().map(conflict_dto).collect())
+}
+
+/// 冲突裁决：`keep_local=true` → 重置 pending（下次回放以本地为准）；
+/// `false`（保远端）→ 标记 done（丢弃本地意图）。返回是否命中冲突行。
+#[tauri::command]
+pub async fn resolve_conflict(
+    state: State<'_, AppState>,
+    op_id: i64,
+    keep_local: bool,
+) -> Result<bool, String> {
+    let keep = if keep_local {
+        jmail_api::KeepSide::Local
+    } else {
+        jmail_api::KeepSide::Remote
+    };
+    state
+        .core()?
+        .resolve_conflict(op_id, keep)
+        .await
+        .map_err(|e| e.to_string())
+}
+
 // ── W26 接线（R-052 P3⑧）：Windows Hello（探测 + 认证调用）───────────────────
 // 实现通道：WinRT UserConsentVerifier（Windows Security 认证中心 API——
 // Microsoft account/Hello 框架统一弹窗），零第三方 plugin 依赖。

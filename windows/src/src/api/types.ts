@@ -99,9 +99,19 @@ export interface AttachmentDto {
   isInline: boolean;
 }
 
-/** 反钓鱼风险位（core jmail_mail::risk 镜像） */
+/** 反钓鱼风险位（core jmail_mail::risk 镜像——位值唯一上游：
+ *  core/crates/jmail-mail/src/lib.rs:16 `pub mod risk`；禁自造/改位值）。 */
 export const RiskFlags = {
+  /** 显示名/域名仿冒（Punycode、同形字、编辑距离） */
+  SPOOFED_DISPLAY: 1 << 0,
+  /** Reply-To 与 From 域不一致 */
+  REPLYTO_MISMATCH: 1 << 1,
+  /** Authentication-Results 存在失败（SPF/DKIM/DMARC） */
+  AUTH_RESULTS_FAIL: 1 << 2,
+  /** 链接文本与 URL 不一致 */
   LINK_TEXT_MISMATCH: 1 << 3,
+  /** 危险附件类型 */
+  DANGEROUS_ATTACHMENT: 1 << 4,
 } as const;
 
 /** 链接投影行（R-019：url 真实地址 / text 锚文本 / risky 显示与实际不一致） */
@@ -411,4 +421,20 @@ export interface SyncAllStateDto {
   state: "running" | "done" | "cancelled" | "failed" | "all_done";
   pulledNew: number;
   detail: string;
+}
+
+// ── 2026-12-13 §2.1-同步-冲突提示：多端同步冲突（jmail-api records.rs ConflictRecord 镜像）──
+
+/** 冲突操作投影（`list_conflicts`；opId = `resolve_conflict` 的键）。 */
+export interface ConflictRecord {
+  opId: number;
+  accountId: number;
+  folderId: number | null;
+  messageId: number | null;
+  /** flags | move | delete | append */
+  opType: string;
+  /** 本地意图载荷（JSON 原文，供「本地值 vs 远端值」展示） */
+  payloadJson: string;
+  attempts: number;
+  createdAt: number;
 }

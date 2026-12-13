@@ -3399,6 +3399,17 @@ impl JmailCore {
         let enabled = true;
         let trigger = normalize_trigger(&input.trigger)?;
         let stop = input.stop_processing;
+        // 2026-12-13 §4.1 商业边界门禁：只做"上限判定"，不含任何计费/签发逻辑。
+        // 免费档 **全局 10 条**（jmail_rules::FREE_RULE_LIMIT，R-20261213-001：跨账户累计），
+        // VIP → -1 不限。判界必须用全库聚合计数，**不得**用 list_rules(account_id).len()
+        // ——后者按账户计数，多账户可逐账户绕过上限。
+        let existing_rules = self.db_call(move |s| s.count_rules_all()).await?;
+        let rule_limit = self.effective_rule_limit().await;
+        if jmail_rules::exceeds_rule_limit(existing_rules, rule_limit) {
+            return Err(JmailError::Config(format!(
+                "免费版规则总数上限 {rule_limit} 条（当前 {existing_rules} 条，含所有账户）；激活 VIP 可解除此限制"
+            )));
+        }
         let id = self
             .db_call(move |s| {
                 s.insert_rule(account_id, &name, priority, enabled, &trigger, &conditions_json, &actions_json, stop)
@@ -5892,6 +5903,17 @@ impl JmailCore {
     /// 有效账户上限：Pro 激活后 -1（不限），否则 FREE_ACCOUNT_LIMIT。
     pub async fn effective_account_limit_ffi(&self) -> i64 {
         self.effective_account_limit().await
+    }
+
+    /// 有效**规则**上限：与账户上限同源（VIP → -1 不限），否则 01 §4.1 的免费档 10 条。
+    ///
+    /// 口径 = **全局（跨账户累计）**：判界用 `count_rules_all()`（R-20261213-001 已实施，
+    /// 见 `docs/方案逐条核实-20261213.md` §4.1-规则上限）。不再使用 `list_rules(account_id)`
+    /// 的按账户计数——那是设置页清单口径，不是商业边界口径。
+    /// 本函数与常量只做"边界判定"，**不含任何计费/激活/签发逻辑**（LEAD 2026-12-13 裁定 #3）。
+    pub async fn effective_rule_limit(&self) -> i64 {
+        let is_vip = self.effective_account_limit().await < 0;
+        jmail_rules::effective_rule_limit(is_vip, jmail_rules::FREE_RULE_LIMIT)
     }
 }
 

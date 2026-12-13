@@ -13,6 +13,29 @@ function quoteOf(body: string): string {
   return "\n\n---- 引用原文 ----\n" + body.split("\n").map((l) => `> ${l}`).join("\n");
 }
 
+/** 事件名单一来源：与 components/TopBar.tsx:125（顶栏 Ctrl+K 按钮）同一事件，禁新造事件名。 */
+function openPalette(): void {
+  window.dispatchEvent(new CustomEvent("jmail-open-palette"));
+}
+
+/** 列表搜索框定位（与 CommandPalette.tsx:29「搜索邮件」动作同一路径：.toolbar .search；
+ *  store 无搜索框 ref/字段可读，只能按 DOM 选择器取——与既有实现保持一致）。
+ *  设置页/发件箱视图下工具栏未挂载 → 先切回邮件视图，再按同路径聚焦。 */
+function focusListSearch(): void {
+  const el = document.querySelector<HTMLInputElement>(".toolbar .search");
+  if (el) {
+    el.focus();
+    el.select();
+    return;
+  }
+  useStore.getState().setView("mail");
+  window.setTimeout(() => {
+    const late = document.querySelector<HTMLInputElement>(".toolbar .search");
+    late?.focus();
+    late?.select();
+  }, 60);
+}
+
 export function useHotkeys() {
   React.useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -26,7 +49,16 @@ export function useHotkeys() {
         if (k === "n") { e.preventDefault(); st.openCompose(); return; }
         if (k === ",") { e.preventDefault(); st.setView("settings"); return; }
         if (k === "\\") { e.preventDefault(); st.toggleSidebar(); return; }
-        if (k === "k") { e.preventDefault(); st.showToast("nav.palette"); return; }
+        // §3.4 命令面板：Ctrl+K 打开面板（原为仅 showToast("nav.palette")；改为派发与 TopBar 同一事件）
+        if (k === "k") { e.preventDefault(); openPalette(); return; }
+        // §3.4 搜索键：Ctrl+F 聚焦列表搜索框；Ctrl+Shift+F 全库搜索入口
+        // （当前 store 无「全库/跨账号」搜索机制 → 按任务书「复用命令面板」口径走同一面板入口）
+        if (k === "f") {
+          e.preventDefault();
+          if (e.shiftKey) { openPalette(); return; }
+          focusListSearch();
+          return;
+        }
         if (/^[1-9]$/.test(key)) {
           e.preventDefault();
           // Ctrl+1 聚合，Ctrl+2..9 账户 1..8（01 §3.3）

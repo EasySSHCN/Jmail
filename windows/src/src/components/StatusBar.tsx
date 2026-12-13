@@ -3,6 +3,7 @@
 // 收进悬停提示，UI 不裸显变量名。
 import { useT } from "../i18n";
 import { useStore } from "../store";
+import { ConflictBar } from "./ConflictBar";
 
 export function StatusBar() {
   const t = useT();
@@ -54,6 +55,8 @@ export function StatusBar() {
       >
         {line}
       </span>
+      {/* §2.1-同步-冲突提示：多端同步冲突条目（0 项时不渲染，保持状态条清爽） */}
+      <ConflictBar />
       {pending > 0 && (
         <button
           title={t("outbox.title")}

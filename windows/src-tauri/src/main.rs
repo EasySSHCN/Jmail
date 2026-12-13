@@ -701,6 +701,9 @@ fn main() {
             commands::read_text_file,
             // W41 任务1：托盘菜单三语切换（前端语言初始化/切换时调用，重建菜单）
             commands::set_tray_language,
+            // 2026-12-13 §2.1-同步-冲突提示：冲突清单 / 裁决（保本地·保远端）
+            commands::list_conflicts,
+            commands::resolve_conflict,
         ])
         .run(tauri::generate_context!())
         .expect("Jmail 启动失败");

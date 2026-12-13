@@ -2721,6 +2721,16 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// **全库规则总数（跨账户累计）**：`rule` 表无条件 `COUNT(*)`，全局规则行
+    /// （`account_id IS NULL`）与各账号的规则一并计入。
+    ///
+    /// 口径说明：`list_rules(account_id)` 是**单账户**清单（含全局行），不能用于
+    /// "免费档规则总数上限"判界——多账户逐账户判界可被绕过（R-20261213-001）。
+    /// 只读聚合，不改表结构；与 [`Self::count_conflicts`] 同风格。
+    pub fn count_rules_all(&self) -> Result<i64, StoreError> {
+        Ok(self.conn.query_row("SELECT COUNT(*) FROM rule", [], |r| r.get(0))?)
+    }
+
     pub fn get_rule(&self, id: i64) -> Result<Option<Rule>, StoreError> {
         let mut stmt = self.conn.prepare(
             "SELECT id, account_id, name, priority, enabled, \"trigger\", conditions_json, actions_json, stop_processing \

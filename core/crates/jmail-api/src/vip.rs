@@ -118,10 +118,145 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
 
 // ---------------------------------------------------------------- 公开 API
 
+// ---------------------------------------------------------------- 撤销清单（§11.5④）
+//
+// 三方职责（§11.1）：子级生成清单 → 父级站点托管 → **父级客户端消费**（在本文件收口）。
+// 边界：网络拉取在壳侧（仅随更新检查触发，§11.3.1），core 只吃字节；本处不发请求、
+// 不带设备/账号/码标识（§11.3.3），只存 16 hex 哈希前缀（§11.2 红线）。
+
+use jmail_license::revoke::{MergeOutcome, RevokeEntry, RevokeListSnapshot};
+
+/// 进程内撤销表（`Default` 空表 = NO_TABLE = 无撤销能力；绝不 fail-closed）。
+///
+/// 用 `OnceLock` 而非 `lazy_static`：core 不为一个静态量新增依赖。
+static REVOKE_TABLE: std::sync::OnceLock<std::sync::RwLock<RevokeListSnapshot>> =
+    std::sync::OnceLock::new();
+
+fn revoke_table() -> &'static std::sync::RwLock<RevokeListSnapshot> {
+    REVOKE_TABLE.get_or_init(|| std::sync::RwLock::new(RevokeListSnapshot::default()))
+}
+
+/// 读表快照；锁中毒按"无表"处理（可用性优先：中毒不得把已激活用户判成吊销）。
+fn revoke_read() -> RevokeListSnapshot {
+    match revoke_table().read() {
+        Ok(g) => g.clone(),
+        Err(_) => RevokeListSnapshot::default(),
+    }
+}
+
+/// 撤销清单应用结果（给壳侧记脱敏日志/诊断用）：**只有原因码，不含清单内容与码本体**。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RevokeApplyResult {
+    /// 是否真的合并进本地表（`false` = 整份丢弃，保留旧表）。
+    pub accepted: bool,
+    /// 合并后的本地 `generation`（被拒时是旧值）。
+    pub generation: i64,
+    /// 合并后的本地条目数。
+    pub entries: usize,
+    /// 原因码（§11.4 输入分型）：`merged` / `unchanged` / `parse_fail` / `shape_fail` /
+    /// `schema_unsupported` / `verify_fail` / `expired` / `rollback` / `bad_pubkey`。
+    pub reason_code: &'static str,
+}
+
+/// 把壳侧拉到的 `revoke.json` **原文字节**交给 core：解析 → schema → 验签 → 过期 →
+/// `generation` 单调 → **只增不减合并**（§11.3.4/§11.3.5）。
+///
+/// - 任一闸门不过 → 返回 `accepted=false` + 原因码，**本地表逐项不变**（整份丢弃，不部分采用）；
+/// - `404` / 网络失败由壳侧判（保留旧表即可），不进入本函数；
+/// - `now_unix` 由壳侧注入（便于时钟漂移处置与测试）；
+/// - `public_key_b64` 传空 = 内置产品公钥（**与许可码同一把钥匙**，不引入第二个信任根）。
+pub fn apply_revoke_manifest(
+    bytes: &[u8],
+    now_unix: i64,
+    public_key_b64: &str,
+) -> RevokeApplyResult {
+    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+    use base64::Engine as _;
+
+    let key_b64 = if public_key_b64.trim().is_empty() {
+        PRODUCT_VIP_PUBLIC_KEY_B64
+    } else {
+        public_key_b64.trim()
+    };
+    let key: [u8; 32] = match URL_SAFE_NO_PAD.decode(key_b64.as_bytes()) {
+        Ok(k) if k.len() == 32 => {
+            let mut pk = [0u8; 32];
+            pk.copy_from_slice(&k);
+            pk
+        }
+        _ => {
+            let cur = revoke_read();
+            return RevokeApplyResult {
+                accepted: false,
+                generation: cur.generation,
+                entries: cur.len(),
+                reason_code: "bad_pubkey",
+            };
+        }
+    };
+
+    let current = revoke_read();
+    match jmail_license::revoke::verify_and_merge_canonical(bytes, now_unix, &key, &current) {
+        Ok(MergeOutcome::Merged(next)) => {
+            let (generation, entries) = (next.generation, next.len());
+            if let Ok(mut w) = revoke_table().write() {
+                *w = next;
+            }
+            RevokeApplyResult {
+                accepted: true,
+                generation,
+                entries,
+                reason_code: "merged",
+            }
+        }
+        Ok(MergeOutcome::Unchanged(s)) => RevokeApplyResult {
+            accepted: false,
+            generation: s.generation,
+            entries: s.len(),
+            reason_code: "unchanged",
+        },
+        Err(e) => RevokeApplyResult {
+            accepted: false,
+            generation: current.generation,
+            entries: current.len(),
+            reason_code: e.reason_code(),
+        },
+    }
+}
+
+/// 当前本地撤销表快照（诊断/UI 展示用；只含哈希前缀与元数据）。
+pub fn revoke_snapshot() -> RevokeListSnapshot {
+    revoke_read()
+}
+
+/// 该码在 `now_unix` 时是否被吊销。**STALE 表（已过期）按空表处理**——空表/过期/损坏
+/// 都不得把已激活用户判成无效（§11.3.7：撤销是最终一致，不是 fail-closed）。
+pub fn revoke_entry_at(code: &str, now_unix: i64) -> Option<RevokeEntry> {
+    revoke_read().is_revoked_at(code, now_unix).cloned()
+}
+
+/// 复位本地撤销表（测试/卸载/诊断用；生产主路径不调用）。
+pub fn reset_revoke_table() {
+    if let Ok(mut w) = revoke_table().write() {
+        *w = RevokeListSnapshot::default();
+    }
+}
+
+/// 清单里的 `reason` 是签名内容但仍是外部数据：去控制字符 + 截断后再进文案。
+fn sanitize_reason(reason: &str) -> String {
+    let s: String = reason.chars().filter(|c| !c.is_control()).take(40).collect();
+    if s.trim().is_empty() {
+        "未说明".into()
+    } else {
+        s
+    }
+}
+
 /// 校验激活码（不落盘；`public_key_b64` 传空串则用内置 [`PRODUCT_VIP_PUBLIC_KEY_B64`]）。
 ///
 /// 分层顺序刻意保持：空 → 段数 → 前缀 → base64（`jmail_license::parse`）→ 占位公钥 →
-/// 验签 → payload → 档位 → 过期。这样「码写错了」与「本构建没有公钥」不会被混为一谈。
+/// 验签 → payload → 档位 → **撤销查表** → 过期。这样「码写错了」「码被吊销」「本构建
+/// 没有公钥」三者不会被混为一谈（§11.3.6 要求与"验签失败"区分开）。
 pub fn verify_license(code: &str, public_key_b64: &str) -> LicenseVerifyResult {
     let fail = |msg: String| LicenseVerifyResult {
         valid: false,
@@ -152,8 +287,24 @@ pub fn verify_license(code: &str, public_key_b64: &str) -> LicenseVerifyResult {
         Err(e) => return fail(e),
     };
 
-    // ④ 过期判断（裸 unix 秒必须转成人话日期，方案 §9.2）
+    // ④ 撤销判定（§11.3.6）：**必须在验签通过之后**——否则"码写错了"会被误报成"码被吊销"，
+    //    用户会被引到错误的解决路径。命中与"验签失败"用固定前缀区分，payload 仍带出。
     let now = now_unix();
+    if let Some(hit) = revoke_entry_at(code, now) {
+        return LicenseVerifyResult {
+            valid: false,
+            payload: Some(LicensePayload::from(payload)),
+            message: format!(
+                "{}该激活码已被吊销，请联系购买渠道（原因：{}）",
+                jmail_license::revoke::REVOKED_MESSAGE_PREFIX,
+                sanitize_reason(&hit.reason)
+            ),
+            // 关键：expired 必须 false —— 命中吊销 ≠ 过期（过期文案会把泄漏码用户引去"续费"）
+            expired: false,
+        };
+    }
+
+    // ⑤ 过期判断（裸 unix 秒必须转成人话日期，方案 §9.2）
     if is_expired(&payload, now) {
         let exp = payload.expires_at.unwrap_or(now);
         return LicenseVerifyResult {
@@ -370,5 +521,99 @@ mod tests {
             URL_SAFE_NO_PAD.decode(public_key_b64(&keypair().1)).map(|v| v.len()).unwrap(),
             32
         );
+    }
+
+    // ── ⑤ 撤销清单消费（§11.5④：拉取→验签→表→判定，MOCK 密钥）────────────
+    //
+    // 密钥口径：**MOCK 一次性 Ed25519 密钥，进程内现场生成**，非生产钥、非生产清单。
+
+    use base64::engine::general_purpose::STANDARD;
+
+    /// 造一份**可验签**的清单字节（正文按规范字节签，文件形态 = 正文 + signature 字段）
+    fn manifest_bytes(kp: &Ed25519KeyPair, hash16: &str, generation: i64) -> Vec<u8> {
+        let l = jmail_license::revoke::RevokeList {
+            schema: jmail_license::revoke::SCHEMA_V1,
+            generation,
+            issued_at: "2026-12-13T00:00:00Z".into(),
+            expires_at: "2099-01-01T00:00:00Z".into(),
+            revoked: vec![jmail_license::revoke::RevokeEntry {
+                code_sha256_16: hash16.into(),
+                reason: "leaked".into(),
+                at: "2026-12-12T23:00:00Z".into(),
+            }],
+            signature: String::new(),
+        };
+        let body = jmail_license::revoke::canonical_bytes(&l);
+        let sig = kp.sign(&body);
+        let text = String::from_utf8(body).expect("正文是 UTF-8");
+        format!(
+            "{},\"signature\":\"{}\"}}",
+            &text[..text.len() - 1],
+            STANDARD.encode(sig.as_ref())
+        )
+        .into_bytes()
+    }
+
+    /// 命中 → `valid=false` + `expired=false` + 文案以 `REVOKED:` 开头（与"验签失败"可区分）；
+    /// 清单外码不受牵连；验签失败的清单整份丢弃且不动本地表（§11.3.4/§11.3.6）。
+    #[test]
+    fn revoke_matrix_hit_miss_and_verify_fail() {
+        reset_revoke_table();
+        let (pk, kp) = keypair();
+        let revoked_code = code_with(&kp, "vip", None);
+        let other_code = code_with(&kp, "vip", Some(1_828_828_800));
+        let now = now_unix();
+
+        // 1) 清单外码 + 空表 → 正常有效
+        assert!(verify_license(&other_code, &pk).valid);
+
+        // 2) 验签失败的清单：整份丢弃，本地表仍为空
+        let bad = {
+            let good0 = manifest_bytes(&kp, &jmail_license::revoke::code_hash16(&revoked_code), 1);
+            let text = String::from_utf8(good0).expect("utf8");
+            text.replacen("\"reason\":\"leaked\"", "\"reason\":\"leakeD\"", 1)
+                .into_bytes()
+        };
+        let r = apply_revoke_manifest(&bad, now, &pk);
+        assert!(!r.accepted, "验签失败不得合并");
+        assert_eq!(r.reason_code, "verify_fail");
+        assert_eq!(r.entries, 0, "本地表不得被半信半疑地写入");
+
+        // 3) 合法清单 → 合并
+        let good = manifest_bytes(&kp, &jmail_license::revoke::code_hash16(&revoked_code), 1);
+        let r = apply_revoke_manifest(&good, now, &pk);
+        assert!(r.accepted, "合法清单应合并：{}", r.reason_code);
+        assert_eq!((r.reason_code, r.generation, r.entries), ("merged", 1, 1));
+
+        // 4) 命中：valid=false / expired=false / 文案 REVOKED: 前缀 / payload 仍带出
+        let hit = verify_license(&revoked_code, &pk);
+        assert!(!hit.valid, "命中撤销必须判无效");
+        assert!(!hit.expired, "命中吊销 ≠ 过期（不得置 expired）");
+        assert!(hit.message.starts_with("REVOKED:"), "文案须可机读区分: {}", hit.message);
+        assert!(hit.message.contains("已被吊销"), "{}", hit.message);
+        assert!(hit.message.contains("联系购买渠道"), "{}", hit.message);
+        assert!(hit.payload.is_some(), "payload 仍应带出供 UI 显示原邮箱");
+
+        // 5) 同表下的清单外码不受牵连
+        assert!(verify_license(&other_code, &pk).valid, "撤销只影响该码");
+
+        // 6) 回滚（更小 generation）→ 丢弃并给 rollback 原因码
+        let rollback = manifest_bytes(&kp, &jmail_license::revoke::code_hash16(&other_code), 0);
+        let r = apply_revoke_manifest(&rollback, now, &pk);
+        assert!(!r.accepted);
+        assert_eq!(r.reason_code, "rollback");
+        assert_eq!(r.generation, 1, "本地 generation 不得倒退");
+        assert!(verify_license(&other_code, &pk).valid, "回滚清单不得生效");
+
+        reset_revoke_table();
+    }
+
+    /// 空表（NO_TABLE）绝不影响许可判定——离线优先，撤销不是 fail-closed（§11.3.7）
+    #[test]
+    fn empty_revoke_table_never_blocks_valid_license() {
+        let (pk, kp) = keypair();
+        let r = verify_license(&code_with(&kp, "vip", None), &pk);
+        assert!(r.valid, "无撤销能力时不得拒绝: {}", r.message);
+        assert!(!r.message.starts_with("REVOKED:"), "{}", r.message);
     }
 }

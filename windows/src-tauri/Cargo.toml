@@ -1,3 +1,6 @@
+# 本 crate 的 version 不参与发布，仅供 cargo 内部使用；
+# 应用对外版本见 windows/src-tauri/tauri.conf.json 的 version（发布时以 exe 的 FileVersion/ProductVersion 为准）。
+# 勿把 0.1.0 当成漏改的版本号（LEAD 2026-12-13 裁定：维持 0.1.0）。
 [package]
 name = "jmail-win-bin"
 version = "0.1.0"

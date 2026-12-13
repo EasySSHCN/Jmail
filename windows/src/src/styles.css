@@ -543,6 +543,58 @@ kbd {
   font-size: var(--fs-sm); margin-bottom: var(--sp-md);
 }
 
+/* ── 2026-12-13 §2.1-安全-反钓鱼：risk_flags 全位横幅 + 明细 ─────────────── */
+.riskbanner {
+  border: 1px solid var(--c-warning);
+  background: color-mix(in srgb, var(--c-warning) 14%, var(--c-surface));
+  color: var(--c-text); font-size: var(--fs-sm);
+}
+.riskbanner-inline { border-width: 0 0 1px; padding: var(--sp-sm) var(--sp-lg); }
+.riskbanner-pane {
+  border-radius: var(--r-md); padding: var(--sp-sm) var(--sp-md);
+  margin: var(--sp-sm) 0 var(--sp-md);
+}
+.riskbanner-head { display: flex; align-items: center; gap: var(--sp-md); flex-wrap: wrap; }
+.riskbanner-title { font-weight: 600; color: var(--c-warning); flex: none; }
+.riskbanner-chips { display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.riskbanner-chip {
+  background: var(--c-surface); border: 1px solid var(--c-warning);
+  border-radius: var(--r-pill); padding: 1px 8px; font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+.riskbanner-toggle {
+  margin-left: auto; flex: none; border: none; background: none; cursor: pointer;
+  color: var(--c-text-secondary); font: inherit; font-size: var(--fs-xs);
+}
+.riskbanner-toggle:hover { color: var(--c-primary); }
+.riskbanner-list {
+  margin: var(--sp-sm) 0 0; padding-left: 18px;
+  display: flex; flex-direction: column; gap: 3px; font-size: var(--fs-xs);
+}
+
+/* ── 2026-12-13 §2.1-同步-冲突提示：状态条冲突条目 + 裁决弹层 ─────────────── */
+.statusbar-conflicts {
+  flex: none; border: none; background: transparent; cursor: pointer;
+  color: var(--c-warning); font: inherit; font-size: var(--fs-xs); padding: 0;
+}
+.statusbar-conflicts:hover { text-decoration: underline; }
+.conflictdlg { width: 620px; max-width: 92vw; }
+.conflict-list {
+  max-height: 320px; overflow: auto; margin: var(--sp-sm) 0;
+  display: flex; flex-direction: column; gap: var(--sp-sm);
+}
+.conflict-row {
+  border: 1px solid var(--c-border); border-radius: var(--r-md);
+  padding: var(--sp-sm) var(--sp-md); background: var(--c-surface-alt);
+}
+.conflict-meta { font-size: var(--fs-sm); margin-bottom: 4px; }
+.conflict-payload {
+  font-family: Consolas, monospace; font-size: var(--fs-xs);
+  color: var(--c-text-secondary); word-break: break-all;
+  max-height: 54px; overflow: hidden; user-select: text;
+}
+.conflict-actions { display: flex; gap: var(--sp-md); margin-top: 6px; }
+
 /* ── R-20261203-019：折叠链接条 ───────────────────────────────────────── */
 .links-collapsed {
   border-top: 1px solid var(--c-border); border-bottom: 1px solid var(--c-border);

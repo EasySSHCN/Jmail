@@ -1,10 +1,10 @@
 {
-    "$comment": "v0.8.2 实值（2026-12-12）：version/pub_date/notes/url/sha256 均为真实值；sha256 取 releases/v0.8.2/SHA256SUMS.txt 的 Jmail-0.8.2.exe 行（脱敏后发布副本）；signature 由 CI minisign 签名（本地环境无签名链，按纪律置空）。契约见 docs/09 §4.1 与 docs/04 §6.1。",
-    "version":  "0.8.2",
-    "pub_date":  "2026-12-12",
-    "notes":  "v0.8.2（验证收口版，本版无用户可见新功能）：Android 真机取证落账（阅读页星标 → 服务端 UID STORE (\\Seen)/(\\Flagged)、会话行长按多选、附件条、IMAP IDLE 常驻）；修复 debug 包专属「明文测试（本地 fixture）」开关失效（release 包不含该开关，用户侧加密行为不变）；工程侧补齐设备操作红线脚本、mock IMAP 的 UID 前缀命令 / IDLE / 附件 multipart 与离线定位单测。三端功能面与 v0.8.1 一致，不建议普通用户为此升级。",
+    "$comment":  "v0.8.5 由 scripts\\gen-latest-json.ps1 从版本源生成（tauri.conf.json=cargo=gradle=harmony 四处一致）；version/pub_date/url/sha256 均为本次实测值，sha256 取自 Jmail.exe（20,957,184 B）。signature 为空（未签名清单，CI 签名链未接入）。契约见 docs/09 §4.1 与 docs/04 §6.1。",
+    "version":  "0.8.5",
+    "pub_date":  "2026-12-13",
+    "notes":  "v0.8.5（同步修复版）：修复 v0.8.4 的 Windows 与 Android 产物只认 JMAILPRO1、不认 JMAILVIP1 的问题——此前 VIP 激活码在这两端不可用。三端版本四处一致（0.8.5），鸿蒙 versionCode 14。已激活用户升级后无需重新激活；未激活用户行为不变。",
     "min_version":  "0.1.0",
-    "url":  "https://jmail.cn/downloads/Jmail-0.8.2.exe",
-    "sha256":  "a085f6c593a6cf419601bd0350e5a22dad1a3349a1d0720be51abf5fbd38869e",
+    "url":  "https://jmail.cn/downloads/Jmail-0.8.5.exe",
+    "sha256":  "ab1ef6329d8b50fcf8dc4152aa9024fcc4b5adec6f95cf94cedbb6344ed0c452",
     "signature":  ""
 }

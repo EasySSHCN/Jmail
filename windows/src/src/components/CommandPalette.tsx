@@ -1,6 +1,7 @@
 // W14 R-20261204-046：命令面板（Foxmail/Spotlight 同构）——输入过滤 + ↑↓ 选择 +
-// Enter 执行 + Esc 关闭。入口 = 顶栏 Ctrl+K 按钮（键盘 Ctrl+K 留给搜索聚焦，
-// R-20261204-022 定格）+ 面板内含「搜索邮件」动作回指搜索框。
+// Enter 执行 + Esc 关闭。入口 = 顶栏 Ctrl+K 按钮 + 键盘 Ctrl+K / Ctrl+Shift+F
+// （§3.4-命令面板：均由 hooks/useHotkeys.ts 派发同一 jmail-open-palette 事件）
+// + 面板内含「搜索邮件」动作回指工具栏搜索框。
 // 动作清单 = 当前上下文可用动作（账号就绪后启用同步类；布局三模式即时切换）。
 import React from "react";
 import { useT } from "../i18n";

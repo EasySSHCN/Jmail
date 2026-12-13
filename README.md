@@ -10,16 +10,25 @@
 
 ## 开源范围与父子仓拆分（2026-12-13 起）
 
-本仓（`Jmail.CN`，父级）为**免费功能全量开源**的软件仓；付费能力由子级项目 `Jmail.VIP` 独立维护，两仓通过 `docs/父子对接接口标准-v1.md` 对接（接口解释权在父级）。
+本仓（`Jmail.CN`，父级）为**免费功能全量开源**的软件仓；付费能力由子级项目 `Jmail.VIP` 独立维护，两仓通过 [docs/父子对接接口标准-v1.md](docs/父子对接接口标准-v1.md) 对接（接口解释权在父级）。
 
 | 路径 | 状态 | 说明 |
 |---|---|---|
 | `core/` `windows/` `android/` `harmony/` `website/` `design/` `scripts/` `docs/` | 在库 | 父级全量源码与文档 |
-| `VIP/` | **不在库** | 子级业务代码、取证与密钥目录，历史已剔除 |
-| `website-vip/` | **不在库** | jmail.vip 站点实现，迁入子级仓 |
-| `releases/`、`website/downloads/` | **不在库** | 发布产物与下载镜像改由 GitHub/Gitee Release 附件与官网 jmail.cn 提供，源码仓不携带二进制 |
+| `VIP/` | **不在库** | 子级业务代码、取证与密钥目录；历史已于 2026-12-13 从本仓提交历史中剔除，现存于子级仓 |
+| `website-vip/` | **不在库**（自本日起） | Jmail VIP 站点（jmail.vip）实现，**自 2026-12-13 起迁入子级仓**；本仓历史提交中仍可查到已公开的旧版本（2026-12-12 前已公开，属既成事实） |
+| `releases/` | **不在库**（自本日起） | 发布归档（APK/HAP/exe 与 SHA256SUMS）改由 GitHub/Gitee Release 附件与官网 jmail.cn 提供，源码仓不再长期携带二进制 |
 
-> **历史重写声明**：2026-12-13 本仓历史已重写，`v0.1.5`~`v0.8.3` 等历史 tag 指向新提交（tree 中不再含 `VIP/`、`website-vip/`、`releases/`、`website/downloads/`）。**下载产物与 SHA256 哈希不变**，仅提交/tag 的 hash 变化。
+- **客户端不含计费/激活 UI**：父级客户端只做"VIP 能力探测 + 可配置跳转"，跳转链接为常量且可远端关闭（默认关）。
+- **发布渠道**：官网 jmail.cn / GitHub EasySSHCN/Jmail / Gitee easyssh/Jmail 三处；三处发布同一父级产物与同一份 SHA256SUMS。
+- **鸿蒙预编译 native 库随仓库分发**：`harmony/entry/libs/arm64-v8a/libjmail_core_ohos.so`（**22,163,664 B**）是**预编译产物**，不随仓库提供就无法 clone 即构建鸿蒙端（需要 DevEco NDK + Perl 工具链才能自建）。复现命令：
+  ```powershell
+  pwsh -File harmony/rust/build-ohos.ps1 -BuildProfile release
+  # 等价于：cargo build --release --target aarch64-unknown-linux-ohos -p jmail-core-ohos
+  # 脚本末步把 target/aarch64-unknown-linux-ohos/release/libjmail_core_ohos.so
+  # 复制为 harmony/entry/libs/arm64-v8a/libjmail_core_ohos.so 并打印 SHA256
+  ```
+  仓库内**只保留这一份**；其他 ABI（`x86_64/`）、`probe` 库、`*.bak*`、时间戳版本已在 `.gitignore` 排除，避免每次构建再堆副本。
 
 ## 发布记录
 

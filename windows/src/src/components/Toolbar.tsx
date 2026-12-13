@@ -4,7 +4,7 @@
 // 同模式（本地即时 + sync_op 入队；服务端 STORE 回放 W4——toast 诚实注明）。
 // 无选中邮件的邮件类按钮置灰。图标：内联 SVG（stroke currentColor，与品牌资产同风格）。
 // W12 R-20261204-022：搜索框移至本行最右端（margin-left:auto 窗口右缘对齐）——
-// 全文搜索/Ctrl+K·Ctrl+F 聚焦不变；300ms 防抖 → search_threads 实时查询。
+// 全文搜索/Ctrl+F 聚焦（键盘绑定统一在 hooks/useHotkeys.ts）；300ms 防抖 → search_threads 实时查询。
 import React from "react";
 import { MsgFlags, TOOLBAR_POOL } from "../api/types";
 import { api } from "../api/client";
@@ -154,21 +154,12 @@ export function Toolbar() {
   const s = useStore();
   const selected = s.message?.record ?? null;
   const multiN = s.multiSelectedIds.length;
-  // W12 R-20261204-022：搜索框随行（Ctrl+K / Ctrl+F 聚焦；searchFocus 按钮同目标）
+  // W12 R-20261204-022：搜索框随行（searchFocus 按钮聚焦本框）；
+  // §3.4 搜索键：Ctrl+F 聚焦本框 / Ctrl+Shift+F 全库 —— 键盘绑定统一由 hooks/useHotkeys.ts
+  // 单一来源维护；本组件不再自挂 keydown（原自挂实现会把 Ctrl+K 抢去聚焦搜索框，
+  // 与命令面板面板输入框抢焦点）。
   const searchRef = React.useRef<HTMLInputElement>(null);
   const debounceRef = React.useRef<number | undefined>(undefined);
-  React.useEffect(() => {
-    const h = (e: KeyboardEvent) => {
-      const k = e.key.toLowerCase();
-      if ((e.ctrlKey || e.metaKey) && (k === "k" || k === "f")) {
-        e.preventDefault();
-        searchRef.current?.focus();
-        searchRef.current?.select();
-      }
-    };
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  }, []);
   const onSearchChange = (v: string) => {
     // 300ms 防抖 → search_threads 实时查询
     window.clearTimeout(debounceRef.current);
