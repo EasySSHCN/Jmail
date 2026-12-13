@@ -519,7 +519,7 @@ adb -s <serial> shell "dumpsys package cn.jmail.app | grep versionName"
 | 门禁 | 挡住的实际内容 | 若不挡的后果 |
 |---|---|---|
 | `verify-hap-content-binding.ps1` | 04:12 那个 HAP：包内 `.so` `含所有账户`=0（**壳新 core 旧**） | 拿旧 core 上机验证，得出"0.8.7 通过了"的假结论 |
-| `verify-push-readiness.ps1`（推前四项） | `docs\鸿蒙0.8.7验证执行单.md` 里两处 **真实 LAN 地址** `192.168.200.218:34291`（CH-B 的真 IP:端口） | **推到公开 Gitee 仓库 = 内网拓扑泄露** |
+| `verify-push-readiness.ps1`（推前四项） | `docs\鸿蒙0.8.7验证执行单.md` 里两处 **真实 LAN 地址** `<LAN_HOST_B>:<PORT>`（CH-B 的真地址） | **推到公开 Gitee 仓库 = 内网拓扑泄露** |
 
 ### 规则
 
