@@ -20,7 +20,7 @@
 | `releases/` | **不在库**（自本日起） | 发布归档（APK/HAP/exe 与 SHA256SUMS）改由 GitHub/Gitee Release 附件与官网 jmail.cn 提供，源码仓不再长期携带二进制 |
 
 - **客户端不含计费/激活 UI**：父级客户端只做"VIP 能力探测 + 可配置跳转"，跳转链接为常量且可远端关闭（默认关）。
-- **发布渠道**：官网 jmail.cn / GitHub EasySSHCN/Jmail / Gitee easyssh/Jmail 三处；三处发布同一父级产物与同一份 SHA256SUMS。
+- **发布渠道（2026-12-13 20:14 LB 裁定后）**：**官网 jmail.cn + Gitee easyssh/Jmail 两处**；两处发布同一父级产物与同一份 SHA256SUMS。**GitHub EasySSHCN/Jmail 按 LB 2026-12-13 20:14 裁定不做**（原因：`github.com:443` 与 `ssh.github.com:443` 均无法在本机直连，且不做中转/deploy key；保留仓库但不再推送）。
 - **鸿蒙预编译 native 库随仓库分发**：`harmony/entry/libs/arm64-v8a/libjmail_core_ohos.so`（**22,163,664 B**）是**预编译产物**，不随仓库提供就无法 clone 即构建鸿蒙端（需要 DevEco NDK + Perl 工具链才能自建）。复现命令：
   ```powershell
   pwsh -File harmony/rust/build-ohos.ps1 -BuildProfile release
