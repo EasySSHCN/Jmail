@@ -1460,7 +1460,7 @@ export const useStore = create<Store>((set, get) => ({
     // 收件箱/垃圾夹双副本，lastMessageId 指向垃圾夹版本 → COPY junk→junk
     // 被拒）。口径：当前夹内按 subject 等值定位该 thread 的消息；无命中
     // 再回落 lastMessageId（兼容空夹/虚拟行）。
-    let trashMsgs: Array<{ id: number; subject: string | null }> | null = null;
+    let trashMsgs: Array<{ id: number; subject: string | null; flags?: number }> | null = null;
     // ⑦通用源夹清单（当前选中夹；单次拉取缓存）
     const curFid = get().selectedFolderId;
     let curMsgs: Array<{ id: number; subject: string | null }> | null = null;
@@ -1473,15 +1473,24 @@ export const useStore = create<Store>((set, get) => ({
           trashMsgs = (await api.listMessages(trashFid, 0, 10_000)) as Array<{
             id: number;
             subject: string | null;
+            flags?: number;
           }>;
         }
         const subj = th?.subject ?? "";
         msgIds = trashMsgs
           .filter((m) => subj.length > 0 && m.subject != null && m.subject === subj)
           .map((m) => m.id);
+        // 2026-12-13（LB 实测 v0.8.4）：已删除视图是「trash 夹 ∪ DELETED 位」并集
+        //（见 loadThreads delView 合并），DELETED 位会话的消息物理上仍在原夹
+        //（如收件箱）——trash 夹里查不到属正常，此前直接判失败即「标记垃圾
+        // 必报『该会话在已删除夹中没有邮件』」。改为与非 trash 分支同口径：
+        // 无 subject 命中则回落 lastMessageId（视图所见那封），仍无可移才计失败。
+        if (msgIds.length === 0 && th?.lastMessageId != null) {
+          msgIds = [th.lastMessageId];
+        }
         if (msgIds.length === 0) {
           failed++;
-          lastErr = "该会话在已删除夹中没有邮件";
+          lastErr = "该会话在已删除夹中没有可移动的邮件";
           continue;
         }
       } else {
@@ -1508,6 +1517,18 @@ export const useStore = create<Store>((set, get) => ({
       for (const mid of msgIds) {
         try {
           await api.moveMessage(mid, targetId);
+          // 2026-12-13（LB 实测 v0.8.4）：已删除视图 = trash 夹 ∪ DELETED 位。
+          // 从该视图标记垃圾时，消息物理上在原夹（如收件箱）且带 DELETED 位——
+          // 只做 MOVE 会「移走了但仍在已删除视图里」，用户感知为「点了没反应」。
+          // 故移动成功后同步清 DELETED 位（清除失败不影响移动结果，下次同步收敛）。
+          const fOld = trashMsgs?.find((m) => m.id === mid)?.flags;
+          if (fOld != null && (fOld & MsgFlags.DELETED) !== 0) {
+            try {
+              await api.setMessageFlags(mid, fOld & ~MsgFlags.DELETED);
+            } catch {
+              /* 静默：移动已生效，位清除失败由下次同步收敛 */
+            }
+          }
         } catch (e) {
           if (noFallback) {
             failed++;
