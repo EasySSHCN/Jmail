@@ -1527,7 +1527,7 @@ export const useStore = create<Store>((set, get) => ({
           let fOld = trashMsgs?.find((m) => m.id === mid)?.flags;
           if (fOld == null) {
             try {
-              fOld = (await api.getMessage(mid))?.flags;
+              fOld = (await api.getMessage(mid))?.record?.flags;
             } catch {
               fOld = undefined;
             }

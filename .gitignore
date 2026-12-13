@@ -136,4 +136,4 @@ venv/
 /website/downloads/Jmail-*
 
 # 行为验证脚本运行时生成的 store 副本（脚本自清理，勿入库）── # VERIFY_STAGE_MARK
-windows/src/verify/_store.verify.ts
+windows/src/src/_store.verify.ts

@@ -70,7 +70,7 @@ foreach ($entry in @($updList)) {
 
 if ($applied -eq 0) { Write-Log "无变更（应用 0 条），跳过落盘"; exit 0 }
 $text = $poolObj | ConvertTo-Json -Depth 10
-[System.IO.File]::WriteAllText($PoolFile, $text, $Utf8Bom)
+[System.IO.File]::WriteAllText($PoolFile, $text, $Utf8NoBom)   # AGENTS 硬规则：池 JSON 一律无 BOM
 
 $reObj = [System.IO.File]::ReadAllText($PoolFile, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
 $bad = 0

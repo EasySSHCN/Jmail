@@ -115,7 +115,7 @@ $itemsList.Add($item)
 $pool.items = $itemsList.ToArray()
 
 $json = $pool | ConvertTo-Json -Depth 10
-[System.IO.File]::WriteAllText($PoolFile, $json, $Utf8Bom)
+[System.IO.File]::WriteAllText($PoolFile, $json, $Utf8NoBom)   # AGENTS 硬规则：池 JSON 一律无 BOM（.ps1 才带 BOM）
 
 # ── 读回复核（ConvertFrom-Json）─────────────────────────
 try {
