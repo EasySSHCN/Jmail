@@ -91,9 +91,39 @@ pub mod events {
     pub const OLD_CLEANED: &str = "OLD_CLEANED";
     pub const OLD_CLEAN_FAILED: &str = "OLD_CLEAN_FAILED";
     pub const UPGRADED_BOOT: &str = "UPGRADED_BOOT";
+
+    // ── §2.2-M1-更新成功率：本地可统计口径（AGENTS 案例「死代码不得当已实现证据」
+    // 的反向应用——事件已在时间线里，缺的只是聚合读取口）。
+    // 定义：一次尝试 = 一条 CHECK_OK/CHECK_FORCED（有更新可比）；一次成功 = COMPLETE_OK
+    // （rename-swap 落地 + 重启引导）。成功率 = 成功 / 尝试（0 尝试 → None，不判 100%）。
+    pub const STATS_WINDOW_LINES: usize = 500;
+}
+
+// §2.2-M1-更新成功率：读取 update.log 尾部 STATS_WINDOW_LINES 行，聚合
+// [尝试数, 成功数] —— 尝试=CHECK_OK/CHECK_FORCED，成功=COMPLETE_OK。
+// 读写失败一律 None（日志永不阻断主链，统计亦然）。
+pub fn update_stats(data_dir: &Path) -> Option<(u64, u64)> {
+    let path = log_path(data_dir);
+    let raw = std::fs::read_to_string(&path).ok()?;
+    let lines: Vec<&str> = raw.lines().collect();
+    let start = lines.len().saturating_sub(events::STATS_WINDOW_LINES);
+    let mut attempts = 0u64;
+    let mut successes = 0u64;
+    for line in &lines[start..] {
+        if line.contains("[CHECK_OK]") || line.contains("[CHECK_FORCED]") {
+            attempts += 1;
+        } else if line.contains("[COMPLETE_OK]") {
+            successes += 1;
+        }
+    }
+    if attempts == 0 {
+        return None;
+    }
+    Some((attempts, successes))
 }
 
 #[cfg(test)]
+
 mod tests {
     use super::*;
 
@@ -124,3 +154,24 @@ mod tests {
         assert!(ts.ends_with('Z'));
     }
 }
+
+    #[test]
+    fn w42_update_stats_aggregation() {
+        let dir = std::env::temp_dir().join(format!("jmail-w42-stats-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // 三次尝试两次成功一次失败
+        append(&dir, events::CHECK_OK, "v0.8.5→v0.8.6");
+        append(&dir, events::COMPLETE_OK, "swap+boot ok");
+        append(&dir, events::CHECK_FORCED, "forced check");
+        append(&dir, events::DOWNLOAD_FAILED, "mock net down");
+        append(&dir, events::CHECK_OK, "retry");
+        append(&dir, events::COMPLETE_OK, "swap ok 2nd");
+        let (a, s) = update_stats(&dir).expect("attempts>0");
+        assert_eq!((a, s), (3, 2), "尝试=3 成功=2");
+        // 空目录：None（不判 100%）
+        let empty = std::env::temp_dir().join(format!("jmail-w42-empty-{}", std::process::id()));
+        std::fs::create_dir_all(&empty).unwrap();
+        assert!(update_stats(&empty).is_none(), "0 尝试 → None");
+        std::fs::remove_dir_all(&dir).ok();
+        std::fs::remove_dir_all(&empty).ok();
+    }
