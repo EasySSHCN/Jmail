@@ -84,11 +84,25 @@ $allow = @()
 if (Test-Path $allowFile) {
     $allow = @(Get-Content $allowFile -Encoding UTF8 | ForEach-Object { ($_ -split '#')[0].Trim() } | Where-Object { $_ -ne '' })
 }
+# 白名单基线自检：声明个数 vs 实际条目数（"数字写在那里，变了就会被看见"）
+$baselineOk = $true
+$baselineDeclared = $null
+$rawAllow = @()
+if (Test-Path $allowFile) { $rawAllow = @(Get-Content $allowFile -Encoding UTF8) }
+foreach ($l in $rawAllow) {
+    $mm = [regex]::Match($l, '白名单基线[：:]\s*(\d+)\s*个')
+    if ($mm.Success) { $baselineDeclared = [int]$mm.Groups[1].Value; break }
+}
+if ($null -ne $baselineDeclared -and $baselineDeclared -ne $allow.Count) {
+    Write-Output ("        FAIL  白名单基线不符：声明 {0} 个，实际 {1} 个（新增条目须同时改基线行数字）" -f $baselineDeclared, $allow.Count)
+    $fails += 'allowlist-baseline'
+    $baselineOk = $false
+}
 $unlisted = @()
 foreach ($b in $binaries) { if (-not ($allow | Where-Object { $b -like $_ })) { $unlisted += $b } }
 Write-Output ("[3/4] INDEX     : 被跟踪二进制/编译产物 {0} 个" -f $binaries.Count)
 foreach ($b in $binaries) { Write-Output "        - $b" }
-if ($unlisted.Count -eq 0) {
+if (($unlisted.Count -eq 0) -and $baselineOk) {
     Write-Output "        PASS  （全部在 scripts/push-readiness-allowlist.txt 内且写明理由）"
     $passed++
 } else {
