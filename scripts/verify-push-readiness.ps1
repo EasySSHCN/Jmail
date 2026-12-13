@@ -2,7 +2,7 @@
 #
 # 四项判据（任一不过 → 非零退出；pre-push 钩子据此阻断推送）：
 #   ① 文本层：仓库内不含本环境 LAN 地址段与真实激活码长串（模式由片段拼接，避免脚本自匹配）
-#   ② 二进制层：按字节扫被跟踪文件（默认只扫变更范围；-FullScan 全树）
+#   ② 二进制层：按字节扫被跟踪文件（**默认全树**，实测 1077 文件/6s；-ChangedOnly 可退回变更范围）
 #   ③ 索引清单：列出被跟踪的二进制/编译产物，并对 scripts/push-readiness-allowlist.txt 校验"为什么在"
 #   ④ 版本核对：tauri.conf.json / core/Cargo.toml / build.gradle.kts / AppScope/app.json5
 #                四处必须等于 -ExpectedVersion（缺省取 tauri.conf.json 的值 ⇒ 自证四处一致）
@@ -10,12 +10,12 @@
 # 机读标记（末两行）：PUSH-READINESS-ITEMS=<n>/4 、PUSH-READINESS=PASS|FAIL(...)
 #
 # 用法：powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify-push-readiness.ps1 -ExpectedVersion 0.8.5
-#       可选：-FullScan（全树字节扫）  -RepoRoot <path>  -InternalIpPattern/-CodePattern 覆盖默认
+#       可选：-ChangedOnly（只扫变更范围）  -RepoRoot <path>  -InternalIpPattern/-CodePattern 覆盖默认
 
 param(
     [string]$RepoRoot = '',
     [string]$ExpectedVersion = '',
-    [switch]$FullScan,
+    [switch]$ChangedOnly,
     [string]$InternalIpPattern = ('192\.' + '168\.200\.'),
     [string]$CodePattern = ('JMAIL' + 'VIP1\.[A-Za-z0-9_-]{60,}\.[A-Za-z0-9_-]{60,}')
 )
@@ -49,7 +49,7 @@ if (($ipHits.Count -eq 0) -and ($codeHits.Count -eq 0)) {
 }
 
 # ── ② 二进制层（按字节扫）─────────────────────────────────────────────────
-if ($FullScan) {
+if (-not $ChangedOnly) {
     $targets = @(git ls-files)
 } else {
     $targets = @(@(git diff --cached --name-only) + @(git diff --name-only)) | Where-Object { $_ } | Sort-Object -Unique
@@ -67,8 +67,8 @@ foreach ($f in $targets) {
     $s = [System.Text.Encoding]::GetEncoding(28591).GetString($bytes)
     if ($s -match $InternalIpPattern) { $byteHits += $f }
 }
-$scanScope = "变更范围 $(@($targets).Count) 文件"
-if ($FullScan) { $scanScope = "全树 $(@($targets).Count) 文件" }
+$scanScope = "全树 $(@($targets).Count) 文件（默认）"
+if ($ChangedOnly) { $scanScope = "变更范围 $(@($targets).Count) 文件（-ChangedOnly）" }
 if ($byteHits.Count -eq 0) {
     Write-Output ("[2/4] BYTES     : PASS  （{0} 按字节扫，LAN 地址段 0 命中）" -f $scanScope)
     $passed++
