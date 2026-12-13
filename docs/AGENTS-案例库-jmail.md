@@ -588,3 +588,39 @@ adb -s <serial> shell "dumpsys package cn.jmail.app | grep versionName"
 ### 自检问句
 
 「我改的这份东西，要经过几层复制/转换才到用户手里？**我真的查了最后一层吗？**」
+---
+
+## `--remap-path-prefix` 是 **last-match-wins**，不是"最长前缀优先"（Jmail 2026-12-14 受控实验得出）
+
+### 事实
+
+`RUSTFLAGS` / `.cargo/config.toml` 里可以放多条 `--remap-path-prefix=FROM=TO`。**直觉会以为是"最长 FROM 优先"（像路由表），实测不是。**
+
+受控实验（probe 放在被映射目录内，取 `file!()`，本机 target 与交叉编译行为一致）：
+
+| 组 | 规则（按传入顺序） | 输出 | 结论 |
+|---|---|---|---|
+| A | 无 remap | `B:\Users\ZhenAn\Documents\...\Jmail\probe1.rs` | 基线 |
+| B | 只放长前缀 `...\Jmail=SENTINEL_LONG` | `SENTINEL_LONG\probe1.rs` | 单条生效 |
+| C | 长前缀在前 + 短前缀 `B:\Users\ZhenAn=~SHORT` 在后 | `~SHORT\Documents\deepseek-harness\...` | **短赢（后出现者覆盖）** |
+| D | 短前缀在前 + 长前缀在后 | `SENTINEL_LONG\probe1.rs` | **长赢（后出现者覆盖）** |
+
+⇒ **后出现的规则覆盖先出现的**（last-match-wins）。
+
+### 真实事故（同一天踩到）
+
+第一版把「最具体」放最前、「最宽」`B:\Users\ZhenAn=~` 放最后，结果：
+```
+.so 里 \ZhenAn = 0  ✅   B:\Users = 0  ✅
+     deepseek-harness = 21 ❌   default-workspace = 21 ❌   .cargo = 404 ❌
+样本：~\Documents\deepseek-harness\default-workspace\Jmail\core\crates\jmail-crypto
+```
+**宽前缀赢 ⇒ 只剩 `~`，中间段全留着。** 而我只看 `ZhenAn=0` 就差点宣布成功 —— **这是「两层值不一致」的又一形态：核了外层，没核中间段**。
+
+### 规则
+
+1. **多条 remap 一律「宽 → 窄」排列**，把**最具体**的前缀放**最后**。
+2. **验证方式必须是"跑一次取 `file!()`"**，不能靠推理 —— 三条规则放一起时，谁赢不看长度看顺序。
+3. **正/反斜杠两种写法都要写**：Windows 上 rustc 记录源码路径用反斜杠，而 remap 是字面前缀匹配；同时 cargo 在 crate 目录内编本地 crate 时传的是**相对路径**（不匹配任何绝对前缀，属正常）。
+4. **验收必须扫"全部禁用词"而不是"最显眼那个"**：用户名消失 ≠ 工作区名消失。
+5. **同族**：`两层值不一致（四形态）`、`验证深度（三层）` —— 本条补的是**"规则优先级不能靠直觉，要实测"**。
