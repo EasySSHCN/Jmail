@@ -1,4 +1,4 @@
-﻿# run-r4-r5.ps1 -- R-004 (long-press multi-select) + R-005 (attachment row existence)
+# run-r4-r5.ps1 -- R-004 (long-press multi-select) + R-005 (attachment row existence)
 #
 # 窗口：09:52-10:05（13min）
 # 纪律：所有 input 走 adb-guard（前台断言 + 看门狗），禁 reverse --remove-all
@@ -14,7 +14,7 @@
 #            阅读页无读取点）
 
 param(
-    [string]$Serial = '192.168.200.161:5555',
+    [string]$Serial = '<LAN_HOST_A>:5555',
     [string]$Adb = 'B:\dev\android-sdk\platform-tools\adb.exe',
     [string]$WindowEnd = '10:05:00',
     [switch]$SkipSetup   # 账户已建好时跳过建账户阶段

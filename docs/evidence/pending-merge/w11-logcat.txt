@@ -1,4 +1,4 @@
-﻿--------- beginning of system
+--------- beginning of system
 12-12 07:31:18.871  1809  2224 I HwBatteryService: power_ui state= 1 mQuickChargeStatus=1
 12-12 07:31:18.873  1809  2224 I HwBatteryService: handleWirelessTxStatus
 12-12 07:31:18.873  1809  2224 I HwBatteryService: switch not open, return, mWirelessTxFlag : 0
@@ -823,8 +823,8 @@
 12-12 07:31:33.126  2734  3833 D HwCommBoosterManager: reportBoosterPara enter
 12-12 07:31:33.126  2734  3833 D HwCommBoosterManager: pluginId: 2
 12-12 07:31:33.126  2734  3084 D HwCommBoosterManager: handleBoosterMessageSendModuleDataToPlugin enter
-12-12 07:31:33.424  1809  3814 D DhcpClient: Received packet: 2c:xx:42:xx:37:xx OFFER, ip null, mask /255.255.255.0, DNS servers: null /223.5.5.xxx , gateways [/192.168.200.1], lease time 3600, domain null
-12-12 07:31:33.425  1809  3814 I DhcpClient: DhcpBoundState -1CMD_RECEIVED_PACKET 0 0 2c:xx:42:xx:37:xx OFFER, ip null, mask /255.255.255.0, DNS servers: null /223.5.5.xxx , gateways [/192.168.200.1], lease time 3600, domain null
+12-12 07:31:33.424  1809  3814 D DhcpClient: Received packet: 2c:xx:42:xx:37:xx OFFER, ip null, mask /255.255.255.0, DNS servers: null /223.5.5.xxx , gateways [/<LAN_HOST_A>], lease time 3600, domain null
+12-12 07:31:33.425  1809  3814 I DhcpClient: DhcpBoundState -1CMD_RECEIVED_PACKET 0 0 2c:xx:42:xx:37:xx OFFER, ip null, mask /255.255.255.0, DNS servers: null /223.5.5.xxx , gateways [/<LAN_HOST_A>], lease time 3600, domain null
 12-12 07:31:33.425  1809  3814 I DhcpClient: Dhcpoffer count is 576
 12-12 07:31:33.425  1809  3814 D DhcpClient: removeDhcpResultsInfoCache remove record for fa:**:**:a8:75:88
 12-12 07:31:33.428  1809  2383 I HwWifiProServiceProxy: ctrlHwWifiNetwork pkgName: WIFIPRO_SERVICE interfaceId: 44

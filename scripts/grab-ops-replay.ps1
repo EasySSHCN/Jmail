@@ -1,4 +1,4 @@
-﻿# grab-ops-replay.ps1 -- capture the sync_op replay signal for Jmail
+# grab-ops-replay.ps1 -- capture the sync_op replay signal for Jmail
 #
 # WHY
 #   Window 10 proved the write path is *mechanically* complete:
@@ -19,10 +19,10 @@
 #   2. perform the star action in the app
 #   3. run this script -> writes a full log to docs/evidence/pending-merge/
 #
-#   powershell -NoProfile -File scripts\grab-ops-replay.ps1 -Serial 192.168.200.161:5555
+#   powershell -NoProfile -File scripts\grab-ops-replay.ps1 -Serial <LAN_HOST_A>:5555
 
 param(
-    [string]$Serial = '192.168.200.161:5555',
+    [string]$Serial = '<LAN_HOST_A>:5555',
     [string]$Adb = 'B:\dev\android-sdk\platform-tools\adb.exe'
 )
 

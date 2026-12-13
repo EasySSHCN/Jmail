@@ -374,7 +374,7 @@ releases/v0.8.1/RELEASE-NOTES.md   11,458B  2026-12-12 04:42:36   ← 早 13 分
 => "Harmony cold start on THIS build (2e8c32c3): needs CH-B window",
 <= "result": "PASS",
 <= "verifiedBuild": "2e8c32c3 (this release HAP)",
-<= "verifiedAt": "2026-12-12 04:43-04:49 (CH-B 192.168.200.218:35457)", evidence: [hilog.txt, jpeg]
+<= "verifiedAt": "2026-12-12 04:43-04:49 (CH-B <LAN_HOST_B>:35457)", evidence: [hilog.txt, jpeg]
 <= "Harmony cold start on THIS build (2e8c32c3): VERIFIED 04:43-04:49 CH-B (see harmony.deviceColdStart.evidence)",
 ```
 

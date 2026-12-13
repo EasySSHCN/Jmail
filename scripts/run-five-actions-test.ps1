@@ -1,4 +1,4 @@
-﻿# run-five-actions-test.ps1 -- one-shot real-device test for read-view actions (v2)
+# run-five-actions-test.ps1 -- one-shot real-device test for read-view actions (v2)
 #
 # v2 changes (the whole point of v2):
 #   v1 filled wizard fields by EditText INDEX. Three attempts died because the layout
@@ -20,7 +20,7 @@
 # Usage: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-five-actions-test.ps1
 
 param(
-    [string]$Serial = '192.168.200.161:5555',
+    [string]$Serial = '<LAN_HOST_A>:5555',
     [string]$Adb = 'B:\dev\android-sdk\platform-tools\adb.exe',
     [int]$ImapPort = 1143,
     [string]$Email = 'test@test.com',

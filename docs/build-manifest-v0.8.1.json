@@ -35,10 +35,10 @@
     "sizeNote": "HAP dropped from 43.7MB to 23.9MB because the stale x86_64 libs (18.67MB, phone-irrelevant) were removed from harmony/entry/libs/.",
     "deviceColdStart": {
       "result": "PASS",
-      "device": "CH-B 192.168.200.218:35457",
+      "device": "CH-B <LAN_HOST_B>:35457",
       "verifiedBuild": "2e8c32c3 (this release HAP)",
       "judgement": "hilog -x | grep -iE 'panic|undefined symbol|checksum' => 0 hits",
-      "verifiedAt": "2026-12-12 04:43-04:49 (CH-B 192.168.200.218:35457)", "evidence": ["docs/evidence/v081-harmony-coldstart-hilog.txt (0 lines = zero hits)", "docs/evidence/v081-harmony-coldstart.jpeg (152KB, 1260x2720)"], "note": "Installed THIS release HAP 2e8c32c3, cold start succeeded, process alive, hilog grep zero hits. Previously only de6e9244 had been verified; now the released build is covered."
+      "verifiedAt": "2026-12-12 04:43-04:49 (CH-B <LAN_HOST_B>:35457)", "evidence": ["docs/evidence/v081-harmony-coldstart-hilog.txt (0 lines = zero hits)", "docs/evidence/v081-harmony-coldstart.jpeg (152KB, 1260x2720)"], "note": "Installed THIS release HAP 2e8c32c3, cold start succeeded, process alive, hilog grep zero hits. Previously only de6e9244 had been verified; now the released build is covered."
     }
   },
   "android": {

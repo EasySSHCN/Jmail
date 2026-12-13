@@ -93,7 +93,7 @@ armv7  9c73e7d2c25ab23347ef92d6171b92f7ebb415b5bb18024ad9f819df1535e8df 14,906,5
 
 **5. 鸿蒙侧冷启无 panic 这条，除文档外你能否自己验证？**
 **不能 —— 判为外部不可复核项，必须标注。** 具体：
-- 设备可达：`hdc list targets` → `192.168.200.218:35457`；`hdc -t … shell "echo PROBE_OK"` → `PROBE_OK`（shell 通）。
+- 设备可达：`hdc list targets` → `<LAN_HOST_B>:35457`；`hdc -t … shell "echo PROBE_OK"` → `PROBE_OK`（shell 通）。
 - 但**该机未安装本应用**：`bm dump -a` 共 291 个包，`grep -i jmail` = **0 命中**（仅有系统 `com.huawei.hmos.email`）；`bm dump -n com.jmail.app` → `error: failed to get information and the parameters may be wrong.`
 - 因此连「上一版 PASS」也无法原地复核；本轮 `2e8c32c3` 的冷启需**装包 + 启动 + `hilog` 过滤**，属改变共享真机状态（需 CH-B 窗口申请），**我作为只读复审方未执行**。
 - manifest `:35-41` 自己也写明「verifiedOnBuild de6e9244（previous build）」「This build (2e8c32c3) has not yet been installed」——**这点是诚实的**，与本项结论一致。

@@ -1,4 +1,4 @@
-﻿# trigger-sync.ps1 -- reliably trigger a sync on the Jmail list screen, then judge by mock round count
+# trigger-sync.ps1 -- reliably trigger a sync on the Jmail list screen, then judge by mock round count
 #
 # WHY THIS EXISTS
 #   2026-12-12 window 12: eight `adb shell input swipe` gestures over y=500->1900 and y=250->2000
@@ -18,14 +18,14 @@
 #       count unchanged                  -> gesture did not trigger (try next strategy)
 #
 # USAGE
-#   powershell -NoProfile -File scripts\trigger-sync.ps1 -Serial 192.168.200.161:5555 `
+#   powershell -NoProfile -File scripts\trigger-sync.ps1 -Serial <LAN_HOST_A>:5555 `
 #              -MockLog .tmp\mock-w12.log
 #
 #   The script does NOT create an account; run it while the list already shows >0 messages
 #   (otherwise there is nothing to pull on top of).
 
 param(
-    [string]$Serial = '192.168.200.161:5555',
+    [string]$Serial = '<LAN_HOST_A>:5555',
     [string]$Adb = 'B:\dev\android-sdk\platform-tools\adb.exe',
     [string]$MockLog = '.tmp\mock-imap.log',
     [int]$WaitAfterMs = 6000

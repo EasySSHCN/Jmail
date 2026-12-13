@@ -1,4 +1,4 @@
-﻿# run-notification-check.ps1 -- 通知项取证（等待式）
+# run-notification-check.ps1 -- 通知项取证（等待式）
 #
 # 窗口：10:28-10:45（17min）
 # 判据（LEAD 09:30 写死）：
@@ -14,7 +14,7 @@
 #   所以**必须先点掉权限弹窗的「允许」**，否则通知永远发不出来，与本窗判据无关。
 
 param(
-    [string]$Serial = '192.168.200.161:5555',
+    [string]$Serial = '<LAN_HOST_A>:5555',
     [string]$Adb = 'B:\dev\android-sdk\platform-tools\adb.exe',
     [string]$MockLog = '.tmp\mock-notif.log',
     [string]$Pkg = 'cn.jmail.app.debug',

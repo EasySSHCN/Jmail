@@ -1,4 +1,4 @@
-﻿# adb-ui.ps1 -- reusable Android UI automation helpers (dot-source me)
+# adb-ui.ps1 -- reusable Android UI automation helpers (dot-source me)
 #
 # WHY THIS EXISTS
 #   On 2026-12-12 the Jmail CH-A window failed to get past the system notification
@@ -18,7 +18,7 @@
 #
 # USAGE
 #   . "$PSScriptRoot\adb-ui.ps1"
-#   $u = New-UiSession -Serial '192.168.200.161:5555'
+#   $u = New-UiSession -Serial '<LAN_HOST_A>:5555'
 #   $u.Screen()                 # -> string[] of visible texts
 #   $u.TapText('允许')          # -> $true/$false  (honours the rule above)
 #   $u.Dump()                   # -> [xml] of the current hierarchy

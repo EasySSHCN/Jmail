@@ -1,4 +1,4 @@
-﻿# run-idle-check.ps1 -- IDLE 机制验证（1 小时窗口）
+# run-idle-check.ps1 -- IDLE 机制验证（1 小时窗口）
 #
 # 验三件事（R-006 的核心，不含 4h 持续稳定性）：
 #   ① IDLE 是否真的启动        —— mock 收到 IDLE + 回 +idling；logcat 有 IDLE 行
@@ -12,7 +12,7 @@
 #   powershell -NoProfile -File scripts\run-idle-check.ps1 -WindowEnd '14:00:00'
 
 param(
-    [string]$Serial = '192.168.200.161:5555',
+    [string]$Serial = '<LAN_HOST_A>:5555',
     [string]$Adb = 'B:\dev\android-sdk\platform-tools\adb.exe',
     [string]$MockLog = '.tmp\mock-idle-check.log',
     [string]$Pkg = 'cn.jmail.app.debug',

@@ -42,7 +42,7 @@ dist\windows\Jmail.exe                      f25339b409f0a98e56293eb6e90a6fc2806f
 |---|---|---|
 | `docs/conformance-matrix-v081.md:58` | 标题「### 5.1 真机取证（**有证据文件或命令原录**）」 | 该分桶定义即"已取证" |
 | `:64` | 「鸿蒙冷启无 panic \| `hilog -x \| grep -iE 'panic\|undefined symbol\|checksum'` = 0 命中（**命令原录见 manifest**）」 | `manifest:39` = `"verifiedOnBuild": "de6e9244 (**previous build**…)"`；`:40` 只有一行 `judgement` 结论串，**没有命令原录**；`:41` = `"This build (2e8c32c3) **has not yet been installed**; cold-start re-verification pending a CH-B window."` |
-| `:65` | 「HAP 装机 + 启动成功 \| `install bundle successfully` / `start ability successfully`」 | 我真机实测：`bm dump -a` 共 **291 行 / 278 个包**，`(?i)jmail` = **False**（零命中）；`bm dump -n com.jmail.app` → `error: failed to get information…`。设备 = `192.168.200.218:35457`（= `manifest:38` 的 CH-B）。**该机当前未安装本应用**，`install bundle successfully` 无出处。 |
+| `:65` | 「HAP 装机 + 启动成功 \| `install bundle successfully` / `start ability successfully`」 | 我真机实测：`bm dump -a` 共 **291 行 / 278 个包**，`(?i)jmail` = **False**（零命中）；`bm dump -n com.jmail.app` → `error: failed to get information…`。设备 = `<LAN_HOST_B>:35457`（= `manifest:38` 的 CH-B）。**该机当前未安装本应用**，`install bundle successfully` 无出处。 |
 | `:50` | 「M3 冷启动 ≤2s \| ✅ 冷启无 panic（hilog 0 命中）… \| CH-B 实测」 | 同上；且同格自认"启动耗时未单独计时"，≤2s 实际未测 |
 | `:53` | 「API 12 基线下 HAP sideload \| ✅ \| HAP 装机 + 冷启通过」 | 同上 |
 
@@ -86,7 +86,7 @@ M2 分母 **26**（含厂商推送 S-01，D 档）：A=23 → **88.5%**，A+B=25
 （`release-notes:47` 的"真机观测…窗打出"属"已标注未落盘但保留正向断言"，与需求池"待真机复验"冲突，计为第 5 处但性质较轻。）
 
 **5. 鸿蒙侧冷启无 panic，除文档外能否自己验证？**
-**不能，且我实测到与文档相反的事实。** `hdc list targets` → `192.168.200.218:35457`；`hdc -t … shell "bm dump -a"` → 291 行 / **278 个包**，`(?i)jmail` = **False**；`bm dump -n com.jmail.app` → `error: failed to get information and the parameters may be wrong.`。→ 该机**当前未安装本应用**，本轮 `2e8c32c3` 的冷启**无法原地复核**；把它写成"✅ 已取证"没有依据。此为**外部不可复核项**，只能按 `manifest:41` 的口径标注为"待 CH-B 窗口"。CH-A（Android）侧同理受限：本会话 `adb` 不在 PATH，无法交叉核验 `343–498ms`。
+**不能，且我实测到与文档相反的事实。** `hdc list targets` → `<LAN_HOST_B>:35457`；`hdc -t … shell "bm dump -a"` → 291 行 / **278 个包**，`(?i)jmail` = **False**；`bm dump -n com.jmail.app` → `error: failed to get information and the parameters may be wrong.`。→ 该机**当前未安装本应用**，本轮 `2e8c32c3` 的冷启**无法原地复核**；把它写成"✅ 已取证"没有依据。此为**外部不可复核项**，只能按 `manifest:41` 的口径标注为"待 CH-B 窗口"。CH-A（Android）侧同理受限：本会话 `adb` 不在 PATH，无法交叉核验 `343–498ms`。
 
 ---
 

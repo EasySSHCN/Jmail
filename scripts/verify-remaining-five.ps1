@@ -1,4 +1,4 @@
-﻿# verify-remaining-five.ps1 -- 阅读页「回复/转发/标未读/删除」逐项取证
+# verify-remaining-five.ps1 -- 阅读页「回复/转发/标未读/删除」逐项取证
 #
 # 背景：v0.8.2 的 COMPLIANCE-CHECK 列了这四项"未逐项验"（只有星标实证了 UID STORE）。
 # 本脚本逐项点击并抓 mock 侧证据，补齐四项。
@@ -12,7 +12,7 @@
 # 每一步都 dump + 截图，并记录 mock 命令序号，用于精确定位"这次点击产生了哪条命令"。
 
 param(
-    [string]$Serial = '192.168.200.161:5555',
+    [string]$Serial = '<LAN_HOST_A>:5555',
     [string]$Adb = 'B:\dev\android-sdk\platform-tools\adb.exe',
     [string]$MockLog = '.tmp\mock-remaining.log',
     [string]$Pkg = 'cn.jmail.app.debug'

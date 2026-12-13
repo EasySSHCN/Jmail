@@ -6,7 +6,7 @@ read-view actions (reply/forward/star/mark-unread/delete) and gestures.
 
 Plain IMAP (no TLS) so the app can be configured as "no encryption".
 Bound to 127.0.0.1 only -- the phone reaches it through `adb reverse`,
-never over the LAN (project red line: do not connect to 192.168.200.25).
+never over the LAN (project red line: do not connect to <LAN_HOST_X>).
 
 Usage:
     python scripts/mock_imap.py [--port 1143] [--user test@example.invalid] [--pass test123]

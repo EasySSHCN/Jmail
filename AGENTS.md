@@ -234,13 +234,13 @@ Jmail/
 
 1. **已批准**：Jmail 移动端真机测试窗口已获 LB 授权，无需重复申请审批。
 2. **窗口**：CH-A（Mate40 Pro 安卓侧）等 EasyRDP 的 CH-A 释放后 ≤1h 接续；CH-B（Mate60 Pro 鸿蒙侧）等 EasyRDP 的 CH-B 释放后 ≤1h 接续。开工前先读《工作区根/真机通道监管.md》占用表确认上一棒已释放（有释放行再开）。
-3. **通道命令**：CH-A `adb -s 192.168.200.161:5555`；CH-B `hdc tconn 192.168.200.218:38735`（端口已更新，旧 38847 作废）。
+3. **通道命令**：CH-A `adb -s <LAN_HOST_A>:5555`；CH-B `hdc tconn <LAN_HOST_B>:38735`（端口已更新，旧 38847 作废）。
 4. **执行内容**：按本项目移动端测试文档跑真机冒烟（install→am start/aa start→四语言切换/品牌区/空态截图→logcat/hilog），完成后把结果写进监管台账申请区，并**立即追加 `[Jmail移动端线+HH:mm] 释放 CH-x` 行**（单通道先完成先释放）。
-5. **红线**（LB 指令）：禁止手机端 APP 连接本机桌面 192.168.200.25；RDP 类测试只许连 192.168.200.26:3389；出现 .25 连接尝试即违规裁撤上报。
+5. **红线**（LB 指令）：禁止手机端 APP 连接本机桌面 <LAN_HOST_X>；RDP 类测试只许连 <LAN_HOST_RDP>:3389；出现 .25 连接尝试即违规裁撤上报。
 
 ## 测试收尾规范（LB 永久规定，2026-12-10 14:26，每次真机测试结束必须执行）
 
-1. **退出测试 APP 返回桌面**：Android —— `adb -s 192.168.200.161:5555 shell am force-stop <包名>`，再 `adb ... shell input keyevent KEYCODE_HOME`；鸿蒙 —— `hdc tconn 192.168.200.218:38735` 后 `hdc shell aa force-stop <bundleName>`，回桌面。
+1. **退出测试 APP 返回桌面**：Android —— `adb -s <LAN_HOST_A>:5555 shell am force-stop <包名>`，再 `adb ... shell input keyevent KEYCODE_HOME`；鸿蒙 —— `hdc tconn <LAN_HOST_B>:38735` 后 `hdc shell aa force-stop <bundleName>`，回桌面。
 2. **清除测试数据**：Android —— `adb ... shell pm clear <包名>`；鸿蒙 —— `hdc ... shell bm clean -n <bundleName>`。
 3. **保留干净的 APP 在真机上供 LB 使用**——不得卸载，只清数据；LB 打开即为首次运行状态。
 4. 缺任何一步视为违规，lead 巡检发现可裁撤占用并要求补做收尾。
