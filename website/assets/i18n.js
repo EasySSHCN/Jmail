@@ -157,7 +157,7 @@
     "dl.win.desc": { zh: "单文件 exe · 20.0MB · 免安装 · 双击即用 · 可放 U 盘", hant: "單檔案 exe · 20.0MB · 免安裝 · 雙擊即用 · 可放 USB 隨身碟", en: "Single exe · 20.0MB · no install · double-click to run · fits a USB stick" },
     "dl.ver": { zh: "版本：", hant: "版本：", en: "Version: " },
     "dl.win.ver": { zh: "v0.8.6（Windows hotfix）· 2026-12-13", hant: "v0.8.6（Windows hotfix）· 2026-12-13", en: "v0.8.6 (Windows hotfix) · 2026-12-13" },
-    "dl.mirror.main": { zh: "主下载：官网（境外服务器，大陆下行可能较慢）", hant: "主下載：官網（境外伺服器，大陸下行可能較慢）", en: "Primary: official site (overseas server; slow from mainland China)" },
+    "dl.mirror.main": { zh: "主下载：官网（大陆网络访问境外服务器可能较慢，可改用下方境内备用下载）", hant: "主下載：官網（大陸網路存取境外伺服器可能較慢，可改用下方境內備用下載）", en: "Primary: official site (accessing an overseas server from mainland China may be slow — use the China mirror below if needed)" },
   "dl.mirror.backup": { zh: "备用下载：", hant: "備用下載：", en: "Mirror: " },
   "dl.mirror.gitee": { zh: "Gitee Release v0.8.6 附件", hant: "Gitee Release v0.8.6 附件", en: "Gitee Release v0.8.6 asset" },
   "dl.mirror.note": { zh: "（境内较快；受 Gitee 配额约束，若失效请回主下载）", hant: "（境內較快；受 Gitee 配額約束，若失效請回主下載）", en: " (faster in China; subject to Gitee quota — fall back to primary if unavailable)" },
