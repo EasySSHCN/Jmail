@@ -99,6 +99,27 @@ Jmail/
 - **门槛 1KB**：`> 1024B` 才算解锁；**同一台设备相隔 13 分钟，一个 62B 一个 70,993B** ⇒ 锁屏是**可观测的、有明确阈值**的，不是"感觉设备能用"；
 - **反例**：`aa start` 返回 `start ability successfully` **不代表已解锁**（EasyRDP 两次实证：锁屏态也可能返回 success，也可能返回 `10106102`）——**命令被接受 ≠ 目标达成**；
 - **收尾恢复**：`power-shell setmode` 在原 SDK 上**无参只打印 usage**，查不到原值 ⇒ 按最保守 `600`（normal）恢复，并在释放回执里**显式声明"原值不可读"**（若后续屏幕常亮/休眠异常，可能是本窗遗留）。
+## 发布物脱敏三层（Jmail 2026-12-14 独立审核判 FAIL 后立，强制）
+
+**任何发布物（`.exe` / `.hap` / `.apk` / `.so`）发出前，三层都要过；缺一层就是"字节已公开"。**
+
+| 层 | 判据 | 工具 | 失败后能不能补救 |
+|---|---|---|---|
+| **L1 版本绑定** | 包内版本 == 声明版本 | `bm dump` / 版本资源 | 可（重打包） |
+| **L2 内容绑定** | 关键功能串在包内 `.so` 里命中 + 对照词有效 | `verify-hap-content-binding.ps1` | 可（重编 core 再打包） |
+| **L3 脱敏** | 构建路径 / 用户名 / 工作区名 / cargo home **0 命中**；且 `buildMode != debug` | `verify-hap-desensitized.ps1`（或 content-binding 的 L3/L3b 段） | **签名后不可补救** ⇒ 只能编译期解决 |
+
+**硬化规则**
+
+1. **`.so` 必须在编译期脱敏**：`RUSTFLAGS --remap-path-prefix`（见 `harmony\rust\.cargo\config.toml`）。
+   理由：Rust `core::panic::Location` 把 `file!()` 绝对路径写进 **`.rodata`**（不是可 strip 的 `.debug_*`），
+   panic 时会被引用；而 **HAP 签名覆盖内容** ⇒ 签名后改字节会破坏签名 ⇒ **不能沿用 exe 的"等长替换"**。
+2. **重映射必须覆盖正/反斜杠两种写法**：Windows 上 rustc 记录源码路径用反斜杠，而 remap 是字面前缀匹配。
+3. **HAP 必须是 `buildMode=release`**：`build-harmony.ps1` 的 `-BuildMode` 默认 `release`；
+   **debug 构建的 HAP 带 `buildMode=debug` / `debug=true`，一般只适用于已登记设备调试，不适合官网正式分发**。
+4. **扫的范围要包含"包内每个条目"**，不能只扫源 `.so` —— 包内那份才是用户拿到的（见案例库「两层值不一致」）。
+5. **对照词必须过**：扫出 0 命中时，先用必现词（如 `napi_register_module_v1`）证明扫法有效。
+6. **一旦发布物已经带着路径公开**：如实记录（旧哈希 + 新哈希 + 替换时刻）写进 CHANGELOG 与回执，**不假装没发生**。
 ## 测试收尾规范（LB 永久规定，2026-12-10 14:26，每次真机测试结束必须执行）
 
 1. **退出测试 APP 返回桌面**：Android —— `adb -s <LAN_HOST_A>:5555 shell am force-stop <包名>`，再 `adb ... shell input keyevent KEYCODE_HOME`；鸿蒙 —— `hdc tconn <LAN_HOST_B>:38735` 后 `hdc shell aa force-stop <bundleName>`，回桌面。

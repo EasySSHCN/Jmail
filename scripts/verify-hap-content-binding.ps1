@@ -86,6 +86,38 @@ try {
         Write-Output 'HAP-BINDING=FAIL reason=size-delta-exceeds（HAP 内 .so 与源 .so 不同源）'
         exit 2
     }
+
+    # ── L3：脱敏（构建路径 / 用户名 / 工作区名 / cargo home 必须 0 命中）──
+    # 背景：2026-12-14 独立审核判 FAIL —— .so 的 .rodata 里有 Rust panic Location 的
+    # file!() 绝对路径（ZhenAn=21 / deepseek-harness=21 / B:\dev=404 …），
+    # 而 HAP 签名覆盖内容 ⇒ 签名后不能改字节 ⇒ 只能编译期 --remap-path-prefix。
+    $forbidden = @('\ZhenAn', 'deepseek-harness', 'default-workspace', 'B:\Users', 'B:/Users', 'B:\dev', 'B:/dev', '\.cargo', '/.cargo')
+    $soText = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($innerSo))
+    $l3 = 0
+    $l3detail = @()
+    foreach ($f in $forbidden) {
+        $n = ([regex]::Matches($soText, [regex]::Escape($f))).Count
+        if ($n -gt 0) { $l3 += $n; $l3detail += ("$f=$n") }
+    }
+    Write-Output ("  [L3] 构建路径残留 = {0}（{1}）" -f $l3, (($l3detail -join ' / ') -replace '^$', 'none'))
+    if ($l3 -gt 0) {
+        Write-Output ("HAP-BINDING=FAIL reason=path-leak hits={0}（需编译期 --remap-path-prefix，不能签名后改字节）" -f $l3)
+        exit 4
+    }
+
+    # ── L3b：构建模式（debug HAP 不适用于官网分发）──
+    $modJson = Join-Path (Join-Path $tmp 'x') 'module.json'
+    if (Test-Path $modJson) {
+        $m = Get-Content $modJson -Raw -Encoding UTF8 | ConvertFrom-Json
+        $bm = [string]$m.app.buildMode
+        $dg = [string]$m.app.debug
+        Write-Output ("  [L3b] buildMode={0} debug={1}" -f $bm, $dg)
+        if (($bm -eq 'debug') -or ($dg -eq 'true')) {
+            Write-Output 'HAP-BINDING=FAIL reason=buildmode-debug（正式分发需 -BuildMode release）'
+            exit 5
+        }
+    }
+
     Write-Output 'HAP-BINDING=PASS'
     exit 0
 }

@@ -6,6 +6,7 @@
 param(
     [string]$RepoRoot,
     [string]$HvigorPath,     # 显式指定 hvigorw 路径（bat/js），跳过自动探测
+    [ValidateSet('release','debug')][string]$BuildMode = 'release',   # 2026-12-14：默认 release（debug 构建不适用于官网分发）
     [switch]$DryRun,
     [switch]$Help
 )
@@ -14,7 +15,8 @@ $ScriptRoot = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $My
 if (-not $RepoRoot) { $RepoRoot = (Resolve-Path (Join-Path $ScriptRoot '..')).Path }
 
 if ($Help) {
-    Write-Host "用法：build-harmony.ps1 [-RepoRoot <仓库根>] [-HvigorPath <hvigorw 路径>] [-DryRun] [-Help]"
+    Write-Host "用法：build-harmony.ps1 [-RepoRoot <仓库根>] [-HvigorPath <hvigorw 路径>] [-BuildMode release|debug] [-DryRun] [-Help]"
+    Write-Host "  默认 -BuildMode release（debug 构建的 HAP 带 buildMode=debug/debug=true，不适用于官网正式分发）。"
     Write-Host "产物：harmony\entry\build\default\outputs\default\*.hap（AGC 签名在 CI，docs/08 §4.3）。"
     exit 0
 }
@@ -103,11 +105,19 @@ try {
         $node = $null
         foreach ($c in $candidates) { if ($c -match 'node\.exe$' -and (Test-Path $c)) { $node = $c; break } }
         if (-not $node) { $node = 'node' }
-        Write-Host ("> {0} {1} assembleHap" -f $node, $hvigor)
-        if ($DryRun) { Write-Host "[DryRun] 跳过实际构建。" } else { & $node $hvigor assembleHap }
+        Write-Host ("> {0} {1} assembleHap -p product=default -p buildMode={2}" -f $node, $hvigor, $BuildMode)
+        if ($DryRun) {
+            Write-Host ("[DryRun] 跳过实际构建。将执行：node hvigorw.js assembleHap -p product=default -p buildMode={0}" -f $BuildMode)
+        } else {
+            & $node $hvigor assembleHap -p product=default -p buildMode=$BuildMode
+        }
     } else {
-        Write-Host ("> {0} assembleHap" -f $hvigor)
-        if ($DryRun) { Write-Host "[DryRun] 跳过实际构建。" } else { & $hvigor assembleHap }
+        Write-Host ("> {0} assembleHap -p product=default -p buildMode={1}" -f $hvigor, $BuildMode)
+        if ($DryRun) {
+            Write-Host ("[DryRun] 跳过实际构建。将执行：hvigor assembleHap -p product=default -p buildMode={0}" -f $BuildMode)
+        } else {
+            & $hvigor assembleHap -p product=default -p buildMode=$BuildMode
+        }
     }
 } finally { Pop-Location }
 if (-not $DryRun -and $LASTEXITCODE -ne 0) {

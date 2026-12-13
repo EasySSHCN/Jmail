@@ -5,9 +5,11 @@
     "versionCode":  16,
     "file":  "Jmail-0.8.7-harmony-signed.hap",
     "url":  "https://jmail.cn/downloads/Jmail-0.8.7-harmony-signed.hap",
-    "size":  22724196,
-    "sha256":  "505f0ea5d0c77ce2335c871cdad9c6eb312a3b501f6313f53fe0606b24ad4a08",
-    "releasedAt":  "2026-12-14T05:25:27+08:00",
-    "notes":  "Jmail 0.8.7 (HarmonyOS)：含 R-001 规则上限跨账户口径修复；账户管理删除/重授权仍未实装（R-20261214-002）",
-    "note":  "本清单仅描述 HarmonyOS 端产物。Windows 自更新清单见 update/latest.json；Android 见 downloads 目录 APK。"
+    "size":  21780012,
+    "sha256":  "5c2ac67383bc9517565c6403ba9f3d20bb3c18b240acf99b6bb05105f8cdc6cb",
+    "releasedAt":  "2026-12-14T07:12:00+08:00",
+    "notes":  "Jmail 0.8.7 (HarmonyOS)：含 R-001 规则上限跨账户口径修复；**已脱敏**（--remap-path-prefix 去除本机构建路径）且为 release 构建；账户管理删除/重授权仍未实装（R-20261214-002）",
+    "note":  "本清单仅描述 HarmonyOS 端产物。Windows 自更新清单见 update/latest.json；Android 见 downloads 目录 APK。",
+    "supersededSha256":  "505f0ea5d0c77ce2335c871cdad9c6eb312a3b501f6313f53fe0606b24ad4a08",
+    "supersededNote":  "首个 v0.8.7 HAP（debug 构建且含本机构建路径），已于 2026-12-14 07:12 替换为脱敏 release 版"
 }
