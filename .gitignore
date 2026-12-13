@@ -77,3 +77,7 @@ VIP/keys/*
 # VIP 站点运行期数据目录（config.php 的 VIP_DATA_DIR：jmail_vip.db + admin.token.ini 等）
 # 线上位于 webroot 之外；本地跑 php -S 时会被就地创建——库与后台口令都不得入库
 jmail_vip_data/
+
+# 2026-12-13 开源前补：签名密钥与加密私钥扩展名（jmail-release.jks 现由 android/.gitignore 的 keystore/ 兜住，此处防遗漏）
+*.jks
+*.pfx
