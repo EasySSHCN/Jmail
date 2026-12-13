@@ -40,7 +40,7 @@
       "datePublished": "2026-12-13",
       "operatingSystem": "Windows 10/11 (x64); Android 10+ / HarmonyOS 4.2+",
       "fileSize": "20.0MB",
-      "downloadUrl": "https://jmail.cn/downloads/Jmail-0.8.5.exe",
+      "downloadUrl": "https://jmail.cn/downloads/Jmail-0.8.6.exe",
       "releaseNotes": "v0.8.5（同步修复版）：修复 v0.8.4 的 Windows 与 Android 产物只认 JMAILPRO1、不认 JMAILVIP1 前缀的问题——旧产物在激活 VIP 后仍被判为未激活；本版两端同步重建，.so 内双前缀均命中。其余行为与 v0.8.4 一致。",
       "softwareRequirements": "Windows 10/11（WebView2 运行时）；Android 10+ / 鸿蒙 4.2+"
     },
@@ -90,7 +90,25 @@
 <main>
   <section class="hero container" style="padding-bottom:36px;">
     <h1 data-i18n="cl.h1">版本更新记录</h1>
-    <p class="sub" data-i18n="cl.sub">v0.1.1 → v0.8.2 十四版完整日志 · 新增 / 修复 / 工程逐条陈列（v0.8.3–v0.8.5 另见升级公告）</p>
+    <div class="card" style="border-left:4px solid #0ea5e9;margin-bottom:18px;">
+  <h3 style="margin:0 0 6px;">v0.8.7 · HarmonyOS 单端 <span class="status-badge ok" style="margin-left:8px;">本版仅鸿蒙</span></h3>
+  <p class="muted" style="margin:4px 0;font-size:13px;">2026-12-14 · signed HAP 22,724,196B · SHA-256 <code class="inline" style="word-break:break-all;">505f0ea5d0c77ce2335c871cdad9c6eb312a3b501f6313f53fe0606b24ad4a08</code></p>
+  <p style="margin:8px 0 4px;"><strong>修复</strong></p>
+  <ul style="margin:0 0 8px 18px;">
+    <li>免费版规则条数上限改为<strong>跨账户全局计数</strong>（原按单账户计数，多账户可绕过上限）</li>
+  </ul>
+  <p style="margin:8px 0 4px;"><strong>已知未含（本版不含）</strong></p>
+  <ul style="margin:0 0 8px 18px;">
+    <li>鸿蒙账户管理<strong>无「删除账户」按钮</strong>（<code>deleteAccount</code> 仍是占位）—— 需求池 R-20261214-002 待开发</li>
+    <li>Android 账户管理无「删除账户 / 重新授权」入口 —— 需求池 R-20261214-001 待开发</li>
+  </ul>
+  <p style="margin:8px 0 4px;"><strong>版本口径</strong></p>
+  <ul style="margin:0 0 8px 18px;">
+    <li>本版<strong>仅 HarmonyOS</strong>：Windows 端当前 v0.8.6、Android 端当前 v0.8.5（三端各自独立发布，非同一版本号三产物）</li>
+    <li>Windows 自更新清单 <code>update/latest.json</code> 未变更；HarmonyOS 清单见 <code>update/latest-harmony.json</code></li>
+  </ul>
+</div>
+<p class="sub" data-i18n="cl.sub">v0.1.1 → v0.8.2 十四版完整日志 · 新增 / 修复 / 工程逐条陈列（v0.8.3–v0.8.5 另见升级公告）</p>
     <p><span class="status-badge ok" data-i18n="cl.badge">📌 当前版本：v0.8.5 正式版（Stable）· 2026-12-13 发布 · Windows 20.0MB / Android 24.7MB（arm64）+ 19.6MB（armv7）/ 鸿蒙 HAP 23.1MB</span></p>
     <p class="muted" style="max-width:820px;margin:0 auto;" data-i18n-html="cl.note.html">本页为完整更新记录；已安装用户由客户端自动升级（见<a href="download.html">自动更新说明</a>）。所有 SHA-256 一律取自 <code class="inline">releases/</code> 归档实发值（SHA256SUMS）；与波次报告口径不一致时以归档为准。</p>
   </section>

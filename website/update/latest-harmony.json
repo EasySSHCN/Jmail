@@ -1,0 +1,11 @@
+{
+    "platform":  "harmony",
+    "version":  "0.8.7",
+    "versionCode":  16,
+    "url":  "https://jmail.cn/downloads/Jmail-0.8.7-harmony-signed.hap",
+    "size":  22724196,
+    "sha256":  "505f0ea5d0c77ce2335c871cdad9c6eb312a3b501f6313f53fe0606b24ad4a08",
+    "releasedAt":  "2026-12-14T05:25:27+08:00",
+    "notes":  "Jmail 0.8.7 (HarmonyOS)：含 R-001 规则上限跨账户口径修复；账户管理删除/重授权仍未实装（R-20261214-002）",
+    "note":  "本清单仅描述 HarmonyOS 端产物。Windows 自更新清单见 update/latest.json；Android 见 downloads 目录 APK。"
+}
