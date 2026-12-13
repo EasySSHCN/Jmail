@@ -8,6 +8,19 @@
 - PGP 端到端加密、规则引擎、定时发送、智能通知、追踪像素防护
 - 在线自更新（latest.json 契约），官网 [changelog](https://jmail.cn/changelog.html) 逐版公示 SHA256
 
+## 开源范围与父子仓拆分（2026-12-13 起）
+
+本仓（`Jmail.CN`，父级）为**免费功能全量开源**的软件仓；付费能力由子级项目 `Jmail.VIP` 独立维护，两仓通过 `docs/父子对接接口标准-v1.md` 对接（接口解释权在父级）。
+
+| 路径 | 状态 | 说明 |
+|---|---|---|
+| `core/` `windows/` `android/` `harmony/` `website/` `design/` `scripts/` `docs/` | 在库 | 父级全量源码与文档 |
+| `VIP/` | **不在库** | 子级业务代码、取证与密钥目录，历史已剔除 |
+| `website-vip/` | **不在库** | jmail.vip 站点实现，迁入子级仓 |
+| `releases/`、`website/downloads/` | **不在库** | 发布产物与下载镜像改由 GitHub/Gitee Release 附件与官网 jmail.cn 提供，源码仓不携带二进制 |
+
+> **历史重写声明**：2026-12-13 本仓历史已重写，`v0.1.5`~`v0.8.3` 等历史 tag 指向新提交（tree 中不再含 `VIP/`、`website-vip/`、`releases/`、`website/downloads/`）。**下载产物与 SHA256 哈希不变**，仅提交/tag 的 hash 变化。
+
 ## 发布记录
 
 ### v0.8.2（2026-12-12 · 验证收口：真机取证落账 + debug 明文开关修复）
