@@ -143,4 +143,9 @@ third_party/**/*.a
 third_party/**/*.so
 # 头文件体量大且属三方资产，不入库（SOURCE.md 记录来源）
 third_party/openssl-ohos-arm64/include/
+third_party/openssl-ohos-arm64/lib/verification/harmony-0.8.7-build1-remap-half/build1.hap
+verification/harmony-0.8.7-build1-remap-half/*.hap
+verification/harmony-0.8.7-build1-remap-half/*.so
+
+# OpenSSL install 的空占位目录（engines-3/ossl-modules/pkgconfig）
 third_party/openssl-ohos-arm64/lib/
