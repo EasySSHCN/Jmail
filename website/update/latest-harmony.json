@@ -1,7 +1,9 @@
 {
-    "platform":  "harmony",
+    "product":  "Jmail",
+    "platform":  "harmonyos",
     "version":  "0.8.7",
     "versionCode":  16,
+    "file":  "Jmail-0.8.7-harmony-signed.hap",
     "url":  "https://jmail.cn/downloads/Jmail-0.8.7-harmony-signed.hap",
     "size":  22724196,
     "sha256":  "505f0ea5d0c77ce2335c871cdad9c6eb312a3b501f6313f53fe0606b24ad4a08",
