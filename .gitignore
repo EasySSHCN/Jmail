@@ -88,3 +88,8 @@ jmail_vip_data/
 # 2026-12-13 开源前补：签名密钥与加密私钥扩展名（jmail-release.jks 现由 android/.gitignore 的 keystore/ 兜住，此处防遗漏）
 *.jks
 *.pfx
+
+# Python 字节码缓存：不入库（曾把内网 IP 编进 .pyc 随仓发布，2026-12-13 事故）── # PYCACHE_OUT_MARK
+__pycache__/
+*.pyc
+*.pyo
