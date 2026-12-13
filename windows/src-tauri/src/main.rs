@@ -637,6 +637,7 @@ fn main() {
             commands::cancel_sync_cmd,
             commands::hide_sync_window,
             commands::check_update,
+    commands::export_diagnostic_bundle,
             // W42 D-08：升级动线命令（进度/结果 update-progress / update-result 事件）
             commands::perform_update,
             commands::move_message,

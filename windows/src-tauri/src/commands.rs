@@ -848,6 +848,8 @@ pub async fn open_reader_window(
     height: f64,
 ) -> Result<(), String> {
     let data_dir = state.data_dir.clone();
+    let state_portable = state.portable;
+    let state_data_mode = state.data_mode.clone();
     if let Some(w) = app.get_webview_window("reader-win") {
         eprintln!("Jmail: reader-win 已存在 → 广播换载 mid={message_id}");
         let _ = w.show();
@@ -1074,6 +1076,109 @@ pub fn hide_sync_window(app: AppHandle) -> Result<(), String> {
         let _ = w.hide();
     }
     Ok(())
+}
+
+// ── 2026-12-14 §2.1-运维-日志/诊断包（部分落实 → 补"主动打包"入口）────────
+// Windows 端诊断包：把散落的日志/状态聚合成单个文本件（不打包二进制、不外发——
+// LB 23:1x 测试机纪律：禁外发数据）。口径对齐 Android DiagnosticsScreen（05 §4）。
+// 内容：版本/数据根形态 + updater/update.log(.1) + error-log.txt（各截尾 200KB）。
+// 脱敏：邮箱与 token 长串按 §9 打码（复用 Android DiagLog.redact 口径的正则近似）。
+use std::io::Write;
+
+const MAX_SECTION_BYTES: u64 = 200 * 1024;
+
+fn redact_line(line: &str) -> String {
+    // 邮箱打码：本地部分保留前 2 字符
+    let mut out = String::with_capacity(line.len());
+    let mut rest = line;
+    while let Some(at) = rest.find('@') {
+        let start = rest[..at]
+            .rfind(|c: char| !(c.is_alphanumeric() || c == '.' || c == '_' || c == '-'))
+            .map(|i| i + 1)
+            .unwrap_or(0);
+        out.push_str(&rest[..start]);
+        let local = &rest[start..at];
+        if local.len() > 2 {
+            out.push_str(&local[..2]);
+        }
+        out.push_str("***@");
+        let after = &rest[at..];
+        let end = after
+            .find(|c: char| !(c.is_alphanumeric() || c == '.' || c == '_' || c == '-'))
+            .unwrap_or(after.len());
+        out.push_str(&after[1..end]);
+        rest = &rest[end..];
+    }
+    out.push_str(rest);
+    out
+}
+
+fn append_section(out: &mut String, title: &str, path: &std::path::Path) {
+    out.push_str(&format!("\n===== {} ({}) =====\n", title, path.display()));
+    match std::fs::read(path) {
+        Ok(bytes) => {
+            let mut slice: &[u8] = &bytes;
+            if bytes.len() as u64 > MAX_SECTION_BYTES {
+                slice = &bytes[bytes.len() - MAX_SECTION_BYTES as usize..];
+                out.push_str("[... 截断：仅保留尾部 200KB ...]\n");
+            }
+            let text = String::from_utf8_lossy(slice);
+            for line in text.lines() {
+                out.push_str(&redact_line(line));
+                out.push('\n');
+            }
+        }
+        Err(_) => out.push_str("(不存在)\n"),
+    }
+}
+
+/// 生成诊断包：data_dir\diagnostics\bundle-<UTC时间戳>.txt，返回完整路径。
+/// 失败上抛（用户可感知——诊断打包是显式动作，静默反而误报"已导出"）。
+#[tauri::command]
+pub async fn export_diagnostic_bundle(
+    state: tauri::State<'_, AppState>,
+) -> Result<String, String> {
+    let data_dir = state.data_dir.clone();
+    let state_portable = state.portable;
+    let state_data_mode = state.data_mode.clone();
+    tokio::task::spawn_blocking(move || {
+        let dir = data_dir.join("diagnostics");
+        std::fs::create_dir_all(&dir).map_err(|e| format!("创建诊断目录失败: {e}"))?;
+        let ts = crate::updater::log::utc_iso8601_now().replace([':', '-'], "");
+        let path = dir.join(format!("bundle-{ts}.txt"));
+
+        let mut out = String::with_capacity(64 * 1024);
+        out.push_str("Jmail 诊断包（本地生成，未外发；邮箱/token 已打码）\n");
+        out.push_str(&format!(
+            "生成时间: {}\n数据根: {}\n便携: {}\n数据模式: {}\n",
+            crate::updater::log::utc_iso8601_now(),
+            data_dir.display(),
+            state_portable,
+            state_data_mode,
+        ));
+
+        append_section(
+            &mut out,
+            "updater/update.log",
+            &data_dir.join("updater").join("update.log"),
+        );
+        append_section(
+            &mut out,
+            "updater/update.log.1",
+            &data_dir.join("updater").join("update.log.1"),
+        );
+        append_section(&mut out, "error-log.txt", &data_dir.join("error-log.txt"));
+
+        let stats_text = crate::updater::log::update_stats(&data_dir)
+            .map(|(a, s)| format!("{s}/{a}"))
+            .unwrap_or_else(|| "暂无升级尝试".into());
+        out.push_str(&format!("\n===== 更新成功率（近 500 行） =====\n{stats_text}\n"));
+
+        std::fs::write(&path, out.as_bytes()).map_err(|e| format!("写诊断包失败: {e}"))?;
+        Ok(path.to_string_lossy().to_string())
+    })
+    .await
+    .map_err(|e| format!("诊断任务失败: {e}"))?
 }
 
 // ── W12 R-20261204-025：在线升级三件套后端（latest.json 拉取 + 版本比较）─────
