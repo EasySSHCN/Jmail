@@ -1,0 +1,127 @@
+﻿# verify-push-readiness.ps1 —— 推前四项判据（把"记得手动跑"变成"脚本/钩子执行"）
+#
+# 四项判据（任一不过 → 非零退出；pre-push 钩子据此阻断推送）：
+#   ① 文本层：仓库内不含本环境 LAN 地址段与真实激活码长串（模式由片段拼接，避免脚本自匹配）
+#   ② 二进制层：按字节扫被跟踪文件（默认只扫变更范围；-FullScan 全树）
+#   ③ 索引清单：列出被跟踪的二进制/编译产物，并对 scripts/push-readiness-allowlist.txt 校验"为什么在"
+#   ④ 版本核对：tauri.conf.json / core/Cargo.toml / build.gradle.kts / AppScope/app.json5
+#                四处必须等于 -ExpectedVersion（缺省取 tauri.conf.json 的值 ⇒ 自证四处一致）
+#
+# 机读标记（末两行）：PUSH-READINESS-ITEMS=<n>/4 、PUSH-READINESS=PASS|FAIL(...)
+#
+# 用法：powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify-push-readiness.ps1 -ExpectedVersion 0.8.5
+#       可选：-FullScan（全树字节扫）  -RepoRoot <path>  -InternalIpPattern/-CodePattern 覆盖默认
+
+param(
+    [string]$RepoRoot = '',
+    [string]$ExpectedVersion = '',
+    [switch]$FullScan,
+    [string]$InternalIpPattern = ('192\.' + '168\.200\.'),
+    [string]$CodePattern = ('JMAIL' + 'VIP1\.[A-Za-z0-9_-]{60,}\.[A-Za-z0-9_-]{60,}')
+)
+
+$ErrorActionPreference = 'Stop'
+# git 输出 UTF-8；PS 5.1 默认按 ANSI 解码会把中文路径弄坏（Test-Path 报 Illegal characters）
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+$OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+
+if ([string]::IsNullOrWhiteSpace($RepoRoot)) {
+    $ScriptRoot = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
+    $RepoRoot = (Resolve-Path (Join-Path $ScriptRoot '..')).Path
+}
+Set-Location $RepoRoot
+$fails = @()
+$passed = 0
+# 检测器必须排除自身（否则脚本里的模式常量会把 0 命中变成 1 命中）
+$selfExcl = @(':(exclude)scripts/verify-push-readiness.ps1')
+
+# ── ① 文本层 ───────────────────────────────────────────────────────────────
+$ipHits = @(git grep --cached -I -c -E $InternalIpPattern -- . $selfExcl 2>$null)
+$codeHits = @(git grep --cached -I -c -E $CodePattern -- . $selfExcl 2>$null)
+if (($ipHits.Count -eq 0) -and ($codeHits.Count -eq 0)) {
+    Write-Output "[1/4] TEXT      : PASS  (LAN 地址段 0 文件 / 真实激活码 0 文件；范围=索引内全部文本文件 --cached)"
+    $passed++
+} else {
+    Write-Output ("[1/4] TEXT      : FAIL  LAN 地址段 {0} 文件 / 真实激活码 {1} 文件" -f $ipHits.Count, $codeHits.Count)
+    foreach ($h in ($ipHits | Select-Object -First 5)) { Write-Output "        ip: $h" }
+    foreach ($h in ($codeHits | Select-Object -First 5)) { Write-Output "        code: $h" }
+    $fails += 'text'
+}
+
+# ── ② 二进制层（按字节扫）─────────────────────────────────────────────────
+if ($FullScan) {
+    $targets = @(git ls-files)
+} else {
+    $targets = @(@(git diff --cached --name-only) + @(git diff --name-only)) | Where-Object { $_ } | Sort-Object -Unique
+}
+if (-not $targets -or @($targets).Count -eq 0) { $targets = @(git ls-files) }
+$byteHits = @()
+foreach ($f in $targets) {
+    if ([string]::IsNullOrWhiteSpace($f)) { continue }
+    $p = Join-Path $RepoRoot $f
+    try { if (-not (Test-Path -LiteralPath $p)) { continue } } catch { continue }
+    $len = (Get-Item -LiteralPath $p).Length
+    if ($len -gt 64MB) { continue }
+    $bytes = [System.IO.File]::ReadAllBytes($p)
+    if ($bytes.Length -eq 0) { continue }
+    $s = [System.Text.Encoding]::GetEncoding(28591).GetString($bytes)
+    if ($s -match $InternalIpPattern) { $byteHits += $f }
+}
+$scanScope = "变更范围 $(@($targets).Count) 文件"
+if ($FullScan) { $scanScope = "全树 $(@($targets).Count) 文件" }
+if ($byteHits.Count -eq 0) {
+    Write-Output ("[2/4] BYTES     : PASS  （{0} 按字节扫，LAN 地址段 0 命中）" -f $scanScope)
+    $passed++
+} else {
+    Write-Output ("[2/4] BYTES     : FAIL  （{0} 命中 {1}）：{2}" -f $scanScope, $byteHits.Count, ($byteHits -join ', '))
+    $fails += 'bytes'
+}
+
+# ── ③ 索引清单 ─────────────────────────────────────────────────────────────
+$allowFile = Join-Path $RepoRoot 'scripts\push-readiness-allowlist.txt'
+$binaries = @(git ls-files | Select-String -Pattern '(^|/)__pycache__/|\.(pyc|pyo|apk|exe|hap|dll|so)$' | ForEach-Object { $_.Line })
+$allow = @()
+if (Test-Path $allowFile) {
+    $allow = @(Get-Content $allowFile -Encoding UTF8 | ForEach-Object { ($_ -split '#')[0].Trim() } | Where-Object { $_ -ne '' })
+}
+$unlisted = @()
+foreach ($b in $binaries) { if (-not ($allow | Where-Object { $b -like $_ })) { $unlisted += $b } }
+Write-Output ("[3/4] INDEX     : 被跟踪二进制/编译产物 {0} 个" -f $binaries.Count)
+foreach ($b in $binaries) { Write-Output "        - $b" }
+if ($unlisted.Count -eq 0) {
+    Write-Output "        PASS  （全部在 scripts/push-readiness-allowlist.txt 内且写明理由）"
+    $passed++
+} else {
+    Write-Output ("        FAIL  白名单外 {0} 个：{1}" -f $unlisted.Count, ($unlisted -join ', '))
+    $fails += 'index'
+}
+
+# ── ④ 版本核对 ─────────────────────────────────────────────────────────────
+function Get-VersionFrom($path, $pattern) {
+    if (-not (Test-Path $path)) { return $null }
+    $m = Select-String -Path $path -Pattern $pattern | Select-Object -First 1
+    if (-not $m) { return $null }
+    $mm = [regex]::Match($m.Line, '"([0-9]+\.[0-9]+\.[0-9]+)"')
+    if ($mm.Success) { return $mm.Groups[1].Value }
+    return $null
+}
+$vTauri = Get-VersionFrom (Join-Path $RepoRoot 'windows\src-tauri\tauri.conf.json') '"version"\s*:'
+$vCargo = Get-VersionFrom (Join-Path $RepoRoot 'core\Cargo.toml') '^\s*version\s*='
+$vGradle = Get-VersionFrom (Join-Path $RepoRoot 'android\app\build.gradle.kts') 'versionName\s*='
+$vHarmony = Get-VersionFrom (Join-Path $RepoRoot 'harmony\AppScope\app.json5') '"versionName"\s*:'
+if ([string]::IsNullOrWhiteSpace($ExpectedVersion)) { $ExpectedVersion = [string]$vTauri }
+$versions = [ordered]@{ 'tauri.conf.json' = $vTauri; 'core/Cargo.toml' = $vCargo; 'build.gradle.kts' = $vGradle; 'AppScope/app.json5' = $vHarmony }
+$badVer = @()
+foreach ($k in $versions.Keys) { if ([string]$versions[$k] -ne $ExpectedVersion) { $badVer += ("{0}={1}" -f $k, $versions[$k]) } }
+if (($badVer.Count -eq 0) -and -not [string]::IsNullOrWhiteSpace($ExpectedVersion)) {
+    Write-Output ("[4/4] VERSION   : PASS  （四处均 {0}）" -f $ExpectedVersion)
+    $passed++
+} else {
+    Write-Output ("[4/4] VERSION   : FAIL  期望 {0}，不符：{1}" -f $ExpectedVersion, ($badVer -join '; '))
+    $fails += 'version'
+}
+
+Write-Output ("PUSH-READINESS-ITEMS={0}/4" -f $passed)
+if ($fails.Count -eq 0) { Write-Output 'PUSH-READINESS=PASS'; exit 0 }
+Write-Output ("PUSH-READINESS=FAIL ({0})" -f ($fails -join ','))
+exit 1

@@ -1,0 +1,6 @@
+# push-readiness allowlist —— 被跟踪的二进制/编译产物白名单（每条必须写"为什么在"）
+# 语法：glob（`*` 通配），脚本用 -like 匹配；不在本表内的被跟踪二进制 → PUSH-READINESS=FAIL
+#
+# 格式：<glob>    # <理由>
+core/.tools/perl-shim-bin/make.exe    # 鸿蒙交叉编译所需 perl-shim 的 make 包装（260KB，构建链依赖，非产物）
+harmony/entry/libs/arm64-v8a/libjmail_core_ohos.so    # 按 ADR 随仓分发（clone 后无 DevEco NDK/perl 工具链者也能构建 HAP；22MB）
