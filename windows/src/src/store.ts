@@ -1521,7 +1521,17 @@ export const useStore = create<Store>((set, get) => ({
           // 从该视图标记垃圾时，消息物理上在原夹（如收件箱）且带 DELETED 位——
           // 只做 MOVE 会「移走了但仍在已删除视图里」，用户感知为「点了没反应」。
           // 故移动成功后同步清 DELETED 位（清除失败不影响移动结果，下次同步收敛）。
-          const fOld = trashMsgs?.find((m) => m.id === mid)?.flags;
+          // flags 来源两段：①trash 夹清单里同 id 的行；②回落 lastMessageId 时该封
+          // 不在 trash 清单中，需向门面补读（get_message）——否则「带 DELETED 位
+          // 但物理在收件箱」这一支永远拿不到 flags，位就清不掉（视图仍可见）。
+          let fOld = trashMsgs?.find((m) => m.id === mid)?.flags;
+          if (fOld == null) {
+            try {
+              fOld = (await api.getMessage(mid))?.flags;
+            } catch {
+              fOld = undefined;
+            }
+          }
           if (fOld != null && (fOld & MsgFlags.DELETED) !== 0) {
             try {
               await api.setMessageFlags(mid, fOld & ~MsgFlags.DELETED);
