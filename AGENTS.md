@@ -810,3 +810,22 @@ adb -s <serial> shell "dumpsys package cn.jmail.app | grep versionName"
 3. **不看结果不许继续**——不许"先跑一下看看"；BOM 不对时脚本报的是 `Missing closing '}'`/`Unexpected token '鐢?CI'` 这类**误导性语法错**，会把人带去改语法而不是补 BOM；
 4. 补完再跑 `[System.Management.Automation.Language.Parser]::ParseFile($p,[ref]$null,[ref]$e)`，**`$e.Count` 必须为 0**；
 5. **`.md`/`.json`/`.txt` 反之**：UTF-8 **无 BOM**（用 `UTF8Encoding($false)`），两类不要混。
+## 编码与比对判据（2026-12-13 立，源于一次自造的公网乱码）
+
+### 规则 A（写侧）：回写远端内容，必须从本地源生成
+**禁止"读远端 → 改 → 写回"。** 远端读回会把远端的编码歧义带进结果；从本地可信源（如 `BUILD-MANIFEST.json`）重新生成，编码才是自己的。
+> 事故：用 `Invoke-RestMethod` 读 Gitee Release（响应头无 `charset`）→ PS 按 Latin-1 解码 → 原样回写 PATCH ⇒ Release 正文双重编码，**公网可见乱码**。
+
+### 规则 B（读侧）：无 `charset` 的响应不等于 UTF-8
+`Invoke-RestMethod` / `Invoke-WebRequest` 对**无 `charset`** 的响应按 **ISO-8859-1** 解码（不是 UTF-8）。
+**严格读法**：`curl -o file` 落盘 → `[Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes(file))`。
+**判据**：正文出现 `Ã` / `Â` / `â` 基本可判定"UTF-8 被当 Latin-1 解"（UTF-8 多字节序列在 Latin-1 下必然表现为这些字符）。
+
+### 规则 C（比对）：字节数差 ≈ 行数 × 1 时，先验 EOL 归一
+比对同一文件两份副本时，若 `字节数差 ≈ 行数 × 1`（差 1 常因末行无 EOL），先做 **EOL 归一**（`-replace "\r\n","\n"`）再比内容。
+> 实例：本地 8,688B（CRLF） vs Gitee raw 8,541B（LF）= 差 147（148 行），**EOL 归一后逐字符相同**。
+**结论措辞**：`哈希不等` ≠ `内容被改`；必须先给 EOL 归一结果。
+
+### 规则 D（`.gitignore`）：模式要够特异，别用裸目录名
+`releases/` 会匹配**任意层级**同名目录（`docs/releases/` 因此被忽略，`git add` 被拒）。
+**做法**：**改自己的路径名**（`docs/release-manifests/`），**不要为了让某目录入库而放宽 `.gitignore`**（放宽会同时放开其他层级的同名目录，更危险）。
