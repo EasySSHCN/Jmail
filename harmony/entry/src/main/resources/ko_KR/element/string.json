@@ -1198,7 +1198,7 @@
     },
     {
       "name": "settings_row_applock_summary",
-      "value": "이번 버전 미지원"
+      "value": "꺼짐(탭하여 켜기; 얼굴/지문/화면 잠금 PIN 등록 필요)"
     },
     {
       "name": "applock_suspended_note",

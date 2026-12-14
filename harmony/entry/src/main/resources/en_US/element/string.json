@@ -1198,7 +1198,7 @@
     },
     {
       "name": "settings_row_applock_summary",
-      "value": "Not available yet"
+      "value": "Off (tap to enable; requires Face/Fingerprint/lock-screen PIN enrolled)"
     },
     {
       "name": "applock_suspended_note",

@@ -6042,4 +6042,50 @@ mod vip_keystore_tests {
             "占位公钥必须 fail-closed"
         );
     }
+
+    /// R-20261214-005 到期软降级即时性：**同一张码**在到期边界两侧必须各给出正确档位。
+    ///
+    /// 为什么这条测试能立：`effective_account_limit` 每次查询都现读 keystore + 现验签，
+    /// `is_expired` 用查询时刻的 `now_unix()` 判界（`jmail-license/src/lib.rs:166`），
+    /// core 内没有任何缓存——因此「到期后下一次查询」必须立刻返回免费档，无需重启。
+    /// 用真实墙钟跨边界（expires_at = now+3s：两侧都离开整数秒抖动区，判界
+    /// `now > exp` 在断言①时刻（<3s 内）必不成立；sleep 3.5s 后必成立）：
+    /// 断言①到期前 = -1（不限）；断言②到期后 = 免费档 5。
+    #[tokio::test]
+    async fn expiry_boundary_flips_limit_without_restart() {
+        let core = JmailCore::new_ephemeral(temp_dir("expiry_flip")).expect("core");
+        let rng = ring::rand::SystemRandom::new();
+        let pkcs8 = ring::signature::Ed25519KeyPair::generate_pkcs8(&rng).expect("测试密钥");
+        let kp = ring::signature::Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).expect("解析测试密钥");
+        let pk = jmail_license::public_key_b64(&kp);
+        let exp = jmail_license::now_unix() + 3;
+        let payload = jmail_license::LicensePayload {
+            email: "expiry@example.com".into(),
+            tier: "vip".into(),
+            issued_at: jmail_license::now_unix(),
+            expires_at: Some(exp),
+        };
+        let code = jmail_license::sign(&kp, &payload, jmail_license::PREFIX_V1);
+        core.keystore()
+            .put(VIP_LICENSE_KEY, SecretVec::new(code.clone().into_bytes()))
+            .await
+            .expect("put expiry code");
+
+        // 断言①：到期时刻前 = 不限（exp = now+3，本查询必在 3s 窗口内完成）
+        assert_eq!(
+            core.effective_account_limit_with_key(&pk).await,
+            -1,
+            "到期前必须按 VIP 计（-1 不限）"
+        );
+
+        // 跨过边界：整数秒判界 `now > exp` 需 now ≥ exp+1 = t0+4；sleep 4.5s 保证越过
+        std::thread::sleep(std::time::Duration::from_millis(4500));
+
+        // 断言②：到期后立即 = 免费档 5（同一次会话内，无需重启/无需重激活）
+        assert_eq!(
+            core.effective_account_limit_with_key(&pk).await,
+            FREE_ACCOUNT_LIMIT,
+            "到期后下一次查询必须立即回落免费档（软降级实时）"
+        );
+    }
 }

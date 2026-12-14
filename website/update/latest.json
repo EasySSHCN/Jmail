@@ -1,10 +1,10 @@
 {
-    "version": "0.8.8",
+    "version": "0.8.9",
     "pub_date": "2026-12-14",
-    "notes": "v0.8.8（三端对齐版）：三端同版本号发布。新增 Android 账户管理「删除账户 / 重新授权」入口；鸿蒙端「删除账户」正式实装（原为占位）；三端删除口径统一为软删（邮件数据保留可恢复）。升级动线说明：本清单已带 minisign 签名。",
+    "notes": "v0.8.9：应用锁设置行文案修正（旧「本期未开放」为误导性残留，功能本体已于 2026-12-12 实装为真开关：人脸/指纹/锁屏 PIN）；VIP 到期软降级实时回落（鸿蒙端 60s 重读，无需重启）；三端同版本号 0.8.9。",
     "min_version": "0.1.0",
-    "url": "https://jmail.cn/downloads/Jmail-0.8.8.exe",
-    "sha256": "bf35552e67bf82e7dea93a3e79782a692c4515c8531d0e40f64d27d77942be74",
+    "url": "https://jmail.cn/downloads/Jmail-0.8.9.exe",
+    "sha256": "f7dc6174179ebfffd26c87bcd4830ba6fcb9037c939fc277ade36b97d8ee824a",
     "size": 21031936,
-    "signature": "untrusted comment: signature from minisign secret key\nRWTCTlXOlD7J1gcTjVlqCc4jKx18Q6yQHV4KcyoznloaEgPfJrcGp8hVmkACktN4FPBpZR+3sVTDhFpHjaRVaLSiuI7Mz6chcQ0=\ntrusted comment: timestamp:1797243259\tfile:canon088.txt\nOoRx0yBr4MQZ4GI1lkcXFLeBEAMoLVvmrcs62bgbAyZzUFDGjnzyxZqrd7EnYnGdIUmg2lcwsV8b1ZTDDGnHDQ=="
+    "signature": "untrusted comment: signature from minisign secret key\nRWTCTlXOlD7J1kmnsAAo/JX+aNNSrNnJoZumsLEJKbozuqLi5DPvAFDTJfgujHeJmyZpXf+i3WKwrPiFEy/z/pn4GswvYwIV0wU=\ntrusted comment: timestamp:1797250608\tfile:canon089.txt\nqjkoT1MN4bQJEjIi28JvFk3sge6ob73WxkwUC4QHTFVJSC6fBTq/P/TjARDImbnD8pXv325H8/qaY9Gh6+pNDQ=="
 }

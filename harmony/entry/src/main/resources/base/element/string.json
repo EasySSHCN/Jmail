@@ -1198,7 +1198,7 @@
     },
     {
       "name": "settings_row_applock_summary",
-      "value": "本期未开放"
+      "value": "未开启（点击开启，需本机已录入人脸/指纹或锁屏 PIN）"
     },
     {
       "name": "applock_suspended_note",

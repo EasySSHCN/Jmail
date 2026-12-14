@@ -90,18 +90,47 @@
 <main>
   <section class="hero container" style="padding-bottom:36px;">
     <h1 data-i18n="cl.h1">版本更新记录</h1>
-<p class="sub" data-i18n="cl.sub">v0.1.1 → v0.8.8 完整日志 · 新增 / 修复 / 工程逐条陈列（v0.8.3–v0.8.5 另见升级公告）</p>
-    <p><span class="status-badge ok" data-i18n="cl.badge">📌 当前版本：v0.8.8 正式版（Stable，三端对齐）· 2026-12-14 发布 · Windows 20.1MB / Android 24.7MB（arm64）+ 19.6MB（armv7）/ 鸿蒙 HAP 20.8MB</span></p>
+<p class="sub" data-i18n="cl.sub">v0.1.1 → v0.8.9 完整日志 · 新增 / 修复 / 工程逐条陈列（v0.8.3–v0.8.5 另见升级公告）</p>
+    <p><span class="status-badge ok" data-i18n="cl.badge">📌 当前版本：v0.8.9 正式版（Stable，三端对齐）· 2026-12-14 发布 · Windows 20.1MBMB / Android 24.7MBMB（arm64）+ 19.6MBMB（armv7）/ 鸿蒙 HAP 20.8MBMB</span></p>
     <p class="muted" style="max-width:820px;margin:0 auto;" data-i18n-html="cl.note.html">本页为完整更新记录；已安装用户由客户端自动升级（见<a href="download.html">自动更新说明</a>）。所有 SHA-256 一律取自 <code class="inline">releases/</code> 归档实发值（SHA256SUMS）；与波次报告口径不一致时以归档为准。</p>
   </section>
 
   <section class="section container" style="padding-top:0;max-width:880px;">
+    <!-- ============ v0.8.9 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.8.9</span>
+        <span class="cl-tag stable">正式版</span>
+        <span class="cl-tag latest">最新</span>
+        <span class="cl-meta">2026-12-14 · Windows 20.1MBMB / Android 24.7MBMB（arm64）+ 19.6MBMB（armv7）/ 鸿蒙 HAP 20.8MBMB · Stable · 三端对齐版（三端同版本号）</span>
+      </div>
+      <p class="muted">Windows exe（release，已脱敏）21,031,936B · SHA-256 <code class="inline" style="word-break:break-all;">f7dc6174179ebfffd26c87bcd4830ba6fcb9037c939fc277ade36b97d8ee824a</code><br>Android APK arm64 25,911,511B · SHA-256 <code class="inline" style="word-break:break-all;">2a4acf34efa88f7a298fa870bc29f5389288a6e6080ee683ba83b99b02799617</code><br>Android APK armeabi-v7a 20,524,453B · SHA-256 <code class="inline" style="word-break:break-all;">336993da2ed8e80b02c2a37483b285bff07d007725f26339ccc3ef3de612d41f</code><br>鸿蒙 signed HAP（release，已脱敏）21,797,482B · SHA-256 <code class="inline" style="word-break:break-all;">0f8c4d1863b42908b9dc8d6f43ebc8d5777a314d3ecddad9c738c9dd3102652f</code></p>
+      <h4>✨ 新增 / 变化</h4>
+      <ul>
+        <li><strong>应用锁设置行文案修正</strong>（四语同步：简体中文 / 繁体中文 / 英文 / 日文）——旧文案「本期未开放」为误导：应用锁实为 <strong>2026-12-12 已实现的真开关</strong>，本版将设置行文案修正为真实状态</li>
+        <li><strong>VIP 到期软降级实时回落（R-005）</strong>：到期后无需重启，鸿蒙端以 60 秒周期重读到期状态，原会话「不限」实时回落「最多 5 个」（v0.8.8 已知问题本版修复；证据指针 VIP\evidence\u2-harmony-expiry-20261214\）</li>
+      </ul>
+      <h4>🔒 安全 / 工程</h4>
+      <ul>
+        <li>core 随本版升级至 0.8.9</li>
+      </ul>
+      <h4>⚠ 已知问题（继承上版披露）</h4>
+      <ul>
+        <li>VIP 到期软降级不实时（v0.8.8 披露）——<strong>已在本版修复</strong>（见上 R-005 实时回落）</li>
+        <li>鸿蒙「删除账户」删除链真机取证仍在进行中（并入 VIP CH-B 窗；页面可达/版本绑定判据已 PASS，取证完成后补录证据）</li>
+      </ul>
+      <h4>📌 版本口径</h4>
+      <ul>
+        <li><strong>三端同版本号对齐发布</strong>：Windows exe / Android APK / 鸿蒙 HAP 同为 0.8.9（四处版本源一致，Android versionCode 80090，鸿蒙 versionCode 18）</li>
+        <li>Windows 自更新清单 <code>update/latest.json</code> <strong>将更新至 0.8.9</strong>（含 minisign 清单签名，由发布流水线单独生成）</li>
+      </ul>
+    </div>
+
     <!-- ============ v0.8.8 ============ -->
     <div class="cl-entry">
       <div class="cl-head">
         <span class="cl-ver">v0.8.8</span>
         <span class="cl-tag stable">正式版</span>
-        <span class="cl-tag latest">最新</span>
         <span class="cl-meta">2026-12-14 · Windows 20.1MB / Android 24.7MB（arm64）+ 19.6MB（armv7）/ 鸿蒙 HAP 20.8MB · Stable · 三端对齐版（三端同版本号）</span>
       </div>
       <p class="muted">Windows exe（release，已脱敏）21,031,936 · SHA-256 <code class="inline" style="word-break:break-all;">bf35552e67bf82e7dea93a3e79782a692c4515c8531d0e40f64d27d77942be74</code><br>Android APK arm64 25,911,511 · SHA-256 <code class="inline" style="word-break:break-all;">6cb06d32f6d599515e3fae405da8df1b3ff1d811d2c6a5b546daadb0f1d4faae</code><br>Android APK armeabi-v7a 20,524,453 · SHA-256 <code class="inline" style="word-break:break-all;">54824db3f056b94d08a38f92e99a3660f1374fe2a2b7c243b2fa5ea16c794af1</code><br>鸿蒙 signed HAP（release，已脱敏）21,798,094 · SHA-256 <code class="inline" style="word-break:break-all;">2e7a29b031c21960a8fac8824db30fac2b8fd29279b3aab0805e5cffd627d6ac</code></p>
@@ -122,13 +151,6 @@
       <ul>
         <li><strong>三端同版本号对齐发布</strong>：Windows exe / Android APK / 鸿蒙 HAP 同为 0.8.8（四处版本源一致，Android versionCode 80080，鸿蒙 versionCode 17）</li>
         <li>Windows 自更新清单 <code>update/latest.json</code> <strong>将更新至 0.8.8</strong>（含 minisign 清单签名，由发布流水线单独生成）</li>
-      </ul>
-    </div>
-
-          <h4>⚠ 已知问题（带已知缺陷发版，LB/LEAD 2026-12-14 裁定）</h4>
-      <ul>
-        <li>VIP 到期软降级<strong>不实时</strong>：到期后原会话仍显示「不限」，冷启后才回落「最多 5 个」（归属 core 到期重评时机，鸿蒙端实证）。<strong>不影响安全与资金</strong>；修复随 v0.8.9（需求池 R-20261214-005，证据指针 VIP\evidence\u2-harmony-expiry-20261214\）</li>
-        <li>鸿蒙「删除账户」删除链真机取证进行中（并入 VIP CH-B 窗，载体=本版 HAP；页面可达/版本绑定判据已 PASS）</li>
       </ul>
     </div>
 
