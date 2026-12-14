@@ -1,10 +1,11 @@
 {
-    "$comment":  "v0.8.6 由 scripts\\gen-latest-json.ps1 从版本源生成（tauri.conf.json=cargo=gradle=harmony 四处一致）；version/pub_date/url/sha256 均为本次实测值，sha256 取自 Jmail-0.8.6.exe（21,002,752 B）。signature 为空（未签名清单，CI 签名链未接入）。契约见 docs/09 §4.1 与 docs/04 §6.1。",
-    "version":  "0.8.6",
-    "pub_date":  "2026-12-13",
-    "notes":  "v0.8.6（Windows hotfix）：修复在「已删除邮件」视图点「标记垃圾」必报「该会话在已删除夹中没有邮件」、以及移动成功后会话仍留在已删除视图（感知为点了没反应）的问题。根因两处：①已删除视图是 trash 夹与 DELETED 位会话的并集，而标记垃圾只从 trash 夹按主题匹配，DELETED 位会话必然 0 命中；②MOVE 只改 folder_id 不清 flags。本版回落 lastMessageId 并清除 DELETED 位。仅发布 Windows 端；Android/鸿蒙不带本修复（其标记垃圾路径不受该缺陷影响）。Windows 端未在本机运行验证（LB 2026-12-13 21:41 红线），行为正确性由 verify-junk-trash.ps1（tsc/STUB-TSC 双闸门 + 5 断言）与独立复审 PASS 6/6 支撑。",
+    "$comment":  "v0.8.7 三端对齐版清单（与 scripts/gen-latest-json.ps1 同构）：version/pub_date/url/sha256 均为本次实测值，sha256 取自脱敏后发布物 releases/v0.8.7/Jmail-0.8.7.exe。signature 为 minisign Ed25519 对 [url+sha256+version+pub_date] 规范化串的完整 .minisig 文本（2026-12-14 实签）。",
+    "version":  "0.8.7",
+    "pub_date":  "2026-12-14",
+    "notes":  "v0.8.7（三端对齐版）：Windows / Android / 鸿蒙三端同版本号发布。含规则条数上限跨账户全局计数修复；Windows 端新增新版本横幅提示（启动自动检查、一键前往下载）；Android 端随版本重编 native 库并完成编译期脱敏。升级动线说明：本清单已带 minisign 签名（此前 0.8.6 清单签名缺失导致在线升级被拒，已于 2026-12-14 修复补签）。",
     "min_version":  "0.1.0",
-    "url":  "https://jmail.cn/downloads/Jmail-0.8.6.exe",
-    "sha256":  "05ba65e8f6955410dd619ae42cd5d18a5a4c957eaf7408fa4b173c280abe3f3e",
-    "signature":  ""
+    "url":  "https://jmail.cn/downloads/Jmail-0.8.7.exe",
+    "sha256":  "6dea12a8c12e75889db432a3e7bbfa7efec2fd675f8fba536a2ef16cdad62afd",
+    "size":  21031936,
+    "signature":  "untrusted comment: signature from minisign secret key\nRWTCTlXOlD7J1glxeX69MzbgxUlPCXRfBC5OnTQ1Nt8eGWvWyG16SBlouqtXeigOqYEx5U7MNDjYjeYxWDrVkEBki5BUDiJB5Qc=\ntrusted comment: timestamp:1797220154	file:canon087.txt\nw3ESeaMXhc7YQsarI6uAGZ5/6B1StX6vKktFgxiBUPJgiZg0sDQi32Wh/MGpmtfCIW59LKPcSlm+pfXsq+wHDQ=="
 }

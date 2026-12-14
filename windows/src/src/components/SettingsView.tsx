@@ -11,6 +11,7 @@ import { useT, type Lang } from "../i18n";
 import { TOOLBAR_POOL } from "../api/types";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { api, onUpdateProgress, onUpdateResult } from "../api/client";
+import { checkForUpdateShared } from "../updateBanner";
 import { getDeviceId, useStore, VIP_DEVICE_LIMIT } from "../store";
 import { applyTokensToDom, getCustomPrimary, primaryPalette, setCustomPrimary } from "../tokens";
 import { RulesView } from "./RulesView";
@@ -1077,7 +1078,10 @@ export function SettingsView() {
     setUpdState("idle");
     setUpdText("");
     try {
-      const r = await api.checkUpdate();
+      // LB 2026-12-14：改走共享检查入口（updateBanner.checkForUpdateShared）——
+      // 与主界面横幅同一状态源 + 模块级互斥：手动检查后横幅同步亮起，且不会与
+      // 主界面定时检查并发双发；失败仍向上抛出（下方 catch 维持 fail 态）。
+      const r = await checkForUpdateShared();
       const ignored = localStorage.getItem("jmail.updater.ignored") ?? "";
       // W42 D-08：forced（低于 min_version 强更线）无视「忽略此版本」记忆——
       // 升级动线不可关闭（04 §6.2-2）；普通版本仍尊重用户忽略选择。

@@ -572,6 +572,31 @@ kbd {
   display: flex; flex-direction: column; gap: 3px; font-size: var(--fs-xs);
 }
 
+/* ── LB 2026-12-14：主界面新版本横幅（参照 EasySSH #updateBanner；
+      跟随深/浅主题，数值全部取 design/tokens.json 派生变量，无新色值） ────── */
+.updatebanner {
+  display: flex; align-items: center; gap: var(--sp-md); flex-wrap: wrap;
+  padding: var(--sp-sm) var(--sp-lg);
+  background: color-mix(in srgb, var(--c-primary) 12%, var(--c-surface));
+  border-bottom: 1px solid var(--c-border);
+  color: var(--c-text); font-size: var(--fs-sm);
+}
+.updatebanner-forced {
+  background: color-mix(in srgb, var(--c-warning) 14%, var(--c-surface));
+}
+.updatebanner-title { font-weight: 600; color: var(--c-primary); flex: none; }
+.updatebanner-forced .updatebanner-title { color: var(--c-warning); }
+.updatebanner-notes {
+  color: var(--c-text-secondary); min-width: 0; flex: 1 1 200px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.updatebanner-actions { display: flex; align-items: center; gap: var(--sp-sm); flex: none; }
+.updatebanner-close {
+  border: none; background: none; cursor: pointer; color: var(--c-text-secondary);
+  font: inherit; font-size: var(--fs-xs); padding: 2px 6px;
+}
+.updatebanner-close:hover { color: var(--c-primary); }
+
 /* ── 2026-12-13 §2.1-同步-冲突提示：状态条冲突条目 + 裁决弹层 ─────────────── */
 .statusbar-conflicts {
   flex: none; border: none; background: transparent; cursor: pointer;

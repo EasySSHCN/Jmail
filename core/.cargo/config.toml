@@ -18,3 +18,39 @@ rustflags = [
     "-C", "link-arg=--sysroot=C:/Program Files/Huawei/DevEco Studio/sdk/default/openharmony/native/sysroot",
     "-C", "link-arg=-D__MUSL__",
 ]
+
+# ★ Android NDK 目标脱敏重映射（2026-12-14，APK L3 门禁判 FAIL 后补）
+#   问题同 ohos：Rust panic Location 把 file!() 绝对路径烧进 .rodata，
+#   release APK 已签名 ⇒ 只能编译期重映射。
+#   注意：这里【不设 linker】——cargo-ndk 4.x 自动注入 CARGO_TARGET_<triple>_LINKER，
+#   手设会被覆盖或造成反斜杠被 MSYS sh 吃掉（docs/m2w-v080-release-report §9.1 坑 3）。
+#   顺序规则：last-match-wins ⇒ 宽 → 窄，最具体放最后；正/反斜杠两种写法都保留。
+#   remap 目标：B:\dev\.cargo（cargo home，404 处最多）、工作区绝对路径（含用户名）。
+#   映射名避开扫描黑名单词（不用用户名/工作区名作占位）。
+[target.aarch64-linux-android]
+rustflags = [
+    "--remap-path-prefix=B:/dev=RUSTBUILD",
+    "--remap-path-prefix=B:\\dev=RUSTBUILD",
+    "--remap-path-prefix=B:/dev/.cargo=RUSTCARGO",
+    "--remap-path-prefix=B:\\dev\\.cargo=RUSTCARGO",
+    "--remap-path-prefix=B:/Users/ZhenAn=RUSTHOME",
+    "--remap-path-prefix=B:\\Users\\ZhenAn=RUSTHOME",
+    "--remap-path-prefix=B:/Users/ZhenAn/Documents/deepseek-harness/default-workspace=RUSTWS",
+    "--remap-path-prefix=B:\\Users\\ZhenAn\\Documents\\deepseek-harness\\default-workspace=RUSTWS",
+    "--remap-path-prefix=B:/Users/ZhenAn/Documents/deepseek-harness/default-workspace/Jmail=RUSTJMAIL",
+    "--remap-path-prefix=B:\\Users\\ZhenAn\\Documents\\deepseek-harness\\default-workspace\\Jmail=RUSTJMAIL",
+]
+
+[target.armv7-linux-androideabi]
+rustflags = [
+    "--remap-path-prefix=B:/dev=RUSTBUILD",
+    "--remap-path-prefix=B:\\dev=RUSTBUILD",
+    "--remap-path-prefix=B:/dev/.cargo=RUSTCARGO",
+    "--remap-path-prefix=B:\\dev\\.cargo=RUSTCARGO",
+    "--remap-path-prefix=B:/Users/ZhenAn=RUSTHOME",
+    "--remap-path-prefix=B:\\Users\\ZhenAn=RUSTHOME",
+    "--remap-path-prefix=B:/Users/ZhenAn/Documents/deepseek-harness/default-workspace=RUSTWS",
+    "--remap-path-prefix=B:\\Users\\ZhenAn\\Documents\\deepseek-harness\\default-workspace=RUSTWS",
+    "--remap-path-prefix=B:/Users/ZhenAn/Documents/deepseek-harness/default-workspace/Jmail=RUSTJMAIL",
+    "--remap-path-prefix=B:\\Users\\ZhenAn\\Documents\\deepseek-harness\\default-workspace\\Jmail=RUSTJMAIL",
+]

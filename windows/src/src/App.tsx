@@ -23,6 +23,8 @@ import { ErrorDialog } from "./components/ErrorDialog";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { CommandPalette } from "./components/CommandPalette";
 import { MoveDialog } from "./components/FolderDialogs";
+import { UpdateBanner } from "./components/UpdateBanner";
+import { startAutoUpdateCheck } from "./updateBanner";
 
 /** W11 R-012：内容区边缘缩放条——右侧布局 = 左缘竖条（水平拖调宽）；
  * 底部布局 = 上缘横条（垂直拖调高）；单击（非拖拽）= 收起内容区。 */
@@ -238,6 +240,16 @@ function Shell() {
     });
   }, [s.lang]);
 
+  // ── LB 2026-12-14：主界面新版本横幅（参照 EasySSH initUpdater）────────────
+  // 启动 3s 后静默首检 + 按 updateCheckIntervalHours 周期复查（计时锚定
+  // lastCheckAt；失败静默不打断用户）。检查入口与设置页共用（updateBanner.ts
+  // 互斥 + 共享状态源）；「启动时自动检查更新」关闭则不调度（与设置页口径一致）。
+  const autoUpdateOn = localStorage.getItem("jmail.updater.auto") !== "0";
+  React.useEffect(() => {
+    if (!autoUpdateOn) return;
+    return startAutoUpdateCheck(s.updateCheckIntervalHours);
+  }, [autoUpdateOn, s.updateCheckIntervalHours]);
+
   // ── W11 布局状态机（R-010 多选缩回 + R-012 三模式统一）────────────────
   const bottom = s.readerLayout === "bottom";
   const multiMode = s.multiSelectedIds.length > 0;
@@ -255,6 +267,8 @@ function Shell() {
     <LangContext.Provider value={s.lang}>
       <div className="app">
         <TopBar />
+        {/* LB 2026-12-14：新版本横幅（无新版返回 null；forced 不可关闭） */}
+        <UpdateBanner />
         {s.view === "mail" && <Toolbar />}
         <div className="app-body">
           {s.view === "settings" ? (
