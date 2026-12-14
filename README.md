@@ -168,3 +168,7 @@ Windows 单文件：`Jmail.exe` · SHA256 `62132884a57e18ce6ef72215cfe369ad288a8
 Windows 单文件：`Jmail.exe` · SHA256 `724ce0e53783b16295b43f77fe178796e3f548c3ff92b6d8564ba00efcde8ebe`
 
 归档：`releases/v0.2.0/`（Jmail.exe + SHA256SUMS） · 下载：[jmail.cn/download.html](https://jmail.cn/download.html)
+
+## 删库重发声明（2026-12-14）
+
+本仓库于 **2026-12-14** 经 API 整体删除并重建（Gitee easyssh/Jmail 与 GitHub EasySSHCN/Jmail 双仓同步执行），原因是历史提交中曾被检出涉敏残留风险（详见 2026-12-13 处置流程）。重发源为经硬门禁复核的干净树（ackup/Jmail-clean-20261213，门禁：激活码 0 / VIP 路径 0 / APK blob 0 / zip 逐条目 0，含正例对照），全历史均已复扫为 0 命中。删除前的历史不再可追溯；本次重建即唯一发布历史。
