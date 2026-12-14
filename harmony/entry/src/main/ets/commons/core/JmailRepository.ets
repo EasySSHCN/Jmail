@@ -43,6 +43,8 @@ interface JmailNativeApi {
   testConnection(cfgJson: string, secret: string): Promise<string>;
   addAccount(cfgJson: string, secret: string): Promise<number>;
   listAccounts(): Promise<string>;
+  /** 删除账户（R-20261214-002；实现在 libjmail_core_ohos.so）。 */
+  deleteAccount(accountId: number, purge?: boolean): Promise<string>;
   listFolders(accountId: number): Promise<string>;
   listThreads(accountId: number, folderId?: number, offset?: number, limit?: number): Promise<string>;
   listThreadsCount(accountId: number, folderId?: number): Promise<number>;
@@ -332,16 +334,20 @@ export class JmailRepository {
   }
 
   /**
-   * 删除账户（占位：核心 NAPI 面尚未导出 deleteAccount 符号，W3+ 随 AccountDeleteReport 模式开放）。
+   * 删除账户（R-20261214-002 已实装：核心 NAPI deleteAccount(accountId, purge)）。
    *
-   * M3-W3 口径：**保留"直接 throw"语义**，由 UI（设置-账户管理）如实捕获并把原文上浮成
-   * toast + 页内错误行——绝不在 UI 侧伪装成功（假删除比报错危险得多）。
-   * accountId 入参为 W3+ 真实实现预留（当前仅用于错误文案定位）。
+   * 口径：purge=false 软删（删本机账户配置；邮件数据保留可恢复，重新添加账户可恢复访问）
+   * ——与 Windows SettingsView 三端统一。核心返回 AccountDeleteReport JSON（mode/blobFilesRemoved）。
    */
   static async deleteAccount(accountId?: number): Promise<void> {
-    throw new JmailError(accountId !== undefined
-      ? `删除账户通道随 W3+ 波次开放（accountId=${accountId}）`
-      : '删除账户通道随 W3+ 波次开放');
+    if (accountId === undefined) {
+      throw new JmailError('删除账户需要 accountId 参数');
+    }
+    try {
+      await jmail.deleteAccount(accountId, false);
+    } catch (e) {
+      throw wrapErr(e);
+    }
   }
 
   // ── 文件夹/会话/邮件 ──

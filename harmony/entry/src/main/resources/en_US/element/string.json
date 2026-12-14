@@ -378,7 +378,11 @@
     },
     {
       "name": "accounts_delete_confirm_fmt",
-      "value": "Delete account \"%1$s\"? Cached messages on this device are removed too"
+      "value": "Delete account \"%1$s\"? Local account settings and index are removed; mail data is kept and recoverable (re-adding the account restores access)"
+    },
+    {
+      "name": "accounts_deleted",
+      "value": "Account deleted; mail data kept and recoverable"
     },
     {
       "name": "appearance_theme_group",

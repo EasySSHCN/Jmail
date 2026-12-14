@@ -90,18 +90,46 @@
 <main>
   <section class="hero container" style="padding-bottom:36px;">
     <h1 data-i18n="cl.h1">版本更新记录</h1>
-<p class="sub" data-i18n="cl.sub">v0.1.1 → v0.8.7 完整日志 · 新增 / 修复 / 工程逐条陈列（v0.8.3–v0.8.5 另见升级公告）</p>
-    <p><span class="status-badge ok" data-i18n="cl.badge">📌 当前版本：v0.8.7 正式版（Stable，三端对齐）· 2026-12-14 发布 · Windows 20.1MB / Android 24.7MB（arm64）+ 19.6MB（armv7）/ 鸿蒙 HAP 20.8MB</span></p>
+<p class="sub" data-i18n="cl.sub">v0.1.1 → v0.8.8 完整日志 · 新增 / 修复 / 工程逐条陈列（v0.8.3–v0.8.5 另见升级公告）</p>
+    <p><span class="status-badge ok" data-i18n="cl.badge">📌 当前版本：v0.8.8 正式版（Stable，三端对齐）· 2026-12-14 发布 · Windows 20.1MB / Android 24.7MB（arm64）+ 19.6MB（armv7）/ 鸿蒙 HAP 20.8MB</span></p>
     <p class="muted" style="max-width:820px;margin:0 auto;" data-i18n-html="cl.note.html">本页为完整更新记录；已安装用户由客户端自动升级（见<a href="download.html">自动更新说明</a>）。所有 SHA-256 一律取自 <code class="inline">releases/</code> 归档实发值（SHA256SUMS）；与波次报告口径不一致时以归档为准。</p>
   </section>
 
   <section class="section container" style="padding-top:0;max-width:880px;">
+    <!-- ============ v0.8.8 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.8.8</span>
+        <span class="cl-tag stable">正式版</span>
+        <span class="cl-tag latest">最新</span>
+        <span class="cl-meta">2026-12-14 · Windows 20.1MB / Android 24.7MB（arm64）+ 19.6MB（armv7）/ 鸿蒙 HAP 20.8MB · Stable · 三端对齐版（三端同版本号）</span>
+      </div>
+      <p class="muted">Windows exe（release，已脱敏）21,031,936 · SHA-256 <code class="inline" style="word-break:break-all;">bf35552e67bf82e7dea93a3e79782a692c4515c8531d0e40f64d27d77942be74</code><br>Android APK arm64 25,911,511 · SHA-256 <code class="inline" style="word-break:break-all;">6cb06d32f6d599515e3fae405da8df1b3ff1d811d2c6a5b546daadb0f1d4faae</code><br>Android APK armeabi-v7a 20,524,453 · SHA-256 <code class="inline" style="word-break:break-all;">54824db3f056b94d08a38f92e99a3660f1374fe2a2b7c243b2fa5ea16c794af1</code><br>鸿蒙 signed HAP（release，已脱敏）21,798,094 · SHA-256 <code class="inline" style="word-break:break-all;">2e7a29b031c21960a8fac8824db30fac2b8fd29279b3aab0805e5cffd627d6ac</code></p>
+      <h4>✨ 新增</h4>
+      <ul>
+        <li>Android 账户管理新增<strong>「删除账户 / 重新授权」入口</strong>（简体中文 / 繁体中文 / 英文 / 日文 四语同步）—— 需求池 R-20261214-001 落地</li>
+        <li>鸿蒙账户管理<strong>「删除账户」实装</strong>（原为占位）—— 需求池 R-20261214-002 落地</li>
+      </ul>
+      <h4>🛠 修复</h4>
+      <ul>
+        <li>本版无用户可见修复项</li>
+      </ul>
+      <h4>📋 已知未含（本版不含）</h4>
+      <ul>
+        <li>删除账户链路的<strong>真机取证仍在进行中</strong>（CH-A / CH-B 窗口待排；取证完成后补录证据）</li>
+      </ul>
+      <h4>📌 版本口径</h4>
+      <ul>
+        <li><strong>三端同版本号对齐发布</strong>：Windows exe / Android APK / 鸿蒙 HAP 同为 0.8.8（四处版本源一致，Android versionCode 80080，鸿蒙 versionCode 17）</li>
+        <li>Windows 自更新清单 <code>update/latest.json</code> <strong>将更新至 0.8.8</strong>（含 minisign 清单签名，由发布流水线单独生成）</li>
+      </ul>
+    </div>
+
     <!-- ============ v0.8.7 ============ -->
     <div class="cl-entry">
       <div class="cl-head">
         <span class="cl-ver">v0.8.7</span>
         <span class="cl-tag stable">正式版</span>
-        <span class="cl-tag latest">最新</span>
         <span class="cl-meta">2026-12-14 · Windows 20.1MB / Android 24.7MB（arm64）+ 19.6MB（armv7）/ 鸿蒙 HAP 20.8MB · Stable · 三端对齐版（三端同版本号）</span>
       </div>
       <p class="muted">Windows exe（release，已脱敏）21,031,936B · SHA-256 <code class="inline" style="word-break:break-all;">6dea12a8c12e75889db432a3e7bbfa7efec2fd675f8fba536a2ef16cdad62afd</code><br>Android APK arm64 25,886,594B · SHA-256 <code class="inline" style="word-break:break-all;">44b168afc017b89b79f54c75018a94768031d93b17d3e116ae64f4fa48cad8dc</code><br>Android APK armeabi-v7a 20,499,536B · SHA-256 <code class="inline" style="word-break:break-all;">894e9a0cb0ccbb91ebf1ab99d756886e9cd77bd05a2c7476240095f119572bf7</code><br>鸿蒙 signed HAP（release，已脱敏）21,780,012B · SHA-256 <code class="inline" style="word-break:break-all;">5c2ac67383bc9517565c6403ba9f3d20bb3c18b240acf99b6bb05105f8cdc6cb</code></p>

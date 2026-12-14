@@ -33,6 +33,21 @@
     <string name="settings_row_language">Language</string>
     <string name="settings_row_gestures">List gestures</string>
     <string name="settings_accounts_limit_reached">Free tier account limit reached (%1$d). Get VIP to add more.</string>
+    <!-- R-20261214-001: Account management (delete / re-authorize) -->
+    <string name="accounts_delete">Delete account</string>
+    <string name="accounts_reauth">Re-authorize</string>
+    <string name="accounts_delete_title">Delete account</string>
+    <string name="accounts_delete_body">This removes the "%1$s" account configuration and local index from this device. Mail data is kept and recoverable (re-adding the account restores access).</string>
+    <string name="accounts_delete_ok">Account deleted: %1$s</string>
+    <string name="accounts_delete_fail">Failed to delete account: %1$s</string>
+    <string name="accounts_reauth_title">Re-authorize: %1$s</string>
+    <string name="accounts_reauth_secret_label">New authorization code / password</string>
+    <string name="accounts_reauth_hint">The new credential is verified against the server first; on success it replaces the stored credential on this device.</string>
+    <string name="accounts_reauth_ok">Re-authorization succeeded: %1$s</string>
+    <string name="accounts_reauth_fail">Re-authorization failed: %1$s (check the new credential and network)</string>
+    <string name="accounts_auth_password">Password</string>
+    <string name="accounts_auth_app_password">App password</string>
+    <string name="accounts_auth_oauth2">OAuth2</string>
     <string name="settings_row_accounts">Account management</string>
     <string name="settings_row_outbox">Outbox</string>
     <string name="settings_row_about">About</string>

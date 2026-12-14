@@ -378,7 +378,11 @@
     },
     {
       "name": "accounts_delete_confirm_fmt",
-      "value": "\"%1$s\" 계정을 삭제할까요? 이 기기에 캐시된 메일도 삭제됩니다"
+      "value": "\"%1$s\" 계정을 삭제할까요? 기기의 계정 설정과 로컬 인덱스가 삭제되며 메일 데이터는 보존되어 복구 가능합니다(계정을 다시 추가하면 접근이 복구됩니다)"
+    },
+    {
+      "name": "accounts_deleted",
+      "value": "계정이 삭제되었습니다. 메일 데이터는 보존되어 복구 가능합니다"
     },
     {
       "name": "appearance_theme_group",

@@ -84,6 +84,7 @@ fun SettingsScreen(
     onOpenSnooze: () -> Unit = {},
     onOpenRules: () -> Unit = {},
     onOpenIdentities: () -> Unit = {},
+    onOpenAccounts: () -> Unit = {},
     onOpenVip: () -> Unit = {},
 ) {
     val state by repo.state.collectAsState()
@@ -220,7 +221,9 @@ fun SettingsScreen(
                     limit != null && limit >= 0 -> "$used/$limit"
                     else -> used.toString()
                 },
-                onClick = onOpenWizard,
+                // R-20261214-001：账户管理行 → AccountsSettingsScreen（删除/重新授权入口）；
+                // 添加账户仍走「添加」入口（openWizardGuarded），不再混用
+                onClick = onOpenAccounts,
             )
         }
         item {

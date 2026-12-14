@@ -29,8 +29,8 @@ android {
         applicationId = "com.jmail.app"
         minSdk = 29        // Android 10（05 §2：与 08 §5.2 兼容矩阵 10/12/14/15 对齐）
         targetSdk = 35     // 05 §2：随当期 Play 要求（API 35）
-        versionCode = 80060    // AGENTS.md 红线 5：与 tauri.conf.json/Cargo.toml/app.json5 四处一致
-        versionName = "0.8.6"
+        versionCode = 80080    // AGENTS.md 红线 5：与 tauri.conf.json/Cargo.toml/app.json5 四处一致
+        versionName = "0.8.8"
         // 05 §7.1：versionCode = (major*1_000_000 + minor*1_000 + patch)*10 + channelIdx（M2 打包时启用）
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

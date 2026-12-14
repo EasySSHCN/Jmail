@@ -1,11 +1,10 @@
 {
-    "$comment":  "v0.8.7 三端对齐版清单（与 scripts/gen-latest-json.ps1 同构）：version/pub_date/url/sha256 均为本次实测值，sha256 取自脱敏后发布物 releases/v0.8.7/Jmail-0.8.7.exe。signature 为 minisign Ed25519 对 [url+sha256+version+pub_date] 规范化串的完整 .minisig 文本（2026-12-14 实签）。",
-    "version":  "0.8.7",
-    "pub_date":  "2026-12-14",
-    "notes":  "v0.8.7（三端对齐版）：Windows / Android / 鸿蒙三端同版本号发布。含规则条数上限跨账户全局计数修复；Windows 端新增新版本横幅提示（启动自动检查、一键前往下载）；Android 端随版本重编 native 库并完成编译期脱敏。升级动线说明：本清单已带 minisign 签名（此前 0.8.6 清单签名缺失导致在线升级被拒，已于 2026-12-14 修复补签）。",
-    "min_version":  "0.1.0",
-    "url":  "https://jmail.cn/downloads/Jmail-0.8.7.exe",
-    "sha256":  "6dea12a8c12e75889db432a3e7bbfa7efec2fd675f8fba536a2ef16cdad62afd",
-    "size":  21031936,
-    "signature":  "untrusted comment: signature from minisign secret key\nRWTCTlXOlD7J1glxeX69MzbgxUlPCXRfBC5OnTQ1Nt8eGWvWyG16SBlouqtXeigOqYEx5U7MNDjYjeYxWDrVkEBki5BUDiJB5Qc=\ntrusted comment: timestamp:1797220154	file:canon087.txt\nw3ESeaMXhc7YQsarI6uAGZ5/6B1StX6vKktFgxiBUPJgiZg0sDQi32Wh/MGpmtfCIW59LKPcSlm+pfXsq+wHDQ=="
+    "version": "0.8.8",
+    "pub_date": "2026-12-14",
+    "notes": "v0.8.8（三端对齐版）：三端同版本号发布。新增 Android 账户管理「删除账户 / 重新授权」入口；鸿蒙端「删除账户」正式实装（原为占位）；三端删除口径统一为软删（邮件数据保留可恢复）。升级动线说明：本清单已带 minisign 签名。",
+    "min_version": "0.1.0",
+    "url": "https://jmail.cn/downloads/Jmail-0.8.8.exe",
+    "sha256": "bf35552e67bf82e7dea93a3e79782a692c4515c8531d0e40f64d27d77942be74",
+    "size": 21031936,
+    "signature": "untrusted comment: signature from minisign secret key\nRWTCTlXOlD7J1gcTjVlqCc4jKx18Q6yQHV4KcyoznloaEgPfJrcGp8hVmkACktN4FPBpZR+3sVTDhFpHjaRVaLSiuI7Mz6chcQ0=\ntrusted comment: timestamp:1797243259\tfile:canon088.txt\nOoRx0yBr4MQZ4GI1lkcXFLeBEAMoLVvmrcs62bgbAyZzUFDGjnzyxZqrd7EnYnGdIUmg2lcwsV8b1ZTDDGnHDQ=="
 }

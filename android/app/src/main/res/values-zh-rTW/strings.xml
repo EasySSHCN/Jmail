@@ -33,6 +33,21 @@
     <string name="settings_row_language">語言</string>
     <string name="settings_row_gestures">列表手勢</string>
     <string name="settings_accounts_limit_reached">已達免費版帳戶上限（%1$d 個），開通 VIP 可新增更多</string>
+    <!-- R-20261214-001：帳戶管理（刪除／重新授權） -->
+    <string name="accounts_delete">刪除帳戶</string>
+    <string name="accounts_reauth">重新授權</string>
+    <string name="accounts_delete_title">刪除帳戶</string>
+    <string name="accounts_delete_body">將刪除本機的「%1$s」帳戶設定與本地索引；郵件資料保留，可復原（重新新增該帳戶即可恢復存取）。</string>
+    <string name="accounts_delete_ok">帳戶已刪除：%1$s</string>
+    <string name="accounts_delete_fail">刪除帳戶失敗：%1$s</string>
+    <string name="accounts_reauth_title">重新授權：%1$s</string>
+    <string name="accounts_reauth_secret_label">新授權碼 / 密碼</string>
+    <string name="accounts_reauth_hint">輸入新憑證後，會先驗證伺服器連線，成功後覆蓋本機保存的舊憑證。</string>
+    <string name="accounts_reauth_ok">重新授權成功：%1$s</string>
+    <string name="accounts_reauth_fail">重新授權失敗：%1$s（請檢查新憑證與網路）</string>
+    <string name="accounts_auth_password">密碼登入</string>
+    <string name="accounts_auth_app_password">授權碼</string>
+    <string name="accounts_auth_oauth2">OAuth2</string>
     <string name="settings_row_accounts">帳戶管理</string>
     <string name="settings_row_outbox">寄件匣</string>
     <string name="settings_row_about">關於</string>

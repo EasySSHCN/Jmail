@@ -65,6 +65,9 @@ Jmail/
 ├─ scripts/        # 全部 PowerShell 脚本（UTF-8 BOM）
 ├─ docs/           # 本项目全部规范文档
 └─ .github/workflows/  # ci-core / ci-windows / ci-android / ci-harmony / release
+
+
+> **Android native 库不入库（LEAD 2026-12-14 裁定：文档化）**：`android/app/src/main/jniLibs/`（libjmail_api.so 两 ABI）不进 git——由 `cargo ndk` 本地构建（配置见 `core/.cargo/config.toml` 的 --remap-path-prefix，编译期脱敏）后经 `scripts/build-android.ps1` 打包。仓库不含该目录属预期状态，勿当缺失补提交。
 ```
 
 

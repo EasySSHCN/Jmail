@@ -1,15 +1,15 @@
 {
     "product":  "Jmail",
     "platform":  "harmonyos",
-    "version":  "0.8.7",
-    "versionCode":  16,
-    "file":  "Jmail-0.8.7-harmony-signed.hap",
-    "url":  "https://jmail.cn/downloads/Jmail-0.8.7-harmony-signed.hap",
-    "size":  21780012,
-    "sha256":  "5c2ac67383bc9517565c6403ba9f3d20bb3c18b240acf99b6bb05105f8cdc6cb",
-    "releasedAt":  "2026-12-14T07:12:00+08:00",
-    "notes":  "Jmail 0.8.7 (HarmonyOS)：含 R-001 规则上限跨账户口径修复；**已脱敏**（--remap-path-prefix 去除本机构建路径）且为 release 构建；账户管理删除/重授权仍未实装（R-20261214-002）",
+    "version":  "0.8.8",
+    "versionCode":  17,
+    "file":  "Jmail-0.8.8-harmony-signed.hap",
+    "url":  "https://jmail.cn/downloads/Jmail-0.8.8-harmony-signed.hap",
+    "size": 21798094,
+    "sha256":  "2e7a29b031c21960a8fac8824db30fac2b8fd29279b3aab0805e5cffd627d6ac",
+    "releasedAt":  "2026-12-14T18:00:00+08:00",
+    "notes":  "Jmail 0.8.8 (HarmonyOS)：R-002 鸿蒙账户管理「删除账户」实装（原为占位）；三端同版本 0.8.8（versionCode 17）；release 构建并脱敏",
     "note":  "本清单仅描述 HarmonyOS 端产物。Windows 自更新清单见 update/latest.json；Android 见 downloads 目录 APK。",
-    "supersededSha256":  "505f0ea5d0c77ce2335c871cdad9c6eb312a3b501f6313f53fe0606b24ad4a08",
-    "supersededNote":  "首个 v0.8.7 HAP（debug 构建且含本机构建路径），已于 2026-12-14 07:12 替换为脱敏 release 版"
+    "supersededSha256":  "",
+    "supersededNote":  ""
 }

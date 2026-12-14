@@ -378,7 +378,11 @@
     },
     {
       "name": "accounts_delete_confirm_fmt",
-      "value": "确定删除账户「%1$s」？本机缓存邮件将一并移除"
+      "value": "删除账户「%1$s」？将删除本机账户配置与本地索引，邮件数据保留可恢复（重新添加该账户即可恢复访问）"
+    },
+    {
+      "name": "accounts_deleted",
+      "value": "账户已删除，邮件数据保留可恢复"
     },
     {
       "name": "appearance_theme_group",

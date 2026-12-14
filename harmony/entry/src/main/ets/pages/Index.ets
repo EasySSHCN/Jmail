@@ -154,7 +154,8 @@ struct Index {
   @Local accountsTick: number = 0; // 向导/删除后账户变更信号（子页重载）
   /**
    * 有效账户上限（方案 §9.4 鸿蒙 P4③：改读 effectiveAccountLimit）。
-   * -1 = 不限（VIP 已激活）；>= 0 = 免费档上限。启动取一次，激活/解除 VIP 后刷新一次。
+   * -1 = 不限（VIP 已激活）；>= 0 = 免费档上限。启动取一次，激活/解除 VIP 后刷新一次；
+   * 另由 VIP 到期重评定时器周期性刷新（R-20261214-005：到期软降级不重启即生效）。
    */
   @Local accountLimit: number = -1;
   /** VIP 三态（设置页 VIP 行摘要用；判据在 commons/VipStatus）。 */
@@ -253,6 +254,17 @@ struct Index {
   private deepLinkCb: ((data: emitter.EventData) => void) | null = null;
   private win: window.Window | null = null;
   private sizeListener: ((size: window.Size) => void) | null = null;
+  /**
+   * VIP 到期重评定时器（R-20261214-005）。
+   *
+   * 为什么需要：core 的 `effective_account_limit` 是**每次查询现读现验**（无缓存），
+   * 但本页 `accountLimit`/`vipState` 是 @Local 快照，原实现只在启动与激活/解除时刷新——
+   * 到期发生在会话中途时软降级不生效，直到冷启。加一个 60s 周期重读即可在不改
+   * 门面接口的前提下让降级实时化（设置页 VIP 行/账户上限行随 @Local 自动重渲染）。
+   */
+  private vipRefreshTimer: number = -1;
+  /** 重读周期（毫秒）：到期后最多 60s 内软降级生效。 */
+  private static readonly VIP_REFRESH_INTERVAL_MS: number = 60_000;
 
   /** 资源字符串解析（模板串插值必须先取实际文案，防 [object Object]）。 */
   private resStr(res: Resource, ...args: string[]): string {
@@ -294,6 +306,7 @@ struct Index {
     this.subscribeDeepLink();
     this.pickPendingThread();
     this.bootstrap();
+    this.startVipRefreshTimer();
   }
 
   /** 隐私同意层回调（H7）：落偏好 → 关层 → 走启动链。 */
@@ -304,9 +317,27 @@ struct Index {
     this.startAfterConsent();
   }
 
+  /** 启动 VIP 到期重评定时器（R-20261214-005）：周期重读 effectiveAccountLimit + proStatus。 */
+  private startVipRefreshTimer(): void {
+    if (this.vipRefreshTimer >= 0) {
+      return; // 幂等：重复调用不叠加定时器
+    }
+    this.vipRefreshTimer = setInterval(() => {
+      this.loadVipAndLimit();
+    }, Index.VIP_REFRESH_INTERVAL_MS);
+  }
+
+  private stopVipRefreshTimer(): void {
+    if (this.vipRefreshTimer >= 0) {
+      clearInterval(this.vipRefreshTimer);
+      this.vipRefreshTimer = -1;
+    }
+  }
+
   aboutToDisappear(): void {
     this.clearSeenTimer();
     this.clearUndoTimer();
+    this.stopVipRefreshTimer();
     this.unsubscribeDeepLink();
     // 长时任务必须显式停（页面销毁/后台回收）；失败只留痕（BackgroundSync 内部已 catch）
     const hostCtx = this.getUIContext().getHostContext();

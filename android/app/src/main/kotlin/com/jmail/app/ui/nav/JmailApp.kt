@@ -101,6 +101,7 @@ import com.jmail.app.ui.read.threadNeighbors
 import com.jmail.app.ui.search.SearchScreen
 import com.jmail.app.ui.settings.SettingsScreen
 import com.jmail.app.ui.settings.AboutScreen
+import com.jmail.app.ui.settings.AccountsSettingsScreen
 import com.jmail.app.ui.settings.AppearanceSettingsScreen
 import com.jmail.app.ui.settings.BackupScreen
 import com.jmail.app.ui.settings.DiagnosticsScreen
@@ -159,6 +160,8 @@ object JmailRoutes {
     const val SETTINGS_SNOOZE = "settings/snooze"
     const val SETTINGS_RULES = "settings/rules"
     const val SETTINGS_IDENTITIES = "settings/identities"
+    /** 设置 → 账户管理（R-20261214-001：删除/重新授权入口） */
+    const val SETTINGS_ACCOUNTS = "settings/accounts"
     /** 设置 → VIP（VIP 方案 §9.4 Android 项） */
     const val SETTINGS_VIP = "settings/vip"
 
@@ -703,7 +706,14 @@ fun JmailApp(repo: MailRepository) {
                                     onOpenSnooze = { push(JmailRoutes.SETTINGS_SNOOZE) },
                                     onOpenRules = { push(JmailRoutes.SETTINGS_RULES) },
                                     onOpenIdentities = { push(JmailRoutes.SETTINGS_IDENTITIES) },
+                                    onOpenAccounts = { push(JmailRoutes.SETTINGS_ACCOUNTS) },
                                     onOpenVip = { push(JmailRoutes.SETTINGS_VIP) },
+                                )
+                            }
+                            composable(JmailRoutes.SETTINGS_ACCOUNTS) {
+                                AccountsSettingsScreen(
+                                    repo = repo,
+                                    onBack = { navController.popBackStack() },
                                 )
                             }
                             composable(JmailRoutes.SETTINGS_NOTIFICATIONS) {

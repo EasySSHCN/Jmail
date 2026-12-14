@@ -4,8 +4,9 @@
  * 背景（LB 鸿蒙 7 真机实测缺陷）：设置页五行里只有「语言」行接了 onSelectRow，
  * 账户管理 / 外观 / 发件箱 / 关于 四行点了毫无反应。本文件即这四行的真实落点：
  *   - AccountsPane    账户管理：listAccounts 真数据 + 进入添加账户（复用 AccountWizardPane）
- *                     + 删除账户（核心 deleteAccount 当前直接 throw → UI 捕获原文 toast，
- *                     不静默、不留死按钮）+ 空态。
+ *                     + 删除账户（R-20261214-002 实装：行内二次确认 → 核心软删
+ *                     purge=false，删账户配置；邮件数据保留可恢复；
+ *                     成功 toast+刷新，失败原文上浮）+ 空态。
  *   - AppearancePane  外观：主题三态（跟随系统/浅色/深色）+ 字号档（标准/大）+ 列表密度；
  *                     写 ThemePrefs（jmail_prefs 同池，键名对齐 Android PrefsStore 风格），
  *                     即时作用于应用级 ColorMode 与 Index 壳透传参数。
@@ -149,7 +150,7 @@ export struct AccountsPane {
   @Local loading: boolean = true;
   @Local errorText: string = '';
   @Local busyId: number = -1;
-  /** 待确认删除的账户 id（-1 = 无）；行内二次确认（L1 语义的轻量实现）。 */
+  /** 待确认删除的账户 id（-1 = 无）；行内二次确认（同 RulesPane 惯例）。 */
   @Local confirmId: number = -1;
 
   private resStr(res: Resource, ...args: string[]): string {
@@ -185,6 +186,29 @@ export struct AccountsPane {
       this.errorText = (e as Error).message;
     }
     this.loading = false;
+  }
+
+  /**
+   * 删除账户（R-20261214-002 实装）：核心 deleteAccount(accountId, purge=false) 软删——
+   * 删本机账户配置；邮件数据保留可恢复，重新添加账户可恢复访问（三端统一口径，对齐 Windows SettingsView）。
+   */
+  private async removeAccount(a: AccountDto): Promise<void> {
+    if (this.busyId !== -1) {
+      return;
+    }
+    this.confirmId = -1;
+    this.busyId = a.id;
+    try {
+      await JmailRepository.deleteAccount(a.id);
+      toast(this.resStr($r('app.string.accounts_deleted')));
+      await this.refresh();
+    } catch (e) {
+      const msg = (e as Error).message;
+      this.errorText = this.resStr($r('app.string.accounts_delete_failed_fmt'), msg);
+      toast(this.resStr($r('app.string.accounts_delete_failed_fmt'), msg));
+    } finally {
+      this.busyId = -1;
+    }
   }
 
   /** 是否已达账户上限（`accountLimit < 0` = 不限，永不拦截）。 */
@@ -263,13 +287,61 @@ export struct AccountsPane {
                   }
                   .layoutWeight(1)
                   .alignItems(HorizontalAlign.Start)
+                  // 删除入口：可点容器 + testTag（自动化判据；宽度≥48vp 命中区）
+                  Column() {
+                    Text($r('app.string.common_delete'))
+                      .fontSize(12)
+                      .fontColor($r('app.color.c_danger'))
+                  }
+                  .height($r('app.float.mobile_touch_target_min'))
+                  .justifyContent(FlexAlign.Center)
+                  .padding({ left: 8, right: 4 })
+                  .id('acct_delete_btn')
+                  .onClick(() => {
+                    if (this.busyId === -1) {
+                      this.confirmId = a.id;
+                    }
+                  })
+                  .accessibilityText($r('app.string.common_delete'))
                 }
                 .width('100%')
                 .height($r('app.float.mobile_setting_row_height'))
                 .padding({ left: $r('app.float.mobile_gutter_edge'), right: 12 })
                 .backgroundColor($r('app.color.c_surface'))
 
-                // 行内二次确认（禁止无确认直接删；确认后仍可能因核心缺通道失败 →
+                // 行内二次确认（禁止无确认直接删；后果文案：删本机账户配置，邮件数据保留可恢复）
+                if (this.confirmId === a.id) {
+                  Row({ space: 8 }) {
+                    Text(this.resStr($r('app.string.accounts_delete_confirm_fmt'), a.email))
+                      .fontSize(12)
+                      .fontColor($r('app.color.c_text'))
+                      .layoutWeight(1)
+                      .maxLines(3)
+                    Button($r('app.string.common_cancel'))
+                      .height($r('app.float.mobile_touch_target_min'))
+                      .backgroundColor($r('app.color.c_surface_alt'))
+                      .fontColor($r('app.color.c_text_secondary'))
+                      .fontSize(13)
+                      .onClick(() => {
+                        this.confirmId = -1;
+                      })
+                    Button($r('app.string.common_delete'))
+                      .height($r('app.float.mobile_touch_target_min'))
+                      .backgroundColor($r('app.color.c_danger'))
+                      .fontColor($r('app.color.c_on_brand'))
+                      .fontSize(13)
+                      .enabled(this.busyId !== a.id)
+                      .id('acct_delete_confirm')
+                      .onClick(() => {
+                        this.removeAccount(a);
+                      })
+                  }
+                  .width('100%')
+                  .padding({ left: $r('app.float.mobile_gutter_edge'), right: $r('app.float.mobile_gutter_edge'), top: 8, bottom: 8 })
+                  .backgroundColor($r('app.color.c_surface'))
+                }
+
+                // 行间分隔
                 Divider()
                   .color($r('app.color.c_border'))
                   .strokeWidth(1)

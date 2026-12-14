@@ -43,6 +43,7 @@ pub unsafe extern "C" fn napi_register_module_v1(env: napi::napi_env, exports: n
     export_fn(env, exports, "testConnection", Some(api::test_connection_impl));
     export_fn(env, exports, "addAccount", Some(api::add_account_impl));
     export_fn(env, exports, "listAccounts", Some(api::list_accounts_impl));
+    export_fn(env, exports, "deleteAccount", Some(api::delete_account_impl));
     export_fn(env, exports, "listFolders", Some(api::list_folders_impl));
     export_fn(env, exports, "listThreads", Some(api::list_threads_impl));
     export_fn(env, exports, "listThreadsCount", Some(api::list_threads_count_impl));

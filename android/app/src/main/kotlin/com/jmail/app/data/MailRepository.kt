@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.jmail.app.notify.NotifyHelper
 import uniffi.jmail_api.AccountConfig
+import uniffi.jmail_api.AccountDeleteReport
 import uniffi.jmail_api.AccountSummaryRecord
 import uniffi.jmail_api.ComposeInput
 import uniffi.jmail_api.ConflictRecord
@@ -484,6 +485,34 @@ class MailRepository(
         refreshAll()
         return id
     }
+
+    // ===== 账户管理（R-20261214-001：删除/重新授权接线，与 Windows W14 R-093① 同口径） =====
+
+    /**
+     * 删除单个账户（core `delete_account(id, purge=false)`，软删 + 本机缓存清除；
+     * 与 Windows `doDelete` 一致 purge=false——服务器邮件不受影响）。
+     * 纯本地库操作，不走联网门禁；成功后 refreshAll 重建账户/文件夹/线程面。
+     * 返回 null = 失败（错误已经 emitFailure 上报 UI）。
+     */
+    suspend fun deleteAccount(accountId: Long): AccountDeleteReport? =
+        runCatching {
+            CoreRuntime.call { c -> c.deleteAccount(accountId, false) }
+        }.onSuccess { report ->
+            DiagLog.add("Account", "账户 $accountId 已删除 mode=${report.mode} blobs=${report.blobFilesRemoved}")
+            refreshAll()
+        }.onFailure { emitFailure(it) }.getOrNull()
+
+    /**
+     * 重新授权：以新凭据覆盖账户 secrets（core `update_account_secret`，core 内部
+     * 先连通性分探再落盘——与 Windows `updateAccountSecret` 同语义）。离线/凭据错误
+     * 由 core 报错，经 emitFailure 上报；返回是否成功。
+     */
+    suspend fun updateAccountSecret(accountId: Long, newSecret: String): Boolean =
+        runCatching {
+            CoreRuntime.call { c -> c.updateAccountSecret(accountId, newSecret) }
+        }.onSuccess {
+            DiagLog.add("Account", "账户 $accountId 凭据已更新（重新授权成功）")
+        }.onFailure { emitFailure(it) }.isSuccess
 
     // ===== 单账户同步（向导「添加并同步」/ WorkManager / 前台服务共用） =====
 

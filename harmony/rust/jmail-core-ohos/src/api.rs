@@ -189,6 +189,27 @@ pub(crate) unsafe extern "C" fn list_accounts_impl(env: napi_env, cbinfo: napi_c
     })
 }
 
+// ── deleteAccount(accountId: number, purge?: boolean): Promise<string AccountDeleteReport JSON> ──
+// R-20261214-002：门面 jmail_api::JmailCore::delete_account 已有真实实现（lib.rs:3049），
+// 此处补 NAPI 导出面。purge=true 硬删（级联清 12 表 + blob + 凭据）；默认 false 软删（对齐
+// Windows SettingsView.tsx:971 的 purge=false 口径）。回执 JSON 与门面 AccountDeleteReport
+// 同形（mode / blobFilesRemoved），供 ArkTS 如实上浮。
+pub(crate) unsafe extern "C" fn delete_account_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 2);
+    let account_id = match arg_optional_i64(env, &args, 0) {
+        Some(v) => v,
+        None => return promise_fail(env, "deleteAccount 需要 accountId 参数"),
+    };
+    let purge = arg_optional_bool(env, &args, 1).unwrap_or(false);
+    promise_from(env, async move {
+        let r = core()?.delete_account(account_id, purge).await.map_err(|e| e.to_string())?;
+        okj(format!(
+            "{{\"mode\":\"{}\",\"blobFilesRemoved\":{}}}",
+            r.mode, r.blob_files_removed
+        ))
+    })
+}
+
 // ── listFolders(accountId: number): Promise<string> ──
 pub(crate) unsafe extern "C" fn list_folders_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
     let args = read_args(env, cbinfo, 1);

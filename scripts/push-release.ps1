@@ -138,7 +138,8 @@ if ($minisignExe -and $secretKey -and $passphrase) {
             [System.IO.File]::WriteAllText($keyFile, $secretKey, (New-Object System.Text.UTF8Encoding $false))
             $passphrase | & minisign -S -l -s $keyFile -m $canonFile -x $sigFile 2>&1 | Out-Null
             if ($LASTEXITCODE -eq 0 -and (Test-Path $sigFile)) {
-                $signature = [System.IO.File]::ReadAllText($sigFile, [System.Text.Encoding]::UTF8).Trim()
+                $signature = [System.IO.File]::ReadAllText($sigFile, [System.Text.Encoding]::UTF8).Trim() # R-20261214-004：minisign trusted comment 含原始 TAB，serde_json 严格解析必挂（0.8.4 客户端实证）；canonical 四字段不含 signature，转义不影响验签
+                $signature = $signature -replace "`t", '\t'
                 Write-Host "[签名] latest.json signature 已生成（legacy 格式）。"
             } else {
                 Write-Host "[警告] minisign 签名失败（exit $LASTEXITCODE）：signature 置空，绝不伪造。" -ForegroundColor Yellow

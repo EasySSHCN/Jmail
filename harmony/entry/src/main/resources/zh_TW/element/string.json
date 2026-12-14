@@ -378,7 +378,11 @@
     },
     {
       "name": "accounts_delete_confirm_fmt",
-      "value": "確定刪除帳戶「%1$s」？本機快取郵件將一併移除"
+      "value": "刪除帳戶「%1$s」？將刪除本機帳戶設定與本地索引，郵件資料保留可復原（重新新增該帳戶即可恢復存取）"
+    },
+    {
+      "name": "accounts_deleted",
+      "value": "帳戶已刪除，郵件資料保留可復原"
     },
     {
       "name": "appearance_theme_group",
