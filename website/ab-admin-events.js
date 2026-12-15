@@ -1,6 +1,10 @@
-/* ab-admin-events.js — 官网后台「登录防护」标签页数据加载与呈现（20261209c）
- * 依赖：页面登录后有全局 state.user / state.token（admin.html 已暴露 window.state；
- *       缺失时兜底读 sessionStorage 的 fb_user/fb_token，防回归）
+/* ab-admin-events.js — 官网后台「登录防护」标签页数据加载与呈现（20261209c / 20261214a 四站统一）
+ * 20261214a 变更：
+ *   ① 登录态读取改为 sessionStorage（fb_user/fb_token）优先，window.state 兜底——
+ *      修复 EasySSH admin.html 的 state 在 IIFE 闭包内未暴露 window.state 导致恒 401；
+ *   ② 接口路径支持 window.ABEV_API_BASE 覆盖（XDownload 站目录为大写 API/）；
+ *   ③ 页面缺 .adm-btn 样式时自注入兜底样式（EasySSH/EasyRDP/XDownload 无该类）。
+ * 依赖：页面登录后 sessionStorage 有 fb_user/fb_token（各站 admin.html 同构）
  * 数据源：POST api/feedback/ab_events.php
  *   { action:"abevents", user, token }                    → { ok, events:[...] }
  *   { action:"abevents_delete", user, token, indices }    → { ok, removed, total }
@@ -26,6 +30,33 @@
   ];
   var DEFAULT_PAGE_SIZE = 20;
   var MAX_PAGE_SIZE = 100;
+
+  /* 接口路径：XDownload 站为大写 API/，由 admin.html 预置 window.ABEV_API_BASE 覆盖 */
+  function apiUrl() {
+    try { return window.ABEV_API_BASE || 'api/feedback/ab_events.php'; } catch (e) { return 'api/feedback/ab_events.php'; }
+  }
+
+  /* 登录态：sessionStorage 优先（EasySSH），localStorage 次之（XDownload ADMIN-MEM-20.6.317），
+     window.state 兜底（Jmail） */
+  function authState() {
+    var out = { user: '', token: '' };
+    var read = function (store) {
+      try {
+        var s = window[store];
+        if (s) {
+          if (!out.user) out.user = s.getItem('fb_user') || '';
+          if (!out.token) out.token = s.getItem('fb_token') || '';
+        }
+      } catch (e) {}
+    };
+    read('sessionStorage'); read('localStorage');
+    try {
+      var w = window.state || {};
+      if (!out.user) out.user = w.user || '';
+      if (!out.token) out.token = w.token || '';
+    } catch (e) {}
+    return out;
+  }
 
   function readPerPref(def) {
     try {
@@ -105,23 +136,24 @@
     var s = document.createElement('style');
     s.id = 'ab-ev-style';
     s.textContent =
-      '.abev-error{color:var(--danger);}' +
-      '.abev-empty{color:var(--text-secondary);margin-top:12px;}' +
+      /* 20261214a：全站 CSS 变量名不一致，此处统一给兜底色（var 兜底链） */
+      '.abev-error{color:var(--danger,var(--red,#ff6b6b));}' +
+      '.abev-empty{color:var(--text-secondary,var(--text-dim,#8fa3b8));margin-top:12px;}' +
       '.abev-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px;}' +
-      '.abev-msg{color:var(--danger);font-size:13px;}' +
-      '.abev-table-wrap{border:1px solid var(--border);border-radius:var(--radius-md);overflow:hidden;margin-top:12px;}' +
+      '.abev-msg{color:var(--danger,var(--red,#ff6b6b));font-size:13px;}' +
+      '.abev-table-wrap{border:1px solid var(--border,#2a2f3a);border-radius:var(--radius-md,10px);overflow:hidden;margin-top:12px;}' +
       '.abev-table{width:100%;font-size:13px;border-collapse:collapse;}' +
-      '.abev-table thead th{text-align:left;padding:9px 12px;background:var(--surface-alt);color:var(--text-secondary);' +
-      'border-bottom:2px solid var(--border);border-right:1px solid var(--border);font-weight:600;white-space:nowrap;' +
+      '.abev-table thead th{text-align:left;padding:9px 12px;background:var(--surface-alt,rgba(148,163,184,.08));color:var(--text-secondary,var(--text-dim,#8fa3b8));' +
+      'border-bottom:2px solid var(--border,#2a2f3a);border-right:1px solid var(--border,#2a2f3a);font-weight:600;white-space:nowrap;' +
       'cursor:pointer;user-select:none;}' +
       '.abev-table thead th:last-child{border-right:none;}' +
-      '.abev-table thead th:hover{color:var(--primary);}' +
-      '.abev-table thead th.abev-sorted{color:var(--primary);}' +
+      '.abev-table thead th:hover{color:var(--primary,var(--accent,#34d399));}' +
+      '.abev-table thead th.abev-sorted{color:var(--primary,var(--accent,#34d399));}' +
       '.abev-table thead th .abev-arrow{font-size:10px;margin-left:4px;}' +
-      '.abev-table tbody td{padding:8px 12px;border-bottom:1px solid var(--border);border-right:1px solid var(--border);}' +
+      '.abev-table tbody td{padding:8px 12px;border-bottom:1px solid var(--border,#2a2f3a);border-right:1px solid var(--border,#2a2f3a);}' +
       '.abev-table tbody td:last-child{border-right:none;}' +
       '.abev-table tbody tr:last-child td{border-bottom:none;}' +
-      '.abev-table tbody tr:hover td{background:var(--surface-alt);}' +
+      '.abev-table tbody tr:hover td{background:var(--surface-alt,rgba(148,163,184,.08));}' +
       '.abev-table .abev-col-sel{text-align:center;width:44px;padding:8px 4px;}' +
       '.abev-table thead th.abev-col-sel{cursor:default;}' +
       '.abev-table thead th.abev-col-sel:hover{color:var(--text-secondary);}' +
@@ -130,6 +162,30 @@
          每页条数 span 改挂 .pg-size（输入框 70px 与全站一致），删除本地 .abev-pager/.abev-per 双规则 */
       '.abev-summary{margin-left:8px;}';
     document.head.appendChild(s);
+    /* 20261214a：页面无 .adm-btn 体系时（EasySSH/EasyRDP/XDownload）注入兜底按钮样式；
+       已有该类体系的页面（Jmail）跳过，避免重复规则改变既有观感 */
+    try {
+      var hasAdmBtn = false;
+      Array.prototype.forEach.call(document.styleSheets, function (sheet) {
+        var rules;
+        try { rules = sheet.cssRules || sheet.rules; } catch (e) { return; }
+        if (!rules) return;
+        Array.prototype.forEach.call(rules, function (r) {
+          if (r && r.selectorText && r.selectorText.indexOf('adm-btn') >= 0) hasAdmBtn = true;
+        });
+      });
+      if (!hasAdmBtn) {
+        var s2 = document.createElement('style');
+        s2.id = 'abev-admbtn-style';
+        s2.textContent =
+          '.adm-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;font-size:13px;cursor:pointer;' +
+          'border:1px solid var(--border,#2a2f3a);border-radius:var(--radius-md,10px);background:transparent;color:var(--text,#e6e9f0);}' +
+          '.adm-btn.danger{border-color:var(--danger,var(--red,#ff6b6b));color:var(--danger,var(--red,#ff6b6b));}' +
+          '.adm-btn:hover:not(:disabled){filter:brightness(1.15);}' +
+          '.adm-btn:disabled{opacity:.4;cursor:not-allowed;}';
+        document.head.appendChild(s2);
+      }
+    } catch (e) {}
   }
 
   /* ---------- 渲染 ---------- */
@@ -261,14 +317,9 @@
       delBtn.disabled = true; clrBtn.disabled = true;
       var oldDel = delBtn.textContent;
       delBtn.textContent = busyText;
-      var s = window.state || {};
-      try {
-        var ss = window.sessionStorage;
-        if (!s.user && ss) s.user = ss.getItem('fb_user') || '';
-        if (!s.token && ss) s.token = ss.getItem('fb_token') || '';
-      } catch (e) {}
+      var s = authState();
       body.user = s.user || ''; body.token = s.token || '';
-      fetch('api/feedback/ab_events.php', {
+      fetch(apiUrl(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
         body: JSON.stringify(body)
@@ -353,13 +404,8 @@
   window.loadAbevents = function () {
     var box = document.getElementById('tab-abevents');
     if (!box) return;
-    var s = window.state || {};
-    try { /* 兜底：页面未暴露全局 state 时读会话存储（显式走 window.sessionStorage，防回归） */
-      var ss = window.sessionStorage;
-      if (!s.user && ss) s.user = ss.getItem('fb_user') || '';
-      if (!s.token && ss) s.token = ss.getItem('fb_token') || '';
-    } catch (e) {}
-    fetch('api/feedback/ab_events.php', {
+    var s = authState(); /* 20261214a：sessionStorage 优先，window.state 兜底 */
+    fetch(apiUrl(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
       body: JSON.stringify({ action: 'abevents', user: s.user || '', token: s.token || '' })

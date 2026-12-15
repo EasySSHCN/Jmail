@@ -284,10 +284,13 @@
         <section id="harmony" class="doc-sec">
           <h2 data-i18n="mn.harmony.h2">鸿蒙端（HarmonyOS NEXT）</h2>
           <h3 data-i18n="mn.harmony.a">安装与首次运行</h3>
-          <!-- 截图补齐中：manual-harmony-01 待 CH-D 素材 -->
           <figure class="shot" data-shot="manual-harmony-01">
-            <div class="shot-box">截图补齐中 · manual-harmony-01（signed HAP 安装与首次启动）</div>
-            <figcaption data-i18n="mn.shot.note">截图补齐中：本节操作示意截图由素材线（CH-D）后续补充。</figcaption>
+            <picture>
+              <source type="image/webp" srcset="assets/manual-harmony-01@1x.webp?v=20261215 630w, assets/manual-harmony-01@2x.webp?v=20261215 1260w" sizes="(max-width: 1128px) 92vw, 1080px">
+              <source type="image/jpeg" srcset="assets/manual-harmony-01@1x.jpg?v=20261215 630w, assets/manual-harmony-01@2x.jpg?v=20261215 1260w" sizes="(max-width: 1128px) 92vw, 1080px">
+              <img src="assets/manual-harmony-01@1x.jpg?v=20261215" width="630" height="1278" loading="lazy" decoding="async" alt="鸿蒙端首次启动的聚合收件箱空态（Mate 60 Pro 实机截图）">
+            </picture>
+            <figcaption>首次启动主界面（HarmonyOS 实机截图）：signed HAP 安装后打开即为「聚合收件箱」空态，提示「还没有账户，添加后开始收信」；点「添加账户」进入账户向导（表单页 manual-harmony-02 备用素材暂未上线）。已裁除状态栏与手势条。</figcaption>
           </figure>
           <ul>
             <li data-i18n="mn.harmony.a.p">当前提供 signed HAP sideload 包（官网直下），安装需设备开启开发者模式；HarmonyOS NEXT 市场版本随 AGC 上架开放（筹备中）。要求 minAPIVersion 5.0.0(12)。</li>

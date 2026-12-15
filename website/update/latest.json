@@ -1,10 +1,10 @@
 {
-    "version": "0.8.9",
-    "pub_date": "2026-12-14",
-    "notes": "v0.8.9：应用锁设置行文案修正（旧「本期未开放」为误导性残留，功能本体已于 2026-12-12 实装为真开关：人脸/指纹/锁屏 PIN）；VIP 到期软降级实时回落（鸿蒙端 60s 重读，无需重启）；三端同版本号 0.8.9。",
+    "$comment": "v0.8.11 由 scripts\\gen-latest-json.ps1 从版本源生成（tauri.conf.json=cargo=gradle=harmony 四处一致）；version/pub_date/url/sha256 均为本次实测值，sha256 取自 Jmail-0.8.11.exe（21,092,864 B）。signature 由 CI minisign 签名。契约见 docs/09 §4.1 与 docs/04 §6.1。",
+    "version": "0.8.11",
+    "pub_date": "2026-12-16",
+    "notes": "v0.8.11：联测缺陷修复四件（D1 收件箱侧栏系统文件夹重复渲染去重；D2 长纯文本正文叠字乱码修复；D3 导出 MBOX/EML 可用+SAF 授权持久化+报错本地化；D4 应用锁无生物凭据时给可行引导）；Android/鸿蒙 debug 私网 TLS 例外（release 恒关闭，联测专用）；更新横幅交互修正（点击升级+横幅内进度条）；三端同版本号 0.8.11。",
     "min_version": "0.1.0",
-    "url": "https://jmail.cn/downloads/Jmail-0.8.9.exe",
-    "sha256": "f7dc6174179ebfffd26c87bcd4830ba6fcb9037c939fc277ade36b97d8ee824a",
-    "size": 21031936,
-    "signature": "untrusted comment: signature from minisign secret key\nRWTCTlXOlD7J1kmnsAAo/JX+aNNSrNnJoZumsLEJKbozuqLi5DPvAFDTJfgujHeJmyZpXf+i3WKwrPiFEy/z/pn4GswvYwIV0wU=\ntrusted comment: timestamp:1797250608\tfile:canon089.txt\nqjkoT1MN4bQJEjIi28JvFk3sge6ob73WxkwUC4QHTFVJSC6fBTq/P/TjARDImbnD8pXv325H8/qaY9Gh6+pNDQ=="
+    "url": "https://jmail.cn/downloads/Jmail-0.8.11.exe",
+    "sha256": "597a8df8869f0789cc246f030979c1313754b0b8e6f88d1addf82dbaaac637b9",
+    "signature": "untrusted comment: signature from minisign secret key\nRWTCTlXOlD7J1s3Jaa6UrM5Z252+BDK0xavdHFdeXG/YdDVuJfbZo15UkndAaX+pzNJMq3C9rgfpdqpsvQTGfjqqNXxUwjlFmww=\ntrusted comment: timestamp:1797352018\tfile:canon0811.txt\nB6yIHtzsDtAkn75EsvYx8+wp34+0ZnCxUr/nHqeNY++Rg09sYAU8T4a55dLA2QZcjZzIBs10kDmIL0N2IWzDBg=="
 }
