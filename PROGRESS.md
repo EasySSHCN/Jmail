@@ -1,4 +1,4 @@
-# Jmail 进度与变更记录（AGENTS.md §6/§7 迁出）
+﻿# Jmail 进度与变更记录（AGENTS.md §6/§7 迁出）
 
 > 迁出原因（LEAD 2026-12-14 05:38）：`AGENTS.md` 达 150,818B，超系统指令预算 65,536B，
 > 被静默截断到 65,158B —— **约 85KB 规范从未被加载**。
@@ -126,3 +126,4 @@
 | 2026-12-14 | v0.8.8 三端对齐发布 | Android 账户管理「删除账户/重新授权」入口（R-20261214-001）；鸿蒙「删除账户」实装（R-20261214-002）；三端统一软删 purge=false；版本 0.8.8/vc80080/鸿蒙17。产物：exe=bf35552e…be74（21,031,936B）/ apk-arm64=6cb06d32…faae（25,911,511B）/ apk-armv7=54824db3…4af1（20,524,453B）/ hap=2e7a29b0…d6ac（21,798,094B），三层门禁全过；官网+双仓 Release v0.8.8；Windows 清单签名客户端路径验签 PASS。R-002 删除链真机取证并入 VIP 窗（LEAD 裁定，发布闸门） |
 | 2026-12-14 | v0.8.7 发布 | **三端对齐发布**（exe+APK×2+hap 四产物）：exe 6dea12a8… / apk 44b168af…+894e9a0c… / hap 5c2ac673…；官网 latest.json+下载页、GitHub/Gitee Release v0.8.7、tag v0.8.7 均回读一致；R-20261213-001 全局规则计数修复（b7d2598）经产物级 grep 定谳已进三端（特异串 count_rules_all/免费版规则总数上限/含所有账户：apk 两 so 与 hap so 命中、exe 命中文案；负对照 v0.8.5 exe 0 命中）；池回写 R-20261213-001→完成发布 + 新增 R-20261214-003 发布留痕（池 210→211）；releases\v0.8.7-harmony\DELIVERY.md 顶部补三端对齐补记 | jmail-pool-writeback（lead 派） |
 | 2026-12-14 | v0.8.9 发布 | 应用锁设置行文案修正（功能 2026-12-12 实装为真开关，旧文案「本期未开放」残留）+ R-20261214-005 VIP 到期软降级实时回落（鸿蒙 60s 重读，无需重启）；三端同版本 0.8.9/vc80090/鸿蒙18。产物：exe=f7dc6174…8ee824a（21,031,936B）/ apk-arm64=2a4acf34…99617（25,911,511B）/ apk-armv7=336993da…12d41f（20,524,453B）/ hap=0f8c4d18…2652f（21,797,482B）；官网四产物 HEAD 200+字节级校验、latest.json sha 与本地一致+minisign 客户端路径验签 PASS、download/changelog 含 0.8.9 关键内容；双仓 tag v0.8.9+GitHub/Gitee Release；官网下载 token 网关（token.php/file.php，secret 服务器侧生成不入仓）+ download.html JS 拦截段；复验窗三件 PASS（LEAD 放行），删除链删除直证列入下版验证项 | jmail-rel-089-publish（lead 派） |
+| 2026-12-16 | **v0.8.11 三端对齐发布** | 联测缺陷修复四件（R-20261215-005 侧栏文件夹去重 / -006 正文叠字 / -007 导出 MBOX/EML+SAF / -008 应用锁引导）+ 更新横幅交互修正（R-20261214-008）+ debug 私网 TLS 例外（release 恒关闭）；四产物 sha：exe=597a8df8…37b9 / apk64=57ff6692…c257 / apkv7=7cc07816…6902 / hap=4defa377…1cc7（脱敏三层全 PASS）；官网九件上线+latest.json minisign 签名链（-V 复验 exit 0）；双仓 tag v0.8.11=06bad56、GitHub Release 483565783 / Gitee Release 1459269 各 4 附件；池收口 R-20261215-005~008=完成发布/0.8.11；发布留痕 R-20261216-001；执行档 docs/0.8.11-发布日志.md |
