@@ -1205,6 +1205,13 @@ pub async fn check_update(
 ) -> Result<Option<UpdateInfoDto>, String> {
     let current = app.package_info().version.to_string();
     let result = crate::updater::check(&state, &current).await?;
+    // ── S11 §11.5④：撤销清单同步随更新检查触发（父级站点托管，同 latest.json 目录）──
+    // 非阻塞：spawn 独立任务，404/网络失败/超时静默保留旧表（接口标准 §11.3 语义）。
+    if let Ok(core) = state.core() {
+        tauri::async_runtime::spawn(async move {
+            let _ = sync_revoke_manifest(&core).await;
+        });
+    }
     Ok(result.map(|r| UpdateInfoDto {
         version: r.version,
         notes: r.notes,
@@ -1212,6 +1219,53 @@ pub async fn check_update(
         forced: r.forced,
         min_version: r.min_version,
     }))
+}
+
+// ── S11 §11.5④：撤销清单消费接线（revoke.json 拉取 → core 验签合并）────────────
+
+/// 撤销清单唯一拉取点（父级站点托管，与 latest.json 同目录同缓存策略；S11 §11.3.1）。
+pub const REVOKE_MANIFEST_URL: &str = "https://jmail.cn/update/revoke.json";
+/// 拉取超时（接口标准 §11.3.1：≤5s；超时按网络失败 = 保留旧表）。
+const REVOKE_FETCH_TIMEOUT_SECS: u64 = 5;
+
+/// 拉取并应用撤销清单：200 → core 解析/验签/合并（`apply_revoke_manifest`）；
+/// 404 / 网络失败 / 超时 → **保留旧表**（返回 None，静默）。
+/// 返回值脱敏：只有 accepted / generation / entries / reason_code，无清单内容与码本体。
+pub async fn sync_revoke_manifest(
+    core: &jmail_api::JmailCore,
+) -> Option<jmail_api::vip::RevokeApplyResult> {
+    let body = match tokio::time::timeout(
+        std::time::Duration::from_secs(REVOKE_FETCH_TIMEOUT_SECS),
+        core.fetch_latest_update_json(REVOKE_MANIFEST_URL),
+    )
+    .await
+    {
+        Ok(Ok(body)) => body,
+        Ok(Err(e)) => {
+            // 404 / 非 200 / TLS 失败一律走这里：保留旧表，不判无效（§11.3.7 非 fail-closed）
+            eprintln!("[revoke] fetch failed (kept old table): {e}");
+            return None;
+        }
+        Err(_) => {
+            eprintln!("[revoke] fetch timeout (>{}s, kept old table)", REVOKE_FETCH_TIMEOUT_SECS);
+            return None;
+        }
+    };
+    let r = jmail_api::vip::apply_revoke_manifest(body.as_bytes(), jmail_api::vip::now_unix(), "");
+    eprintln!(
+        "[revoke] accepted={} generation={} entries={} reason={}",
+        r.accepted, r.generation, r.entries, r.reason_code
+    );
+    Some(r)
+}
+
+/// 手动/诊断入口（设置页与自动化判据用）：立即同步一次撤销清单。
+#[tauri::command]
+pub async fn sync_revoke(
+    state: State<'_, AppState>,
+) -> Result<Option<jmail_api::vip::RevokeApplyResult>, String> {
+    let core = state.core()?;
+    Ok(sync_revoke_manifest(&core).await)
 }
 
 /// W42 D-08：完整升级动线（清单验签 → 下载 → sha256+Authenticode → rename-swap →

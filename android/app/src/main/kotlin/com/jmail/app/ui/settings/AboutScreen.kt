@@ -44,7 +44,7 @@ import kotlinx.coroutines.launch
  * 解析与版本比较在壳侧——与 Windows 侧 M1-W42 updater 同口径）；网络/解析失败给出可见错误原文。
  */
 @Composable
-fun AboutScreen(onBack: () -> Unit) {
+fun AboutScreen(repo: com.jmail.app.data.MailRepository, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var checking by remember { mutableStateOf(false) }
@@ -122,6 +122,10 @@ fun AboutScreen(onBack: () -> Unit) {
                         val latest = Regex("\"version\"\\s*:\\s*\"([^\"]+)\"").find(raw)?.groupValues?.get(1)
                         latest
                     }
+                    // S11 §11.5④：撤销清单同步随更新检查触发（与 Windows check_update 同构，
+                    // commands.rs:1212）。非阻塞独立协程：404/网络失败/超 5s 由
+                    // syncRevokeManifest 内部降级（返回 null 保留旧表），不影响本流程。
+                    scope.launch { runCatching { repo.syncRevokeManifest() } }
                     checking = false
                     result.onSuccess { latest ->
                         val current = versionName.substringBefore("-")
@@ -146,6 +150,9 @@ fun AboutScreen(onBack: () -> Unit) {
                         updateMessage = context.getString(R.string.about_update_failed, detail)
                         DiagLog.add("About", "检查更新失败 ${t.javaClass.simpleName}: $detail")
                     }
+                    // ── S11 §11.5④：撤销清单同步随更新检查触发（404/失败/超时静默保留旧表，
+                    // 不影响本页更新提示——失败在 repo 内已记 DiagLog）。
+                    runCatching { repo.syncRevokeManifest() }
                 }
             },
         )

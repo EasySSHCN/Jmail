@@ -11,6 +11,8 @@
 
 import jmailNative from 'libjmail_core_ohos.so';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { http } from '@kit.NetworkKit';
+import { util } from '@kit.ArkTS';
 
 import {
   AccountConfigInput, AccountDto, AttachmentPayloadDto, ComposeInput, ConnectionTestDto, ConflictDto, DraftDto,
@@ -40,6 +42,8 @@ interface JmailNativeApi {
   deactivatePro(): Promise<string>;
   /** 有效账户上限（-1 = 不限）。 */
   effectiveAccountLimit(): Promise<number>;
+  /** S11 §11.5④：撤销清单消费（base64 原文交 core 验签合并）。 */
+  applyRevokeManifest(bodyB64: string): Promise<RevokeApplyDto>;
   testConnection(cfgJson: string, secret: string): Promise<string>;
   addAccount(cfgJson: string, secret: string): Promise<number>;
   listAccounts(): Promise<string>;
@@ -114,6 +118,17 @@ interface JmailNativeApi {
 }
 
 const jmail = jmailNative as Object as JmailNativeApi;
+
+/** 撤销清单唯一拉取点（S11 §11.3.1：父级站点托管，同 latest.json 目录，HTTPS 裸 GET）。 */
+const REVOKE_MANIFEST_URL = 'https://jmail.cn/update/revoke.json';
+
+/** 撤销清单应用结果（脱敏：无清单内容与码本体；形状与 .d.ts applyRevokeManifest 一致）。 */
+export interface RevokeApplyDto {
+  accepted: boolean;
+  generation: number;
+  entries: number;
+  reasonCode: string;
+}
 
 /** IDLE 降级轮询间隔（60s，与 docs/06 §5.3 兜底口径一致）。 */
 const IDLE_POLL_INTERVAL_MS: number = 60000;
@@ -300,6 +315,44 @@ export class JmailRepository {
         hilog.warn(0x0000, 'JmailRepository', 'freeAccountLimit failed: %{public}s', (e2 as Error).message);
         return -1;
       }
+    }
+  }
+
+  /**
+   * 撤销清单同步（S11 §11.5④）：GET `https://jmail.cn/update/revoke.json` 原文 →
+   * 标准 base64 → `applyRevokeManifest`（解析/验签/合并全在 core）。
+   * 判据（接口标准 §11.3）：200 → 合并；**404 / 网络失败 / 超 5s → 返回 null，保留旧表**
+   * （撤销是最终一致，非 fail-closed）。返回值脱敏：只有 accepted/generation/entries/reasonCode。
+   */
+  static async syncRevokeManifest(): Promise<RevokeApplyDto | null> {
+    const client = http.createHttp();
+    try {
+      const resp = await client.request(REVOKE_MANIFEST_URL, {
+        method: http.RequestMethod.GET,
+        connectTimeout: 5000,
+        readTimeout: 5000,
+        // 裸 GET：不带设备/账号/码标识（§11.3.3 隐私红线）
+        header: { 'Accept': 'application/json' },
+      });
+      if (resp.responseCode !== 200) {
+        // 404 / 非 200 → 保留旧表，不判无效
+        hilog.info(0x0000, 'JmailRepository', 'revoke.json http %{public}d (kept old table)', resp.responseCode);
+        return null;
+      }
+      const body = typeof resp.result === 'string' ? resp.result : '';
+      if (body.length === 0) {
+        return null;
+      }
+      const b64 = new util.Base64Helper().encodeToStringSync(new util.TextEncoder().encodeInto(body));
+      const r: RevokeApplyDto = await jmail.applyRevokeManifest(b64);
+      hilog.info(0x0000, 'JmailRepository', 'revoke.json accepted=%{public}s gen=%{public}d reason=%{public}s',
+        String(r.accepted), r.generation, r.reasonCode);
+      return r;
+    } catch (e) {
+      hilog.warn(0x0000, 'JmailRepository', 'revoke.json fetch failed (kept old table): %{public}s', (e as Error).message);
+      return null;
+    } finally {
+      client.destroy();
     }
   }
 

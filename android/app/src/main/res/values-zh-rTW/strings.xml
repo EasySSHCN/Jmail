@@ -516,6 +516,7 @@
     <string name="vip_state_inactive">未啟用</string>
     <string name="vip_state_active">已啟用</string>
     <string name="vip_state_expired">已過期</string>
+    <string name="vip_state_revoked">已被吊銷</string>
     <string name="vip_reading">讀取中…</string>
     <string name="vip_account_label">授權帳戶</string>
     <string name="vip_expiry_label">到期</string>

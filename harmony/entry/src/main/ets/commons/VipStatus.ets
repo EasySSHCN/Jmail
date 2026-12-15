@@ -21,15 +21,23 @@ export const VIP_STATE_NONE: string = 'none';
 export const VIP_STATE_ACTIVE: string = 'active';
 /** 已激活过但当前已过期（core: valid=false && expired=true，payload 仍在）。 */
 export const VIP_STATE_EXPIRED: string = 'expired';
+/** 已被吊销（S11 §11.3.6：core: valid=false && expired=false && 文案 `REVOKED:` 前缀）。
+ *  吊销 ≠ 过期：不得引导用户去「续费」，必须可区分展示。 */
+export const VIP_STATE_REVOKED: string = 'revoked';
+
+/** core verify_license 命中撤销表时的机读前缀（`core/crates/jmail-api/src/vip.rs`；S11 接口契约，
+ *  与「core 展示措辞」不同——该前缀被 core 单测与接口文档双重锁定，可安全用于状态判定）。 */
+export const VIP_REVOKED_PREFIX: string = 'REVOKED:';
 
 /** 账户上限哨兵：-1 = 不限（core `effective_account_limit_ffi` 口径）。 */
 export const ACCOUNT_LIMIT_UNLIMITED: number = -1;
 
 /**
- * 三态判定。
+ * 四态判定（三态 + 吊销）。
  *
  * 判定顺序刻意如此：`valid` 优先级最高（已激活），再看 `expired`（过期但有历史 payload），
- * 其余一律「未激活」。**不要**用 message 文本判断——那是 core 的展示层，随时可能改措辞。
+ * 再看 `REVOKED:` 前缀（吊销态，S11 接口契约——该前缀被 core 单测锁定，不是易变文案），
+ * 其余一律「未激活」。普通失败文案（码错/验签失败）仍不参与判定。
  */
 export function vipStateOf(r: LicenseVerifyDto): string {
   if (r.valid) {
@@ -37,6 +45,9 @@ export function vipStateOf(r: LicenseVerifyDto): string {
   }
   if (r.expired) {
     return VIP_STATE_EXPIRED;
+  }
+  if (r.message && r.message.startsWith(VIP_REVOKED_PREFIX)) {
+    return VIP_STATE_REVOKED;
   }
   return VIP_STATE_NONE;
 }

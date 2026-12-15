@@ -40,6 +40,8 @@ pub unsafe extern "C" fn napi_register_module_v1(env: napi::napi_env, exports: n
     export_fn(env, exports, "proStatus", Some(api::pro_status_impl));
     export_fn(env, exports, "deactivatePro", Some(api::deactivate_pro_impl));
     export_fn(env, exports, "effectiveAccountLimit", Some(api::effective_account_limit_impl));
+    // S11 §11.5④：撤销清单消费（壳侧拉取后 base64 交 core 验签合并）
+    export_fn(env, exports, "applyRevokeManifest", Some(api::apply_revoke_manifest_impl));
     export_fn(env, exports, "testConnection", Some(api::test_connection_impl));
     export_fn(env, exports, "addAccount", Some(api::add_account_impl));
     export_fn(env, exports, "listAccounts", Some(api::list_accounts_impl));

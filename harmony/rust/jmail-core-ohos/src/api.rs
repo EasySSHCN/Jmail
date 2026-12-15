@@ -146,6 +146,28 @@ pub(crate) unsafe extern "C" fn effective_account_limit_impl(env: napi_env, cbin
     promise_from(env, async move { numj(core()?.effective_account_limit_ffi().await) })
 }
 
+/// applyRevokeManifest(bodyB64: string): Promise<{accepted,generation,entries,reasonCode}>
+/// —— S11 §11.5④ 撤销清单消费：壳侧拉到的 revoke.json **原文**按标准 base64 编码传入
+/// （ArkTS http 只给 string，二进制安全走 base64 桥）；解析/验签/合并全在 core。
+/// 任一闸门不过 → accepted=false 整份丢弃保留旧表；网络失败时 ArkTS 侧**不调用**本方法。
+pub(crate) unsafe extern "C" fn apply_revoke_manifest_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
+    let args = read_args(env, cbinfo, 1);
+    let body_b64 = arg_optional_string(env, &args, 0).unwrap_or_default();
+    promise_from(env, async move {
+        use base64::Engine as _;
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(body_b64.trim().as_bytes())
+            .map_err(|e| format!("revoke.json bodyB64 解码失败: {e}"))?;
+        let r = jmail_api::vip::apply_revoke_manifest(&bytes, jmail_api::vip::now_unix(), "");
+        objj(vec![
+            ("accepted", JsField::Bool(r.accepted)),
+            ("generation", JsField::Num(r.generation)),
+            ("entries", JsField::Num(r.entries)),
+            ("reasonCode", JsField::Str(r.reason_code)),
+        ])
+    })
+}
+
 // ── testConnection(cfgJson: string, secret: string): Promise<string>（IMAP/SMTP 分探 20s）──
 pub(crate) unsafe extern "C" fn test_connection_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
     let args = read_args(env, cbinfo, 2);

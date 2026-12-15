@@ -516,6 +516,7 @@
     <string name="vip_state_inactive">Not activated</string>
     <string name="vip_state_active">Activated</string>
     <string name="vip_state_expired">Expired</string>
+    <string name="vip_state_revoked">Revoked</string>
     <string name="vip_reading">Reading…</string>
     <string name="vip_account_label">Licensed account</string>
     <string name="vip_expiry_label">Expires</string>

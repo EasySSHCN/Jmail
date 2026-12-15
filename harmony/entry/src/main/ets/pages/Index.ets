@@ -30,7 +30,7 @@ import { ThreadItem } from '../model/MailModels';
 import { AccountDto, AttachmentDto, ComposeInput, ConflictDto, FolderDto, IdentityDto, LabelDto,
   LicenseVerifyDto, MailAttachmentInput, MessageDto, SyncEventDto, ThreadDto } from '../commons/core/JmailDtos';
 import { JmailRepository } from '../commons/core/JmailRepository';
-import { VIP_STATE_ACTIVE, VIP_STATE_EXPIRED, VIP_STATE_LOADING, atAccountLimit, vipStateOf } from '../commons/VipStatus';
+import { VIP_STATE_ACTIVE, VIP_STATE_EXPIRED, VIP_STATE_LOADING, VIP_STATE_REVOKED, atAccountLimit, vipStateOf } from '../commons/VipStatus';
 import { CredentialVault } from '../commons/CredentialVault';
 import { PrivacyPrefs } from '../components/PrivacyGate';
 import { ThemePrefs, ThemeSettings } from '../commons/ThemePrefs';
@@ -596,6 +596,9 @@ struct Index {
       await this.loadAccounts();
       // 账户上限 + VIP 三态（启动取一次；激活/解除后由 VipPane.onVipChanged 再刷新一次）
       await this.loadVipAndLimit();
+      // ── S11 §11.5④：撤销清单同步（鸿蒙无更新检查钩子 → 启动一次；失败/404/超时
+      // 静默保留旧表，绝不阻塞启动、绝不把已激活用户判无效）。
+      JmailRepository.syncRevokeManifest().then(() => this.loadVipAndLimit());
       // H4 ② 冷启恢复实时通道（账户列表就绪后补一次 IDLE；失败降级 60s 轮询）
       await this.restoreRealtime();
     } catch (e) {
@@ -697,6 +700,9 @@ struct Index {
     }
     if (this.vipState === VIP_STATE_EXPIRED) {
       return this.resStr($r('app.string.vip_state_expired'));
+    }
+    if (this.vipState === VIP_STATE_REVOKED) {
+      return this.resStr($r('app.string.vip_state_revoked'));
     }
     return this.resStr($r('app.string.vip_state_none'));
   }

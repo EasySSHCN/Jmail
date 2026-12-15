@@ -26,7 +26,8 @@ import { AccountDto, FolderDto, LicenseVerifyDto, MessageDto, ScheduledDto, Thre
 import { ThemePrefs, ThemeSettings } from '../commons/ThemePrefs';
 import { SpecialUse, resolveSpecialFolder } from '../commons/MailActions';
 import {
-  VIP_STATE_ACTIVE, VIP_STATE_EXPIRED, VIP_STATE_LOADING, VIP_STATE_NONE, atAccountLimit, formatExpiryDate, vipStateOf
+  VIP_STATE_ACTIVE, VIP_STATE_EXPIRED, VIP_STATE_LOADING, VIP_STATE_NONE, VIP_STATE_REVOKED,
+  VIP_REVOKED_PREFIX, atAccountLimit, formatExpiryDate, vipStateOf
 } from '../commons/VipStatus';
 import { toast } from '../commons/Toast';
 import { formatMailTime } from './ReadPanes';
@@ -1253,7 +1254,7 @@ export struct VipPane {
     this.coreMsg = r.message;
   }
 
-  /** 三态标题（文案走资源，不拼字符串）。 */
+  /** 四态标题（文案走资源，不拼字符串）。 */
   private stateLabel(): ResourceStr {
     if (this.state === VIP_STATE_ACTIVE) {
       return $r('app.string.vip_state_active');
@@ -1261,13 +1262,16 @@ export struct VipPane {
     if (this.state === VIP_STATE_EXPIRED) {
       return $r('app.string.vip_state_expired');
     }
+    if (this.state === VIP_STATE_REVOKED) {
+      return $r('app.string.vip_state_revoked');
+    }
     if (this.state === VIP_STATE_LOADING) {
       return $r('app.string.vip_state_loading');
     }
     return $r('app.string.vip_state_none');
   }
 
-  /** 三态色：已激活=成功绿 / 已过期=警示橙 / 未激活=次级灰（全部 token）。 */
+  /** 四态色：已激活=成功绿 / 已过期=警示橙 / **已吊销=警示红** / 未激活=次级灰（全部 token）。 */
   private stateColor(): Resource {
     if (this.state === VIP_STATE_ACTIVE) {
       return $r('app.color.c_success');
@@ -1275,7 +1279,18 @@ export struct VipPane {
     if (this.state === VIP_STATE_EXPIRED) {
       return $r('app.color.c_warning');
     }
+    if (this.state === VIP_STATE_REVOKED) {
+      return $r('app.color.c_danger');
+    }
     return $r('app.color.c_text_secondary');
+  }
+
+  /** 吊销明细（core 已 sanitize 截断；去掉 REVOKED: 前缀后的原文；仅吊销态返回非空）。 */
+  private revokedDetail(): string {
+    if (this.state === VIP_STATE_REVOKED && this.coreMsg.startsWith(VIP_REVOKED_PREFIX)) {
+      return this.coreMsg.substring(VIP_REVOKED_PREFIX.length).trim();
+    }
+    return '';
   }
 
   /** 到期行：有到期时间 → 人话日期；永久 → 「永久」；无 payload → 空（不渲染）。 */
@@ -1406,6 +1421,13 @@ export struct VipPane {
                 .fontColor($r('app.color.c_text_secondary'))
                 .width('100%')
             }
+            // ── S11 §11.5⑤：吊销明细（core 已 sanitize；仅吊销态渲染，可区分于过期）──
+            if (this.revokedDetail() !== '') {
+              Text(this.revokedDetail())
+                .fontSize(13)
+                .fontColor($r('app.color.c_danger'))
+                .width('100%')
+            }
             // ── 账户上限（常驻读数）：不限 / 具体数字 ──
             // 判据价值：VIP 生效的唯一"可读数"证据是这一行从 `5` 变成「不限」；
             // 解除后必须回到 `5`。此前本页只有条件式说明，真机验收无法比对，故补成常驻行。
@@ -1441,7 +1463,7 @@ export struct VipPane {
           .alignItems(HorizontalAlign.Start)
 
           // ── 未激活 / 已过期：输入 + 粘贴 + 激活 ──
-          if (this.state === VIP_STATE_NONE || this.state === VIP_STATE_EXPIRED) {
+          if (this.state === VIP_STATE_NONE || this.state === VIP_STATE_EXPIRED || this.state === VIP_STATE_REVOKED) {
             Column({ space: 10 }) {
               TextInput({ text: this.codeInput, placeholder: $r('app.string.vip_input_placeholder') })
                 .width('100%')

@@ -108,7 +108,7 @@ fun VipScreen(repo: MailRepository, onBack: () -> Unit) {
         reading = false
     }
 
-    val state = status?.let { vipUiStateOf(it.valid, it.expired) }
+    val state = status?.let { vipUiStateOf(it.valid, it.expired, it.message) }
     val payload = status?.payload
 
     fun pasteFromClipboard(): Boolean {
@@ -198,21 +198,33 @@ fun VipScreen(repo: MailRepository, onBack: () -> Unit) {
                     .padding(horizontal = JmailTokens.gutterEdge),
                 verticalArrangement = Arrangement.spacedBy(JmailTokens.spacingSm),
             ) {
-                // ---- 状态行（三态）----
+                // ---- 状态行（四态：未激活/已激活/已过期/已吊销）----
                 Text(
                     text = when {
                         reading -> stringResource(R.string.vip_reading)
                         state == VipUiState.ACTIVE -> stringResource(R.string.vip_state_active)
                         state == VipUiState.EXPIRED -> stringResource(R.string.vip_state_expired)
+                        state == VipUiState.REVOKED -> stringResource(R.string.vip_state_revoked)
                         else -> stringResource(R.string.vip_state_inactive)
                     },
                     style = MaterialTheme.typography.titleMedium,
                     color = when (state) {
                         VipUiState.ACTIVE -> scheme.primary
-                        VipUiState.EXPIRED -> scheme.error
+                        VipUiState.EXPIRED, VipUiState.REVOKED -> scheme.error
                         else -> scheme.onSurfaceVariant
                     },
                 )
+
+                // ---- 吊销明细（core 已 sanitize 截断；去掉 REVOKED: 前缀后的原文）----
+                // status 为委托属性不可 smart cast，先取局部值再判空
+                val revokedMessage = status?.message
+                if (state == VipUiState.REVOKED && revokedMessage != null) {
+                    Text(
+                        text = revokedMessage.removePrefix(VIP_REVOKED_PREFIX).trim(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = scheme.error,
+                    )
+                }
 
                 // ---- 授权账户 / 到期（payload 有才显示）----
                 if (payload != null) {

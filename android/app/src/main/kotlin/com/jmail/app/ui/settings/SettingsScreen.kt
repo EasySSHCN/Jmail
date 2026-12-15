@@ -92,12 +92,12 @@ fun SettingsScreen(
     // 免费档上限由 core 的 effective_account_limit 统一给出（VIP 方案 §9.4「账户计数改用
     // effectiveAccountLimit」）。缓存由 data 层 refreshAll/refreshVipState 维护。
     val accountLimit by repo.accountLimit.collectAsState()
-    // 本行摘要只显示三态（未激活/已激活/已过期）——逐类原因在 VIP 页里由 core 的 message 给。
+    // 本行摘要只显示四态（未激活/已激活/已过期/已吊销）——逐类原因在 VIP 页里由 core 的 message 给。
     var vipState by remember { mutableStateOf<VipUiState?>(null) }
     LaunchedEffect(Unit) {
         vipState = runCatching { repo.vipStatus() }
             .getOrNull()
-            ?.let { vipUiStateOf(it.valid, it.expired) }
+            ?.let { vipUiStateOf(it.valid, it.expired, it.message) }
     }
     val context = LocalContext.current
     var gesturesOn by remember { mutableStateOf(PrefsStore.gesturesEnabled(context)) }
@@ -198,6 +198,7 @@ fun SettingsScreen(
                 summary = when (vipState) {
                     VipUiState.ACTIVE -> stringResource(R.string.vip_state_active)
                     VipUiState.EXPIRED -> stringResource(R.string.vip_state_expired)
+                    VipUiState.REVOKED -> stringResource(R.string.vip_state_revoked)
                     VipUiState.INACTIVE -> stringResource(R.string.vip_state_inactive)
                     null -> ""
                 },

@@ -532,6 +532,7 @@
     <string name="vip_state_inactive">未激活</string>
     <string name="vip_state_active">已激活</string>
     <string name="vip_state_expired">已过期</string>
+    <string name="vip_state_revoked">已被吊销</string>
     <string name="vip_reading">读取中…</string>
     <string name="vip_account_label">授权账户</string>
     <string name="vip_expiry_label">到期</string>

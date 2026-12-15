@@ -46,6 +46,17 @@ export const proStatus: () => Promise<{
 export const deactivatePro: () => Promise<string>;
 /** 有效账户上限：-1 = 不限（VIP 已激活），否则为免费档上限（当前 5）。 */
 export const effectiveAccountLimit: () => Promise<number>;
+/**
+ * S11 §11.5④：撤销清单消费。壳侧把拉到的 revoke.json **原文**按标准 base64 传入
+ * （ArkTS http 只给 string，二进制安全走 base64 桥）；解析/验签/合并全在 core。
+ * 网络失败/404 时 ArkTS 侧不调用本方法（保留旧表，§11.3.7 非 fail-closed）。
+ */
+export const applyRevokeManifest: (bodyB64: string) => Promise<{
+  accepted: boolean;
+  generation: number;
+  entries: number;
+  reasonCode: string;
+}>;
 export const testConnection: (cfgJson: string, secret: string) => Promise<string>;
 export const addAccount: (cfgJson: string, secret: string) => Promise<number>;
 export const listAccounts: () => Promise<string>;

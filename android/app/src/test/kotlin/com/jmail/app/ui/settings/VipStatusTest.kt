@@ -18,7 +18,7 @@ import org.junit.Test
  */
 class VipStatusTest {
 
-    // ── ① 三态判定 ────────────────────────────────────────────────────
+    // ── ① 四态判定（含 S11 吊销态）────────────────────────────────────
 
     @Test
     fun threeStateMapping() {
@@ -27,6 +27,24 @@ class VipStatusTest {
         assertEquals(VipUiState.INACTIVE, vipUiStateOf(valid = false, expired = false))
         // 防御性：上游若同时置 true，已激活优先（绝不能把有效用户显示成过期）
         assertEquals(VipUiState.ACTIVE, vipUiStateOf(valid = true, expired = true))
+    }
+
+    @Test
+    fun revokedMappingUsesCoreMessagePrefix() {
+        // S11 §11.3.6：core 命中撤销表 → valid=false / expired=false / 文案 REVOKED: 前缀
+        assertEquals(
+            VipUiState.REVOKED,
+            vipUiStateOf(valid = false, expired = false, message = "REVOKED:该激活码已被吊销，请联系购买渠道（原因：leaked）"),
+        )
+        // 不传 message（旧三态调用面）→ 退化为 INACTIVE，不误判
+        assertEquals(VipUiState.INACTIVE, vipUiStateOf(valid = false, expired = false, message = null))
+        // 非 REVOKED 文案（如验签失败）→ 仍是 INACTIVE
+        assertEquals(VipUiState.INACTIVE, vipUiStateOf(valid = false, expired = false, message = "激活码格式不对"))
+        // 前缀必须精确匹配（小写/缺冒号不判吊销）
+        assertEquals(VipUiState.INACTIVE, vipUiStateOf(valid = false, expired = false, message = "revoked:x"))
+        assertEquals(VipUiState.INACTIVE, vipUiStateOf(valid = false, expired = false, message = "REVOKEDx"))
+        // valid 优先：有效码即使带前缀也绝不能判吊销
+        assertEquals(VipUiState.ACTIVE, vipUiStateOf(valid = true, expired = false, message = "REVOKED:x"))
     }
 
     // ── ② 到期日 = 人话日期（UTC+8，与 core 逐字一致）────────────────────

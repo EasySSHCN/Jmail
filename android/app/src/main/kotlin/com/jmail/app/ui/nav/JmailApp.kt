@@ -737,7 +737,7 @@ fun JmailApp(repo: MailRepository) {
                                 )
                             }
                             composable(JmailRoutes.SETTINGS_ABOUT) {
-                                AboutScreen(onBack = { navController.popBackStack() })
+                                AboutScreen(repo = repo, onBack = { navController.popBackStack() })
                             }
                             composable(JmailRoutes.SETTINGS_DIAGNOSTICS) {
                                 DiagnosticsScreen(repo = repo, onBack = { navController.popBackStack() })

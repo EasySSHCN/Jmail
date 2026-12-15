@@ -1715,28 +1715,70 @@ export function SettingsView() {
 
 /** 2026-12-13：VIP 入口卡 —— 父级边界收口版。
  *
- * LB/LEAD 裁定（2026-12-13）：**父级只带「能力探测 + 跳转」，不带计费/激活 UI**；
- * 激活码、许可签发、购买与计费全部归子级 `Jmail.VIP`（站点 jmail.vip）。
- * 因此本卡只保留：①读本机许可状态（core verify，纯离线只读）②可配置、可关闭的跳转入口。
- * 旧版「激活码输入框 + 激活/解除按钮」于本次移除（`api.activatePro` / `api.deactivatePro`
- * 父级前端不再调用；core 侧 FFI 保留供子级与兼容既有已激活用户的许可校验使用）。
+ * 2026-12-13 LB/LEAD 裁定：父级只带「能力探测 + 跳转」。
+ * 2026-12-14 LB 例外通道授权直接改：本卡内恢复**激活码输入认证**——
+ * 入口=直接在卡片输入激活码，不再要求走账户向导。实现只复用壳侧既有
+ * command（`api.activatePro` / `api.deactivatePro` → commands.rs activate_pro_cmd /
+ * deactivate_pro_cmd → core FFI 离线 Ed25519 验签），**不重复实现验签**。
+ * 状态展示读同一 core verify 真值（proStatus）：未激活 / 已激活·到期 / 已过期·降级。
  */
 const VIP_UPGRADE_URL_DEFAULT = "https://jmail.vip/";
 
 function VipCard() {
+  const t = useT();
   const s = useStore();
-  const [status, setStatus] = React.useState<{ valid: boolean; message: string; payload?: { email: string; expires_at: number | null } | null } | null>(null);
+  const [status, setStatus] = React.useState<{ valid: boolean; message: string; expired: boolean; payload?: { email: string; expires_at: number | null } | null } | null>(null);
   const [url, setUrl] = React.useState(VIP_UPGRADE_URL_DEFAULT);
   const [entryOn, setEntryOn] = React.useState(true);
+  const [code, setCode] = React.useState("");
+  const [busy, setBusy] = React.useState<null | "activate" | "deactivate">(null);
+  const [actMsg, setActMsg] = React.useState<{ ok: boolean; text: string } | null>(null);
 
   const refresh = React.useCallback(async () => {
     try {
       const r = await api.proStatus();
-      setStatus({ valid: r.valid, message: r.message, payload: r.payload ? { email: r.payload.email, expires_at: r.payload.expires_at } : null });
+      setStatus({ valid: r.valid, message: r.message, expired: r.expired, payload: r.payload ? { email: r.payload.email, expires_at: r.payload.expires_at } : null });
     } catch (e) {
-      setStatus({ valid: false, message: String(e) });
+      setStatus({ valid: false, message: String(e), expired: false });
     }
   }, []);
+
+  /** 2026-12-14 卡内激活：验签+落库都在壳侧 activate_pro_cmd（core FFI）一步完成 */
+  const activate = React.useCallback(async () => {
+    const trimmed = code.trim();
+    if (!trimmed) return;
+    setBusy("activate");
+    setActMsg(null);
+    try {
+      const r = await api.activatePro(trimmed);
+      setActMsg({ ok: r.valid, text: r.valid ? t("vip.stateActive") : r.message });
+      setCode("");
+      await refresh();
+      await s.refreshVipState();
+    } catch (e) {
+      setActMsg({ ok: false, text: String(e) });
+    } finally {
+      setBusy(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code, refresh]);
+
+  /** 2026-12-14 卡内解除：壳侧 deactivate_pro_cmd 清 keystore */
+  const deactivate = React.useCallback(async () => {
+    setBusy("deactivate");
+    setActMsg(null);
+    try {
+      await api.deactivatePro();
+      setActMsg({ ok: true, text: t("vip.stateInactive") });
+      await refresh();
+      await s.refreshVipState();
+    } catch (e) {
+      setActMsg({ ok: false, text: String(e) });
+    } finally {
+      setBusy(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refresh]);
 
   React.useEffect(() => {
     void refresh();
@@ -1778,19 +1820,66 @@ function VipCard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const isRevoked = !!status && !status.valid && status.message.startsWith("REVOKED:");
   return (
     <div className="card">
-      <h3>VIP（能力探测）</h3>
+      <h3>{t("vip.title")}</h3>
       <div className="rowline">
-        <span className="label">本机许可状态</span>
-        <span style={{ color: status?.valid ? "var(--c-success)" : "var(--c-text-secondary)" }}>
-          {status ? status.message : "读取中…"}
+        <span className="label">{t("vip.licenseState")}</span>
+        <span style={{ color: isRevoked ? "var(--c-danger)" : status?.valid && !status?.expired ? "var(--c-success)" : "var(--c-text-secondary)" }}>
+          {status
+            ? status.valid && !status.expired
+              ? t("vip.stateActive")
+              : isRevoked
+                ? t("vip.stateRevoked")
+                : status.expired
+                  ? t("vip.stateExpired")
+                  : t("vip.stateInactive")
+            : t("vip.stateReading")}
         </span>
       </div>
-      {status?.valid && status.payload?.expires_at && (
+      {/* S11 §11.5⑤：吊销态明细（core 已 sanitize 截断；与「验签失败/过期」文案可机读区分） */}
+      {isRevoked && (
+        <div className="muted" style={{ marginTop: 4, color: "var(--c-danger)" }}>
+          {status?.message.startsWith("REVOKED:") ? status.message.slice("REVOKED:".length).trim() : status?.message}
+        </div>
+      )}
+      {status?.valid && !status.expired && status.payload?.expires_at && (
         <div className="rowline">
-          <span className="label">到期</span>
+          <span className="label">{t("vip.expiresAt")}</span>
           <span>{new Date(status.payload.expires_at * 1000).toLocaleDateString()}</span>
+        </div>
+      )}
+      {/* 2026-12-14：卡内激活码认证（复用壳侧 command，离线验签在 core） */}
+      {!status?.valid || status.expired ? (
+        <div className="rowline" style={{ marginTop: 8 }}>
+          <span className="label">{t("vip.codeLabel")}</span>
+          <input
+            type="password"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !busy) void activate();
+            }}
+            placeholder={t("vip.codePlaceholder")}
+            autoComplete="off"
+            style={{ flex: 1, minWidth: 240, fontSize: "var(--fs-sm)" }}
+          />
+          <button className="primary" onClick={() => void activate()} disabled={busy !== null || !code.trim()}>
+            {busy === "activate" ? t("vip.activating") : t("vip.activate")}
+          </button>
+        </div>
+      ) : (
+        <div className="rowline" style={{ marginTop: 8 }}>
+          <span className="label">{t("vip.licenseState")}</span>
+          <button onClick={() => void deactivate()} disabled={busy !== null}>
+            {busy === "deactivate" ? t("vip.deactivating") : t("vip.deactivate")}
+          </button>
+        </div>
+      )}
+      {actMsg && (
+        <div className="muted" style={{ color: actMsg.ok ? "var(--c-success)" : "var(--c-danger)", marginTop: 4 }}>
+          {actMsg.text}
         </div>
       )}
       <div className="rowline">
@@ -1830,7 +1919,7 @@ function VipCard() {
             </button>
           </div>
           <div className="muted" style={{ marginTop: 4 }}>
-            购买、激活码与许可是子级项目 Jmail.VIP 的能力；父级仅做能力探测与跳转，不含计费与激活界面。
+            {t("vip.desc")}
           </div>
         </>
       )}

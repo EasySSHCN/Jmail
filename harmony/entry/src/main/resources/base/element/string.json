@@ -1357,6 +1357,10 @@
       "value": "已过期"
     },
     {
+      "name": "vip_state_revoked",
+      "value": "已被吊销"
+    },
+    {
       "name": "vip_state_loading",
       "value": "读取中…"
     },

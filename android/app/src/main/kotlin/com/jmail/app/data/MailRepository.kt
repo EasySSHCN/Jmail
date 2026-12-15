@@ -28,6 +28,7 @@ import uniffi.jmail_api.JmailException
 import uniffi.jmail_api.KeepSide
 import uniffi.jmail_api.LabelRecord
 import uniffi.jmail_api.LicenseVerifyResult
+import uniffi.jmail_api.RevokeApplyResult
 import uniffi.jmail_api.MailAttachment
 import uniffi.jmail_api.MessageRecord
 import uniffi.jmail_api.OutboxRecord
@@ -42,6 +43,9 @@ import uniffi.jmail_api.SyncProgressCallback
 import uniffi.jmail_api.SyncReport
 import uniffi.jmail_api.ThreadSummaryRecord
 import uniffi.jmail_model.SpecialUse
+
+/** 撤销清单唯一拉取点（S11 §11.3.1：父级站点托管，同 latest.json 目录，HTTPS 裸 GET）。 */
+private const val REVOKE_MANIFEST_URL = "https://jmail.cn/update/revoke.json"
 
 /**
  * 面向 UI 的最小 core 门面（05 §2 data/ 层职责：core 事件 → StateFlow；UI 层零协议零 SQL）。
@@ -607,6 +611,37 @@ class MailRepository(
     /** 激活 VIP：验签通过才写 keystore；返回 core 的 result（含逐类 message）。 */
     suspend fun activatePro(code: String): LicenseVerifyResult =
         CoreRuntime.call { c -> c.activateProFfi(code) }
+
+    /**
+     * 撤销清单同步（S11 §11.5④）：拉 `https://jmail.cn/update/revoke.json` 原文字节
+     * 交 core（解析/验签/合并全在 core）。判据（接口标准 §11.3）：
+     * - 200 → `applyRevokeManifestFfi` 合并（验签失败/过期/回滚整份丢弃，保留旧表）；
+     * - 404 / 网络失败 / **超 5s** → 返回 null，**保留旧表**（撤销是最终一致，非 fail-closed）；
+     * - 返回值脱敏：只有 accepted/generation/entries/reasonCode，无清单内容与码本体。
+     */
+    suspend fun syncRevokeManifest(
+        /** 拉取原文（默认=真实 GET revoke.json；单测注入桩，形状与 [CoreRuntime] 同路径返回 String）。 */
+        fetch: suspend () -> String = {
+            CoreRuntime.call { c -> c.fetchLatestUpdateJson(REVOKE_MANIFEST_URL) }
+        },
+        /** 应用原文（默认=core applyRevokeManifestFfi；单测注入桩，返回真实 uniffi RevokeApplyResult）。 */
+        apply: suspend (String) -> RevokeApplyResult = {
+            CoreRuntime.call { c -> c.applyRevokeManifestFfi(it.encodeToByteArray()) }
+        },
+    ): RevokeApplyResult? {
+        val body = runCatching {
+            kotlinx.coroutines.withTimeout(5_000L) { fetch() }
+        }.getOrElse { t ->
+            DiagLog.add("VIP", "revoke.json 拉取失败（保留旧表）: ${t.javaClass.simpleName}: ${t.message}")
+            return null
+        }
+        val r = runCatching { apply(body) }.getOrElse { t ->
+            DiagLog.add("VIP", "revoke.json 应用异常（保留旧表）: ${t.javaClass.simpleName}: ${t.message}")
+            return null
+        }
+        DiagLog.add("VIP", "revoke.json accepted=${r.accepted} generation=${r.generation} reason=${r.reasonCode}")
+        return r
+    }
 
     /** 解除激活（回到免费档；core 侧两个历史 key 一并清）。 */
     suspend fun deactivatePro(): Boolean =
