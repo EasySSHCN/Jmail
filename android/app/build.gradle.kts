@@ -57,6 +57,12 @@ android {
             // D-20：正式 keystore 在位即正式签名；缺失回退 debug 签名不炸构建
             signingConfig = if (releaseSigningReady) signingConfigs.getByName("release")
                 else signingConfigs.getByName("debug")
+            // 0.8.11 发布修复（release-0811 2026-12-15）：release buildType 也须生成这两个字段，
+            // 否则 compileCnReleaseKotlin 对 BuildConfig.JMAIL_*_DEBUG 的引用无法解析。
+            // release 运行语义不变：BuildConfig.DEBUG 恒 false ⇒ if 分支被 R8 静态折叠删除，
+            // 实际取值路径恒为 Kotlin 侧硬编码 https://jmail.cn 常量（与历史版本逐字节等价）。
+            buildConfigField("String", "JMAIL_UPDATE_URL_DEBUG", "\"http://dbg-update.jmail.test:8080/update/latest.json\"")
+            buildConfigField("String", "JMAIL_REVOKE_URL_DEBUG", "\"http://dbg-update.jmail.test:8080/update/revoke.json\"")
         }
         debug {
             applicationIdSuffix = ".debug" // 避免与正式包共存冲突

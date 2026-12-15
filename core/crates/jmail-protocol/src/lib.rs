@@ -268,6 +268,18 @@ pub fn sasl_xoauth2(username: &str, access_token: &str) -> String {
 /// 升级探测 latest.json 拉取专用——只读、单请求、HTTP/1.1、无重定向）。
 /// 非 200 或网络失败 → Err（前端静默降级口径）。
 pub async fn https_get(url: &str) -> Result<String, ProtocolError> {
+    https_get_with_tls_policy(url, false).await
+}
+
+/// debug 私网 TLS 例外（2026-12-15 LEAD 裁定）：仅当 `allow_insecure_debug_tls=true`
+/// **且**目标 host 解析出的**全部**地址落在私网/回环段（RFC1918/127.0.0.1/::1 等，
+/// 判定复用 `ip_is_private`）时，走跳过证书校验的 rustls danger verifier（联测
+/// 自签证书端点专用）。非私网目标即使 true 也**拒绝**（防滥用）；`false` 与
+/// `https_get` 完全同路径（release 字节语义零变化；D-16/v0.1k 选型不推翻）。
+pub async fn https_get_with_tls_policy(
+    url: &str,
+    allow_insecure_debug_tls: bool,
+) -> Result<String, ProtocolError> {
     use jmail_crypto::tls::connector as tls_connector;
     use rustls_pki_types::ServerName;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -285,15 +297,47 @@ pub async fn https_get(url: &str) -> Result<String, ProtocolError> {
         }
         _ => (host, 443),
     };
-    let tcp = tokio::net::TcpStream::connect((host_only, port))
-        .await
-        .map_err(ProtocolError::io)?;
+    // debug 例外门控：解析后逐地址判私网/回环（任一地址为公网即整轮拒绝；
+    // 解析结果直接传递给连接阶段，不做二次 DNS）
+    let tcp = if allow_insecure_debug_tls {
+        let addrs = debug_tls_resolve_all(host_only, port).await?;
+        if !addrs.iter().all(|a| ip_is_private(a.ip())) {
+            return Err(ProtocolError::Proto(format!(
+                "debug TLS 例外被拒：目标 {host_only} 含非私网/回环地址（防滥用门控）"
+            )));
+        }
+        let mut last: Option<ProtocolError> = None;
+        let mut got: Option<tokio::net::TcpStream> = None;
+        for a in addrs {
+            match tokio::net::TcpStream::connect(a).await {
+                Ok(s) => {
+                    got = Some(s);
+                    break;
+                }
+                Err(e) => last = Some(ProtocolError::io(e)),
+            }
+        }
+        got.ok_or_else(|| {
+            last.unwrap_or_else(|| ProtocolError::Proto("私网目标无可用地址".into()))
+        })?
+    } else {
+        tokio::net::TcpStream::connect((host_only, port))
+            .await
+            .map_err(ProtocolError::io)?
+    };
     let sni = ServerName::try_from(host_only.to_string())
         .map_err(|_| ProtocolError::Tls("SNI 主机名非法".into()))?;
-    let mut tls = tls_connector()
-        .connect(sni, tcp)
-        .await
-        .map_err(|e| ProtocolError::Tls(e.to_string()))?;
+    let mut tls = if allow_insecure_debug_tls {
+        jmail_crypto::tls::debug_insecure_connector()
+            .connect(sni, tcp)
+            .await
+            .map_err(|e| ProtocolError::Tls(e.to_string()))?
+    } else {
+        tls_connector()
+            .connect(sni, tcp)
+            .await
+            .map_err(|e| ProtocolError::Tls(e.to_string()))?
+    };
     let req = format!(
         "GET {path} HTTP/1.1\r\nHost: {host_only}\r\nUser-Agent: Jmail-Updater\r\nAccept: application/json\r\nConnection: close\r\n\r\n"
     );
@@ -309,6 +353,34 @@ pub async fn https_get(url: &str) -> Result<String, ProtocolError> {
         .ok_or_else(|| ProtocolError::Proto("HTTP 响应缺 body".into()))?
         .to_string();
     Ok(body)
+}
+
+/// debug 例外：host → 全部解析地址（字面量 IP 直接可解析，不依赖 DNS 服务）。
+async fn debug_tls_resolve_all(
+    host: &str,
+    port: u16,
+) -> Result<Vec<std::net::SocketAddr>, ProtocolError> {
+    let host = strip_brackets(host);
+    let addrs: Vec<std::net::SocketAddr> = tokio::net::lookup_host((host, port))
+        .await
+        .map_err(ProtocolError::io)?
+        .collect();
+    if addrs.is_empty() {
+        return Err(ProtocolError::Proto(format!(
+            "debug TLS 例外：域名解析无结果（{host}）"
+        )));
+    }
+    Ok(addrs)
+}
+
+/// debug 私网 TLS 例外目标判定（纯门控，单测锚点）：host 解析出的**全部**地址
+/// 均在私网/回环段（`ip_is_private`，含 RFC1918/127/8/::1/IPv4-mapped）才返回
+/// true；任一地址为公网 → false（解析失败 → false，保守拒绝）。
+pub async fn debug_tls_target_is_private(host: &str, port: u16) -> bool {
+    match debug_tls_resolve_all(host, port).await {
+        Ok(addrs) => !addrs.is_empty() && addrs.iter().all(|a| ip_is_private(a.ip())),
+        Err(_) => false,
+    }
 }
 
 /// W15 R-W4#4：图片代理限额（07 §13：10MB/15s；UA `Jmail/1.0 (+https://jmail.cn)`）。
@@ -906,5 +978,105 @@ mod tests {
         // 不发起连接：探针端口在 250ms 内不得收到任何 ACCEPT
         let accepted = tokio::time::timeout(Duration::from_millis(250), listener.accept()).await;
         assert!(accepted.is_err(), "被判私网的地址不得产生 TCP 连接");
+    }
+
+    // ── debug 私网 TLS 例外（2026-12-15 LEAD 裁定：联测辅助开关）────────────
+
+    /// 自签测试证书（tests/fixtures，openssl 现场生成的 fixture 数据，非凭据）。
+    fn debug_fixture_cert_and_key() -> (rustls_pki_types::CertificateDer<'static>, rustls_pki_types::PrivatePkcs8KeyDer<'static>) {
+        use base64::Engine as _;
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures");
+        let pem_to_der = |p: &str| -> Vec<u8> {
+            let body: String = std::fs::read_to_string(p)
+                .expect("fixture 存在")
+                .lines()
+                .filter(|l| !l.trim_start().starts_with("-----"))
+                .collect();
+            base64::engine::general_purpose::STANDARD.decode(body.trim()).expect("PEM 可解码")
+        };
+        let cert = rustls_pki_types::CertificateDer::from(pem_to_der(&format!("{dir}/debug-selfsigned.crt")));
+        let key = rustls_pki_types::PrivatePkcs8KeyDer::from(pem_to_der(&format!("{dir}/debug-selfsigned.key")));
+        (cert, key)
+    }
+
+    /// 回环自签 TLS fixture 服务器：握手后对 /ok 返回 200 + "OK-FIXTURE"。
+    async fn spawn_debug_tls_fixture() -> (std::net::SocketAddr, tokio::task::JoinHandle<()>) {
+        use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+        let (cert, key) = debug_fixture_cert_and_key();
+        let cfg = rustls::ServerConfig::builder()
+            .with_no_client_auth()
+            .with_single_cert(vec![cert], key.into())
+            .expect("fixture 证书/密钥可用");
+        let acceptor = tokio_rustls::TlsAcceptor::from(std::sync::Arc::new(cfg));
+        let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let h = tokio::spawn(async move {
+            loop {
+                let Ok((sock, _)) = listener.accept().await else { break };
+                let acceptor = acceptor.clone();
+                tokio::spawn(async move {
+                    let Ok(mut tls) = acceptor.accept(sock).await else { return };
+                    let mut buf = [0u8; 4096];
+                    let _ = tls.read(&mut buf).await;
+                    let req = String::from_utf8_lossy(&buf);
+                    let resp = if req.contains("/ok") {
+                        format!(
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\nOK-FIXTURE",
+                            "OK-FIXTURE".len()
+                        )
+                    } else {
+                        "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_string()
+                    };
+                    let _ = tls.write_all(resp.as_bytes()).await;
+                    let _ = tls.flush().await;
+                    let _ = tls.shutdown().await; // 发送 TLS close_notify，客户端 read_to_end 才干净收尾
+                });
+            }
+        });
+        (addr, h)
+    }
+
+    /// 门控表：私网/回环字面量放行、公网字面量拒绝（不走 DNS，离线可复算）。
+    #[tokio::test]
+    async fn debug_tls_gate_literal_targets() {
+        for h in ["10.0.0.5", "172.16.9.9", "192.168.1.1", "127.0.0.1", "::1"] {
+            assert!(debug_tls_target_is_private(h, 443).await, "{h} 应判私网/回环");
+        }
+        for h in ["1.1.1.1", "8.8.8.8", "2606:4700::1111"] {
+            assert!(!debug_tls_target_is_private(h, 443).await, "{h} 是公网，门控必须拒");
+        }
+        // 解析失败 → 保守拒绝
+        assert!(!debug_tls_target_is_private("definitely.not.a.real.host.jmail.invalid", 443).await);
+    }
+
+    /// 公网目标 + true：门控在**连接前**拒绝（错误为防滥用门控文案）。
+    #[tokio::test]
+    async fn debug_tls_public_target_rejected_even_when_allowed() {
+        let err = https_get_with_tls_policy("https://1.1.1.1/latest.json", true)
+            .await
+            .expect_err("公网目标即使 true 也必须拒");
+        let text = err.to_string();
+        assert!(text.contains("debug TLS 例外被拒"), "须为门控拒绝文案: {text}");
+    }
+
+    /// 私网（回环）+ true + 自签证书端点：**可连**（跳过证书校验，拿到响应体）。
+    #[tokio::test]
+    async fn debug_tls_private_true_connects_selfsigned() {
+        let (addr, srv) = spawn_debug_tls_fixture().await;
+        let url = format!("https://127.0.0.1:{}/ok", addr.port());
+        let body = https_get_with_tls_policy(&url, true).await.expect("私网+true 须可连自签端点");
+        assert_eq!(body, "OK-FIXTURE");
+        srv.abort();
+    }
+
+    /// 默认 false（`https_get` 旧签名路径）：同一自签端点**仍强校验**拒绝——
+    /// 证明默认行为/字节语义零变化。
+    #[tokio::test]
+    async fn debug_tls_default_false_stays_strict() {
+        let (addr, srv) = spawn_debug_tls_fixture().await;
+        let url = format!("https://127.0.0.1:{}/ok", addr.port());
+        let err = https_get(&url).await.expect_err("默认链路必须保持证书强校验");
+        assert!(err.to_string().to_lowercase().contains("cert") || err.to_string().contains("Tls"), "须为 TLS 校验失败: {err}");
+        srv.abort();
     }
 }

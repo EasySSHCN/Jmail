@@ -46,6 +46,66 @@ pub fn connector() -> tokio_rustls::TlsConnector {
     tokio_rustls::TlsConnector::from(strict_client_config())
 }
 
+/// debug 私网 TLS 例外（2026-12-15 LEAD 裁定：debug 联测辅助开关，非 D-16 推翻）：
+/// 跳过证书校验的 rustls 客户端配置（danger verifier）。**调用门控在
+/// jmail-protocol**（仅 `allow_insecure_debug_tls=true` 且目标全部解析地址落在
+/// 私网/回环段才可达本配置）；release 传参恒 false，本函数不进生产链路。
+#[derive(Debug)]
+struct DebugNoVerifier;
+
+impl rustls::client::danger::ServerCertVerifier for DebugNoVerifier {
+    fn verify_server_cert(
+        &self,
+        _end_entity: &rustls_pki_types::CertificateDer<'_>,
+        _intermediates: &[rustls_pki_types::CertificateDer<'_>],
+        _server_name: &rustls_pki_types::ServerName<'_>,
+        _ocsp_response: &[u8],
+        _now: rustls_pki_types::UnixTime,
+    ) -> Result<rustls::client::danger::ServerCertVerified, rustls::Error> {
+        Ok(rustls::client::danger::ServerCertVerified::assertion())
+    }
+
+    fn verify_tls12_signature(
+        &self,
+        _message: &[u8],
+        _cert: &rustls_pki_types::CertificateDer<'_>,
+        _dss: &rustls::DigitallySignedStruct,
+    ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
+        Ok(rustls::client::danger::HandshakeSignatureValid::assertion())
+    }
+
+    fn verify_tls13_signature(
+        &self,
+        _message: &[u8],
+        _cert: &rustls_pki_types::CertificateDer<'_>,
+        _dss: &rustls::DigitallySignedStruct,
+    ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
+        Ok(rustls::client::danger::HandshakeSignatureValid::assertion())
+    }
+
+    fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
+        // 与 D-01 同源 ring provider 的方案集（仅枚举，不换 provider）
+        rustls::crypto::ring::default_provider()
+            .signature_verification_algorithms
+            .supported_schemes()
+    }
+}
+
+/// debug 联测专用配置（同上：门控在 jmail-protocol 私网判定；默认链路零引用）。
+pub fn debug_insecure_client_config() -> Arc<rustls::ClientConfig> {
+    Arc::new(
+        rustls::ClientConfig::builder()
+            .dangerous()
+            .with_custom_certificate_verifier(std::sync::Arc::new(DebugNoVerifier))
+            .with_no_client_auth(),
+    )
+}
+
+/// debug 联测专用 tokio TLS 连接器。
+pub fn debug_insecure_connector() -> tokio_rustls::TlsConnector {
+    tokio_rustls::TlsConnector::from(debug_insecure_client_config())
+}
+
 /// 证书 DER → SHA-256 指纹 hex（TOFU 展示/比对口径，07 §8.2）。
 pub fn fingerprint_sha256_hex(cert_der: &[u8]) -> String {
     use sha2::{Digest, Sha256};

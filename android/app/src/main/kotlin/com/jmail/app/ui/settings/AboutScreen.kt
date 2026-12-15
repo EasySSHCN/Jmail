@@ -118,7 +118,13 @@ fun AboutScreen(repo: com.jmail.app.data.MailRepository, onBack: () -> Unit) {
                 updateIsError = false
                 scope.launch {
                     val result = runCatching {
-                        val raw = CoreRuntime.call { it.fetchLatestUpdateJson(updateUrl) }
+                        // debug 私网 TLS 例外（2026-12-15 LEAD 裁定）：debug 构建走
+                        // DebugTls 变体（core 内仍限私网/回环目标）；release 走原方法，
+                        // BuildConfig.DEBUG 恒 false，R8 静态折叠，字节语义不变。
+                        val raw = CoreRuntime.call {
+                            if (BuildConfig.DEBUG) it.fetchLatestUpdateJsonDebugTls(updateUrl, true)
+                            else it.fetchLatestUpdateJson(updateUrl)
+                        }
                         val latest = Regex("\"version\"\\s*:\\s*\"([^\"]+)\"").find(raw)?.groupValues?.get(1)
                         latest
                     }

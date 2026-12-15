@@ -631,7 +631,13 @@ class MailRepository(
     suspend fun syncRevokeManifest(
         /** 拉取原文（默认=真实 GET revoke.json；单测注入桩，形状与 [CoreRuntime] 同路径返回 String）。 */
         fetch: suspend () -> String = {
-            CoreRuntime.call { c -> c.fetchLatestUpdateJson(revokeManifestUrl) }
+            // debug 私网 TLS 例外（2026-12-15 LEAD 裁定）：debug 走 DebugTls 变体
+            // （core 内限私网/回环）；release 走原方法，BuildConfig.DEBUG 恒 false，
+            // R8 静态折叠，字节语义不变。
+            CoreRuntime.call { c ->
+                if (com.jmail.app.BuildConfig.DEBUG) c.fetchLatestUpdateJsonDebugTls(revokeManifestUrl, true)
+                else c.fetchLatestUpdateJson(revokeManifestUrl)
+            }
         },
         /** 应用原文（默认=core applyRevokeManifestFfi；单测注入桩，返回真实 uniffi RevokeApplyResult）。 */
         apply: suspend (String) -> RevokeApplyResult = {

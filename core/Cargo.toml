@@ -38,7 +38,7 @@ once_cell = "1.21.4"              # Lazy 全局（jieba/净化器）
 rand = "0.8.8"                    # db_key/salt（thread_rng API 定格 0.8；lock 内另有 0.9.5 为传递版本）
 pgp = "0.14.2"                    # OpenPGP 实现（R-052 P3⑦ 端到端加密；crate 名 pgp=GitHub rpgp/rpgp，0.14 依赖 rand 0.8 与 lock 同源）
 rusqlite = { version = "0.32.1", features = ["bundled-sqlcipher", "bundled-sqlcipher-vendored-openssl"] } # SQLCipher（D-04a，源码级编译 + openssl vendored）
-rustls = { version = "0.23.47", default-features = false, features = ["logging", "ring", "std", "tls12"] } # ADR v0.1h：锁 ring，禁 aws-lc-rs
+rustls = { version = "0.23.47", default-features = false, features = ["logging", "ring", "std", "tls12"] } # ADR v0.1h：锁 ring，禁 aws-lc-rs；0.23.47 的 danger verifier API 无需 feature（debug 私网联测例外用，release 行为零变化）
 rustls-pki-types = "1.16.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"

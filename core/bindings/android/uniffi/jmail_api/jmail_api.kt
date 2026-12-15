@@ -1011,6 +1011,8 @@ internal open class UniffiVTableCallbackInterfaceSyncProgressCallback(
 
 
 
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -1102,6 +1104,8 @@ internal interface UniffiLib : Library {
     fun uniffi_jmail_api_fn_method_jmailcore_export_mbox(`ptr`: Pointer,`folderId`: Long,`path`: RustBuffer.ByValue,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_fetch_latest_update_json(`ptr`: Pointer,`url`: RustBuffer.ByValue,
+    ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_fetch_latest_update_json_debug_tls(`ptr`: Pointer,`url`: RustBuffer.ByValue,`allowInsecureDebugTls`: Byte,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_fetch_remote_image(`ptr`: Pointer,`url`: RustBuffer.ByValue,
     ): Long
@@ -1471,6 +1475,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_fetch_latest_update_json(
     ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_fetch_latest_update_json_debug_tls(
+    ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_fetch_remote_image(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_folder_stats(
@@ -1776,6 +1782,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_fetch_latest_update_json() != 53141.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_fetch_latest_update_json_debug_tls() != 59069.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_fetch_remote_image() != 3907.toShort()) {
@@ -2703,6 +2712,15 @@ public interface JmailCoreInterface {
      * 解析与版本比较在壳侧——版本号来源 tauri package_info）。
      */
     suspend fun `fetchLatestUpdateJson`(`url`: kotlin.String): kotlin.String
+    
+    /**
+     * debug 私网 TLS 例外（2026-12-15 LEAD 裁定，debug 联测辅助开关）：与
+     * `fetch_latest_update_json` 同链路，仅多传 `allow_insecure_debug_tls`——
+     * true 且目标全部解析地址为私网/回环时跳过证书校验（jmail-protocol 内门控，
+     * 公网目标即使 true 也拒）。**release/既有调用恒传 false（或走旧方法），
+     * 字节语义零变化**；D-16/v0.1k（rustls 锁 ring + webpki-roots only）不推翻。
+     */
+    suspend fun `fetchLatestUpdateJsonDebugTls`(`url`: kotlin.String, `allowInsecureDebugTls`: kotlin.Boolean): kotlin.String
     
     /**
      * 远程图片拉取（无 cookie jar、UA `Jmail/1.0 (+https://jmail.cn)`、
@@ -4137,6 +4155,34 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
             UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_fetch_latest_update_json(
                 thisPtr,
                 FfiConverterString.lower(`url`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterString.lift(it) },
+        // Error FFI converter
+        JmailException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * debug 私网 TLS 例外（2026-12-15 LEAD 裁定，debug 联测辅助开关）：与
+     * `fetch_latest_update_json` 同链路，仅多传 `allow_insecure_debug_tls`——
+     * true 且目标全部解析地址为私网/回环时跳过证书校验（jmail-protocol 内门控，
+     * 公网目标即使 true 也拒）。**release/既有调用恒传 false（或走旧方法），
+     * 字节语义零变化**；D-16/v0.1k（rustls 锁 ring + webpki-roots only）不推翻。
+     */
+    @Throws(JmailException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `fetchLatestUpdateJsonDebugTls`(`url`: kotlin.String, `allowInsecureDebugTls`: kotlin.Boolean) : kotlin.String {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_fetch_latest_update_json_debug_tls(
+                thisPtr,
+                FfiConverterString.lower(`url`),FfiConverterBoolean.lower(`allowInsecureDebugTls`),
             )
         },
         { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_rust_buffer(future, callback, continuation) },

@@ -568,6 +568,26 @@ impl JmailCore {
             .map_err(JmailError::from)
     }
 
+    /// debug 私网 TLS 例外（2026-12-15 LEAD 裁定，debug 联测辅助开关）：与
+    /// `fetch_latest_update_json` 同链路，仅多传 `allow_insecure_debug_tls`——
+    /// true 且目标全部解析地址为私网/回环时跳过证书校验（jmail-protocol 内门控，
+    /// 公网目标即使 true 也拒）。**release/既有调用恒传 false（或走旧方法），
+    /// 字节语义零变化**；D-16/v0.1k（rustls 锁 ring + webpki-roots only）不推翻。
+    pub async fn fetch_latest_update_json_debug_tls(
+        &self,
+        url: &str,
+        allow_insecure_debug_tls: bool,
+    ) -> Result<String, JmailError> {
+        let url = url.to_string();
+        let rt = self.rt.clone();
+        let fut = rt.spawn(async move {
+            jmail_protocol::https_get_with_tls_policy(&url, allow_insecure_debug_tls).await
+        });
+        fut.await
+            .map_err(|e| JmailError::Store(format!("join: {e}")))?
+            .map_err(JmailError::from)
+    }
+
     /// W14 R-048：转移邮件到目标文件夹（远端 UID COPY + 源 \Deleted 标记先行 →
     /// 本地 folder 迁移；目标须同账号。OAuth 账户远端操作暂未支持）。
     pub async fn move_message(
