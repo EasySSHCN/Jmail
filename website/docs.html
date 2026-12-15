@@ -38,6 +38,7 @@
       <a href="features.html" data-nav="features" data-i18n="nav.features">特性</a>
       <a href="changelog.html" data-nav="announcement" data-i18n="nav.announcement">版本更新记录</a>
       <a href="docs.html" data-nav="docs" aria-current="page" data-i18n="nav.docs">文档</a>
+      <a href="https://jmail.vip/" target="_blank" rel="noopener" data-i18n="nav.vip">VIP</a>
 
       <a href="feedback.html" data-nav="feedback" data-i18n="nav.feedback">反馈</a>
     </nav>
@@ -81,6 +82,7 @@
         <h3 data-i18n="docs.card4.h3">安全白皮书</h3>
         <p data-i18n="docs.card4.p">TLS 强校验、SQLCipher + 附件加密、自更新三重校验（Ed25519 + SHA-256 + Authenticode）、漏洞报告渠道。</p>
         <p style="margin-top:12px;"><a href="#security" data-i18n="docs.go">前往 →</a></p>
+        <p style="margin-top:12px;"><a href="#vip-compat">VIP 版本兼容口径 →</a></p>
       </div>
     </div>
   </section>
@@ -92,7 +94,7 @@
       <div class="cards" style="margin-top:20px;">
         <div class="card">
           <h3 data-i18n="docs.qs1.h3">1 · 下载</h3>
-          <p data-i18n="docs.qs1.p">从下载页获取 Jmail-0.8.5.exe（20.0MB），按需核对 SHA-256 后放到任意目录（建议非系统临时目录）。</p>
+          <p data-i18n="docs.qs1.p">从下载页获取 Jmail-0.8.6.exe（20.0MB），按需核对 SHA-256 后放到任意目录（建议非系统临时目录）。</p>
         </div>
         <div class="card">
           <h3 data-i18n="docs.qs2.h3">2 · 首次运行</h3>
@@ -154,6 +156,51 @@
     </div>
   </section>
 
+  <!-- VIP 版本兼容口径（承载 docs/VIP-版本兼容口径-0.8.11.md，LEAD 2026-12-15 批复页面承载） -->
+  <section class="section container" id="vip-compat">
+    <h2>VIP 版本兼容口径</h2>
+    <p class="muted">口径版本 0.8.11 · 2026-12-15。明确 VIP 构建版本号与父级 update 通道的关系，避免「父级升版把 VIP 构建判为旧版本」。上游依据：<code class="inline">windows/src-tauri/src/updater/guard.rs</code>（更新域名白名单）、<code class="inline">scripts/verify-version-sync.ps1</code>、<code class="inline">website/update/*.json</code>。</p>
+
+    <div class="cards" style="margin-top:20px;">
+      <div class="card">
+        <h3>① update 通道分工</h3>
+        <p>三端各走各的清单，不做合并；VIP 构建与父级同版本号、同通道，不另立 VIP 专用通道。更新下载域名白名单：jmail.cn / www.jmail.cn / jmail.vip / www.jmail.vip 四域均可；清单 URL 固定走 jmail.cn。</p>
+        <table class="compare" style="margin-top:12px;">
+          <thead><tr><th>端</th><th>清单 / 取数入口</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td>Windows 自更新</td><td><code class="inline">https://jmail.cn/update/latest.json</code>（beta 走 <code class="inline">/update/beta/latest.json</code>）</td><td>唯一 Windows OTA 清单；Ed25519 签名 + SHA-256 + Authenticode 三重校验，含 min_version 强更线</td></tr>
+            <tr><td>鸿蒙（HarmonyOS NEXT）</td><td><code class="inline">https://jmail.cn/update/latest-harmony.json</code></td><td>鸿蒙专用清单，版本号与 Windows 清单同源同步</td></tr>
+            <tr><td>Android</td><td>双仓 Release 附件（GitHub / Gitee Release）</td><td>无 OTA 清单，升级走应用内「检查更新」跳 Release 下载</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h3>② verify-version-sync 四处覆盖与 bump 联动</h3>
+        <p>唯一版本来源：<code class="inline">windows/src-tauri/tauri.conf.json</code> 的 <code class="inline">version</code>。脚本比对四处：</p>
+        <ol style="margin-top:8px;padding-left:20px;">
+          <li><code class="inline">windows/src-tauri/tauri.conf.json</code> → <code class="inline">version</code>（唯一来源）</li>
+          <li><code class="inline">core/Cargo.toml</code> → <code class="inline">[workspace.package] version</code>（缺失回退 <code class="inline">[package] version</code>）</li>
+          <li><code class="inline">android/app/build.gradle.kts</code> → 第一个 <code class="inline">versionName</code></li>
+          <li><code class="inline">harmony/AppScope/app.json5</code> → <code class="inline">versionName</code></li>
+        </ol>
+        <p style="margin-top:10px;">父级发版 bump 唯一来源后，其余三处必须同步改齐（脚本 PASS 才允许构建/发布）；VIP 分支同样跟随 bump，四处版本与父级保持一致，不允许出现「VIP 0.8.11 vs 父级 0.8.12」的分叉。父级升版时，VIP 构建若未跟进新版本号，会被 latest.json 的语义化版本比较判为旧版本触发升级提示——并入父级版本序列即可消除该误判，父级每次 bump 后 VIP 分支同步 rebase bump。版本号与兼容线解耦：<code class="inline">min_version</code> 强更线、功能兼容性由清单 notes 与发布说明承载，不由 VIP/免费构建差异表达；VIP 产品侧差异（许可校验、会员权益）在功能层，不进入版本号语义。</p>
+      </div>
+
+      <div class="card">
+        <h3>③ revoke.json 通道与降级语义</h3>
+        <p>入口：<code class="inline">https://jmail.cn/update/revoke.json</code>（HTTPS，<code class="inline">Cache-Control: no-cache, must-revalidate</code> + ETag）。触发时机：挂在「更新检查」钩子——客户端 GET latest.json 后紧接 GET /update/revoke.json（≤5s，失败不阻塞，不新增后台轮询）；Windows / 鸿蒙已接线，Android 对齐中。</p>
+        <ul style="margin-top:8px;padding-left:20px;">
+          <li><strong>generation 语义</strong>：单调递增的清单代数。客户端只接受 generation <em>大于</em> 本地已合并代数的清单（同代/更旧直接忽略），防止回滚重放旧撤销表；schema 当前为 1。</li>
+          <li><strong>清单内容</strong>：<code class="inline">revoked[]</code> 为被吊销许可的 16 hex 前缀指纹（非完整码）；<code class="inline">signature</code> 为 minisign Ed25519 签名，验签失败整份丢弃。</li>
+          <li><strong>降级语义</strong>：404 / 网络失败 / 验签失败一律保留本地旧表继续使用，清空或回退到「无撤销表」均不允许；进程内存表（core <code class="inline">vip.rs</code> OnceLock）重启后为 NO_TABLE，属设计内最终一致降级，下次成功合并即重建。</li>
+          <li><strong>离线兜底</strong>：离线验签架构下已发激活码物理不可吊销——撤销能力只在「下一次联网合并清单 + 下一次许可校验」时生效；空签占位版（generation=0, signature=""）验签必败即无害降级，生产签发版替换后闭环。</li>
+        </ul>
+        <p style="margin-top:10px;"><strong>责任面</strong>：latest.json 生成/上传/线上回读由父级发布口负责（生成唯一允许路径见 Jmail/AGENTS.md 硬规则）；生产 revoke.json 产签由子级 Jmail.VIP 持口令产签交件、父级替换上传。通道语义变更须更新本节并在发布说明披露。</p>
+      </div>
+    </div>
+  </section>
+
   <!-- 文档将覆盖 -->
   <section class="section container">
     <h2 data-i18n="docs.cover.h2">文档将覆盖</h2>
@@ -186,6 +233,7 @@
         <li><a href="features.html" data-i18n="footer.col.features">核心特性</a></li>
         <li><a href="changelog.html" data-i18n="footer.announcement">升级公告</a></li>
         <li><a href="feedback.html" data-i18n="footer.feedback">反馈与建议</a></li>
+        <li><a href="https://jmail.vip/" target="_blank" rel="noopener" data-i18n="footer.vip">会员中心</a></li>
       </ul>
     </div>
     <div>
