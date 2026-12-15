@@ -35,12 +35,11 @@
       "alternateName": "捷妹儿",
       "operatingSystem": "Windows 10/11 (x64); Android 10+ / HarmonyOS 4.2+",
       "applicationCategory": "CommunicationApplication",
-      "softwareVersion": "0.8.5",
-      "fileSize": "20.0MB",
-      "datePublished": "2026-12-13",
+      "softwareVersion": "0.8.9",
+      "fileSize": "20.1MB",
+      "datePublished": "2026-12-14",
       "description": "Jmail（捷妹儿）是一款本地优先的多账户邮件客户端：单文件绿色免安装，SQLCipher 分级加密，FTS5 毫秒级本地全文搜索，OpenPGP 端到端，规则引擎、定时发送、代理全链（SOCKS5/HTTP/系统代理）；Android 版与 Windows 端同一核心。",
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CNY" },
-      "downloadUrl": "https://jmail.cn/downloads/Jmail-0.8.6.exe",
       "url": "https://www.jmail.cn/",
       "image": "https://jmail.cn/assets/og-brand.png",
       "sameAs": [
@@ -68,7 +67,7 @@
   ]
 }
 </script>
-<link rel="stylesheet" href="assets/style.css?v=20261218">
+<link rel="stylesheet" href="assets/style.css?v=20261219b">
 <script>(function(){try{var q=location.search,t=localStorage.getItem("jmail-theme");if(q.indexOf("theme=dark")>=0)t="dark";else if(q.indexOf("theme=light")>=0)t="light";if(t==="dark"||(!t&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}})();</script>
 </head>
 <body data-page="index">
@@ -103,7 +102,7 @@
     <h1 data-i18n="idx.h1">邮件，快如闪电</h1>
     <p class="sub" data-i18n="idx.sub">多账户聚合 · 本地优先 · 绿色免安装</p>
     <div class="cta">
-      <a class="btn btn-primary" href="download.html"><span data-i18n="idx.cta.download">免费下载</span> <span class="btn-ver" data-latest-ver>v0.8.5</span></a>
+      <a class="btn btn-primary" href="download.html"><span data-i18n="idx.cta.download">免费下载</span> <span class="btn-ver" data-latest-ver>v0.8.9</span></a>
       <a class="btn btn-ghost" href="docs.html" data-i18n="idx.cta.docs">使用文档</a>
     </div>
   </section></div>
@@ -118,27 +117,24 @@
     </div>
   </div>
 
-  <!-- 真实界面截图（浅暗双版随主题切换） -->
+  <!-- Windows 真机主界面大图（CH-D 截图素材 2026-12-15 接入：hero-win-0.8.9@1x/@2x，WebP 优先 + JPEG fallback，单图 ≤300KB、2x 源 2290px 宽） -->
   <section class="section" style="padding:12px 0 10px;">
     <div class="container">
-      <figure class="shot" data-i18n-aria="idx.shot.aria">
-        <picture class="shot-light">
-          <source type="image/webp" srcset="assets/app-light.webp?v=20261210 1145w, assets/app-light-2x.webp?v=20261210 2304w" sizes="(max-width: 1040px) 92vw, 980px">
-          <img class="shot-img" src="assets/app-light.png?v=20261210" width="1145" height="770" loading="eager" decoding="async" fetchpriority="high" alt="Jmail 主界面（浅色）：左栏账户与文件夹、中栏邮件列表、右栏阅读窗">
-        </picture>
-        <picture class="shot-dark">
-          <source type="image/webp" srcset="assets/app-dark.webp?v=20261210 1145w, assets/app-dark-2x.webp?v=20261210 2304w" sizes="(max-width: 1040px) 92vw, 980px">
-          <img class="shot-img" src="assets/app-dark.png?v=20261210" width="1145" height="770" loading="lazy" decoding="async" alt="Jmail 主界面（暗色）：左栏账户与文件夹、中栏邮件列表、右栏阅读窗">
+      <figure class="shot hero-win" data-i18n-aria="idx.shot.aria">
+        <picture>
+          <source type="image/webp" srcset="assets/hero-win-0.8.9@1x.webp?v=20261219 1145w, assets/hero-win-0.8.9@2x.webp?v=20261219 2290w" sizes="(max-width: 1128px) 92vw, 1080px">
+          <source type="image/jpeg" srcset="assets/hero-win-0.8.9@1x.jpg?v=20261219 1145w, assets/hero-win-0.8.9@2x.jpg?v=20261219 2290w" sizes="(max-width: 1128px) 92vw, 1080px">
+          <img class="shot-img" src="assets/hero-win-0.8.9@1x.jpg?v=20261219" width="1145" height="615" loading="eager" decoding="async" fetchpriority="high" alt="Jmail 主界面（Windows 正式版实机截图）：左栏账户与文件夹、中栏邮件列表、右栏阅读窗">
         </picture>
       </figure>
-      <p class="muted" style="text-align:center;margin-top:12px;font-size:14px;" data-i18n="idx.shot.caption">Jmail 真实界面示例（Windows 正式版）：左栏账户与文件夹、中栏邮件列表、右栏阅读窗——浅色 / 暗色随主题自动切换。</p>
+      <p class="muted" style="text-align:center;margin-top:12px;font-size:14px;" data-i18n="idx.shot.caption">Jmail 真实界面示例（Windows 正式版实机截图）：左栏账户与文件夹、中栏邮件列表、右栏阅读窗。</p>
     </div>
   </section>
 
   <!-- 核心特性网格（真特性 + 版本标注，参照 EasySSH features） -->
   <section class="section container">
     <h2 data-i18n="idx.features.h2">核心特性</h2>
-    <p class="lead" data-i18n="idx.features.lead">v0.8.5 正式版已包含的全部大特性——快、静、密，一个都不少。</p>
+    <p class="lead" data-i18n="idx.features.lead">v0.8.9 正式版已包含的全部大特性——快、静、密，一个都不少。</p>
     <div class="cards" style="margin-top:20px;">
       <div class="card">
         <div class="icon">📁</div>
@@ -185,8 +181,8 @@
       <h2 data-i18n="idx.platforms.h2">全平台覆盖</h2>
       <p class="lead" data-i18n="idx.platforms.lead">同一核心，三种形态，按你的设备选择。</p>
       <p style="margin-top:12px;">
-        <span class="platform-badge ready" data-i18n="idx.badge.win">🪟 Windows · v0.8.5 正式版已发布（单文件绿色 exe · 系统托盘）</span>
-        <span class="platform-badge ready" data-i18n="idx.badge.android">🤖 Android · v0.8.5 已发布（官网 APK 直下）</span>
+        <span class="platform-badge ready" data-i18n="idx.badge.win">🪟 Windows · v0.8.9 正式版已发布（单文件绿色 exe · 系统托盘）</span>
+        <span class="platform-badge ready" data-i18n="idx.badge.android">🤖 Android · v0.8.9 已发布（官网 APK 直下）</span>
         <span class="platform-badge" data-i18n="idx.badge.harmony">🌊 鸿蒙 · HarmonyOS NEXT 原生（上架筹备中）</span>
       </p>
       <p style="margin-top:20px;"><a class="btn btn-primary" href="download.html" data-i18n="idx.platforms.cta">前往下载</a></p>
@@ -196,12 +192,12 @@
   <!-- 版本更新历史（参照 EasySSH changelog 预览块） -->
   <section class="section container">
     <h2 data-i18n="idx.cl.h2">版本更新历史</h2>
-    <p class="lead" data-i18n="idx.cl.lead">十四个已发布版本全程可考，SHA-256 与 releases/ 归档一致；完整日志见升级公告。</p>
+    <p class="lead" data-i18n="idx.cl.lead">全部已发布版本全程可考，SHA-256 与 releases/ 归档一致；完整日志见升级公告。</p>
     <div class="cards" style="margin-top:20px;">
       <div class="card">
-        <h3>v0.8.5 <span class="cl-tag latest" data-i18n="an.tag.latest">最新</span> <span class="cl-tag stable" data-i18n="an.tag.stable">正式版</span></h3>
-        <p class="cl-meta">2026-12-13 · Windows 20.0MB / Android 24.7MB + 19.6MB / 鸿蒙 HAP 23.1MB</p>
-        <p data-i18n="an.v085.note">同步修复版：修复 v0.8.4 的 Windows 与 Android 产物只认 JMAILPRO1、不认 JMAILVIP1 的问题——此前 VIP 激活码在这两端不可用。三端版本号四处一致（0.8.5），鸿蒙 versionCode 14。已激活用户升级后无需重新激活；未激活用户行为不变。</p>
+        <h3>v0.8.9 <span class="cl-tag latest" data-i18n="an.tag.latest">最新</span> <span class="cl-tag stable" data-i18n="an.tag.stable">正式版</span></h3>
+        <p class="cl-meta">2026-12-14 · Windows 20.1MB / Android 24.7MB + 19.6MB / 鸿蒙 HAP 20.8MB</p>
+        <p data-i18n="an.v089.note">应用锁设置行文案修正（功能 2026-12-12 实装为真开关，旧「本期未开放」为误导残留）；VIP 到期软降级实时回落（鸿蒙端 60 秒重读，无需重启）。三端同版本 0.8.9（Android versionCode 80090，鸿蒙 versionCode 18）。</p>
       </div>
       <div class="card">
         <h3>v0.8.2 <span class="cl-tag stable" data-i18n="an.tag.stable">正式版</span></h3>
@@ -342,7 +338,7 @@
   <div class="friend-links"><span data-i18n="footer.friends">友情链接</span>：<a href="https://easyssh.cn/" target="_blank" rel="noopener">EasySSH官网</a> · <a href="https://easyrdp.cn/" target="_blank" rel="noopener">EasyRDP官网</a> · <a href="https://xdownload.cn/" target="_blank" rel="noopener">XDownload官网</a></div>
   <div class="footer-bottom">
     <span data-i18n="footer.copyright">© 2026 Jmail · 本页与 update/latest.json 清单同源发布</span>
-    <span><!-- ICP备案号占位：待备案后替换 --><span data-i18n="footer.icp">ICP 备案号占位</span></span>
+    <span id="icp-slot"><!-- ICP备案号占位：待备案后替换；运行时可配置（/api/site/config.php ← jmail-data/site-config.json，site.js initIcpSlot；无 JS/接口异常保持占位） --><span data-i18n="footer.icp">ICP 备案号占位</span></span>
     <button type="button" class="theme-btn lang-cycle" aria-label="切换语言">🌐 中文繁体</button>
   </div>
 </footer>
@@ -350,7 +346,8 @@
 
 
 
-<script src="assets/i18n.js?v=20261218"></script>
-<script src="assets/site.js?v=20261218"></script>
+<script src="assets/i18n.js?v=20261219"></script>
+<script src="assets/dl-token.js?v=20261215"></script>
+<script src="assets/site.js?v=20261219"></script>
 </body>
 </html>
