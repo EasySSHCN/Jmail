@@ -189,11 +189,14 @@ html.dark .btn-primary { color: #111827; }
 }
 .trustbar span::before { content: "✓ "; color: var(--success); font-weight: 700; }
 
-/* ---------- 6. 卡片（通用 + 特性网格带版本标注） ---------- */
+/* ---------- 6. 卡片（通用 + 特性网格带版本标注） ----------
+   R-site-layout-b 2026-12-15：卡片横置化（图左文右）——带 .icon 的卡片改
+   两列 grid（icon 占左列，其余内容右列）；≤720px 回落纵置（图上文下）。
+   不带 .icon 的卡片保持纵置（:has 兜底，旧浏览器自动回落单列）。 */
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
 .card {
   background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius-lg); padding: 26px 24px;
+  border-radius: var(--radius-lg); padding: 22px 24px;
   transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
 }
 .card:hover {
@@ -203,6 +206,10 @@ html.dark .btn-primary { color: #111827; }
 }
 .card .icon { font-size: 30px; margin-bottom: 10px; }
 .card p { color: var(--text-secondary); margin: 0; font-size: 15px; }
+/* 横置化（仅当首子元素为 .icon 时启用，:has 不支持则自然维持纵置） */
+.card:has(> .icon) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; row-gap: 0; align-content: start; }
+.card:has(> .icon) > .icon { grid-column: 1; grid-row: 1; margin-bottom: 0; line-height: 1.2; padding-top: 2px; }
+.card:has(> .icon) > :not(.icon) { grid-column: 2; }
 /* 特性卡版本标注 chip（参照 EasySSH features 功能卡带版本标注） */
 .feat-chip {
   display: inline-block; margin-top: 12px; padding: 1px 10px;
@@ -320,14 +327,16 @@ code.inline {
 }
 .footer-bottom p { margin: 4px 0; }
 
-/* ---------- 15. 首页真实界面截图（浅暗双版随主题切换） ---------- */
+/* ---------- 15. 真实界面截图（CH-D 实机素材 hero-win-0.8.9：2290x1231 ≈ 1145/615） ---------- */
 .shot {
   max-width: 980px; margin: 0 auto; background: var(--surface);
   border: 1px solid var(--border); border-radius: var(--radius-lg);
   box-shadow: 0 14px 40px rgba(0,0,0,.18); overflow: hidden;
 }
-.shot { aspect-ratio: 1145 / 770; }
+.shot { aspect-ratio: 1145 / 615; }
+.shot[data-shot] { aspect-ratio: auto; }   /* manual/migration 内容截图按自身宽高比，防裁切与布局跳动 */
 .shot img, .shot picture { display: block; width: 100%; height: 100%; max-width: 100%; object-fit: cover; }
+.shot[data-shot] img { height: auto; object-fit: contain; }
 .shot .shot-dark { display: none !important; }
 html.dark .shot .shot-light { display: none !important; }
 html.dark .shot .shot-dark { display: block !important; }
@@ -399,6 +408,11 @@ html.dark .price-card .p-flag { color: #111827; }
   h2 { font-size: 22px; }
   .footer-grid { grid-template-columns: 1fr; }
   .story { padding: 20px; font-size: 15px; }
+  /* R-site-layout-b：窄屏卡片回落纵置（icon 上、文字下） */
+  .card:has(> .icon) { grid-template-columns: 1fr; }
+  .card:has(> .icon) > .icon { grid-column: 1; grid-row: auto; margin-bottom: 8px; }
+  .card:has(> .icon) > :not(.icon) { grid-column: 1; }
+  .card:has(> .icon) > * + * { margin-top: 8px; }
 }
 @media (max-width: 480px) {
   .container { padding: 0 16px; }
@@ -492,3 +506,66 @@ html.dark .page-banner { color: var(--brand-red); }
   border: 1px solid var(--border); border-radius: var(--radius-md); font-family: inherit;
 }
 .pager .pg-summary { text-align: center; }
+
+/* ============================================================
+   22. docs.html 左导航 + 右侧内容标签页（site-layout-b · 2026-12-15）
+   桌面 ≥861px：左 sticky 导航 + 右内容面板；JS（site.js initDocsTabs）
+   给 body 加 .docs-tabbed 后启用单面板显示（无 JS：全部面板顺序展示，
+   锚点导航可用——渐进增强）。移动 ≤860px：导航降级为可折叠菜单
+   （.doc-nav-toggle 按钮 + 最小 JS；无 JS 时菜单默认展开可读）。
+   ============================================================ */
+.doc-shell { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 32px; align-items: start; }
+.doc-nav {
+  position: sticky; top: 84px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 14px 16px; font-size: 14px;
+}
+.doc-nav .doc-nav-toggle { display: none; }
+.doc-nav .doc-nav-list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.doc-nav .doc-nav-title { font-weight: 600; margin: 0 0 10px; color: var(--text); }
+.doc-nav a {
+  display: block; padding: 6px 10px; border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+}
+.doc-nav a:hover { color: var(--primary); background: var(--surface-alt); }
+.doc-nav a[aria-current="true"] { color: var(--primary); font-weight: 600; background: var(--surface-alt); }
+.doc-nav .doc-nav-ext { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+.doc-nav .doc-nav-ext a { color: var(--text-secondary); }
+.doc-panels .doc-panel { scroll-margin-top: 84px; }
+/* JS 增强后：单面板标签页 */
+body.docs-tabbed .doc-panels .doc-panel { display: none; }
+body.docs-tabbed .doc-panels .doc-panel.active { display: block; }
+
+@media (max-width: 860px) {
+  .doc-shell { grid-template-columns: 1fr; }
+  .doc-nav { position: static; padding: 0; }
+  .doc-nav .doc-nav-toggle {
+    display: block; width: 100%; text-align: left;
+    padding: 12px 16px; font-size: 15px; font-weight: 600;
+    background: var(--surface); color: var(--text);
+    border: none; cursor: pointer; border-radius: var(--radius-lg);
+  }
+  .doc-nav .doc-nav-toggle::after { content: " ▾"; color: var(--text-secondary); }
+  .doc-nav.open .doc-nav-toggle::after { content: " ▴"; }
+  /* 折叠菜单：默认收起；无 JS（body 无 .js-doc-nav）时保持展开可读 */
+  body.js-doc-nav .doc-nav:not(.open) .doc-nav-list,
+  body.js-doc-nav .doc-nav:not(.open) .doc-nav-ext { display: none; }
+  .doc-nav .doc-nav-list { padding: 10px 16px 12px; }
+  .doc-nav .doc-nav-ext { margin: 0 16px 12px; }
+}
+
+/* ============================================================
+   23. 首页 Windows 动画大图框架（site-layout-b · 2026-12-15，实现框架，
+       图片本体待 CH-D 截图素材到位后替换）
+   规范：WebP 优先 + JPEG fallback（<picture> 两级 source）；
+   1x/2x 双分辨率 srcset + sizes 响应式；容器 aspect-ratio 锁版面。
+   体积纪律（素材替换时执行）：单图 ≤300KB（WebP，质量 ~82）；2x 源图
+   （约 2290px 宽），1x 由其降采样；PNG 不作为正式源（仅当前过渡占位）。
+   占位命名约定：assets/hero-win-<版本>@1x.webp / @2x.webp / @1x.jpg / @2x.jpg。
+   ============================================================ */
+.hero-win {
+  max-width: 1080px; margin: 0 auto; background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--radius-lg);
+  overflow: hidden; aspect-ratio: 16 / 9;
+}
+.hero-win picture, .hero-win img { display: block; width: 100%; height: 100%; object-fit: cover; }

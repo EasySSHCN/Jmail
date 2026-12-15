@@ -1,0 +1,7 @@
+{
+  "$comment": "site-config 示例 · 部署时复制到 webroot 外 /www/wwwroot/jmail-data/site-config.json（与 download-secret.txt 同安全位，HTTP 不可直接访问）。两字段：icp.enabled（是否显示备案号）+ icp.text（备案号文本）。占位纪律：仓库内本示例不得写真实备案号。",
+  "icp": {
+    "enabled": false,
+    "text": "<ICP备案号占位>"
+  }
+}

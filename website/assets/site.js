@@ -72,32 +72,35 @@
   }
 
   function bindPlaceholderActions() {
-    // 下载按钮（v0.8.5 正式版上线）：Windows=官网自营直链；Android=cn APK 官网直下（arm64）；鸿蒙=signed HAP sideload 官网直下
-    var WIN_DL = "https://jmail.cn/downloads/Jmail-0.8.6.exe";
+    // 下载按钮（2026-12-15 token 化）：不再写直链 href；改注入 data-dl-file，
+    // 由 assets/dl-token.js 统一在点击时签发 token（三页单点拦截）。
+    // 兜底常量只保留文件名（直链已从 HTML/site.js 全量移出）；
+    // 页面已显式标注 data-dl-file 的按钮以页面值为准，此处不覆盖。
+    var WIN_FILE = "Jmail-0.8.6.exe";
     var WIN_SHA = "05ba65e8f6955410dd619ae42cd5d18a5a4c957eaf7408fa4b173c280abe3f3e";
-    var APK_DL = "https://jmail.cn/downloads/Jmail-0.8.5-cn-arm64.apk";
-    var HAP_DL = "https://jmail.cn/downloads/Jmail-0.8.5-harmony-signed.hap";
+    var APK_FILE = "Jmail-0.8.5-cn-arm64.apk";
+    var HAP_FILE = "Jmail-0.8.5-harmony-signed.hap";
     var dl = document.querySelectorAll("a[data-download]");
     for (var i = 0; i < dl.length; i++) {
       (function (a) {
         var plat = a.getAttribute("data-download");
         if (plat === "win") {
-          a.setAttribute("href", WIN_DL);
-          a.setAttribute("download", "Jmail-0.8.6.exe");
+          if (!a.getAttribute("data-dl-file")) a.setAttribute("data-dl-file", WIN_FILE);
+          a.removeAttribute("download");
           var badge = a.parentElement.querySelector(".dl-sha");
           if (badge) badge.textContent = "v0.8.5 正式版 · 20.0MB · SHA256 " + WIN_SHA.slice(0, 16) + "…";
           a.addEventListener("click", function () {
             showToast(JM("msg.dlStarted", "下载已开始：Jmail-0.8.6.exe（正式版）。首次运行 SmartScreen 提示选「仍要运行」。"));
           });
         } else if (plat === "android") {
-          a.setAttribute("href", APK_DL);
-          a.setAttribute("download", "Jmail-0.8.5-cn-arm64.apk");
+          if (!a.getAttribute("data-dl-file")) a.setAttribute("data-dl-file", APK_FILE);
+          a.removeAttribute("download");
           a.addEventListener("click", function () {
             showToast(JM("msg.dlStartedApk", "下载已开始：Jmail-0.8.5-cn-arm64.apk（正式版 cn 包）。安装时需允许「安装未知来源应用」。"));
           });
         } else if (plat === "harmony") {
-          a.setAttribute("href", HAP_DL);
-          a.setAttribute("download", "Jmail-0.8.5-harmony-signed.hap");
+          if (!a.getAttribute("data-dl-file")) a.setAttribute("data-dl-file", HAP_FILE);
+          a.removeAttribute("download");
           a.addEventListener("click", function () {
             showToast(JM("msg.dlStartedHap", "下载已开始：Jmail-0.8.5-harmony-signed.hap（signed HAP sideload 包）。安装需设备开启开发者模式。"));
           });
@@ -251,11 +254,103 @@
       .catch(function () { /* 静态兜底：HTML 内置版本号 */ });
   }
 
+  /* ---------- ⑥ 页脚 ICP 备案号配置化渲染（site-layout-b · 2026-12-15） ----------
+     数据源：GET /api/site/config.php（读 webroot 外 jmail-data/site-config.json）
+     两字段：icp.enabled（是否显示）+ icp.text（备案号文本）。
+     行为：enabled && text 非空 → 替换 #icp-slot 文案；否则保留 HTML 占位。
+     缓存：sessionStorage 10 分钟；file:// / 接口异常 / 无 JS → 均保持占位（渐进增强）。 */
+  var ICP_KEY = "jmail-site-config-icp";
+  function initIcpSlot() {
+    var slot = document.getElementById("icp-slot");
+    if (!slot) return;
+    var inner = slot.querySelector("[data-i18n='footer.icp']");
+    var apply = function (icp) {
+      if (icp && icp.enabled && icp.text) {
+        (inner || slot).textContent = icp.text;
+        slot.removeAttribute("data-i18n-pending");
+      }
+    };
+    var cached = null;
+    try { cached = JSON.parse(sessionStorage.getItem(ICP_KEY) || "null"); } catch (e) { /* file:// 隐私模式忽略 */ }
+    if (cached && cached.at && (Date.now() - cached.at) < 10 * 60 * 1000 && cached.data) { apply(cached.data.icp); return; }
+    fetch("api/site/config.php", { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (j) {
+        if (j && j.ok && j.icp) {
+          try { sessionStorage.setItem(ICP_KEY, JSON.stringify({ at: Date.now(), data: { icp: j.icp } })); } catch (e) { /* 忽略 */ }
+          apply(j.icp);
+        }
+      })
+      .catch(function () { /* 占位兜底：保留 HTML 内静态占位文案 */ });
+  }
+
+  /* ---------- ⑦ docs.html 左导航标签页 + 移动端折叠菜单（site-layout-b · 2026-12-15） ----------
+     桌面：单面板显示（body.docs-tabbed），点击左导航切换面板并同步 hash 与 aria-current；
+           无 JS：全部面板顺序展示，锚点导航可用（渐进增强）。
+     移动 ≤860px：body.js-doc-nav + .doc-nav-toggle 折叠/展开菜单；
+           无 JS：菜单默认展开可读。 */
+  function initDocsTabs() {
+    var nav = document.getElementById("doc-nav");
+    var panels = document.getElementById("doc-panels");
+    if (!nav || !panels) return;
+    var links = nav.querySelectorAll("a[data-doc-panel]");
+
+    // 移动端折叠（CSS 断点控制显示；JS 只切 open 态）
+    document.body.classList.add("js-doc-nav");
+    var toggle = document.getElementById("doc-nav-toggle");
+    if (toggle) {
+      toggle.addEventListener("click", function () {
+        var open = nav.classList.toggle("open");
+        toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      });
+    }
+
+    function activate(id, pushHash) {
+      var panelsAll = panels.querySelectorAll(".doc-panel");
+      var found = false;
+      for (var i = 0; i < panelsAll.length; i++) {
+        var on = panelsAll[i].id === id;
+        if (on) found = true;
+        panelsAll[i].classList.toggle("active", on);
+      }
+      if (!found && panelsAll.length) panelsAll[0].classList.add("active");
+      for (var j = 0; j < links.length; j++) {
+        links[j].setAttribute("aria-current", links[j].getAttribute("data-doc-panel") === id ? "true" : "false");
+      }
+      if (pushHash && found) {
+        try { history.replaceState(null, "", "#" + id); } catch (e) { /* 忽略 */ }
+      }
+    }
+
+    document.body.classList.add("docs-tabbed");
+    // 初始面板：hash 优先，否则第一个
+    var initial = (location.hash || "").replace("#", "");
+    activate(initial || (panels.querySelector(".doc-panel") || {}).id || "", false);
+
+    for (var k = 0; k < links.length; k++) {
+      (function (a) {
+        a.addEventListener("click", function (ev) {
+          ev.preventDefault();
+          activate(a.getAttribute("data-doc-panel"), true);
+          nav.classList.remove("open");
+          if (toggle) toggle.setAttribute("aria-expanded", "false");
+          window.scrollTo({ top: 0 });
+        });
+      })(links[k]);
+    }
+    window.addEventListener("hashchange", function () {
+      var id = (location.hash || "").replace("#", "");
+      if (id) activate(id, false);
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     bindThemeBtn();
     highlightNav();
     bindPlaceholderActions();
     bindFeedbackForm();
     fillLatestVer();
+    initIcpSlot();
+    initDocsTabs();
   });
 })();

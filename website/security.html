@@ -34,7 +34,7 @@
   "isPartOf": { "@type": "WebSite", "name": "Jmail", "url": "https://www.jmail.cn/" }
 }
 </script>
-<link rel="stylesheet" href="assets/style.css?v=20261218">
+<link rel="stylesheet" href="assets/style.css?v=20261219b">
 <script>(function(){try{var q=location.search,t=localStorage.getItem("jmail-theme");if(q.indexOf("theme=dark")>=0)t="dark";else if(q.indexOf("theme=light")>=0)t="light";if(t==="dark"||(!t&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}})();</script>
 </head>
 <body data-page="security">
@@ -188,7 +188,7 @@
   <div class="friend-links"><span data-i18n="footer.friends">友情链接</span>：<a href="https://easyssh.cn/" target="_blank" rel="noopener">EasySSH官网</a> · <a href="https://easyrdp.cn/" target="_blank" rel="noopener">EasyRDP官网</a> · <a href="https://xdownload.cn/" target="_blank" rel="noopener">XDownload官网</a></div>
   <div class="footer-bottom">
     <span data-i18n="footer.copyright">© 2026 Jmail · 本页与 update/latest.json 清单同源发布</span>
-    <span><!-- ICP备案号占位：待备案后替换 --><span data-i18n="footer.icp">ICP 备案号占位</span></span>
+    <span id="icp-slot"><!-- ICP备案号占位：待备案后替换；运行时可配置（/api/site/config.php ← jmail-data/site-config.json，site.js initIcpSlot；无 JS/接口异常保持占位） --><span data-i18n="footer.icp">ICP 备案号占位</span></span>
     <button type="button" class="theme-btn lang-cycle" aria-label="切换语言">🌐 中文繁体</button>
   </div>
 </footer>
@@ -196,7 +196,7 @@
 
 
 
-<script src="assets/i18n.js?v=20261218"></script>
-<script src="assets/site.js?v=20261218"></script>
+<script src="assets/i18n.js?v=20261219"></script>
+<script src="assets/site.js?v=20261219"></script>
 </body>
 </html>

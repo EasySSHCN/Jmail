@@ -23,7 +23,7 @@
 <meta name="twitter:description" content="快速上手 / 使用要点 / 安全基线 / 开源社区，上手 5 分钟。">
 <meta name="twitter:image" content="https://jmail.cn/assets/og-brand.png">
 <link rel="canonical" href="https://www.jmail.cn/docs.html">
-<link rel="stylesheet" href="assets/style.css?v=20261218">
+<link rel="stylesheet" href="assets/style.css?v=20261219b">
 <script>(function(){try{var q=location.search,t=localStorage.getItem("jmail-theme");if(q.indexOf("theme=dark")>=0)t="dark";else if(q.indexOf("theme=light")>=0)t="light";if(t==="dark"||(!t&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}})();</script>
 </head>
 <body data-page="docs">
@@ -56,168 +56,173 @@
     <p class="sub" data-i18n="docs.sub">上手 5 分钟，用得安心一辈子</p>
   </section>
 
-  <!-- 四大入口（全部真链接，无占位） -->
-  <section class="section container" style="padding-top:0;">
-    <div class="cards">
-      <div class="card">
-        <div class="icon">📘</div>
-        <h3 data-i18n="docs.card1.h3">快速上手</h3>
-        <p data-i18n="docs.card1.p">三步开始：下载绿色版 → 首次运行放行 SmartScreen → 账户向导添加邮箱（QQ/163/126 授权码、Gmail/Outlook OAuth）。</p>
-        <p style="margin-top:12px;"><a href="#quickstart" data-i18n="docs.go">前往 →</a></p>
-      </div>
-      <div class="card">
-        <div class="icon">📝</div>
-        <h3 data-i18n="docs.card2.h3">更新日志</h3>
-        <p data-i18n="docs.card2.p">v0.1.1 → v0.8.2 十四个已发布版本的完整变更、修复清单与 SHA-256 公示（v0.8.3–v0.8.5 另见升级公告）。</p>
-        <p style="margin-top:12px;"><a href="changelog.html" data-i18n="docs.go">前往 →</a></p>
-      </div>
-      <div class="card">
-        <div class="icon">🔒</div>
-        <h3 data-i18n="docs.card3.h3">隐私政策</h3>
-        <p data-i18n="docs.card3.p">数据清单逐类说明：邮件数据仅存本机、凭据系统级加密、崩溃上报 opt-in 默认关。</p>
-        <p style="margin-top:12px;"><a href="privacy.html" data-i18n="docs.go">前往 →</a></p>
-      </div>
-      <div class="card">
-        <div class="icon">🛡️</div>
-        <h3 data-i18n="docs.card4.h3">安全白皮书</h3>
-        <p data-i18n="docs.card4.p">TLS 强校验、SQLCipher + 附件加密、自更新三重校验（Ed25519 + SHA-256 + Authenticode）、漏洞报告渠道。</p>
-        <p style="margin-top:12px;"><a href="#security" data-i18n="docs.go">前往 →</a></p>
-        <p style="margin-top:12px;"><a href="#vip-compat">VIP 版本兼容口径 →</a></p>
-      </div>
-    </div>
-  </section>
+  <!-- 文档主体：左侧导航菜单 + 右侧内容标签页（R-site-layout-b 2026-12-15）
+       桌面：左 sticky 导航，右侧单面板显示（JS 增强；无 JS 全面板顺序展示、锚点可用）。
+       移动 ≤860px：导航折叠为可展开菜单（.doc-nav-toggle；无 JS 默认展开可读）。 -->
+  <div class="container" style="padding-bottom:40px;">
+    <div class="doc-shell">
 
-  <!-- 快速上手 -->
-  <section class="section alt" id="quickstart">
-    <div class="container">
-      <h2 data-i18n="docs.qs.h2">快速上手</h2>
-      <div class="cards" style="margin-top:20px;">
-        <div class="card">
-          <h3 data-i18n="docs.qs1.h3">1 · 下载</h3>
-          <p data-i18n="docs.qs1.p">从下载页获取 Jmail-0.8.6.exe（20.0MB），按需核对 SHA-256 后放到任意目录（建议非系统临时目录）。</p>
-        </div>
-        <div class="card">
-          <h3 data-i18n="docs.qs2.h3">2 · 首次运行</h3>
-          <p data-i18n="docs.qs2.p">双击即用。安装包未签名，SmartScreen 提示选「仍要运行」；每次更新后会重新提示一次。</p>
-        </div>
-        <div class="card">
-          <h3 data-i18n="docs.qs3.h3">3 · 添加账户</h3>
-          <p data-i18n="docs.qs3.p">账户向导里选服务商：QQ / 163 / 126 按引导生成并填入授权码；Gmail / Outlook 走 OAuth 授权；企业邮箱填 IMAP/SMTP 服务器与凭据。</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 使用要点 -->
-  <section class="section container">
-    <h2 data-i18n="docs.kb.h2">使用要点</h2>
-    <div class="cards" style="margin-top:20px;">
-      <div class="card">
-        <h3 data-i18n="docs.kb1.h3">⌨️ 快捷键</h3>
-        <p data-i18n="docs.kb1.p">四套预设（Jmail / Gmail / Outlook / Foxmail 风格）可在设置中一键切换，覆盖列表导航、阅读、撰写与全局搜索。</p>
-      </div>
-      <div class="card">
-        <h3 data-i18n="docs.kb2.h3">💼 便携与主密码</h3>
-        <p data-i18n="docs.kb2.p">可移动盘自动进入便携模式，数据随 U 盘走；便携环境可选主密码三选一策略保护凭据。</p>
-      </div>
-      <div class="card">
-        <h3 data-i18n="docs.kb3.h3">🔁 更新与回滚</h3>
-        <p data-i18n="docs.kb3.p">升级自动完成、三重校验；异常时 jmail.old.exe 自动还原，也可在「设置 → 常用」手动回滚。</p>
-      </div>
-      <div class="card">
-        <h3 data-i18n="docs.kb4.h3">🛡️ SmartScreen 与杀软误报</h3>
-        <p data-i18n="docs.kb4.p">安装包暂未签名（EV 证书在法务清单中）会触发提示；请核对下载页 SHA-256 后放行。杀软误报可提交反馈页协助申诉。</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- 安全基线 -->
-  <section class="section alt" id="security">
-    <div class="container">
-      <h2 data-i18n="docs.sec.h2">安全基线</h2>
-      <div class="cards" style="margin-top:20px;">
-        <div class="card">
-          <h3 data-i18n="docs.sec1.h3">传输</h3>
-          <p data-i18n="docs.sec1.p">自研协议栈 + rustls（证书源 webpki-roots only），强校验不降级；证书与主机名不匹配即拒绝。</p>
-        </div>
-        <div class="card">
-          <h3 data-i18n="docs.sec2.h3">存储</h3>
-          <p data-i18n="docs.sec2.p">SQLCipher 数据库分级加密；附件逐文件加密落盘；凭据 secrets.enc 系统级加密（DPAPI / Keystore / Asset Store）。</p>
-        </div>
-        <div class="card">
-          <h3 data-i18n="docs.sec3.h3">更新</h3>
-          <p data-i18n="docs.sec3.p">更新包依次通过 minisign Ed25519 清单签名、SHA-256 比对、Authenticode 代码签名三重校验，任何一步失败即拒绝安装。</p>
-        </div>
-        <div class="card">
-          <h3 data-i18n="docs.sec4.h3">漏洞报告</h3>
-          <p data-i18n="docs.sec4.p">发现安全问题请通过反馈页类型「缺陷」提交，或邮件 support@jmail.cn；我们将在复核后致谢并跟进修复。</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- VIP 版本兼容口径（承载 docs/VIP-版本兼容口径-0.8.11.md，LEAD 2026-12-15 批复页面承载） -->
-  <section class="section container" id="vip-compat">
-    <h2>VIP 版本兼容口径</h2>
-    <p class="muted">口径版本 0.8.11 · 2026-12-15。明确 VIP 构建版本号与父级 update 通道的关系，避免「父级升版把 VIP 构建判为旧版本」。上游依据：<code class="inline">windows/src-tauri/src/updater/guard.rs</code>（更新域名白名单）、<code class="inline">scripts/verify-version-sync.ps1</code>、<code class="inline">website/update/*.json</code>。</p>
-
-    <div class="cards" style="margin-top:20px;">
-      <div class="card">
-        <h3>① update 通道分工</h3>
-        <p>三端各走各的清单，不做合并；VIP 构建与父级同版本号、同通道，不另立 VIP 专用通道。更新下载域名白名单：jmail.cn / www.jmail.cn / jmail.vip / www.jmail.vip 四域均可；清单 URL 固定走 jmail.cn。</p>
-        <table class="compare" style="margin-top:12px;">
-          <thead><tr><th>端</th><th>清单 / 取数入口</th><th>说明</th></tr></thead>
-          <tbody>
-            <tr><td>Windows 自更新</td><td><code class="inline">https://jmail.cn/update/latest.json</code>（beta 走 <code class="inline">/update/beta/latest.json</code>）</td><td>唯一 Windows OTA 清单；Ed25519 签名 + SHA-256 + Authenticode 三重校验，含 min_version 强更线</td></tr>
-            <tr><td>鸿蒙（HarmonyOS NEXT）</td><td><code class="inline">https://jmail.cn/update/latest-harmony.json</code></td><td>鸿蒙专用清单，版本号与 Windows 清单同源同步</td></tr>
-            <tr><td>Android</td><td>双仓 Release 附件（GitHub / Gitee Release）</td><td>无 OTA 清单，升级走应用内「检查更新」跳 Release 下载</td></tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div class="card">
-        <h3>② verify-version-sync 四处覆盖与 bump 联动</h3>
-        <p>唯一版本来源：<code class="inline">windows/src-tauri/tauri.conf.json</code> 的 <code class="inline">version</code>。脚本比对四处：</p>
-        <ol style="margin-top:8px;padding-left:20px;">
-          <li><code class="inline">windows/src-tauri/tauri.conf.json</code> → <code class="inline">version</code>（唯一来源）</li>
-          <li><code class="inline">core/Cargo.toml</code> → <code class="inline">[workspace.package] version</code>（缺失回退 <code class="inline">[package] version</code>）</li>
-          <li><code class="inline">android/app/build.gradle.kts</code> → 第一个 <code class="inline">versionName</code></li>
-          <li><code class="inline">harmony/AppScope/app.json5</code> → <code class="inline">versionName</code></li>
-        </ol>
-        <p style="margin-top:10px;">父级发版 bump 唯一来源后，其余三处必须同步改齐（脚本 PASS 才允许构建/发布）；VIP 分支同样跟随 bump，四处版本与父级保持一致，不允许出现「VIP 0.8.11 vs 父级 0.8.12」的分叉。父级升版时，VIP 构建若未跟进新版本号，会被 latest.json 的语义化版本比较判为旧版本触发升级提示——并入父级版本序列即可消除该误判，父级每次 bump 后 VIP 分支同步 rebase bump。版本号与兼容线解耦：<code class="inline">min_version</code> 强更线、功能兼容性由清单 notes 与发布说明承载，不由 VIP/免费构建差异表达；VIP 产品侧差异（许可校验、会员权益）在功能层，不进入版本号语义。</p>
-      </div>
-
-      <div class="card">
-        <h3>③ revoke.json 通道与降级语义</h3>
-        <p>入口：<code class="inline">https://jmail.cn/update/revoke.json</code>（HTTPS，<code class="inline">Cache-Control: no-cache, must-revalidate</code> + ETag）。触发时机：挂在「更新检查」钩子——客户端 GET latest.json 后紧接 GET /update/revoke.json（≤5s，失败不阻塞，不新增后台轮询）；Windows / 鸿蒙已接线，Android 对齐中。</p>
-        <ul style="margin-top:8px;padding-left:20px;">
-          <li><strong>generation 语义</strong>：单调递增的清单代数。客户端只接受 generation <em>大于</em> 本地已合并代数的清单（同代/更旧直接忽略），防止回滚重放旧撤销表；schema 当前为 1。</li>
-          <li><strong>清单内容</strong>：<code class="inline">revoked[]</code> 为被吊销许可的 16 hex 前缀指纹（非完整码）；<code class="inline">signature</code> 为 minisign Ed25519 签名，验签失败整份丢弃。</li>
-          <li><strong>降级语义</strong>：404 / 网络失败 / 验签失败一律保留本地旧表继续使用，清空或回退到「无撤销表」均不允许；进程内存表（core <code class="inline">vip.rs</code> OnceLock）重启后为 NO_TABLE，属设计内最终一致降级，下次成功合并即重建。</li>
-          <li><strong>离线兜底</strong>：离线验签架构下已发激活码物理不可吊销——撤销能力只在「下一次联网合并清单 + 下一次许可校验」时生效；空签占位版（generation=0, signature=""）验签必败即无害降级，生产签发版替换后闭环。</li>
+      <nav class="doc-nav" id="doc-nav" aria-label="文档目录">
+        <button type="button" class="doc-nav-toggle" id="doc-nav-toggle" aria-expanded="false" aria-controls="doc-nav-list">目录</button>
+        <p class="doc-nav-title" data-i18n="docs.nav.title">文档目录</p>
+        <ul class="doc-nav-list" id="doc-nav-list">
+          <li><a href="#quickstart" data-doc-panel="quickstart">📘 <span data-i18n="docs.card1.h3">快速上手</span></a></li>
+          <li><a href="#kb" data-doc-panel="kb">💡 <span data-i18n="docs.nav.kb">使用要点</span></a></li>
+          <li><a href="#security" data-doc-panel="security">🔒 <span data-i18n="docs.nav.sec">安全基线</span></a></li>
+          <li><a href="#vip-compat" data-doc-panel="vip-compat">🧩 <span data-i18n="docs.nav.vipc">VIP 版本兼容口径</span></a></li>
+          <li><a href="#roadmap" data-doc-panel="roadmap">🗂️ <span data-i18n="docs.nav.cover">文档将覆盖</span></a></li>
+          <li><a href="#oss" data-doc-panel="oss">🌍 <span data-i18n="docs.nav.oss">开源与社区</span></a></li>
         </ul>
-        <p style="margin-top:10px;"><strong>责任面</strong>：latest.json 生成/上传/线上回读由父级发布口负责（生成唯一允许路径见 Jmail/AGENTS.md 硬规则）；生产 revoke.json 产签由子级 Jmail.VIP 持口令产签交件、父级替换上传。通道语义变更须更新本节并在发布说明披露。</p>
+        <div class="doc-nav-ext">
+          <a href="changelog.html">📝 <span data-i18n="docs.card2.h3">更新日志</span> ↗</a>
+          <a href="privacy.html">🛡️ <span data-i18n="docs.card3.h3">隐私政策</span> ↗</a>
+          <a href="manual.html">📖 <span data-i18n="footer.manual">操作手册</span> ↗</a>
+          <a href="migration.html">🚚 <span data-i18n="footer.migration">迁移指南</span> ↗</a>
+        </div>
+      </nav>
+
+      <div class="doc-panels" id="doc-panels">
+
+        <!-- 快速上手 -->
+        <section class="doc-panel" id="quickstart">
+          <h2 data-i18n="docs.qs.h2">快速上手</h2>
+          <div class="cards" style="margin-top:20px;">
+            <div class="card">
+              <div class="icon">1️⃣</div>
+              <h3 data-i18n="docs.qs1.h3">下载</h3>
+              <p data-i18n="docs.qs1.p">从下载页获取 Jmail-0.8.9.exe（20.1MB），按需核对 SHA-256 后放到任意目录（建议非系统临时目录）。</p>
+            </div>
+            <div class="card">
+              <div class="icon">2️⃣</div>
+              <h3 data-i18n="docs.qs2.h3">首次运行</h3>
+              <p data-i18n="docs.qs2.p">双击即用。安装包未签名，SmartScreen 提示选「仍要运行」；每次更新后会重新提示一次。</p>
+            </div>
+            <div class="card">
+              <div class="icon">3️⃣</div>
+              <h3 data-i18n="docs.qs3.h3">添加账户</h3>
+              <p data-i18n="docs.qs3.p">账户向导里选服务商：QQ / 163 / 126 按引导生成并填入授权码；Gmail / Outlook 走 OAuth 授权；企业邮箱填 IMAP/SMTP 服务器与凭据。</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 使用要点 -->
+        <section class="doc-panel" id="kb">
+          <h2 data-i18n="docs.kb.h2">使用要点</h2>
+          <div class="cards" style="margin-top:20px;">
+            <div class="card">
+              <div class="icon">⌨️</div>
+              <h3 data-i18n="docs.kb1.h3">快捷键</h3>
+              <p data-i18n="docs.kb1.p">四套预设（Jmail / Gmail / Outlook / Foxmail 风格）可在设置中一键切换，覆盖列表导航、阅读、撰写与全局搜索。</p>
+            </div>
+            <div class="card">
+              <div class="icon">💼</div>
+              <h3 data-i18n="docs.kb2.h3">便携与主密码</h3>
+              <p data-i18n="docs.kb2.p">可移动盘自动进入便携模式，数据随 U 盘走；便携环境可选主密码三选一策略保护凭据。</p>
+            </div>
+            <div class="card">
+              <div class="icon">🔁</div>
+              <h3 data-i18n="docs.kb3.h3">更新与回滚</h3>
+              <p data-i18n="docs.kb3.p">升级自动完成、三重校验；异常时 jmail.old.exe 自动还原，也可在「设置 → 常用」手动回滚。</p>
+            </div>
+            <div class="card">
+              <div class="icon">🛡️</div>
+              <h3 data-i18n="docs.kb4.h3">SmartScreen 与杀软误报</h3>
+              <p data-i18n="docs.kb4.p">安装包暂未签名（EV 证书在法务清单中）会触发提示；请核对下载页 SHA-256 后放行。杀软误报可提交反馈页协助申诉。</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 安全基线 -->
+        <section class="doc-panel" id="security">
+          <h2 data-i18n="docs.sec.h2">安全基线</h2>
+          <div class="cards" style="margin-top:20px;">
+            <div class="card">
+              <div class="icon">🌐</div>
+              <h3 data-i18n="docs.sec1.h3">传输</h3>
+              <p data-i18n="docs.sec1.p">自研协议栈 + rustls（证书源 webpki-roots only），强校验不降级；证书与主机名不匹配即拒绝。</p>
+            </div>
+            <div class="card">
+              <div class="icon">🗄️</div>
+              <h3 data-i18n="docs.sec2.h3">存储</h3>
+              <p data-i18n="docs.sec2.p">SQLCipher 数据库分级加密；附件逐文件加密落盘；凭据 secrets.enc 系统级加密（DPAPI / Keystore / Asset Store）。</p>
+            </div>
+            <div class="card">
+              <div class="icon">🔏</div>
+              <h3 data-i18n="docs.sec3.h3">更新</h3>
+              <p data-i18n="docs.sec3.p">更新包依次通过 minisign Ed25519 清单签名、SHA-256 比对、Authenticode 代码签名三重校验，任何一步失败即拒绝安装。</p>
+            </div>
+            <div class="card">
+              <div class="icon">📮</div>
+              <h3 data-i18n="docs.sec4.h3">漏洞报告</h3>
+              <p data-i18n="docs.sec4.p">发现安全问题请通过反馈页类型「缺陷」提交，或邮件 support@jmail.cn；我们将在复核后致谢并跟进修复。</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIP 版本兼容口径（承载 docs/VIP-版本兼容口径-0.8.11.md，LEAD 2026-12-15 批复页面承载；R-site-layout-b 迁移：内容逐字保留） -->
+        <section class="doc-panel" id="vip-compat">
+          <h2>VIP 版本兼容口径</h2>
+          <p class="muted">口径版本 0.8.11 · 2026-12-15。明确 VIP 构建版本号与父级 update 通道的关系，避免「父级升版把 VIP 构建判为旧版本」。上游依据：<code class="inline">windows/src-tauri/src/updater/guard.rs</code>（更新域名白名单）、<code class="inline">scripts/verify-version-sync.ps1</code>、<code class="inline">website/update/*.json</code>。</p>
+
+          <div class="cards" style="margin-top:20px;">
+            <div class="card">
+              <h3>① update 通道分工</h3>
+              <p>三端各走各的清单，不做合并；VIP 构建与父级同版本号、同通道，不另立 VIP 专用通道。更新下载域名白名单：jmail.cn / www.jmail.cn / jmail.vip / www.jmail.vip 四域均可；清单 URL 固定走 jmail.cn。</p>
+              <table class="compare" style="margin-top:12px;">
+                <thead><tr><th>端</th><th>清单 / 取数入口</th><th>说明</th></tr></thead>
+                <tbody>
+                  <tr><td>Windows 自更新</td><td><code class="inline">https://jmail.cn/update/latest.json</code>（beta 走 <code class="inline">/update/beta/latest.json</code>）</td><td>唯一 Windows OTA 清单；Ed25519 签名 + SHA-256 + Authenticode 三重校验，含 min_version 强更线</td></tr>
+                  <tr><td>鸿蒙（HarmonyOS NEXT）</td><td><code class="inline">https://jmail.cn/update/latest-harmony.json</code></td><td>鸿蒙专用清单，版本号与 Windows 清单同源同步</td></tr>
+                  <tr><td>Android</td><td>双仓 Release 附件（GitHub / Gitee Release）</td><td>无 OTA 清单，升级走应用内「检查更新」跳 Release 下载</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="card">
+              <h3>② verify-version-sync 四处覆盖与 bump 联动</h3>
+              <p>唯一版本来源：<code class="inline">windows/src-tauri/tauri.conf.json</code> 的 <code class="inline">version</code>。脚本比对四处：</p>
+              <ol style="margin-top:8px;padding-left:20px;">
+                <li><code class="inline">windows/src-tauri/tauri.conf.json</code> → <code class="inline">version</code>（唯一来源）</li>
+                <li><code class="inline">core/Cargo.toml</code> → <code class="inline">[workspace.package] version</code>（缺失回退 <code class="inline">[package] version</code>）</li>
+                <li><code class="inline">android/app/build.gradle.kts</code> → 第一个 <code class="inline">versionName</code></li>
+                <li><code class="inline">harmony/AppScope/app.json5</code> → <code class="inline">versionName</code></li>
+              </ol>
+              <p style="margin-top:10px;">父级发版 bump 唯一来源后，其余三处必须同步改齐（脚本 PASS 才允许构建/发布）；VIP 分支同样跟随 bump，四处版本与父级保持一致，不允许出现「VIP 0.8.11 vs 父级 0.8.12」的分叉。父级升版时，VIP 构建若未跟进新版本号，会被 latest.json 的语义化版本比较判为旧版本触发升级提示——并入父级版本序列即可消除该误判，父级每次 bump 后 VIP 分支同步 rebase bump。版本号与兼容线解耦：<code class="inline">min_version</code> 强更线、功能兼容性由清单 notes 与发布说明承载，不由 VIP/免费构建差异表达；VIP 产品侧差异（许可校验、会员权益）在功能层，不进入版本号语义。</p>
+            </div>
+
+            <div class="card">
+              <h3>③ revoke.json 通道与降级语义</h3>
+              <p>入口：<code class="inline">https://jmail.cn/update/revoke.json</code>（HTTPS，<code class="inline">Cache-Control: no-cache, must-revalidate</code> + ETag）。触发时机：挂在「更新检查」钩子——客户端 GET latest.json 后紧接 GET /update/revoke.json（≤5s，失败不阻塞，不新增后台轮询）；Windows / 鸿蒙已接线，Android 对齐中。</p>
+              <ul style="margin-top:8px;padding-left:20px;">
+                <li><strong>generation 语义</strong>：单调递增的清单代数。客户端只接受 generation <em>大于</em> 本地已合并代数的清单（同代/更旧直接忽略），防止回滚重放旧撤销表；schema 当前为 1。</li>
+                <li><strong>清单内容</strong>：<code class="inline">revoked[]</code> 为被吊销许可的 16 hex 前缀指纹（非完整码）；<code class="inline">signature</code> 为 minisign Ed25519 签名，验签失败整份丢弃。</li>
+                <li><strong>降级语义</strong>：404 / 网络失败 / 验签失败一律保留本地旧表继续使用，清空或回退到「无撤销表」均不允许；进程内存表（core <code class="inline">vip.rs</code> OnceLock）重启后为 NO_TABLE，属设计内最终一致降级，下次成功合并即重建。</li>
+                <li><strong>离线兜底</strong>：离线验签架构下已发激活码物理不可吊销——撤销能力只在「下一次联网合并清单 + 下一次许可校验」时生效；空签占位版（generation=0, signature=""）验签必败即无害降级，生产签发版替换后闭环。</li>
+              </ul>
+              <p style="margin-top:10px;"><strong>责任面</strong>：latest.json 生成/上传/线上回读由父级发布口负责（生成唯一允许路径见 Jmail/AGENTS.md 硬规则）；生产 revoke.json 产签由子级 Jmail.VIP 持口令产签交件、父级替换上传。通道语义变更须更新本节并在发布说明披露。</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 文档将覆盖 -->
+        <section class="doc-panel" id="roadmap">
+          <h2 data-i18n="docs.cover.h2">文档将覆盖</h2>
+          <p data-i18n-html="docs.cover.list.html">
+            ✓ 添加邮箱账户（授权码 / OAuth 图文步骤）　✓ 快捷键与命令面板　✓ 便携模式与 U 盘使用<br>
+            ✓ SmartScreen 弹窗处理与杀软误报申诉　✓ 更新与回滚说明（jmail.old.exe）　✓ Foxmail/Outlook/Thunderbird 迁移指引（M4）
+          </p>
+        </section>
+
+        <!-- 开源与社区 -->
+        <section class="doc-panel" id="oss">
+          <h2 data-i18n="docs.oss.h2">开源与社区</h2>
+          <p data-i18n-html="docs.oss.p.html">源码与 Release 归档：<a href="https://github.com/EasySSHCN/Jmail" target="_blank" rel="noopener">github.com/EasySSHCN/Jmail</a> · <a href="https://gitee.com/easyssh/Jmail" target="_blank" rel="noopener">gitee.com/easyssh/Jmail</a> —— Issues 与 Discussions 开放中，欢迎通过<a href="feedback.html">反馈页</a>提交问题。</p>
+          <p class="muted" data-i18n="docs.oss.note">WebView2 运行时指引与离线包（Windows 老系统）：将随首个 Windows 正式版发布于独立页面。</p>
+        </section>
+
       </div>
     </div>
-  </section>
-
-  <!-- 文档将覆盖 -->
-  <section class="section container">
-    <h2 data-i18n="docs.cover.h2">文档将覆盖</h2>
-    <p data-i18n-html="docs.cover.list.html">
-      ✓ 添加邮箱账户（授权码 / OAuth 图文步骤）　✓ 快捷键与命令面板　✓ 便携模式与 U 盘使用<br>
-      ✓ SmartScreen 弹窗处理与杀软误报申诉　✓ 更新与回滚说明（jmail.old.exe）　✓ Foxmail/Outlook/Thunderbird 迁移指引（M4）
-    </p>
-  </section>
-
-  <!-- 开源与社区 -->
-  <section class="section alt">
-    <div class="container">
-      <h2 data-i18n="docs.oss.h2">开源与社区</h2>
-      <p data-i18n-html="docs.oss.p.html">源码与 Release 归档：<a href="https://github.com/EasySSHCN/Jmail" target="_blank" rel="noopener">github.com/EasySSHCN/Jmail</a> · <a href="https://gitee.com/easyssh/Jmail" target="_blank" rel="noopener">gitee.com/easyssh/Jmail</a> —— Issues 与 Discussions 开放中，欢迎通过<a href="feedback.html">反馈页</a>提交问题。</p>
-      <p class="muted" data-i18n="docs.oss.note">WebView2 运行时指引与离线包（Windows 老系统）：将随首个 Windows 正式版发布于独立页面。</p>
-    </div>
-  </section>
+  </div>
 </main>
 
 <footer class="site-footer">
@@ -263,7 +268,7 @@
   <div class="friend-links"><span data-i18n="footer.friends">友情链接</span>：<a href="https://easyssh.cn/" target="_blank" rel="noopener">EasySSH官网</a> · <a href="https://easyrdp.cn/" target="_blank" rel="noopener">EasyRDP官网</a> · <a href="https://xdownload.cn/" target="_blank" rel="noopener">XDownload官网</a></div>
   <div class="footer-bottom">
     <span data-i18n="footer.copyright">© 2026 Jmail · 本页与 update/latest.json 清单同源发布</span>
-    <span><!-- ICP备案号占位：待备案后替换 --><span data-i18n="footer.icp">ICP 备案号占位</span></span>
+    <span id="icp-slot"><!-- ICP备案号占位：待备案后替换；运行时可配置（/api/site/config.php ← jmail-data/site-config.json，site.js initIcpSlot；无 JS/接口异常保持占位） --><span data-i18n="footer.icp">ICP 备案号占位</span></span>
     <button type="button" class="theme-btn lang-cycle" aria-label="切换语言">🌐 中文繁体</button>
   </div>
 </footer>
@@ -271,7 +276,7 @@
 
 
 
-<script src="assets/i18n.js?v=20261218"></script>
-<script src="assets/site.js?v=20261218"></script>
+<script src="assets/i18n.js?v=20261219"></script>
+<script src="assets/site.js?v=20261219"></script>
 </body>
 </html>
