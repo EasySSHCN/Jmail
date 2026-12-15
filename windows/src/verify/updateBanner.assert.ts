@@ -8,7 +8,17 @@
 // 返回形状（client.ts L166-168：{version, notes, url, forced, minVersion} | null）
 // 逐层一致——本 brief 原假设 {version, notes?, forced?, url?, sha256?} 与真实
 // 代码不符（无 sha256，notes/url/minVersion 为必填），以真实代码为准。
-import { decideBanner, truncateNotes, type UpdateInfo } from "../src/updateLogic.js";
+import {
+  decideBanner,
+  truncateNotes,
+  upgradeFromProgress,
+  upgradeFromResult,
+  upgradeRunning,
+  UPGRADE_IDLE,
+  type UpdateInfo,
+  type UpdateProgressPayload,
+  type UpdateResultPayload,
+} from "../src/updateLogic.js";
 
 let failCount = 0;
 function check(name: string, cond: boolean): void {
@@ -52,6 +62,48 @@ check("⑤ 长 notes 截 80+…", (() => {
   return out.length === 81 && out.endsWith("…");
 })());
 check("⑤ trim", truncateNotes("  hi  ") === "hi");
+
+// ── R-20261214-008：横幅升级进度四态映射（桩形状 satisfies 真实事件 payload）──
+// 桩形状纪律：UpdateProgressPayload / UpdateResultPayload 与壳侧 update-progress /
+// update-result 事件（api/client.ts，单一定义 updateLogic.ts）逐字段一致。
+const pCheck = { phase: "CHECK", percent: null, message: "checking" } satisfies UpdateProgressPayload;
+const pDl1 = { phase: "download", percent: 0, message: "" } satisfies UpdateProgressPayload;
+const pDl2 = { phase: "download", percent: 55, message: "" } satisfies UpdateProgressPayload;
+const pDlUnknown = { phase: "download", percent: null, message: "" } satisfies UpdateProgressPayload;
+const pSwap = { phase: "SWAP", percent: 100, message: "" } satisfies UpdateProgressPayload;
+const rOk = { ok: true, phase: "swap", message: "done", manualFallback: false } satisfies UpdateResultPayload;
+const rFail = { ok: false, phase: "download", message: "网络中断", manualFallback: true } satisfies UpdateResultPayload;
+const rFailNoFlag = { ok: false, phase: "verify_file", message: "sha mismatch", manualFallback: false } satisfies UpdateResultPayload;
+
+// ⑥ 确定进度态：percent 有值 → running + percent 透传（0→55 推进）
+let u = upgradeFromProgress(UPGRADE_IDLE, pDl1);
+check("⑥ download 0% → running percent=0", u.status === "running" && u.percent === 0);
+u = upgradeFromProgress(u, pDl2);
+check("⑥ download 55% → percent=55", u.status === "running" && u.percent === 55);
+check("⑥ running=true", upgradeRunning(u) === true);
+
+// ⑦ 不定态：percent=null → percent 保持 null（UI 渲染不定态滚动条）
+const uIndet = upgradeFromProgress(UPGRADE_IDLE, pCheck);
+check("⑦ check percent=null → 不定态", uIndet.status === "running" && uIndet.percent === null);
+const uIndet2 = upgradeFromProgress(uIndet, pDlUnknown);
+check("⑦ download percent=null 仍不定态", uIndet2.percent === null);
+
+// ⑧ 完成态：result ok → done、percent=100；迟到 progress 不打回 running
+const uDone = upgradeFromResult(u, rOk);
+check("⑧ result ok → done percent=100", uDone.status === "done" && uDone.percent === 100);
+check("⑧ done 后迟到 progress 不回 running", upgradeFromProgress(uDone, pSwap).status === "done");
+
+// ⑨ 失败态：result !ok → failed + manualFallback=true（含 manualFallback=false 也兜底）
+const uFail = upgradeFromResult(u, rFail);
+check("⑨ result fail → failed", uFail.status === "failed");
+check("⑨ failed → manualFallback=true（官网降级链接）", uFail.manualFallback === true);
+check("⑨ failed 后迟到 progress 不回 running", upgradeFromProgress(uFail, pDl2).status === "failed");
+const uFail2 = upgradeFromResult(u, rFailNoFlag);
+check("⑨ manualFallback=false 也强制兜底", uFail2.manualFallback === true);
+
+// ⑩ 未知 phase 归一：保留小写（组件映射未知 → 通用「升级进行中」文案）
+const uOdd = upgradeFromProgress(UPGRADE_IDLE, { phase: "Weird_Phase", percent: 10, message: "" });
+check("⑩ 未知 phase 归一小写", uOdd.phase === "weird_phase");
 
 if (failCount > 0) {
   console.log(`VERIFY-RESULT=FAIL fail=${failCount}`);

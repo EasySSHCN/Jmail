@@ -596,6 +596,31 @@ kbd {
   font: inherit; font-size: var(--fs-xs); padding: 2px 6px;
 }
 .updatebanner-close:hover { color: var(--c-primary); }
+/* R-20261214-008：横幅内嵌升级进度（参照 XDownload 横幅进度 UX；数值全走 tokens） */
+.updatebanner-phase {
+  display: inline-flex; align-items: center; gap: var(--sp-sm);
+  color: var(--c-text-secondary); font-size: var(--fs-xs); min-width: 0; flex: 1 1 160px;
+}
+.updatebanner-phase-fail { color: var(--c-danger); }
+.updatebanner-failed .updatebanner-title { color: var(--c-danger); }
+.updatebanner-progress {
+  flex: none; width: 120px; height: 6px; border-radius: var(--radius-sm, 3px);
+  background: color-mix(in srgb, var(--c-primary) 14%, var(--c-surface-alt));
+  overflow: hidden;
+}
+.updatebanner-progress-fill {
+  height: 100%; background: var(--c-primary); transition: width 200ms ease;
+}
+/* percent=null（总大小未知）→ 不定态滚动条（XDownload 同款视觉） */
+.updatebanner-progress-fill.is-indeterminate {
+  width: 36%; border-radius: var(--radius-sm, 3px);
+  animation: updIndet 1.2s ease-in-out infinite;
+}
+@keyframes updIndet {
+  0% { margin-left: -36%; }
+  100% { margin-left: 100%; }
+}
+.updatebanner button.primary:disabled { opacity: 0.7; cursor: default; }
 
 /* ── 2026-12-13 §2.1-同步-冲突提示：状态条冲突条目 + 裁决弹层 ─────────────── */
 .statusbar-conflicts {

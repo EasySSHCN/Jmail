@@ -4,17 +4,33 @@
 // ——手动触发后横幅同步亮起，且不会因两条调度链并发而双份请求。
 // 纯判定逻辑在 updateLogic.ts（可被行为断言脚本独立编译验证）。
 import React from "react";
-import { api } from "./api/client";
-import { decideBanner, type UpdateInfo } from "./updateLogic";
+import { api, onUpdateProgress, onUpdateResult } from "./api/client";
+import {
+  decideBanner,
+  upgradeFromProgress,
+  upgradeFromResult,
+  upgradeRunning,
+  UPGRADE_IDLE,
+  type UpdateInfo,
+  type UpgradeUiState,
+} from "./updateLogic";
 
 type BannerState = {
   info: UpdateInfo | null;
   show: boolean;
   closable: boolean;
   checking: boolean;
+  /** R-20261214-008：升级进度共享状态（横幅关闭不销毁，重开恢复进度态） */
+  upgrade: UpgradeUiState;
 };
 
-let state: BannerState = { info: null, show: false, closable: false, checking: false };
+let state: BannerState = {
+  info: null,
+  show: false,
+  closable: false,
+  checking: false,
+  upgrade: UPGRADE_IDLE,
+};
 const listeners = new Set<() => void>();
 function setState(patch: Partial<BannerState>) {
   state = { ...state, ...patch };
@@ -76,15 +92,85 @@ export async function checkForUpdateShared(opts?: { auto?: boolean }): Promise<U
 }
 
 /** 关闭横幅：普通版本写「忽略此版本」记忆并隐藏；forced 不可关（升级动线不可
- * 关闭，W42 D-08）——调用方不渲染关闭钮，这里再兜底拒绝。 */
+ * 关闭，W42 D-08）——调用方不渲染关闭钮，这里再兜底拒绝。
+ * R-20261214-008：升级进行中关闭 = 仅隐藏（不写忽略记忆，避免后台升级完成后
+ * 横幅被忽略记忆压住）；进度/终态事件会把 show 置回 true，重开即恢复进度态。 */
 export function dismissBanner(): void {
   if (!state.info || state.info.forced) return;
+  if (state.upgrade.status === "running") {
+    setState({ show: false });
+    return;
+  }
   try {
     localStorage.setItem("jmail.updater.ignored", state.info.version);
   } catch {
     /* 存储不可用静默 */
   }
   setState({ show: false });
+}
+
+// ── R-20261214-008：横幅内嵌升级（perform_update → update-progress/-result）──
+let eventsAttached = false;
+let lastStartToken = 0;
+
+/** 一次性订阅升级事件流（幂等；UpdateBanner useEffect 调用）。
+ * progress 期间把 show 置回 true：用户升级中关过横幅（后台继续），收到下一条
+ * 进度即恢复可见并继续展示进度态；终态 ok=done（壳侧随后 swap 重启），
+ * !ok=failed（横幅转失败文案 + 官网手动下载降级链接）。 */
+export function attachUpdateEvents(): () => void {
+  if (eventsAttached) return () => void 0;
+  eventsAttached = true;
+  const unsubs: Array<() => void> = [];
+  void onUpdateProgress((ev) => {
+    setState({
+      upgrade: upgradeFromProgress(state.upgrade, ev),
+      show: state.info != null,
+    });
+  }).then((u) => unsubs.push(u));
+  void onUpdateResult((ev) => {
+    setState({ upgrade: upgradeFromResult(state.upgrade, ev) });
+  }).then((u) => unsubs.push(u));
+  return () => {
+    for (const u of unsubs) u();
+    eventsAttached = false;
+  };
+}
+
+/** 横幅「点击升级」入口：进行中重复点击无效（守卫）；percent 从 null（不定态）
+ * 起步，由 progress 事件驱动。Promise 拒绝仅兜底（终态由 update-result 事件落
+ * store）；事件未达（极端时序）500ms 后复位为失败态。 */
+export function startUpgradeFromBanner(): void {
+  if (upgradeRunning(state.upgrade)) return;
+  lastStartToken++;
+  const token = lastStartToken;
+  setState({ upgrade: { ...UPGRADE_IDLE, status: "running", phase: "check" }, show: true });
+  void api.performUpdate().catch((e) => {
+    // 终态兜底：若 500ms 内仍 running（事件未达），按失败收口
+    window.setTimeout(() => {
+      if (token === lastStartToken && upgradeRunning(state.upgrade)) {
+        setState({
+          upgrade: {
+            status: "failed",
+            percent: null,
+            phase: "unknown",
+            message: typeof e === "string" ? e : String(e),
+            manualFallback: true,
+          },
+        });
+      }
+    }, 500);
+  });
+}
+
+/** 订阅升级进度状态（与横幅共享 store 同源）。 */
+export function useUpgradeState(): UpgradeUiState {
+  return React.useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb);
+      return () => listeners.delete(cb);
+    },
+    () => state.upgrade,
+  );
 }
 
 /** 订阅横幅状态（useSyncExternalStore；与 zustand 无耦合，独立微型 store）。 */

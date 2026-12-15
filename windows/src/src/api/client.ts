@@ -31,11 +31,15 @@ import type {
   ThreadSummaryDto,
 } from "./types";
 export const api = {
-  // 2026-12-13 父级边界收口（LEAD 裁定）：**父级只做能力探测**——只读 proStatus / 有效账户上限。
-  // 「激活码写入」与「解除激活」属子级 Jmail.VIP 的能力，父级前端不再暴露 activatePro/deactivatePro
-  // （core 的 FFI 仍在，供子级与既有已激活用户的许可校验使用；壳侧 command 亦保留以兼容旧版调用）。
+  // 2026-12-13 父级边界收口（LEAD 裁定）：父级只做能力探测——只读 proStatus / 有效账户上限。
+  // 2026-12-14 LB 例外通道授权直接改：设置→高级→VIP 卡片内恢复**激活码输入认证**
+  // （入口=直接在卡片输入，不再要求走账户向导）。以下三个方法**只复用壳侧既有 command**
+  // （commands.rs activate_pro_cmd / deactivate_pro_cmd / core FFI 离线验签），不新增协议面。
   verifyLicense: (code: string): Promise<LicenseVerifyResult> =>
     invoke("verify_license_cmd", { code }),
+  activatePro: (code: string): Promise<LicenseVerifyResult> =>
+    invoke("activate_pro_cmd", { code }),
+  deactivatePro: (): Promise<void> => invoke("deactivate_pro_cmd"),
   proStatus: (): Promise<LicenseVerifyResult> => invoke("pro_status_cmd"),
   effectiveAccountLimit: (): Promise<number> => invoke("effective_account_limit_cmd"),
 
@@ -284,23 +288,14 @@ export function onExternalNavBlocked(cb: (url: string) => void): Promise<Unliste
   return listen<string>("external-nav-blocked", (e) => cb(e.payload));
 }
 
-/** W42 D-08：升级进度事件（phase=check/verify_manifest/download/verify_file/swap/done） */
-export interface UpdateProgressPayload {
-  phase: string;
-  percent: number | null;
-  message: string;
-}
+/** W42 D-08：升级进度/终态事件 payload——单一形状定义在 updateLogic.ts（横幅
+ * 共享 store 与行为断言脚本共用，避免桩形状失真），此处仅类型再导出。 */
+export type { UpdateProgressPayload, UpdateResultPayload } from "../updateLogic";
+import type { UpdateProgressPayload, UpdateResultPayload } from "../updateLogic";
 export function onUpdateProgress(cb: (ev: UpdateProgressPayload) => void): Promise<UnlistenFn> {
   return listen<UpdateProgressPayload>("update-progress", (e) => cb(e.payload));
 }
 
-/** W42 D-08：升级终态事件（manualFallback=true → 前端提供跳浏览器手动下载回退） */
-export interface UpdateResultPayload {
-  ok: boolean;
-  phase: string;
-  message: string;
-  manualFallback: boolean;
-}
 export function onUpdateResult(cb: (ev: UpdateResultPayload) => void): Promise<UnlistenFn> {
   return listen<UpdateResultPayload>("update-result", (e) => cb(e.payload));
 }
