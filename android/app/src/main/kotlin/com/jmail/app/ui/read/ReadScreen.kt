@@ -430,10 +430,13 @@ fun ReadThreadContent(
                     HorizontalDivider(color = scheme.outlineVariant)
                     Spacer(Modifier.height(JmailTokens.spacingSm))
                     Text(
-                        text = buildString {
-                            if (m.pgpLocked) append("[加密邮件 · 需口令解锁]\n")
-                            append(m.pgpBodyText?.takeIf { it.isNotBlank() } ?: m.bodyText)
-                        },
+                        // R-20261215-006：与正文卡同口径——显示前规范化防排版叠字
+                        text = BodyTextFormatter.normalize(
+                            buildString {
+                                if (m.pgpLocked) append("[加密邮件 · 需口令解锁]\n")
+                                append(m.pgpBodyText?.takeIf { it.isNotBlank() } ?: m.bodyText)
+                            },
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurface,
                     )
@@ -687,15 +690,19 @@ private fun MessageCard(
                 )
             } else {
                 // 纯文本正文（pgp 解锁态内测提示于正文前缀）
+                // R-20261215-006：显示前规范化（裸 CR/控制字符剥离，防排版叠字）+ 显式 softWrap
                 Text(
-                    text = buildString {
-                        if (record.pgpLocked) append("[加密邮件 · 需口令解锁]\n")
-                        append(record.pgpBodyText?.takeIf { it.isNotBlank() } ?: bodyText)
-                    },
+                    text = BodyTextFormatter.normalize(
+                        buildString {
+                            if (record.pgpLocked) append("[加密邮件 · 需口令解锁]\n")
+                            append(record.pgpBodyText?.takeIf { it.isNotBlank() } ?: bodyText)
+                        },
+                    ),
                     style = MaterialTheme.typography.bodyLarge.copy(
                         fontSize = JmailTokens.readerBodySize, // 16sp 阅读正文基准
                         lineHeight = JmailTokens.readerBodySize.times(1.6f), // 行距 1.6
                     ),
+                    softWrap = true,
                     color = scheme.onSurface,
                 )
             }

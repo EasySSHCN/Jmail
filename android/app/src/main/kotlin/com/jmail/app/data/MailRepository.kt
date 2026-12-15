@@ -153,7 +153,8 @@ class MailRepository(
         val folders = accounts.flatMap { acc ->
             runCatching { CoreRuntime.call { c -> c.listFolders(acc.id) } }.getOrDefault(emptyList())
         }
-        _state.update { it.copy(accounts = accounts, folders = folders) }
+        // R-20261215-005：同 special_use 双行（protected 默认夹 + 服务器自报夹）投影层去重
+        _state.update { it.copy(accounts = accounts, folders = FolderListDeduper.dedupe(folders)) }
         // 上限与账户数同屏判定（设置页「已用/上限」、抽屉添加入口、向导门禁三处共读），
         // 故与账户列表在同一次刷新里取——保证两个值不会一新一旧。
         refreshVipState()
@@ -375,7 +376,8 @@ class MailRepository(
         val folders = accounts.flatMap { acc ->
             runCatching { CoreRuntime.call { c -> c.listFolders(acc.id) } }.getOrDefault(emptyList())
         }
-        _state.update { it.copy(folders = folders) }
+        // R-20261215-005：同 special_use 双行投影层去重（与 refreshAll 同口径）
+        _state.update { it.copy(folders = FolderListDeduper.dedupe(folders)) }
     }
 
     /** 撤销：逐条反向 moveMessage 回原夹 → 重查列表。失败逐条 toast 原文。 */
