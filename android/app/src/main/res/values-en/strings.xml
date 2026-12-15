@@ -286,7 +286,9 @@
     <string name="lock_body">Unlock to view your mail</string>
     <string name="lock_unlock">Unlock</string>
     <string name="lock_unavailable">No fingerprint or device PIN is set on this device, so app lock cannot be used</string>
-    <string name="lock_prompt_title">Unlock Jmail</string>
+    <string name="lock_unavailable_body">Set up a fingerprint or screen lock in system settings first, then come back to use app lock</string>
+    <string name="lock_go_settings">Open system settings</string>
+    <string name="lock_settings_fallback">If it did not open, go to Settings → Security → Biometrics and password / Screen lock</string>    <string name="lock_prompt_title">Unlock Jmail</string>
     <string name="lock_prompt_subtitle">Verify with fingerprint or device PIN</string>
     <string name="lock_debug_skip">Skip (debug builds only)</string>
     <string name="privacy_title">Privacy and permissions</string>
@@ -430,6 +432,11 @@
     <string name="backup_export_eml">Export folder as .eml</string>
     <string name="backup_done">Backup saved: %1$s</string>
     <string name="backup_failed">Failed: %1$s</string>
+    <string name="backup_err_saf_permission">The chosen location is not writable (authorization not effective or restricted). Pick another folder, or save to Downloads/Jmail</string>
+    <string name="backup_err_storage">Local read/write failed. Retry or choose another location</string>
+    <string name="backup_err_generic">Failed: %1$s</string>
+    <string name="backup_err_partial_downloads">Some files were denied in the chosen folder; the rest were saved to Downloads/Jmail</string>
+    <string name="backup_err_restore_read">Failed to read the selected backup file</string>
     <string name="backup_restore_confirm_title">Confirm restore</string>
     <string name="backup_restore_confirm_body">Restore overwrites the current database with the backup contents (runs in a core transaction and rolls back on failure). A fresh backup first is recommended.</string>
     <string name="backup_restored">Restored: %1$s messages, %2$s blob files (core %3$s)</string>

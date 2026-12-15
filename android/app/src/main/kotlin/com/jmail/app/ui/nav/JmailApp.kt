@@ -45,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -871,6 +872,18 @@ fun JmailApp(repo: MailRepository) {
     // ===== 应用锁闸门（05 §6）：锁定时整屏遮罩，解锁走 BiometricPrompt（生物识别或设备凭据）=====
     val locked by AppLock.locked.collectAsState()
     var lockError by remember { mutableStateOf<String?>(null) }
+    // R-20261215-008：无凭据时给「去系统设置录入」可行动出口（返回后 ON_RESUME 重测生效）
+    var canAuth by remember { mutableStateOf(AppLock.canAuthenticate(context)) }
+    val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                canAuth = AppLock.canAuthenticate(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(obs)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+    }
     if (locked) {
         LockGate(
             onUnlock = {
@@ -886,6 +899,16 @@ fun JmailApp(repo: MailRepository) {
                 }
             },
             errorText = lockError,
+            hasCredential = canAuth,
+            onOpenSettings = {
+                runCatching {
+                    context.startActivity(android.content.Intent(com.jmail.app.security.AppLockGuide.ACTION_SECURITY_SETTINGS))
+                }.onFailure {
+                    runCatching {
+                        context.startActivity(android.content.Intent(com.jmail.app.security.AppLockGuide.ACTION_SETTINGS))
+                    }
+                }
+            },
         )
     }
 }
@@ -905,7 +928,12 @@ private fun android.content.Context.findHostFragmentActivity(): FragmentActivity
  * 且盖住整个 NavHost，任何邮件内容都不渲染在锁屏之下。
  */
 @Composable
-private fun LockGate(onUnlock: () -> Unit, errorText: String?) {
+private fun LockGate(
+    onUnlock: () -> Unit,
+    errorText: String?,
+    hasCredential: Boolean = true,
+    onOpenSettings: () -> Unit = {},
+) {
     val scheme = MaterialTheme.colorScheme
     androidx.compose.ui.window.Dialog(
         onDismissRequest = { /* 锁定态不可关闭 */ },
@@ -944,6 +972,19 @@ private fun LockGate(onUnlock: () -> Unit, errorText: String?) {
                 Spacer(Modifier.height(JmailTokens.spacingLg))
                 Button(onClick = onUnlock) {
                     Text(stringResource(R.string.lock_unlock))
+                }
+                // R-20261215-008：无凭据时给可行动出口——跳系统设置录入后返回自动重测
+                if (!hasCredential) {
+                    Spacer(Modifier.height(JmailTokens.spacingSm))
+                    Button(onClick = onOpenSettings) {
+                        Text(stringResource(R.string.lock_go_settings))
+                    }
+                    Text(
+                        text = stringResource(R.string.lock_settings_fallback),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = JmailTokens.spacingSm),
+                    )
                 }
                 errorText?.let { msg ->
                     Spacer(Modifier.height(JmailTokens.spacingSm))

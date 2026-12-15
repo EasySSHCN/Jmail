@@ -286,7 +286,9 @@
     <string name="lock_body">解鎖後檢視郵件內容</string>
     <string name="lock_unlock">解鎖</string>
     <string name="lock_unavailable">此裝置未設定指紋或螢幕鎖密碼，無法使用應用鎖</string>
-    <string name="lock_prompt_title">解鎖 Jmail</string>
+    <string name="lock_unavailable_body">請先在系統設定中錄入指紋或螢幕鎖密碼，再回來使用應用鎖</string>
+    <string name="lock_go_settings">前往系統設定錄入</string>
+    <string name="lock_settings_fallback">若未自動跳轉，請手動前往「設定 → 安全性 → 生物辨識與密碼 / 螢幕解鎖」</string>    <string name="lock_prompt_title">解鎖 Jmail</string>
     <string name="lock_prompt_subtitle">使用指紋或螢幕鎖密碼驗證</string>
     <string name="lock_debug_skip">跳過（僅偵錯組建）</string>
     <string name="privacy_title">隱私與權限說明</string>
@@ -430,6 +432,11 @@
     <string name="backup_export_eml">匯出資料夾為 .eml</string>
     <string name="backup_done">備份已儲存：%1$s</string>
     <string name="backup_failed">操作失敗：%1$s</string>
+    <string name="backup_err_saf_permission">所選儲存位置不可寫入（授權未生效或目錄受限），請重新選擇目錄，或改存到「下載/Jmail」目錄</string>
+    <string name="backup_err_storage">本機讀寫失敗，請重試或更換儲存位置</string>
+    <string name="backup_err_generic">操作失敗：%1$s</string>
+    <string name="backup_err_partial_downloads">所選目錄部分檔案寫入被拒，其餘已存到「下載/Jmail」目錄</string>
+    <string name="backup_err_restore_read">讀取所選備份檔案失敗</string>
     <string name="backup_restore_confirm_title">確認還原備份</string>
     <string name="backup_restore_confirm_body">還原會用備份內容覆蓋目前資料庫（core 內交易執行，失敗自動回滾）。建議先做一次備份。</string>
     <string name="backup_restored">還原完成：%1$s 封郵件，%2$s 個附件檔（core %3$s）</string>

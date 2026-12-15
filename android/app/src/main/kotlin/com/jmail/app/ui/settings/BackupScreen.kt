@@ -1,5 +1,6 @@
 package com.jmail.app.ui.settings
 
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -77,6 +78,42 @@ fun BackupScreen(repo: MailRepository, onBack: () -> Unit) {
     fun stamp(): String =
         SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
 
+    /**
+     * R-20261215-007 统一失败文案：异常先经 [BackupErrorMapper] 分类映射到本地化键，
+     * 裸英文（如 "Operation not permitted"）只在 OTHER 通用文案里保留原文供排障。
+     */
+    fun renderError(t: Throwable): String {
+        val f = BackupErrorMapper.classify(t)
+        return if (BackupErrorMapper.usesFormatting(f)) {
+            context.getString(R.string.backup_err_generic, t.message ?: t.javaClass.simpleName)
+        } else {
+            context.getString(BackupErrorMapper.messageRes(f))
+        }
+    }
+
+    /**
+     * R-20261215-007 根因修复之一：SAF 目录授权只对回调窗口隐式生效，未做持久化——
+     * 异步协程搬运时授权可能已失效/被机型限制，contentResolver 写入即报
+     * "Operation not permitted"。选择成功后立即持久化读写授权。
+     */
+    fun persistTreePermission(uri: Uri) {
+        runCatching {
+            context.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+        }
+    }
+
+    /**
+     * R-20261215-007 功能可用兜底：用户所选 SAF 目录写入被拒（EPERM/受限目录）时，
+     * 落到公共「下载/Jmail/」目录（MediaStore），导出不再整体失败。
+     * @return 成功落地的 Uri（SAF 或下载目录）；两者都失败 null。
+     */
+    fun copyWithFallback(treeUri: Uri, fileName: String, mimeType: String, source: File): Uri? =
+        StorageBridge.copyToTree(context, treeUri, fileName, mimeType, source)
+            ?: StorageBridge.copyToDownloads(context, fileName, mimeType, source)
+
     suspend fun doBackup(treeUri: Uri) {
         busy = true
         error = null
@@ -87,16 +124,16 @@ fun BackupScreen(repo: MailRepository, onBack: () -> Unit) {
             DiagLog.add("Backup", "core 备份产物: $zipPath")
             val source = File(zipPath)
             val name = "jmail-backup-${stamp()}.zip"
-            val saved = StorageBridge.copyToTree(context, treeUri, name, "application/zip", source)
+            val saved = copyWithFallback(treeUri, name, "application/zip", source)
             StorageBridge.cleanUp(staging)
             if (saved == null) {
-                error = context.getString(R.string.backup_failed, "SAF 复制失败")
+                error = context.getString(R.string.backup_err_saf_permission)
             } else {
                 status = context.getString(R.string.backup_done, name)
             }
         } catch (t: Throwable) {
             StorageBridge.cleanUp(staging)
-            error = context.getString(R.string.backup_failed, t.message ?: t.javaClass.simpleName)
+            error = renderError(t)
             repo.notifyFailure(t)
         } finally {
             busy = false
@@ -139,16 +176,16 @@ fun BackupScreen(repo: MailRepository, onBack: () -> Unit) {
             val path = File(staging, "folder-${folder.id}.mbox").absolutePath
             val bytes = repo.exportMbox(folder.id, path)
             val name = "jmail-${folder.displayName}-${stamp()}.mbox"
-            val saved = StorageBridge.copyToTree(context, treeUri, name, "application/mbox", File(path))
+            val saved = copyWithFallback(treeUri, name, "application/mbox", File(path))
             StorageBridge.cleanUp(staging)
             status = if (saved == null) {
-                context.getString(R.string.backup_failed, "SAF 复制失败")
+                context.getString(R.string.backup_err_saf_permission)
             } else {
                 context.getString(R.string.backup_export_done, name, bytes.toString())
             }
         } catch (t: Throwable) {
             StorageBridge.cleanUp(staging)
-            error = context.getString(R.string.backup_failed, t.message ?: t.javaClass.simpleName)
+            error = renderError(t)
             repo.notifyFailure(t)
         } finally {
             busy = false
@@ -168,17 +205,27 @@ fun BackupScreen(repo: MailRepository, onBack: () -> Unit) {
             }
             val files = repo.exportEml(messages.map { it.id }, staging.absolutePath)
             var copied = 0
+            var safDenied = false
             files.forEach { path ->
                 val f = File(path)
                 if (!f.isFile) return@forEach
+                // R-20261215-007：SAF 目录被拒时逐封兜底到下载目录；全部失败才判导出失败
                 val saved = StorageBridge.copyToTree(context, treeUri, f.name, "message/rfc822", f)
-                if (saved != null) copied++
+                    ?: StorageBridge.copyToDownloads(context, f.name, "message/rfc822", f)
+                if (saved != null) copied++ else safDenied = true
             }
             StorageBridge.cleanUp(staging)
-            status = context.getString(R.string.backup_export_eml_done, copied, files.size)
+            if (copied == 0) {
+                error = context.getString(R.string.backup_err_saf_permission)
+            } else {
+                if (safDenied) {
+                    error = context.getString(R.string.backup_err_partial_downloads)
+                }
+                status = context.getString(R.string.backup_export_eml_done, copied, files.size)
+            }
         } catch (t: Throwable) {
             StorageBridge.cleanUp(staging)
-            error = context.getString(R.string.backup_failed, t.message ?: t.javaClass.simpleName)
+            error = renderError(t)
             repo.notifyFailure(t)
         } finally {
             busy = false
@@ -193,6 +240,7 @@ fun BackupScreen(repo: MailRepository, onBack: () -> Unit) {
         val folder = exportFolder
         exportFolder = null
         if (uri == null || op == null) return@rememberLauncherForActivityResult
+        persistTreePermission(uri)
         when (op) {
             BackupOp.BACKUP -> scope.launch { doBackup(uri) }
             BackupOp.EXPORT_MBOX -> if (folder != null) scope.launch { doExportMbox(uri, folder) }
@@ -207,7 +255,7 @@ fun BackupScreen(repo: MailRepository, onBack: () -> Unit) {
         val name = StorageBridge.displayName(context, uri, "jmail-backup.zip")
         val dest = File(StorageBridge.stagingDir(context, "restore"), "restore-${stamp()}.zip")
         if (!StorageBridge.copyFromUri(context, uri, dest)) {
-            error = context.getString(R.string.backup_failed, "读取所选备份文件失败")
+            error = context.getString(R.string.backup_err_restore_read)
             return@rememberLauncherForActivityResult
         }
         DiagLog.add("Backup", "已导入备份文件 $name（${dest.length()} B），等待确认恢复")
@@ -259,7 +307,8 @@ fun BackupScreen(repo: MailRepository, onBack: () -> Unit) {
             icon = Icons.Filled.MailOutline,
             label = stringResource(R.string.backup_export_mbox),
             summary = exportFolder?.displayName,
-            enabled = !busy,
+            // R-007 附带：无会话上下文（无文件夹）时禁用导出入口，避免无效点击与无意义 0
+            enabled = BackupExportRules.exportEnabled(busy, state.folders.size),
             onClick = {
                 pendingOp = BackupOp.EXPORT_MBOX
                 folderPickerOpen = true
@@ -268,7 +317,7 @@ fun BackupScreen(repo: MailRepository, onBack: () -> Unit) {
         JmailSettingRow(
             icon = Icons.Filled.AttachFile,
             label = stringResource(R.string.backup_export_eml),
-            enabled = !busy,
+            enabled = BackupExportRules.exportEnabled(busy, state.folders.size),
             onClick = {
                 pendingOp = BackupOp.EXPORT_EML
                 folderPickerOpen = true

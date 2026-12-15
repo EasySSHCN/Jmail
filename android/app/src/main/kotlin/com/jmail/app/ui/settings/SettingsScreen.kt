@@ -3,6 +3,7 @@ package com.jmail.app.ui.settings
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -48,12 +49,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Switch
+import androidx.compose.material3.TextButton
 import com.jmail.app.R
 import com.jmail.app.data.MailRepository
 import com.jmail.app.data.PrefsStore
 import com.jmail.app.data.PrefsStore.AppLanguage
 import com.jmail.app.notify.NotifyHelper
 import com.jmail.app.security.AppLock
+import com.jmail.app.security.AppLockGuide
 import com.jmail.app.service.IdleForegroundService
 import com.jmail.app.ui.theme.JmailThemeMode
 import com.jmail.app.ui.theme.JmailTokens
@@ -117,6 +120,8 @@ fun SettingsScreen(
     var realtimeOn by remember { mutableStateOf(PrefsStore.realtimeEnabled(context)) }
     var syncInterval by remember { mutableStateOf(PrefsStore.syncIntervalMinutes(context)) }
     var appLockOn by remember { mutableStateOf(PrefsStore.appLockEnabled(context)) }
+    // R-20261215-008：无生物凭据时点「开启」不给死提示，弹可行动引导（跳系统设置录入）
+    var appLockGuideOpen by remember { mutableStateOf(false) }
     var secureOn by remember { mutableStateOf(PrefsStore.secureScreenEnabled(context)) }
 
     // 发件箱未处理条数（摘要展示；进页刷新一次）
@@ -320,13 +325,49 @@ fun SettingsScreen(
                 summary = stringResource(R.string.settings_applock_summary),
                 checked = appLockOn,
                 onCheckedChange = { v ->
-                    appLockOn = v
-                    PrefsStore.setAppLockEnabled(context, v)
-                    // 关闭即清闸门状态；开启不立即上锁（避免在设置页被自己锁住），
-                    // 下一次冷启动/回前台生效（05 §6 时机口径）。
-                    if (!v) AppLock.unlock()
+                    // R-20261215-008：无凭据时「开启」直达引导（跳系统录入），不落死开关
+                    if (v && !AppLock.canAuthenticate(context)) {
+                        appLockGuideOpen = true
+                    } else {
+                        appLockOn = v
+                        PrefsStore.setAppLockEnabled(context, v)
+                        // 关闭即清闸门状态；开启不立即上锁（避免在设置页被自己锁住），
+                        // 下一次冷启动/回前台生效（05 §6 时机口径）。
+                        if (!v) AppLock.unlock()
+                    }
                 },
             )
+        }
+        // R-20261215-008：无凭据引导弹窗——跳系统「设置 → 安全/生物识别」录入后返回即生效
+        if (appLockGuideOpen) {
+            item {
+                AlertDialog(
+                    onDismissRequest = { appLockGuideOpen = false },
+                    title = { Text(stringResource(R.string.lock_unavailable)) },
+                    text = {
+                        Column {
+                            Text(stringResource(R.string.lock_unavailable_body))
+                            Spacer(Modifier.height(JmailTokens.spacingSm))
+                            Text(
+                                text = stringResource(R.string.lock_settings_fallback),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            openSystemCredentialSettings(context)
+                            appLockGuideOpen = false
+                        }) { Text(stringResource(R.string.lock_go_settings)) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { appLockGuideOpen = false }) {
+                            Text(stringResource(R.string.dialog_cancel))
+                        }
+                    },
+                )
+            }
         }
         item {
             JmailSwitchRow(
@@ -428,6 +469,19 @@ fun SettingsScreen(
  * ContextThemeWrapper 等包装，`as? Activity` 直转型在包装场景静默失败（recreate
  * 不执行、语言不切换）；循环 unwrap baseContext 直到命中 Activity 或链尽。
  */
+/**
+ * R-20261215-008：跳系统安全设置（含锁屏密码/生物识别录入入口）。
+ * 机型不认 SECURITY_SETTINGS 时兜底到系统设置主页（AppLockGuide 的字面量与系统常量一致）。
+ */
+private fun openSystemCredentialSettings(context: Context) {
+    val activity = unwrapActivity(context) ?: return
+    runCatching {
+        activity.startActivity(Intent(AppLockGuide.ACTION_SECURITY_SETTINGS))
+    }.onFailure {
+        runCatching { activity.startActivity(Intent(AppLockGuide.ACTION_SETTINGS)) }
+    }
+}
+
 private fun unwrapActivity(context: Context): Activity? {
     var cur: Context = context
     while (cur is ContextWrapper) {

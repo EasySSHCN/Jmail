@@ -292,7 +292,9 @@
     <string name="lock_body">잠금을 해제하면 메일을 볼 수 있습니다</string>
     <string name="lock_unlock">잠금 해제</string>
     <string name="lock_unavailable">이 기기에 지문이나 화면 잠금 암호가 없어 앱 잠금을 사용할 수 없습니다</string>
-    <string name="lock_prompt_title">Jmail 잠금 해제</string>
+    <string name="lock_unavailable_body">시스템 설정에서 지문 또는 화면 잠금을 먼저 등록한 뒤 다시 앱 잠금을 사용하세요</string>
+    <string name="lock_go_settings">시스템 설정 열기</string>
+    <string name="lock_settings_fallback">자동으로 열리지 않으면 설정 → 보안 → 생체 인식 및 비밀번호 / 화면 잠금으로 이동하세요</string>    <string name="lock_prompt_title">Jmail 잠금 해제</string>
     <string name="lock_prompt_subtitle">지문 또는 화면 잠금 암호로 인증</string>
     <string name="lock_debug_skip">건너뛰기 (디버그 빌드 전용)</string>
     <string name="privacy_title">개인정보 및 권한 안내</string>
@@ -436,6 +438,11 @@
     <string name="backup_export_eml">폴더를 .eml로 내보내기</string>
     <string name="backup_done">백업 저장됨: %1$s</string>
     <string name="backup_failed">실패: %1$s</string>
+    <string name="backup_err_saf_permission">선택한 위치에 쓸 수 없습니다(권한 미적용 또는 제한됨). 다른 폴더를 선택하거나 다운로드/Jmail 폴더에 저장하세요</string>
+    <string name="backup_err_storage">로컬 읽기/쓰기 실패. 다시 시도하거나 다른 위치를 선택하세요</string>
+    <string name="backup_err_generic">실패: %1$s</string>
+    <string name="backup_err_partial_downloads">선택한 폴더에서 일부 파일이 거부되어 나머지는 다운로드/Jmail에 저장했습니다</string>
+    <string name="backup_err_restore_read">선택한 백업 파일을 읽지 못했습니다</string>
     <string name="backup_restore_confirm_title">복원 확인</string>
     <string name="backup_restore_confirm_body">복원은 현재 데이터베이스를 백업 내용으로 덮어씁니다(core 트랜잭션으로 실행되며 실패 시 자동 롤백). 먼저 백업을 권장합니다.</string>
     <string name="backup_restored">복원 완료: 메일 %1$s건, 첨부 파일 %2$s개 (core %3$s)</string>

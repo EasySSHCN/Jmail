@@ -62,6 +62,35 @@ object StorageBridge {
         created
     }.onFailure { Log.w(TAG, "复制到目录失败: ${it.javaClass.simpleName}: ${it.message}") }.getOrNull()
 
+    /**
+     * SAF 写入失败时的兜底落地点：写入公共「下载/Jmail/」目录（MediaStore Downloads，
+     * API 29+；本工程 minSdk 29 ✓）。R-20261215-007：用户所选 SAF 目录可能因机型/授权
+     * 拒绝写入（EPERM），此时功能仍应可用——落到用户可见的下载目录并如实报告位置。
+     * @return 新建文档的 Uri；失败 null。
+     */
+    fun copyToDownloads(
+        context: Context,
+        fileName: String,
+        mimeType: String,
+        source: File,
+    ): Uri? = runCatching {
+        val values = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+            put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mimeType)
+            put(
+                android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
+                android.os.Environment.DIRECTORY_DOWNLOADS + "/Jmail",
+            )
+        }
+        val resolver = context.contentResolver
+        val uri = resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            ?: return@runCatching null
+        resolver.openOutputStream(uri)?.use { out ->
+            source.inputStream().use { input -> input.copyTo(out) }
+        } ?: return@runCatching null
+        uri
+    }.onFailure { Log.w(TAG, "复制到下载目录失败: ${it.javaClass.simpleName}: ${it.message}") }.getOrNull()
+
     /** 把 SAF 选中的文档复制成本地文件（恢复/导入方向）。 */
     fun copyFromUri(context: Context, uri: Uri, dest: File): Boolean = runCatching {
         dest.parentFile?.mkdirs()
