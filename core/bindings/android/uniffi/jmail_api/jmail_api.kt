@@ -1005,6 +1005,12 @@ internal open class UniffiVTableCallbackInterfaceSyncProgressCallback(
 
 
 
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -1039,6 +1045,8 @@ internal interface UniffiLib : Library {
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_append_sent_copy(`ptr`: Pointer,`accountId`: Long,`outboxId`: Long,
     ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_apply_revoke_manifest_ffi(`ptr`: Pointer,`bytes`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_jmail_api_fn_method_jmailcore_backup(`ptr`: Pointer,`dir`: RustBuffer.ByValue,`masterPassword`: RustBuffer.ByValue,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_cancel_outbox_item(`ptr`: Pointer,`outboxId`: Long,
@@ -1086,6 +1094,8 @@ internal interface UniffiLib : Library {
     fun uniffi_jmail_api_fn_method_jmailcore_download_attachment(`ptr`: Pointer,`messageId`: Long,`attachmentId`: Long,`savePath`: RustBuffer.ByValue,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_effective_account_limit_ffi(`ptr`: Pointer,
+    ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_effective_rule_limit(`ptr`: Pointer,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_export_eml(`ptr`: Pointer,`messageIds`: RustBuffer.ByValue,`dir`: RustBuffer.ByValue,
     ): Long
@@ -1215,6 +1225,8 @@ internal interface UniffiLib : Library {
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_rename_folder(`ptr`: Pointer,`folderId`: Long,`displayName`: RustBuffer.ByValue,
     ): Long
+    fun uniffi_jmail_api_fn_method_jmailcore_reset_revoke_table_ffi(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_jmail_api_fn_method_jmailcore_resolve_conflict(`ptr`: Pointer,`opId`: Long,`keep`: RustBuffer.ByValue,
     ): Long
     fun uniffi_jmail_api_fn_method_jmailcore_restore(`ptr`: Pointer,`zipPath`: RustBuffer.ByValue,`masterPassword`: RustBuffer.ByValue,
@@ -1401,6 +1413,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_append_sent_copy(
     ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_apply_revoke_manifest_ffi(
+    ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_backup(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_cancel_outbox_item(
@@ -1448,6 +1462,8 @@ internal interface UniffiLib : Library {
     fun uniffi_jmail_api_checksum_method_jmailcore_download_attachment(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_effective_account_limit_ffi(
+    ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_effective_rule_limit(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_export_eml(
     ): Short
@@ -1577,6 +1593,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_rename_folder(
     ): Short
+    fun uniffi_jmail_api_checksum_method_jmailcore_reset_revoke_table_ffi(
+    ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_resolve_conflict(
     ): Short
     fun uniffi_jmail_api_checksum_method_jmailcore_restore(
@@ -1673,6 +1691,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_append_sent_copy() != 42092.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_apply_revoke_manifest_ffi() != 38681.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_backup() != 16030.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1743,6 +1764,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_effective_account_limit_ffi() != 55616.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_effective_rule_limit() != 65531.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_export_eml() != 39874.toShort()) {
@@ -1935,6 +1959,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_rename_folder() != 9737.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_reset_revoke_table_ffi() != 34613.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_resolve_conflict() != 33784.toShort()) {
@@ -2491,6 +2518,16 @@ public interface JmailCoreInterface {
     suspend fun `appendSentCopy`(`accountId`: kotlin.Long, `outboxId`: kotlin.Long): kotlin.Long
     
     /**
+     * 应用撤销清单（§11.5④）：壳侧从 `https://jmail.cn/update/revoke.json` 拉到的
+     * **原文字节**原样交入（不做任何解析/裁剪）；`now` 由 core 取当前时间，
+     * 公钥用内置产品公钥（与许可码同一信任根）。
+     *
+     * 任一闸门（schema/验签/过期/generation）不过 → `accepted=false`，本地表逐项不变；
+     * `404` / 网络失败由壳侧判（保留旧表、不调用本函数），见接口标准 §11.3。
+     */
+    fun `applyRevokeManifestFfi`(`bytes`: kotlin.ByteArray): RevokeApplyResult
+    
+    /**
      * 备份库到 `dir`（zip：`jmail.db` + `blobs/` 全树 + `manifest.json`）。返回备份包绝对路径。
      */
     suspend fun `backup`(`dir`: kotlin.String, `masterPassword`: kotlin.String?): kotlin.String
@@ -2639,6 +2676,16 @@ public interface JmailCoreInterface {
      * 有效账户上限：Pro 激活后 -1（不限），否则 FREE_ACCOUNT_LIMIT。
      */
     suspend fun `effectiveAccountLimitFfi`(): kotlin.Long
+    
+    /**
+     * 有效**规则**上限：与账户上限同源（VIP → -1 不限），否则 01 §4.1 的免费档 10 条。
+     *
+     * 口径 = **全局（跨账户累计）**：判界用 `count_rules_all()`（R-20261213-001 已实施，
+     * 见 `docs/方案逐条核实-20261213.md` §4.1-规则上限）。不再使用 `list_rules(account_id)`
+     * 的按账户计数——那是设置页清单口径，不是商业边界口径。
+     * 本函数与常量只做"边界判定"，**不含任何计费/激活/签发逻辑**（LEAD 2026-12-13 裁定 #3）。
+     */
+    suspend fun `effectiveRuleLimit`(): kotlin.Long
     
     /**
      * 导出单封邮件为 .eml 文件（原始 MIME 优先；无 raw 时按字段重建 RFC822）。
@@ -3005,6 +3052,11 @@ public interface JmailCoreInterface {
     suspend fun `renameFolder`(`folderId`: kotlin.Long, `displayName`: kotlin.String)
     
     /**
+     * 复位本地撤销表（测试/卸载/诊断；生产主路径不调用）。
+     */
+    fun `resetRevokeTableFfi`()
+    
+    /**
      * 冲突裁决：`KeepSide::Local` → 重置 pending（下次回放以本地为准）；
      * `KeepSide::Remote` → 标记 done（丢弃本地意图）。返回是否命中冲突行。
      */
@@ -3369,6 +3421,26 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
         JmailException.ErrorHandler,
     )
     }
+
+    
+    /**
+     * 应用撤销清单（§11.5④）：壳侧从 `https://jmail.cn/update/revoke.json` 拉到的
+     * **原文字节**原样交入（不做任何解析/裁剪）；`now` 由 core 取当前时间，
+     * 公钥用内置产品公钥（与许可码同一信任根）。
+     *
+     * 任一闸门（schema/验签/过期/generation）不过 → `accepted=false`，本地表逐项不变；
+     * `404` / 网络失败由壳侧判（保留旧表、不调用本函数），见接口标准 §11.3。
+     */override fun `applyRevokeManifestFfi`(`bytes`: kotlin.ByteArray): RevokeApplyResult {
+            return FfiConverterTypeRevokeApplyResult.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_apply_revoke_manifest_ffi(
+        it, FfiConverterByteArray.lower(`bytes`),_status)
+}
+    }
+    )
+    }
+    
 
     
     /**
@@ -3961,6 +4033,34 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
         return uniffiRustCallAsync(
         callWithPointer { thisPtr ->
             UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_effective_account_limit_ffi(
+                thisPtr,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_poll_i64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_complete_i64(future, continuation) },
+        { future -> UniffiLib.INSTANCE.ffi_jmail_api_rust_future_free_i64(future) },
+        // lift function
+        { FfiConverterLong.lift(it) },
+        // Error FFI converter
+        UniffiNullRustCallStatusErrorHandler,
+    )
+    }
+
+    
+    /**
+     * 有效**规则**上限：与账户上限同源（VIP → -1 不限），否则 01 §4.1 的免费档 10 条。
+     *
+     * 口径 = **全局（跨账户累计）**：判界用 `count_rules_all()`（R-20261213-001 已实施，
+     * 见 `docs/方案逐条核实-20261213.md` §4.1-规则上限）。不再使用 `list_rules(account_id)`
+     * 的按账户计数——那是设置页清单口径，不是商业边界口径。
+     * 本函数与常量只做"边界判定"，**不含任何计费/激活/签发逻辑**（LEAD 2026-12-13 裁定 #3）。
+     */
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `effectiveRuleLimit`() : kotlin.Long {
+        return uniffiRustCallAsync(
+        callWithPointer { thisPtr ->
+            UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_effective_rule_limit(
                 thisPtr,
                 
             )
@@ -5470,6 +5570,20 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
         JmailException.ErrorHandler,
     )
     }
+
+    
+    /**
+     * 复位本地撤销表（测试/卸载/诊断；生产主路径不调用）。
+     */override fun `resetRevokeTableFfi`()
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_jmail_api_fn_method_jmailcore_reset_revoke_table_ffi(
+        it, _status)
+}
+    }
+    
+    
 
     
     /**
@@ -8564,6 +8678,62 @@ public object FfiConverterTypeRestoreReport: FfiConverterRustBuffer<RestoreRepor
             FfiConverterSequenceString.write(value.`rollbackErrors`, buf)
             FfiConverterOptionalString.write(value.`errorCode`, buf)
             FfiConverterOptionalString.write(value.`errorMessage`, buf)
+    }
+}
+
+
+
+/**
+ * 撤销清单应用结果（给壳侧记脱敏日志/诊断用）：**只有原因码，不含清单内容与码本体**。
+ */
+data class RevokeApplyResult (
+    /**
+     * 是否真的合并进本地表（`false` = 整份丢弃，保留旧表）。
+     */
+    var `accepted`: kotlin.Boolean, 
+    /**
+     * 合并后的本地 `generation`（被拒时是旧值）。
+     */
+    var `generation`: kotlin.Long, 
+    /**
+     * 合并后的本地条目数。
+     */
+    var `entries`: kotlin.Long, 
+    /**
+     * 原因码（§11.4 输入分型）：`merged` / `unchanged` / `parse_fail` / `shape_fail` /
+     * `schema_unsupported` / `verify_fail` / `expired` / `rollback` / `bad_pubkey`。
+     */
+    var `reasonCode`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeRevokeApplyResult: FfiConverterRustBuffer<RevokeApplyResult> {
+    override fun read(buf: ByteBuffer): RevokeApplyResult {
+        return RevokeApplyResult(
+            FfiConverterBoolean.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: RevokeApplyResult) = (
+            FfiConverterBoolean.allocationSize(value.`accepted`) +
+            FfiConverterLong.allocationSize(value.`generation`) +
+            FfiConverterLong.allocationSize(value.`entries`) +
+            FfiConverterString.allocationSize(value.`reasonCode`)
+    )
+
+    override fun write(value: RevokeApplyResult, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`accepted`, buf)
+            FfiConverterLong.write(value.`generation`, buf)
+            FfiConverterLong.write(value.`entries`, buf)
+            FfiConverterString.write(value.`reasonCode`, buf)
     }
 }
 

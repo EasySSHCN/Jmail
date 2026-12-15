@@ -145,17 +145,17 @@ fn revoke_read() -> RevokeListSnapshot {
 }
 
 /// 撤销清单应用结果（给壳侧记脱敏日志/诊断用）：**只有原因码，不含清单内容与码本体**。
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, uniffi::Record)]
 pub struct RevokeApplyResult {
     /// 是否真的合并进本地表（`false` = 整份丢弃，保留旧表）。
     pub accepted: bool,
     /// 合并后的本地 `generation`（被拒时是旧值）。
     pub generation: i64,
     /// 合并后的本地条目数。
-    pub entries: usize,
+    pub entries: i64,
     /// 原因码（§11.4 输入分型）：`merged` / `unchanged` / `parse_fail` / `shape_fail` /
     /// `schema_unsupported` / `verify_fail` / `expired` / `rollback` / `bad_pubkey`。
-    pub reason_code: &'static str,
+    pub reason_code: String,
 }
 
 /// 把壳侧拉到的 `revoke.json` **原文字节**交给 core：解析 → schema → 验签 → 过期 →
@@ -189,8 +189,8 @@ pub fn apply_revoke_manifest(
             return RevokeApplyResult {
                 accepted: false,
                 generation: cur.generation,
-                entries: cur.len(),
-                reason_code: "bad_pubkey",
+                entries: cur.len() as i64,
+                reason_code: "bad_pubkey".into(),
             };
         }
     };
@@ -198,7 +198,7 @@ pub fn apply_revoke_manifest(
     let current = revoke_read();
     match jmail_license::revoke::verify_and_merge_canonical(bytes, now_unix, &key, &current) {
         Ok(MergeOutcome::Merged(next)) => {
-            let (generation, entries) = (next.generation, next.len());
+            let (generation, entries) = (next.generation, next.len() as i64);
             if let Ok(mut w) = revoke_table().write() {
                 *w = next;
             }
@@ -206,20 +206,20 @@ pub fn apply_revoke_manifest(
                 accepted: true,
                 generation,
                 entries,
-                reason_code: "merged",
+                reason_code: "merged".into(),
             }
         }
         Ok(MergeOutcome::Unchanged(s)) => RevokeApplyResult {
             accepted: false,
             generation: s.generation,
-            entries: s.len(),
-            reason_code: "unchanged",
+            entries: s.len() as i64,
+            reason_code: "unchanged".into(),
         },
         Err(e) => RevokeApplyResult {
             accepted: false,
             generation: current.generation,
-            entries: current.len(),
-            reason_code: e.reason_code(),
+            entries: current.len() as i64,
+            reason_code: e.reason_code().to_string(),
         },
     }
 }
@@ -583,7 +583,7 @@ mod tests {
         let good = manifest_bytes(&kp, &jmail_license::revoke::code_hash16(&revoked_code), 1);
         let r = apply_revoke_manifest(&good, now, &pk);
         assert!(r.accepted, "合法清单应合并：{}", r.reason_code);
-        assert_eq!((r.reason_code, r.generation, r.entries), ("merged", 1, 1));
+        assert_eq!((r.reason_code.as_str(), r.generation, r.entries), ("merged", 1, 1));
 
         // 4) 命中：valid=false / expired=false / 文案 REVOKED: 前缀 / payload 仍带出
         let hit = verify_license(&revoked_code, &pk);

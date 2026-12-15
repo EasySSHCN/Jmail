@@ -5915,6 +5915,21 @@ impl JmailCore {
         let is_vip = self.effective_account_limit().await < 0;
         jmail_rules::effective_rule_limit(is_vip, jmail_rules::FREE_RULE_LIMIT)
     }
+
+    /// 应用撤销清单（§11.5④）：壳侧从 `https://jmail.cn/update/revoke.json` 拉到的
+    /// **原文字节**原样交入（不做任何解析/裁剪）；`now` 由 core 取当前时间，
+    /// 公钥用内置产品公钥（与许可码同一信任根）。
+    ///
+    /// 任一闸门（schema/验签/过期/generation）不过 → `accepted=false`，本地表逐项不变；
+    /// `404` / 网络失败由壳侧判（保留旧表、不调用本函数），见接口标准 §11.3。
+    pub fn apply_revoke_manifest_ffi(&self, bytes: Vec<u8>) -> crate::vip::RevokeApplyResult {
+        crate::vip::apply_revoke_manifest(&bytes, crate::vip::now_unix(), "")
+    }
+
+    /// 复位本地撤销表（测试/卸载/诊断；生产主路径不调用）。
+    pub fn reset_revoke_table_ffi(&self) {
+        crate::vip::reset_revoke_table();
+    }
 }
 
 impl JmailCore {
