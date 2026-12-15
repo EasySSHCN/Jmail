@@ -60,6 +60,20 @@ android {
         }
         debug {
             applicationIdSuffix = ".debug" // 避免与正式包共存冲突
+            // ── 联测端点覆盖开关（LEAD 2026-12-15 10:29 裁定 + 11:4x 选 A；仅 debug buildType 生成）──
+            // release buildType 不生成这两个字段，release 取值路径为 Kotlin 侧硬编码常量
+            // （AboutScreen.kt / MailRepository.kt），行为与历史版本逐字节等价。
+            // 默认占位 .test 域（非真实地址，公开仓零内网 IP）——实际测试端点由 VIP 执行单定，
+            // 构建时覆盖机制：
+            //   ./gradlew -PjmailDebugUpdateHost=http://<LAN-HOST>:<PORT> \
+            //             -PjmailDebugRevokeHost=http://<LAN-HOST>:<PORT> assembleCnDebug
+            // （-P 值可为内网 IP，属构建时注入，不进源码不进公开仓）
+            val debugUpdateHost = providers.gradleProperty("jmailDebugUpdateHost").orNull
+                ?: "http://dbg-update.jmail.test:8080" // 占位：.test 保留域，非真实地址
+            val debugRevokeHost = providers.gradleProperty("jmailDebugRevokeHost").orNull
+                ?: debugUpdateHost
+            buildConfigField("String", "JMAIL_UPDATE_URL_DEBUG", "\"$debugUpdateHost/update/latest.json\"")
+            buildConfigField("String", "JMAIL_REVOKE_URL_DEBUG", "\"$debugRevokeHost/update/revoke.json\"")
         }
     }
 

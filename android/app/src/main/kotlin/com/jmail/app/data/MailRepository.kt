@@ -44,8 +44,15 @@ import uniffi.jmail_api.SyncReport
 import uniffi.jmail_api.ThreadSummaryRecord
 import uniffi.jmail_model.SpecialUse
 
-/** 撤销清单唯一拉取点（S11 §11.3.1：父级站点托管，同 latest.json 目录，HTTPS 裸 GET）。 */
-private const val REVOKE_MANIFEST_URL = "https://jmail.cn/update/revoke.json"
+/**
+ * 撤销清单唯一拉取点（S11 §11.3.1：父级站点托管，同 latest.json 目录，HTTPS 裸 GET）。
+ * debug 联测覆盖开关（LEAD 2026-12-15 10:29 裁定）：debug 构建读 BuildConfig.JMAIL_REVOKE_URL_DEBUG
+ * （由 build.gradle.kts debug 块 buildConfigField 生成，可 -PjmailDebugRevokeHost 覆盖）；
+ * release 走原硬编码常量——BuildConfig.DEBUG 恒 false，R8 静态折叠，字节语义不变。
+ */
+private val revokeManifestUrl: String
+    get() = if (com.jmail.app.BuildConfig.DEBUG) com.jmail.app.BuildConfig.JMAIL_REVOKE_URL_DEBUG
+    else "https://jmail.cn/update/revoke.json"
 
 /**
  * 面向 UI 的最小 core 门面（05 §2 data/ 层职责：core 事件 → StateFlow；UI 层零协议零 SQL）。
@@ -622,7 +629,7 @@ class MailRepository(
     suspend fun syncRevokeManifest(
         /** 拉取原文（默认=真实 GET revoke.json；单测注入桩，形状与 [CoreRuntime] 同路径返回 String）。 */
         fetch: suspend () -> String = {
-            CoreRuntime.call { c -> c.fetchLatestUpdateJson(REVOKE_MANIFEST_URL) }
+            CoreRuntime.call { c -> c.fetchLatestUpdateJson(revokeManifestUrl) }
         },
         /** 应用原文（默认=core applyRevokeManifestFfi；单测注入桩，返回真实 uniffi RevokeApplyResult）。 */
         apply: suspend (String) -> RevokeApplyResult = {

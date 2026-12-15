@@ -118,7 +118,7 @@ fun AboutScreen(repo: com.jmail.app.data.MailRepository, onBack: () -> Unit) {
                 updateIsError = false
                 scope.launch {
                     val result = runCatching {
-                        val raw = CoreRuntime.call { it.fetchLatestUpdateJson(UPDATE_URL) }
+                        val raw = CoreRuntime.call { it.fetchLatestUpdateJson(updateUrl) }
                         val latest = Regex("\"version\"\\s*:\\s*\"([^\"]+)\"").find(raw)?.groupValues?.get(1)
                         latest
                     }
@@ -202,8 +202,15 @@ fun AboutScreen(repo: com.jmail.app.data.MailRepository, onBack: () -> Unit) {
     }
 }
 
-/** 检查更新源（与官网 latest.json 契约一致；占位域名仅 jmail.cn）。 */
-private const val UPDATE_URL = "https://jmail.cn/update/latest.json"
+/**
+ * 检查更新源（与官网 latest.json 契约一致；占位域名仅 jmail.cn）。
+ * debug 联测覆盖开关（LEAD 2026-12-15 10:29 裁定）：debug 构建读 BuildConfig.JMAIL_UPDATE_URL_DEBUG
+ * （由 build.gradle.kts debug 块 buildConfigField 生成，可 -PjmailDebugUpdateHost 覆盖）；
+ * release 走原硬编码常量——BuildConfig.DEBUG 恒 false，R8 静态折叠，字节语义不变。
+ */
+private val updateUrl: String
+    get() = if (BuildConfig.DEBUG) BuildConfig.JMAIL_UPDATE_URL_DEBUG
+    else "https://jmail.cn/update/latest.json"
 
 /** MIT 许可正文（仓库根 LICENSE 摘要，四语同文本——法律文本不翻译）。 */
 private const val MIT_TEXT =
