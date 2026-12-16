@@ -1,0 +1,8 @@
+[2026-12-16T13:14:03Z] verify-version-sync rerun by prep-0813-closeout
+[2026-12-16T13:14:02Z] verify-version-sync 仓库根：B:\Users\ZhenAn\Documents\deepseek-harness\default-workspace\Jmail
+[PASS] 四处版本一致：0.8.13
+  - core\Cargo.toml = 0.8.13
+  - android\app\build.gradle.kts = 0.8.13
+  - harmony\AppScope\app.json5 = 0.8.13
+
+EXIT=0
