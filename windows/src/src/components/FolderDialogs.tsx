@@ -12,13 +12,14 @@ import type { FolderDto, FolderStats, SpecialUse } from "../api/types";
 /** W35⑩：弹窗选项名——只显示 displayName（与 Sidebar folderDisplayName 同口径；
  * R-101⑨：括号内服务器真实名不显示，远端名改放 option title 悬浮提示） */
 function optionLabel(f: FolderDto): string {
-  return f.displayName;
+  // R-20261216-004：旧数据/缺 display_name 时回退解码后的 wire 名，绝不裸显 mUTF-7。
+  return decodeImapUtf7(f.displayName || f.remoteName);
 }
 
 /** W35 B4：远端名≠显示名时作为 option title 提示；同名返回 undefined 不加 title */
 function optionTitle(f: FolderDto): string | undefined {
   const remote = decodeImapUtf7(f.remoteName);
-  return remote === f.displayName ? undefined : remote;
+  return remote === optionLabel(f) ? undefined : remote;
 }
 
 /** 账号访问软锁 hash（本地 UI 锁；非安全边界） */
@@ -102,22 +103,57 @@ export function MappingDialog({
 }) {
   const t = useT();
   const s = useStore();
-  // 每个特殊用途当前绑定的 folderId
-  const [assign, setAssign] = React.useState<Record<string, number | null>>(() => {
+  // R-20261216-004：打开时重新 listFolders 一次——防同步刚落库的文件夹
+  // 因 store 旧 state 未进候选（列表初值用 props，拉取成功后替换）。
+  const initialAssign = (fs: FolderDto[]): Record<string, number | null> => {
     const init: Record<string, number | null> = {};
     for (const su of SPECIAL_USES) {
-      const f = folders.find((x) => x.specialUse === su.key);
+      const f = fs.find((x) => x.specialUse === su.key);
       init[su.key] = f ? f.id : null;
     }
     return init;
-  });
+  };
+  const [list, setList] = React.useState<FolderDto[]>(folders);
+  const [assign, setAssign] = React.useState<Record<string, number | null>>(() => initialAssign(folders));
+  const touched = React.useRef<Set<string>>(new Set());
+  React.useEffect(() => {
+    const aid = s.selectedAccountId ?? folders[0]?.accountId ?? null;
+    if (aid == null) return;
+    let cancelled = false;
+    void api
+      .listFolders(aid)
+      .then((freshRaw) => {
+        if (cancelled) return;
+        const fresh = useStore.getState().normalizeFolders(freshRaw);
+        setList(fresh);
+        // 未被子触动的用途按最新列表回填绑定
+        setAssign((prev) => {
+          const next = initialAssign(fresh);
+          for (const su of SPECIAL_USES) {
+            if (touched.current.has(su.key)) next[su.key] = prev[su.key];
+          }
+          return next;
+        });
+        if (useStore.getState().selectedAccountId === aid) {
+          useStore.setState({ folders: fresh });
+        }
+      })
+      .catch(() => {
+        /* 拉取失败：保留 props 初始列表 */
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const setBind = (su: SpecialUse, folderId: number | null) => {
+    touched.current.add(su);
     setAssign((prev) => ({ ...prev, [su]: folderId }));
   };
   const save = async () => {
     try {
       // 清除：原绑定为某文件夹但新分配不再指向它的 → 置 null
-      for (const f of folders) {
+      for (const f of list) {
         const boundTo = SPECIAL_USES.find((su) => assign[su.key] === f.id);
         if (!boundTo && f.specialUse) {
           await api.setFolderMapping(f.id, null);
@@ -128,7 +164,7 @@ export function MappingDialog({
       for (const su of SPECIAL_USES) {
         const target = assign[su.key];
         if (target != null) {
-          const f = folders.find((x) => x.id === target);
+          const f = list.find((x) => x.id === target);
           if (f && f.specialUse !== su.key) {
             await api.setFolderMapping(target, su.key, su.cnName);
           }
@@ -138,7 +174,7 @@ export function MappingDialog({
       // 本轮指定目标，其余清除绑定（转普通夹）→「点击一个两个都选中」联动消失。
       // （根因防御：映射「归档→其他文件夹下某夹」时旧夹绑定清除与远端同步竞态
       // 可产生第二归档夹——此处二次收敛。）
-      const fresh = await api.listFolders(s.selectedAccountId ?? folders[0]?.accountId ?? 0);
+      const fresh = await api.listFolders(s.selectedAccountId ?? list[0]?.accountId ?? folders[0]?.accountId ?? 0);
       for (const su of SPECIAL_USES) {
         const dupes = fresh.filter((x) => x.specialUse === su.key);
         const keep = assign[su.key];
@@ -172,7 +208,7 @@ export function MappingDialog({
               onChange={(e) => setBind(su.key, e.target.value ? Number(e.target.value) : null)}
             >
               <option value="">（未绑定）</option>
-              {folders.map((f) => (
+              {list.map((f) => (
                 <option key={f.id} value={f.id} title={optionTitle(f)}>
                   {optionLabel(f)}
                 </option>
@@ -234,7 +270,7 @@ export function StatsDialog({
                 <tbody>
                   {stats.folders.map((r) => (
                     <tr key={r.folderId}>
-                      <td>{r.name}</td>
+                      <td>{decodeImapUtf7(r.name)}</td>
                       <td style={{ textAlign: "right" }}>{r.messages}</td>
                       <td style={{ textAlign: "right" }}>{fmtSize(r.bytes)}</td>
                     </tr>

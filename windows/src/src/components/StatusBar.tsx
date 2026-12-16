@@ -4,6 +4,7 @@
 import { useT } from "../i18n";
 import { useStore } from "../store";
 import { ConflictBar } from "./ConflictBar";
+import { decodeImapUtf7 } from "./format";
 
 export function StatusBar() {
   const t = useT();
@@ -16,7 +17,9 @@ export function StatusBar() {
   let line = t("sync.idle");
   if (s.syncActive) {
     if (h.kind === "connecting") line = t("sync.connecting");
-    else if (h.kind === "folder" && h.folder) line = `${t("sync.fetching")} ${h.folder}…`;
+    // R-20261216-004：显示解码后的可读夹名（不显示原始 wire mUTF-7 名，也不
+    // 再用「…」截断原始串；长名由 CSS text-overflow 自适应）。
+    else if (h.kind === "folder" && h.folder) line = `${t("sync.fetching")} ${decodeImapUtf7(h.folder)}`;
     else line = t("sync.checking");
   } else if (h.kind === "cancelled") {
     line = t("sync.cancelled");

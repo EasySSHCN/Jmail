@@ -6,6 +6,7 @@
 import React from "react";
 import { useT } from "../i18n";
 import { useStore } from "../store";
+import { decodeImapUtf7 } from "./format";
 import type {
   RuleActionSpec,
   RuleConditionSpec,
@@ -252,7 +253,7 @@ function RuleForm({
             <option value="">{t("rules.selectFolder")}</option>
             {folderOpts.map((f) => (
               <option key={f.id} value={f.id}>
-                {f.displayName}
+                {decodeImapUtf7(f.displayName || f.remoteName)}
               </option>
             ))}
           </select>
@@ -285,8 +286,11 @@ export function RulesView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const folderNameOf = (folderId: number | null): string | null =>
-    folderId == null ? null : (s.folders.find((f) => f.id === folderId)?.displayName ?? null);
+  const folderNameOf = (folderId: number | null): string | null => {
+    if (folderId == null) return null;
+    const f = s.folders.find((x) => x.id === folderId);
+    return f ? decodeImapUtf7(f.displayName || f.remoteName) : null;
+  };
 
   const formOf = (r: RuleRecord): { conds: FormCond[]; action: FormAction } => ({
     conds: r.conditions.map(condFromSpec).filter((c): c is FormCond => c != null),

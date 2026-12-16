@@ -4,6 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { api, fmtError, onSyncEvent } from "./api/client";
 import { DEFAULT_TOOLBAR, MsgFlags, TOOLBAR_POOL } from "./api/types";
 import { translate, type Lang } from "./i18n";
+import { decodeImapUtf7 } from "./components/format";
 import type {
   AccountIndexEntry,
   AppInfo,
@@ -642,7 +643,10 @@ export const useStore = create<Store>((set, get) => ({
       // 订阅同步事件流（壳侧 EventBridge 转发）
       void onSyncEvent((ev) => {
         const s = get();
-        const text = `${ev.kind}${ev.folder ? ` · ${ev.folder}` : ""} ${ev.detail}`.trim();
+        // R-20261216-004：事件里的 folder 是 wire remote_name（mUTF-7），进显示层
+        // （syncStatus 悬停、syncHuman.folder 状态条）前统一解码为可读名。
+        const folderLabel = ev.folder ? decodeImapUtf7(ev.folder) : ev.folder;
+        const text = `${ev.kind}${folderLabel ? ` · ${folderLabel}` : ""} ${ev.detail}`.trim();
         // W12 R-030：人话分层（明细不再裸显变量名；进状态栏分层 + 悬停）
         const human = { ...s.syncHuman, accountId: ev.accountId, detail: ev.detail };
         if (ev.kind === "Started") {
@@ -650,10 +654,10 @@ export const useStore = create<Store>((set, get) => ({
           human.folder = null;
         } else if (ev.kind === "FolderSynced") {
           human.kind = "folder";
-          human.folder = ev.folder;
+          human.folder = folderLabel ?? null;
         } else if (ev.kind === "MessageFetched") {
           human.kind = "folder";
-          if (ev.folder) human.folder = ev.folder;
+          if (folderLabel) human.folder = folderLabel;
         } else if (ev.kind === "Cancelled") {
           human.kind = "cancelled";
         }
@@ -733,7 +737,13 @@ export const useStore = create<Store>((set, get) => ({
       try {
         const folders0 = await api.listFolders(id);
         const folders = get().normalizeFolders(folders0);
-        const inbox = folders.find((f) => f.specialUse === "inbox") ?? folders[0] ?? null;
+        // R-20261216-004：无 \Inbox 属性时回退 remoteName 精确 INBOX（ASCII 大小写
+        // 不敏感），不再落到 folders[0]（任意首个可能是空的 INBOX.* 自定义夹）；
+        // INBOX.* 前缀不参与匹配。
+        const inbox =
+          folders.find((f) => f.specialUse === "inbox") ??
+          folders.find((f) => f.remoteName.trim().toLowerCase() === "inbox") ??
+          null;
         set({ folders, selectedFolderId: inbox ? inbox.id : null });
       } catch (e) {
         get().showError(e);
@@ -1110,11 +1120,6 @@ export const useStore = create<Store>((set, get) => ({
           syncHuman: { kind: "done", folder: null, pulled: get().syncHuman.pulled, detail: "", accountId: id },
         });
       }
-      await get().loadThreads(true);
-      if (s.selectedAccountId === id || s.selectedAccountId == null) {
-        const folders = get().normalizeFolders(await api.listFolders(id).catch(() => []));
-        if (s.selectedAccountId === id) set({ folders });
-      }
     } catch (e) {
       // F8：编排命令聚合失败上抛（Err）——同款浮出，状态条同步错误文案。
       pendingSyncFailed = "";
@@ -1125,6 +1130,19 @@ export const useStore = create<Store>((set, get) => ({
         syncHuman: { kind: "failed", folder: null, pulled: 0, detail: msg, accountId: id },
       });
       get().showError(e);
+    } finally {
+      // R-20261216-004：成功/失败（含编排 Err 上抛）都在 finally 刷新 folders+threads，
+      // 不再让失败分支停在旧文件夹前缀（两阶段同步已把全量夹落库，UI 必须拉新）。
+      try {
+        await get().loadThreads(true);
+        const sel = get().selectedAccountId;
+        if (sel === id || sel == null) {
+          const folders = get().normalizeFolders(await api.listFolders(id).catch(() => []));
+          if (get().selectedAccountId === id) set({ folders });
+        }
+      } catch {
+        /* 刷新失败不掩盖本轮同步错误 */
+      }
     }
   },
 
@@ -1764,7 +1782,6 @@ export const useStore = create<Store>((set, get) => ({
           syncHuman: { kind: "done", folder: null, pulled: get().syncHuman.pulled, detail: "", accountId: null },
         });
       }
-      await get().loadThreads(true);
     } catch (e) {
       // F8：编排命令聚合失败上抛（Err）——同款浮出，状态条同步错误文案。
       pendingSyncFailed = "";
@@ -1775,6 +1792,19 @@ export const useStore = create<Store>((set, get) => ({
         syncHuman: { kind: "failed", folder: null, pulled: 0, detail: msg, accountId: null },
       });
       get().showError(e);
+    } finally {
+      // R-20261216-004：失败也在 finally 刷新 folders+threads（选中账号的文件夹
+      // 列表 + 当前线程列表），避免 UI 停在旧前缀。
+      try {
+        await get().loadThreads(true);
+        const sel = get().selectedAccountId;
+        if (sel != null) {
+          const folders = get().normalizeFolders(await api.listFolders(sel).catch(() => []));
+          if (get().selectedAccountId === sel) set({ folders });
+        }
+      } catch {
+        /* 刷新失败不掩盖本轮同步错误 */
+      }
     }
   },
 

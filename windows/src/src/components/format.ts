@@ -30,10 +30,20 @@ export function decodeImapUtf7(name: string): string {
       out += name.slice(i);
       break;
     }
-    const b64 = name.slice(i + 1, end).replace(/,/g, "/");
+    const raw = name.slice(i + 1, end);
+    // R-20261216-004：与 Rust 侧宽容解码同口径——段长 %4==1 非法；`,`→`/`；
+    // 段内 `+`（标准 62 号）/`&`（modified 62 号残迹）都按 62 号接受。
+    if (raw.length % 4 === 1) {
+      out += name.slice(i, end + 1);
+      i = end + 1;
+      continue;
+    }
+    const b64 = raw.replace(/,/g, "/").replace(/&/g, "+");
     try {
       const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
       const bin = atob(padded);
+      // UTF-16BE 码元流必须为偶数字节；奇数长度视为非法段，原样保留。
+      if (bin.length % 2 !== 0) throw new Error("odd utf16 bytes");
       const codes: number[] = [];
       for (let j = 0; j + 1 < bin.length; j += 2) {
         codes.push((bin.charCodeAt(j) << 8) | bin.charCodeAt(j + 1));

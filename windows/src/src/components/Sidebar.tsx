@@ -12,6 +12,7 @@ import { api } from "../api/client";
 import type { FolderDto, SpecialUse } from "../api/types";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { NameDialog } from "./FolderDialogs";
+import { decodeImapUtf7 } from "./format";
 import {
   MappingDialog,
   StatsDialog,
@@ -49,7 +50,8 @@ function folderDisplayName(f: FolderDto): string {
     const cn = SPECIAL_CN[f.specialUse];
     if (cn) return cn;
   }
-  return f.displayName || f.remoteName;
+  // R-20261216-004：显示层一律可读——旧数据/兜底走 wire mUTF-7 名时也先解码。
+  return decodeImapUtf7(f.displayName || f.remoteName);
 }
 
 type MenuState =
@@ -293,7 +295,7 @@ export function Sidebar() {
                           }}
                           onContextMenu={folderMenuAt(f)}
                           style={indent ? { paddingLeft: "calc(var(--sp-lg) * 2 + 14px)" } : undefined}
-                          title={`${f.remoteName}${f.isProtected ? " · " + t("folder.protected") : ""}`}
+                          title={`${decodeImapUtf7(f.remoteName)}${f.isProtected ? " · " + t("folder.protected") : ""}`}
                           // W14 R-081：多选邮件拖放到文件夹 → 确认移动（dropAskTarget → ConfirmDialog）
                           onDragOver={(e) => {
                             if (e.dataTransfer.types.includes("application/x-jmail-threads")) {
@@ -591,7 +593,7 @@ export function Sidebar() {
       {dlg?.kind === "rename" && (
         <NameDialog
           title={t("folder.renameTitle")}
-          initial={dlg.folder.displayName}
+          initial={folderDisplayName(dlg.folder)}
           onOk={async (name) => {
             try {
               await api.renameFolder(dlg.folder.id, name);
@@ -608,7 +610,7 @@ export function Sidebar() {
       {dlg?.kind === "deleteFolder" && (
         <ConfirmDialog
           title={t("folder.deleteTitle")}
-          body={t("folder.deleteBody", { name: dlg.folder.displayName })}
+          body={t("folder.deleteBody", { name: folderDisplayName(dlg.folder) })}
           confirmKey="common.delete"
           onConfirm={async () => {
             try {

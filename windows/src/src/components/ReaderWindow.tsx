@@ -11,7 +11,7 @@ import { LangContext, useT, type Lang } from "../i18n";
 import { applyTokensToDom } from "../tokens";
 import { api, onExternalNavBlocked } from "../api/client";
 import { MsgFlags, type LinkItem, type MessageView } from "../api/types";
-import { fmtSize } from "./format";
+import { fmtSize, decodeImapUtf7 } from "./format";
 import { saveReaderWinRect } from "../readerWin";
 import { RiskBanner } from "./RiskBanner";
 import {
@@ -59,7 +59,7 @@ function ReaderWindowInner() {
       try {
         const fs = await api.listFolders(r.record.accountId);
         setFolders(
-          fs.map((f) => ({ id: f.id, name: f.displayName || f.remoteName })),
+          fs.map((f) => ({ id: f.id, name: decodeImapUtf7(f.displayName || f.remoteName) })),
         );
       } catch {
         setFolders([]);
