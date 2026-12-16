@@ -741,8 +741,12 @@ export const useStore = create<Store>((set, get) => ({
         // 不敏感），不再落到 folders[0]（任意首个可能是空的 INBOX.* 自定义夹）；
         // INBOX.* 前缀不参与匹配。
         const inbox =
-          folders.find((f) => f.specialUse === "inbox") ??
-          folders.find((f) => f.remoteName.trim().toLowerCase() === "inbox") ??
+          folders.find((f) => f.specialUse === "inbox" && f.isSelectable !== false) ??
+          folders.find(
+            (f) =>
+              f.isSelectable !== false &&
+              f.remoteName.trim().toLowerCase() === "inbox",
+          ) ??
           null;
         set({ folders, selectedFolderId: inbox ? inbox.id : null });
       } catch (e) {
@@ -753,6 +757,11 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   async selectFolder(id) {
+    // R-20261216：\Noselect/虚拟容器只作树容器，不可被选中加载。
+    if (id != null) {
+      const target = get().folders.find((f) => f.id === id);
+      if (target && target.isSelectable === false) return;
+    }
     // 2026-12-12 修（真机复现：点任何文件夹列表都空）：
     // 原来这里只设 selectedFolderId，不设 selectedAccountId；
     // 而 loadThreads 的守卫是「accountId 或 folderId 任一为 null 就清空」，

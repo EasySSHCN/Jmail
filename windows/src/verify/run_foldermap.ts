@@ -7,6 +7,13 @@
 import { useStore } from "../src/_store.verify";
 import { calls, state } from "./stub";
 import { decodeImapUtf7 } from "../src/components/format";
+import {
+  buildFolderTree,
+  decodeFolderPath,
+  folderLeafName,
+  folderPathLabel,
+  isSelectableFolder,
+} from "../src/components/folderTree";
 import type { FolderDto, ThreadSummaryDto } from "../src/api/types";
 
 const ACCT = 1;
@@ -23,6 +30,10 @@ const folder = (
   remoteName: string,
   displayName = remoteName,
   specialUse: FolderDto["specialUse"] = null,
+  parentId: number | null = null,
+  delimiter: string | null = ".",
+  isSelectable = true,
+  isNoInferiors = false,
 ): FolderDto => ({
   id,
   accountId: ACCT,
@@ -32,8 +43,11 @@ const folder = (
   uidvalidity: 1,
   lastUid: 0,
   isSynced: true,
-  parentId: null,
+  parentId,
   isProtected: false,
+  delimiter,
+  isSelectable,
+  isNoInferiors,
 });
 
 const thread = (id: number): ThreadSummaryDto => ({
@@ -190,6 +204,105 @@ check(
   "D2 全账号 sync 失败后 threads 已刷新（threadId=11）",
   idxThreadsD > idxSyncD && st.threads.length === 1 && st.threads[0].threadId === 11,
   `threads=${st.threads.map((t) => t.threadId).join(",")}`,
+);
+
+// ── E. R-20261216 层级文件夹（parent_id 建树 / delimiter / Noselect）────────────
+const inbox = folder(1, "INBOX", "收件箱", "inbox");
+const github = folder(2, "INBOX.GitHub", "GitHub", null, 1);
+const npm = folder(3, "INBOX.npm", "npm", null, 1);
+const deepC = folder(4, "INBOX.a.b.c", "c", null, 5);
+const ab = folder(5, "INBOX.a.b", "b", null, 6);
+const a = folder(6, "INBOX.a", "a", null, 1);
+
+const tree6xm = buildFolderTree([inbox, github, npm, deepC, ab, a]);
+check(
+  "E1 parent_id 建树：INBOX.GitHub/npm 挂 INBOX，深链 a.b.c 逐级挂",
+  tree6xm.roots.length === 1 &&
+    tree6xm.roots[0].id === 1 &&
+    (tree6xm.childrenOf.get(1) ?? []).map((f) => f.id).join(",") === "2,3,6" &&
+    tree6xm.childrenOf.get(6)?.[0].id === 5 &&
+    tree6xm.childrenOf.get(5)?.[0].id === 4,
+  JSON.stringify([...tree6xm.childrenOf.entries()].map(([k, v]) => [k, v.map((f) => f.id)])),
+);
+
+const alphaShared = folder(11, "Alpha.Shared", "Shared", null, 12);
+const betaShared = folder(13, "Beta.Shared", "Shared", null, 14);
+const treeSameLeaf = buildFolderTree([alphaShared, betaShared]);
+check(
+  "E2 同名异父的 Shared 各自保留且父不同（parent_id 区分）",
+  alphaShared.id !== betaShared.id &&
+    alphaShared.displayName === betaShared.displayName &&
+    alphaShared.parentId !== betaShared.parentId &&
+    treeSameLeaf.roots.length === 2,
+);
+
+const folderNamedOther = folder(20, "其他文件夹", "其他文件夹", null, null);
+const childOfNamedOther = folder(21, "其他文件夹/222", "222", null, 20, "/");
+const fakeInbox = folder(22, "INBOX.Fake", "Fake", null, null);
+const treeNoHardcode = buildFolderTree([folderNamedOther, childOfNamedOther, fakeInbox]);
+check(
+  "E3 不按组名/INBOX 前缀归类：名为其他文件夹的节点仅按 parent_id 挂子；INBOX.Fake 独立根",
+  treeNoHardcode.roots.some((f) => f.id === 20) &&
+    treeNoHardcode.childrenOf.get(20)?.[0].id === 21 &&
+    treeNoHardcode.roots.some((f) => f.id === 22) &&
+    !treeNoHardcode.childrenOf.get(20)?.some((f) => f.id === 22),
+);
+
+const container = folder(30, "&UXZO1mWHTvZZOQ-", "其他文件夹", null, null, "/", false);
+const note = folder(31, "&UXZO1mWHTvZZOQ-/&dtFjpw-", "通知", null, 30, "/");
+const treeSlash = buildFolderTree([container, note]);
+check(
+  "E4 delimiter=/ 账号层级 + Noselect 容器仅作容器（不可选）",
+  treeSlash.roots[0].id === 30 &&
+    treeSlash.childrenOf.get(30)?.[0].id === 31 &&
+    !isSelectableFolder(container) &&
+    isSelectableFolder(note),
+);
+
+const cyclicA = folder(40, "A", "A", null, 41);
+const cyclicB = folder(41, "B", "B", null, 40);
+const treeCycle = buildFolderTree([cyclicA, cyclicB]);
+check("E5 parent_id 成环保护：回退为根，不无限递归", treeCycle.roots.length === 2);
+
+check(
+  "E6 账号 delimiter 路径/叶名解码：. 账号不切 /，/ 账号切段解码",
+  decodeFolderPath("INBOX.&YqWIaA-", ".") === "INBOX.报表" &&
+    decodeFolderPath("INBOX.&YqWIaA-", "/") === "INBOX.报表" &&
+    folderLeafName("INBOX.&YqWIaA-", ".") === "报表" &&
+    folderLeafName("&UXZO1mWHTvZZOQ-/&dtFjpw-", "/") === "监控" &&
+    folderLeafName("Flat.Child", null) === "Flat.Child",
+);
+
+// Noselect 容器在 store.selectFolder 层也不可被选中
+reset();
+state.folders = [inbox, container];
+useStore.setState({ selectedAccountId: ACCT, selectedFolderId: 1, folders: state.folders, threads: [] });
+await useStore.getState().selectFolder(30);
+st = useStore.getState();
+check(
+  "E7 selectFolder(Noselect 容器) 不改变 selectedFolderId",
+  st.selectedFolderId === 1,
+  `selected=${st.selectedFolderId}`,
+);
+
+// 追加（LEAD 20:59）：无属性 INBOX 作父、INBOX.npm 层级、非 INBOX 前缀不误挂
+const inboxNoAttr = folder(60, "INBOX", "收件箱", null);
+const npmChild = folder(61, "INBOX.npm", "npm", null, 60);
+const otherRoot = folder(62, "Other", "Other", null, null);
+const otherChild = folder(63, "Other.Child", "Child", null, 62);
+const treeLead = buildFolderTree([inboxNoAttr, npmChild, otherRoot, otherChild]);
+check(
+  "E8 无属性 INBOX 仍作父（精确名称）；INBOX.npm 挂 INBOX，Other.Child 挂 Other 不误挂",
+  treeLead.roots.map((f) => f.id).join(",") === "60,62" &&
+    treeLead.childrenOf.get(60)?.map((f) => f.id).join(",") === "61" &&
+    treeLead.childrenOf.get(62)?.map((f) => f.id).join(",") === "63" &&
+    !treeLead.childrenOf.get(60)?.some((f) => f.id === 63),
+);
+check(
+  "E9 映射候选路径显示层级叶名，folder.id/remoteName 仍是完整绑定",
+  folderPathLabel([inboxNoAttr, npmChild], npmChild) === "收件箱 / npm" &&
+    npmChild.remoteName === "INBOX.npm",
+  folderPathLabel([inboxNoAttr, npmChild], npmChild),
 );
 
 console.log(results.join("\n"));

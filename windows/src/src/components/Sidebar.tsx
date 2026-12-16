@@ -14,6 +14,12 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { NameDialog } from "./FolderDialogs";
 import { decodeImapUtf7 } from "./format";
 import {
+  buildFolderTree,
+  decodeFolderPath,
+  folderLeafName,
+  isSelectableFolder,
+} from "./folderTree";
+import {
   MappingDialog,
   StatsDialog,
   LockDialog,
@@ -28,30 +34,34 @@ const folderIcon = (su: SpecialUse | null): string => {
     case "trash": return "🗑";
     case "junk": return "🚫";
     case "archive": return "📦";
+    case "all": return "📚";
+    case "flagged": return "⭐";
+    case "important": return "❗";
     default: return "📁";
   }
 };
 
-/** W14 R-047：默认夹 Foxmail 固定顺序 + 中文显示名（映射显示层解析）。 */
-const SPECIAL_ORDER: SpecialUse[] = ["inbox", "drafts", "sent", "trash", "junk", "archive"];
-const SPECIAL_CN: Partial<Record<SpecialUse, string>> = {
-  inbox: "收件箱",
-  drafts: "草稿箱",
-  sent: "已发送邮件",
-  trash: "已删除邮件",
-  junk: "垃圾邮件",
-  archive: "归档",
-};
+/** W14 R-047：默认夹 Foxmail 固定顺序（i18n 文案在侧栏用 t("folder.<specialUse>")）。 */
+const SPECIAL_ORDER: SpecialUse[] = [
+  "inbox",
+  "drafts",
+  "sent",
+  "trash",
+  "junk",
+  "archive",
+  "all",
+  "flagged",
+  "important",
+];
 
-/** W14 R-047：显示名解析——映射中文优先（special_use 中文表），否则库内
- * display_name（映射保存已联动中文落库），否则远端名。 */
-function folderDisplayName(f: FolderDto): string {
-  if (f.specialUse) {
-    const cn = SPECIAL_CN[f.specialUse];
-    if (cn) return cn;
-  }
-  // R-20261216-004：显示层一律可读——旧数据/兜底走 wire mUTF-7 名时也先解码。
-  return decodeImapUtf7(f.displayName || f.remoteName);
+/** W14 R-047：显示名解析——特殊夹按当前语言 i18n，否则库内 display_name
+ *（R-20261216：普通夹只存叶子名；旧数据兜底按账号 delimiter 取末段再解码）。 */
+function folderDisplayName(
+  f: FolderDto,
+  t: (key: string) => string,
+): string {
+  if (f.specialUse) return t(`folder.${f.specialUse}`);
+  return decodeImapUtf7(f.displayName) || folderLeafName(f.remoteName, f.delimiter ?? null);
 }
 
 type MenuState =
@@ -76,10 +86,16 @@ export function Sidebar() {
     | { kind: "deleteFolder"; folder: FolderDto }
     | null
   >(null);
-  // W14 R-047：「其他文件夹」父组展开态（会话级）
+  // W14 R-047：普通根夹聚合组展开态（会话级；组标签走 i18n）
   const [otherGroupOpen, setOtherGroupOpenState] = React.useState(true);
   // W28 R-090⑥：父级自定义夹折叠态（folderId → 折叠；点击父级 = 缩放所有子夹）
   const [foldedFolds, setFoldedFolds] = React.useState<Record<number, boolean>>({});
+  // R-20261216：树只按 parent_id 构建（不再按 "/" 前缀或组名归组）。
+  const tree = React.useMemo(() => buildFolderTree(s.folders), [s.folders]);
+  const parentOf = React.useMemo(
+    () => new Map(s.folders.map((f) => [f.id, f.parentId])),
+    [s.folders],
+  );
 
   const refreshFolders = async () => {
     if (s.selectedAccountId == null) return;
@@ -91,26 +107,17 @@ export function Sidebar() {
     }
   };
 
-  /** W28 R-090：直接子夹集合（parentId 建链 ∪ 路径前缀补集——与 R-047/R-060
-   *  树形渲染同口径；父级判定与「点击缩放所有子夹」共用） */
-  const directChildren = (f: FolderDto): FolderDto[] => {
-    const prefix = `${f.remoteName}/`;
-    return s.folders.filter(
-      (x) => x.id !== f.id && (x.parentId === f.id || x.remoteName.startsWith(prefix)),
-    );
-  };
-  /** W28 R-090⑥：f 是否为被折叠祖先的后代（折叠期间隐藏渲染） */
+  /** R-20261216：直接子夹只看 parent_id（与目录树同源）。 */
+  const directChildren = (f: FolderDto): FolderDto[] =>
+    tree.childrenOf.get(f.id) ?? [];
+  /** R-20261216：f 是否为被折叠祖先的后代（沿 parent_id 上溯；折叠期间隐藏）。 */
   const hiddenByFold = (f: FolderDto): boolean => {
-    for (const [k, v] of Object.entries(foldedFolds)) {
-      if (!v) continue;
-      const a = s.folders.find((x) => x.id === Number(k));
-      if (
-        a != null &&
-        f.id !== a.id &&
-        (f.parentId === a.id || f.remoteName.startsWith(`${a.remoteName}/`))
-      ) {
-        return true;
-      }
+    const seen = new Set<number>([f.id]);
+    let pid = f.parentId;
+    while (pid != null && !seen.has(pid)) {
+      if (foldedFolds[pid]) return true;
+      seen.add(pid);
+      pid = parentOf.get(pid) ?? null;
     }
     return false;
   };
@@ -272,111 +279,118 @@ export function Sidebar() {
               {expanded && (
                 <>
                   {(() => {
-                    // W14 R-047/R-060：Foxmail 同构树——默认五夹固定顺序 + 其他
-                    // 文件夹组（容器夹真实节点或聚合节点；路径式子夹挂组下去重）。
-                    // W28 R-090⑥：父级自定义夹点击 = 缩放（折叠/展开）所有子夹；
-                    // 折叠期间其后代不渲染。
-                    const folders = s.folders;
-                    const renderFolder = (f: FolderDto, indent = false) => {
+                    // R-20261216：Foxmail 同构树——特殊夹固定顺序 + 普通根夹聚合组；
+                    // 所有层级只按 parent_id 建树，delimiter 仅用于 title 路径解码。
+                    // Noselect/虚拟容器仅作容器：不可选中、不可作为拖放目标。
+                    const renderFolder = (f: FolderDto, depth = 0): React.ReactNode => {
                       const kids = directChildren(f);
-                      const isParentCustom = !f.specialUse && kids.length > 0;
-                      const folded = isParentCustom && (foldedFolds[f.id] ?? false);
+                      const folded = kids.length > 0 && (foldedFolds[f.id] ?? false);
+                      const selectable = isSelectableFolder(f);
+                      const toggle = () =>
+                        setFoldedFolds((p) => ({ ...p, [f.id]: !(p[f.id] ?? false) }));
                       return (
-                        <div
-                          key={f.id}
-                          className={`row folder-row ${s.selectedFolderId === f.id ? "active" : ""}`}
-                          onClick={() => {
-                            if (isParentCustom) {
-                              // W28 R-090⑥：父级自定义夹点击 = 缩放所有子夹（不选中）
-                              setFoldedFolds((p) => ({ ...p, [f.id]: !(p[f.id] ?? false) }));
-                            } else {
-                              void s.selectFolder(f.id);
+                        <React.Fragment key={f.id}>
+                          <div
+                            className={`row folder-row ${s.selectedFolderId === f.id ? "active" : ""}${selectable ? "" : " folder-container"}`}
+                            data-folder-id={f.id}
+                            data-parent-id={f.parentId ?? ""}
+                            aria-disabled={!selectable}
+                            onClick={() => {
+                              if (!selectable) {
+                                if (kids.length > 0) toggle();
+                              } else {
+                                void s.selectFolder(f.id);
+                              }
+                            }}
+                            onContextMenu={folderMenuAt(f)}
+                            style={
+                              depth > 0
+                                ? { paddingLeft: `calc(var(--sp-lg) * 2 + ${depth * 14}px)` }
+                                : undefined
                             }
-                          }}
-                          onContextMenu={folderMenuAt(f)}
-                          style={indent ? { paddingLeft: "calc(var(--sp-lg) * 2 + 14px)" } : undefined}
-                          title={`${decodeImapUtf7(f.remoteName)}${f.isProtected ? " · " + t("folder.protected") : ""}`}
-                          // W14 R-081：多选邮件拖放到文件夹 → 确认移动（dropAskTarget → ConfirmDialog）
-                          onDragOver={(e) => {
-                            if (e.dataTransfer.types.includes("application/x-jmail-threads")) {
+                            title={`${decodeFolderPath(f.remoteName, f.delimiter ?? null)}${f.isProtected ? " · " + t("folder.protected") : ""}${selectable ? "" : " · " + t("folder.container")}${f.isNoInferiors ? " · \\Noinferiors" : ""}`}
+                            // W14 R-081：多选邮件拖放到可选文件夹 → 确认移动
+                            onDragOver={(e) => {
+                              if (
+                                selectable &&
+                                e.dataTransfer.types.includes("application/x-jmail-threads")
+                              ) {
+                                e.preventDefault();
+                                e.dataTransfer.dropEffect = "move";
+                              }
+                            }}
+                            onDrop={(e) => {
+                              if (
+                                !selectable ||
+                                !e.dataTransfer.types.includes("application/x-jmail-threads")
+                              )
+                                return;
                               e.preventDefault();
-                              e.dataTransfer.dropEffect = "move";
-                            }
-                          }}
-                          onDrop={(e) => {
-                            if (!e.dataTransfer.types.includes("application/x-jmail-threads")) return;
-                            e.preventDefault();
-                            e.stopPropagation();
-                            s.setDropAskTarget(f.id);
-                          }}
-                        >
-                          <span>{isParentCustom ? (folded ? "▸" : "▾") : folderIcon(f.specialUse)}</span>
-                          <span>{folderDisplayName(f)}</span>
-                          {/* W35①：文件夹未读徽章（红底白字圆形数字；实时投影
-                              store.folderUnread——loadThreads 汇聚点刷新；0 隐藏） */}
-                          {(s.folderUnread[f.id] ?? 0) > 0 && (
-                            <span className="folder-badge" aria-label={t("folder.unreadBadge", { n: s.folderUnread[f.id] })}>
-                              {s.folderUnread[f.id] > 99 ? "99+" : s.folderUnread[f.id]}
-                            </span>
-                          )}
-                          {!f.isSynced && <span className="count">…</span>}
-                        </div>
+                              e.stopPropagation();
+                              s.setDropAskTarget(f.id);
+                            }}
+                          >
+                            {kids.length > 0 ? (
+                              <span
+                                className="folder-caret"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  toggle();
+                                }}
+                              >
+                                {folded ? "▸" : "▾"}
+                              </span>
+                            ) : (
+                              <span>{selectable ? folderIcon(f.specialUse) : "📁"}</span>
+                            )}
+                            <span>{folderDisplayName(f, t)}</span>
+                            {/* W35①：文件夹未读徽章（实时投影；0 隐藏） */}
+                            {(s.folderUnread[f.id] ?? 0) > 0 && (
+                              <span
+                                className="folder-badge"
+                                aria-label={t("folder.unreadBadge", { n: s.folderUnread[f.id] })}
+                              >
+                                {s.folderUnread[f.id] > 99 ? "99+" : s.folderUnread[f.id]}
+                              </span>
+                            )}
+                            {!f.isSynced && selectable && <span className="count">…</span>}
+                          </div>
+                          {kids.length > 0 &&
+                            !folded &&
+                            kids.map((k) => renderFolder(k, depth + 1))}
+                        </React.Fragment>
                       );
                     };
-                    // R-20261204-099③（归档双显根修）：SPECIAL_ORDER 本就含 archive，
-                    // 原来再 append 一次 → folders.find 同一行命中两次 → 系统
-                    // 区渲染两行「归档」（数据层单行亦双显——normalizeFolders
-                    // 收敛「多夹」救不了「同一夹渲染两次」）；去重双保险。
+                    // 特殊夹只认顶层（子夹由 parent_id 递归挂在其父下）。
                     const byOrder: SpecialUse[] = [...SPECIAL_ORDER];
                     const seenSpecial = new Set<number>();
                     const specials = byOrder
-                      .map((su) => folders.find((f) => f.specialUse === su))
+                      .map((su) => tree.roots.find((f) => f.specialUse === su))
                       .filter(
                         (f): f is FolderDto =>
                           !!f && !seenSpecial.has(f.id) && (seenSpecial.add(f.id), true),
                       );
-                    const others = folders.filter((f) => !f.specialUse);
-                    // R-060：容器夹去重——remote_name/display_name 命中组名 =
-                    // 真实容器夹做组头；路径式子夹（组名/ 前缀）直接挂组下。
-                    const GROUP_NAMES = ["其他文件夹", "Other"];
-                    const container = others.find((f) =>
-                      GROUP_NAMES.some((g) => f.remoteName === g || f.displayName === g),
+                    const specialRootIds = new Set(specials.map((f) => f.id));
+                    const otherRoots = tree.roots.filter(
+                      (f) => !specialRootIds.has(f.id) && !hiddenByFold(f),
                     );
-                    const containerPrefixes = GROUP_NAMES.map((g) => `${g}/`);
-                    const underContainer = (f: FolderDto) =>
-                      f !== container &&
-                      (containerPrefixes.some((p) => f.remoteName.startsWith(p)) ||
-                        (container != null && f.remoteName.startsWith(`${container.remoteName}/`)));
-                    // W28 R-090⑥：被折叠父级的后代不渲染
-                    const visibleOthers = others.filter((f) => !hiddenByFold(f));
+                    const otherCount = s.folders.filter((f) => !f.specialUse).length;
                     return (
                       <>
                         {specials.map((f) => renderFolder(f))}
-                        {(container || others.length > 0) && (
+                        {otherRoots.length > 0 && (
                           <>
-                            {container ? (
-                              renderFolder(container)
-                            ) : (
-                              <div
-                                className="row folder-row folder-group"
-                                onClick={() => setOtherGroupOpenState(!otherGroupOpen)}
-                                title={t("folder.otherGroup")}
-                              >
-                                <span className="acc-caret">{otherGroupOpen ? "▾" : "▸"}</span>
-                                <span>📁 {t("folder.otherGroup")}</span>
-                                <span className="count">{others.length}</span>
-                              </div>
-                            )}
-                            {otherGroupOpen && (
-                              <>
-                                {container != null &&
-                                  visibleOthers
-                                    .filter(underContainer)
-                                    .map((f) => renderFolder(f, true))}
-                                {container == null &&
-                                  visibleOthers.map((f) => renderFolder(f, true))}
-                              </>
-                            )}
+                            <div
+                              className="row folder-row folder-group"
+                              onClick={() => setOtherGroupOpenState(!otherGroupOpen)}
+                              title={t("folder.otherGroup")}
+                            >
+                              <span className="acc-caret">{otherGroupOpen ? "▾" : "▸"}</span>
+                              <span>📁 {t("folder.otherGroup")}</span>
+                              <span className="count">{otherCount}</span>
+                            </div>
+                            {otherGroupOpen &&
+                              otherRoots.map((f) => renderFolder(f, 1))}
                           </>
                         )}
                       </>
@@ -477,11 +491,13 @@ export function Sidebar() {
               // R-20261204-100⑥：排序调整——全部未读紧跟全部已读之后（且默认夹也
               // 显示）；删除文件夹移到新建子文件夹之后；重命名保持在导入邮件之上。
               const f = menu.folder;
+              const selectable = isSelectableFolder(f);
               const isDefault = f.specialUse != null;
               const isParentCustom = !isDefault && directChildren(f).length > 0;
               // R-20261204-099⑨ 的路径式子夹口径已由 ⑥「全部未读全夹可用」取代
               //（默认夹+自定义夹统一显示，无需子级判定）。
               const hasCustom = s.folders.some((x) => !x.specialUse);
+              if (!selectable) return null;
               return (
                 <>
                   <button role="menuitem" onClick={() => void actMarkRead(f)}>
@@ -593,7 +609,7 @@ export function Sidebar() {
       {dlg?.kind === "rename" && (
         <NameDialog
           title={t("folder.renameTitle")}
-          initial={folderDisplayName(dlg.folder)}
+          initial={folderDisplayName(dlg.folder, t)}
           onOk={async (name) => {
             try {
               await api.renameFolder(dlg.folder.id, name);
@@ -610,7 +626,7 @@ export function Sidebar() {
       {dlg?.kind === "deleteFolder" && (
         <ConfirmDialog
           title={t("folder.deleteTitle")}
-          body={t("folder.deleteBody", { name: folderDisplayName(dlg.folder) })}
+          body={t("folder.deleteBody", { name: folderDisplayName(dlg.folder, t) })}
           confirmKey="common.delete"
           onConfirm={async () => {
             try {

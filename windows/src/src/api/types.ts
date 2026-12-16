@@ -2,7 +2,16 @@
 // 数据契约唯一上游 = jmail-api records.rs；本文件不得引入 UI 专属字段语义。
 
 export type Security = "tls" | "starttls" | "none";
-export type SpecialUse = "inbox" | "sent" | "drafts" | "trash" | "junk" | "archive";
+export type SpecialUse =
+  | "inbox"
+  | "sent"
+  | "drafts"
+  | "trash"
+  | "junk"
+  | "archive"
+  | "all"
+  | "flagged"
+  | "important";
 export type AuthTypeStr = "password" | "app_password" | "oauth2";
 export type ProviderStr = "imap" | "pop3" | "gmail" | "jmap";
 
@@ -61,6 +70,12 @@ export interface FolderDto {
   parentId: number | null;
   /** W12 R-011：默认五文件夹保护（不可删/不可改远端名） */
   isProtected: boolean;
+  /** R-20261216：LIST 分隔符（null = NIL 无层级） */
+  delimiter: string | null;
+  /** R-20261216：false = \Noselect/虚拟容器（不可选，仅作容器） */
+  isSelectable: boolean;
+  /** R-20261216：\Noinferiors（不得再有子文件夹） */
+  isNoInferiors: boolean;
 }
 
 /** W12 R-010：邮件统计行（各文件夹） */

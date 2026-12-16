@@ -141,6 +141,12 @@ pub struct FolderDto {
     pub parent_id: Option<i64>,
     /// W12 R-20261204-011：默认五文件夹保护（不可删/不可改远端名）。
     pub is_protected: bool,
+    /// R-20261216：LIST 分隔符（None = NIL 无层级）。
+    pub delimiter: Option<String>,
+    /// R-20261216：false = `\Noselect`/虚拟容器（不可 SELECT，仅作容器）。
+    pub is_selectable: bool,
+    /// R-20261216：`\Noinferiors`（不得再有子文件夹）。
+    pub is_no_inferiors: bool,
 }
 
 fn folder_dto(f: FolderRecord) -> FolderDto {
@@ -155,6 +161,9 @@ fn folder_dto(f: FolderRecord) -> FolderDto {
         is_synced: f.is_synced,
         parent_id: f.parent_id,
         is_protected: f.is_protected,
+        delimiter: f.delimiter,
+        is_selectable: f.is_selectable,
+        is_no_inferiors: f.is_no_inferiors,
     }
 }
 

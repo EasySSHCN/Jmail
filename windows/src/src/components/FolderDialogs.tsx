@@ -7,19 +7,24 @@ import { useT } from "../i18n";
 import { api } from "../api/client";
 import { useStore } from "../store";
 import { fmtSize, decodeImapUtf7 } from "./format";
+import { folderPathLabel } from "./folderTree";
 import type { FolderDto, FolderStats, SpecialUse } from "../api/types";
 
-/** W35⑩：弹窗选项名——只显示 displayName（与 Sidebar folderDisplayName 同口径；
- * R-101⑨：括号内服务器真实名不显示，远端名改放 option title 悬浮提示） */
-function optionLabel(f: FolderDto): string {
-  // R-20261216-004：旧数据/缺 display_name 时回退解码后的 wire 名，绝不裸显 mUTF-7。
-  return decodeImapUtf7(f.displayName || f.remoteName);
+/** W35⑩：弹窗选项名——按 parent_id 显示层级路径（各段为叶名/特殊夹本地化名）；
+ * R-101⑨：括号内服务器真实名不显示，远端 wire 全名放 option title 悬浮提示。
+ * R-20261216：绑定值仍是 folder.id，core 映射落完整 remote_name。 */
+function optionBaseName(f: FolderDto): string {
+  return decodeImapUtf7(f.displayName) || decodeImapUtf7(f.remoteName);
+}
+
+function optionLabel(f: FolderDto, folders: FolderDto[]): string {
+  return folderPathLabel(folders, f);
 }
 
 /** W35 B4：远端名≠显示名时作为 option title 提示；同名返回 undefined 不加 title */
 function optionTitle(f: FolderDto): string | undefined {
   const remote = decodeImapUtf7(f.remoteName);
-  return remote === optionLabel(f) ? undefined : remote;
+  return remote === optionBaseName(f) ? undefined : remote;
 }
 
 /** 账号访问软锁 hash（本地 UI 锁；非安全边界） */
@@ -89,6 +94,9 @@ const SPECIAL_USES: Array<{ key: SpecialUse; labelKey: string; cnName: string }>
   { key: "trash", labelKey: "map.trash", cnName: "已删除邮件" },
   { key: "junk", labelKey: "map.junk", cnName: "垃圾邮件" },
   { key: "archive", labelKey: "map.archive", cnName: "归档" },
+  { key: "all", labelKey: "map.all", cnName: "所有邮件" },
+  { key: "flagged", labelKey: "map.flagged", cnName: "已加星标" },
+  { key: "important", labelKey: "map.important", cnName: "重要" },
 ];
 
 /** special_use 映射对话框（账号级绑定表：每个 special_use 下拉选远端文件夹） */
@@ -208,9 +216,9 @@ export function MappingDialog({
               onChange={(e) => setBind(su.key, e.target.value ? Number(e.target.value) : null)}
             >
               <option value="">（未绑定）</option>
-              {list.map((f) => (
+              {list.filter((f) => f.isSelectable !== false).map((f) => (
                 <option key={f.id} value={f.id} title={optionTitle(f)}>
-                  {optionLabel(f)}
+                  {optionLabel(f, list)}
                 </option>
               ))}
             </select>
@@ -305,7 +313,7 @@ export function MoveDialog({
   const t = useT();
   const s = useStore();
   const cur = s.message?.record.folderId ?? null;
-  const candidates = folders.filter((f) => f.id !== cur);
+  const candidates = folders.filter((f) => f.id !== cur && f.isSelectable !== false);
   const [target, setTarget] = React.useState<number | null>(candidates[0]?.id ?? null);
   return (
     <div className="dlg-overlay" role="dialog" aria-modal="true">
@@ -322,7 +330,7 @@ export function MoveDialog({
           >
             {candidates.map((f) => (
               <option key={f.id} value={f.id} title={optionTitle(f)}>
-                {optionLabel(f)}
+                {optionLabel(f, folders)}
               </option>
             ))}
           </select>
