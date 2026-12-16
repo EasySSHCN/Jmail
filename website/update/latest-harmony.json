@@ -1,15 +1,15 @@
 {
     "product": "Jmail",
     "platform": "harmonyos",
-    "version": "0.8.11",
-    "versionCode": 20,
-    "file": "Jmail-0.8.11-harmony-signed.hap",
-    "url": "https://jmail.cn/downloads/Jmail-0.8.11-harmony-signed.hap",
-    "size": "21802441",
-    "sha256": "4defa3776980efdcd6da1400c0b086232af7513ee23434689a145e75fa931cc7",
-    "releasedAt": "2026-12-16T00:27:55+08:00",
-    "notes": "Jmail 0.8.11 (HarmonyOS)：三端同版本号 0.8.11（versionCode 20）；随批交付 D1-D4 联测缺陷修复与鸿蒙侧同步改动；L1 版本绑定/L2 内容绑定/L3 脱敏三层全 PASS，buildMode=release。",
+    "version": "0.8.12",
+    "versionCode": 25,
+    "file": "Jmail-0.8.12-harmony-signed.hap",
+    "url": "https://jmail.cn/downloads/Jmail-0.8.12-harmony-signed.hap",
+    "size": "21808981",
+    "sha256": "0008253ef7aee5cf8fdb4f8d5161a4681b8a83d0bb1c4e549c1ff33594a671c1",
+    "releasedAt": "2026-12-16T17:59:45+08:00",
+    "notes": "Jmail 0.8.12 (HarmonyOS hotfix)：仅鸿蒙单端应用锁修复（R-20261216-002）——官方成功码 SUCCESS=12500000 修复（旧代码按 0 判成功）、ACCESS_BIOMETRIC 凭据检测权限、生命周期接线；versionCode 25；L1/L2/L3 三层全 PASS，buildMode=release。Windows / Android 仍为 0.8.11，latest.json 不动。",
     "note": "本清单仅描述 HarmonyOS 端产物。Windows 自更新清单见 update/latest.json；Android 见 downloads 目录 APK。sha256/size 为发布实测值。",
-    "supersededSha256": "0f8c4d1863b42908b9dc8d6f43ebc8d5777a314d3ecddad9c738c9dd3102652f",
-    "supersededNote": "上一版 0.8.9 hap（5c2ac673 为 v0.8.7；0.8.9 为 0f8c4d18…），被本版 4defa377…1cc7 取代。"
+    "supersededSha256": "4defa3776980efdcd6da1400c0b086232af7513ee23434689a145e75fa931cc7",
+    "supersededNote": "上一版 0.8.11 hap（versionCode 20），被本版 0008253e…71c1（0.8.12 / vc25）取代。"
 }
