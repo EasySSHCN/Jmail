@@ -319,7 +319,8 @@ pub fn parse_envelope(item: &Item) -> Option<Envelope> {
 }
 
 /// LIST 行 → (attrs, 分隔符, 名称)。形如 `(\HasNoChildren) "/" INBOX`。
-pub fn parse_list_response(untagged: &[u8]) -> Option<(Vec<String>, String, String)> {
+/// 分隔符为 NIL（或空串）时返回 `None`（无层级），不得回退写死 `/`。
+pub fn parse_list_response(untagged: &[u8]) -> Option<(Vec<String>, Option<String>, String)> {
     let items = parse_items(untagged).ok()?;
     if items.len() < 3 {
         return None;
@@ -331,7 +332,10 @@ pub fn parse_list_response(untagged: &[u8]) -> Option<(Vec<String>, String, Stri
         .as_list()
         .map(|l| l.iter().filter_map(|i| i.as_str().map(str::to_owned)).collect())
         .unwrap_or_default();
-    let sep = items[2].as_str().unwrap_or("/").to_string();
+    let sep = items[2]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned);
     // 名称可能是带引号字符串或裸原子（字面量形由通用 Literal 处理）
     let name = items[3].as_str().map(str::to_owned)?;
     Some((attrs, sep, name))
@@ -446,14 +450,50 @@ mod tests {
     fn list_and_search_parse() {
         let (attrs, sep, name) = parse_list_response(b"LIST (\\HasNoChildren) \"/\" INBOX").unwrap();
         assert_eq!(attrs, vec!["\\HasNoChildren".to_string()]);
-        assert_eq!(sep, "/");
+        assert_eq!(sep.as_deref(), Some("/"));
         assert_eq!(name, "INBOX");
         let quoted = parse_list_response(b"LIST () \".\" \"Sent Items\"").unwrap();
+        assert_eq!(quoted.1.as_deref(), Some("."));
         assert_eq!(quoted.2, "Sent Items");
+        // R-20261216: NIL 分隔符保留为 None（无层级），不得写死 "/"
+        let nil = parse_list_response(b"LIST (\\Noselect) NIL \"Flat\"").unwrap();
+        assert_eq!(nil.1, None);
+        assert_eq!(nil.2, "Flat");
 
         assert_eq!(parse_search_response(b"SEARCH 2 5 9"), vec![2, 5, 9]);
         assert!(parse_search_response(b"SEARCH").is_empty());
         assert!(parse_search_response(b"OK something").is_empty());
+    }
+
+    #[test]
+    fn remote_folder_noselect_noinferiors_flags() {
+        let noselect = crate::RemoteFolder {
+            name: "Container".into(),
+            attrs: vec!["\\Noselect".into(), "\\HasChildren".into()],
+            special_use: None,
+            delimiter: Some("/".into()),
+            exists: None,
+        };
+        assert!(!noselect.is_selectable());
+        assert!(!noselect.is_noinferiors());
+        let noinf = crate::RemoteFolder {
+            name: "Leaf".into(),
+            attrs: vec!["\\Noinferiors".into()],
+            special_use: None,
+            delimiter: Some(".".into()),
+            exists: None,
+        };
+        assert!(noinf.is_selectable());
+        assert!(noinf.is_noinferiors());
+        let plain = crate::RemoteFolder {
+            name: "INBOX".into(),
+            attrs: vec![],
+            special_use: None,
+            delimiter: None,
+            exists: None,
+        };
+        assert!(plain.is_selectable());
+        assert!(!plain.is_noinferiors());
     }
 
     #[test]

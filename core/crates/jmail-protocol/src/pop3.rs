@@ -865,6 +865,7 @@ impl MailProvider for Pop3Client {
             name: POP3_INBOX.to_string(),
             attrs: Vec::new(),
             special_use: Some(jmail_model::SpecialUse::Inbox),
+            delimiter: None,
             exists: Some(count),
         }])
     }

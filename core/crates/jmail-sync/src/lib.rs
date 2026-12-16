@@ -1352,4 +1352,183 @@ mod engine_tests {
             "Failed 事件含失败夹: {failed_events:?}"
         );
     }
+
+    /// R-20261216：6xm 形态（delimiter = "."）层级文件夹端到端：
+    /// INBOX.* 挂收件箱、深度递归虚拟容器、同名异父、Noselect/Noinferiors、
+    /// display 叶名与 wire 全名分离。
+    #[tokio::test]
+    async fn r20261216_dot_delimiter_hierarchy_6xm_fixture() {
+        let mut cfg = MiniImapConfig::new("me@local.test", "pw", vec![]);
+        cfg.list_lines = Some(vec![
+            "* LIST (\\HasNoChildren) \".\" INBOX",
+            "* LIST (\\HasNoChildren) \".\" Sent",
+            "* LIST (\\HasNoChildren) \".\" \"INBOX.GitHub\"",
+            "* LIST (\\HasNoChildren) \".\" \"INBOX.npm\"",
+            "* LIST (\\HasNoChildren) \".\" \"INBOX.&kBp35Q-\"",
+            "* LIST (\\HasNoChildren) \".\" \"INBOX.a.b.c\"",
+            "* LIST (\\HasNoChildren) \".\" \"Other.222.333\"",
+            "* LIST (\\HasNoChildren) \".\" \"Alpha.Shared\"",
+            "* LIST (\\HasNoChildren) \".\" \"Beta.Shared\"",
+            "* LIST (\\HasNoChildren) \".\" \"INBOX.Trash\"",
+            "* LIST (\\HasNoChildren) \".\" \"ArchiveRoot.Leaf\"",
+            "* LIST (\\Noselect \\HasChildren) \".\" \"ArchiveRoot\"",
+            "* LIST (\\Noinferiors) \".\" \"NoKids\"",
+        ].into_iter().map(str::to_string).collect());
+        let server = spawn_mini_imap(cfg).await;
+        let store = Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap();
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(store));
+        let account_id = account_in(&db.lock().unwrap());
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(), server.addr.port(), Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel::<SyncEvent>();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx);
+        engine.creds = Some(LoginCreds { username: "me@local.test".into(), secret: "pw".into(), xoauth2: false });
+        engine.full_sync().await.expect("dot delimiter full_sync");
+
+        let folders = db.lock().unwrap().list_folders(account_id).unwrap();
+        let by = |rn: &str| folders.iter().find(|f| f.remote_name == rn).unwrap_or_else(|| panic!("缺 {rn}"));
+        let inbox = by("INBOX");
+        assert_eq!(inbox.display_name, "收件箱");
+        assert!(inbox.parent_id.is_none());
+        assert_eq!(inbox.delimiter.as_deref(), Some("."));
+
+        let github = by("INBOX.GitHub");
+        assert_eq!(github.display_name, "GitHub", "普通夹只显叶名");
+        assert_eq!(github.remote_name, "INBOX.GitHub", "协议操作名保留 wire 全名");
+        assert_eq!(github.parent_id, Some(inbox.id));
+        assert_eq!(github.special_use, None, "INBOX.* 不因叶名/前缀升级特殊夹");
+        let npm = by("INBOX.npm");
+        assert_eq!(npm.display_name, "npm");
+        assert_eq!(npm.parent_id, Some(inbox.id));
+        let decoded = by("INBOX.&kBp35Q-");
+        assert_eq!(decoded.display_name, "通知", "末段 mUTF-7 解码显示");
+        assert_eq!(decoded.remote_name, "INBOX.&kBp35Q-");
+        assert_eq!(decoded.parent_id, Some(inbox.id));
+        let trash_child = by("INBOX.Trash");
+        assert_eq!(trash_child.special_use, None, "INBOX.Trash 仍是普通子夹");
+        assert_eq!(trash_child.parent_id, Some(inbox.id));
+
+        // 多级缺失父：INBOX.a / INBOX.a.b 补虚拟容器，递归挂到 INBOX
+        let a = by("INBOX.a");
+        let ab = by("INBOX.a.b");
+        let abc = by("INBOX.a.b.c");
+        assert_eq!(a.parent_id, Some(inbox.id));
+        assert_eq!(ab.parent_id, Some(a.id));
+        assert_eq!(abc.parent_id, Some(ab.id));
+        assert!(!a.is_selectable && !ab.is_selectable, "虚拟父仅作容器");
+        assert_eq!(abc.display_name, "c");
+        assert_eq!(abc.delimiter.as_deref(), Some("."));
+
+        // 其他前缀深度：Other.222.333 同样挂父（不因前缀非 INBOX 平铺）
+        let other = by("Other");
+        let other222 = by("Other.222");
+        let other333 = by("Other.222.333");
+        assert_eq!(other222.parent_id, Some(other.id));
+        assert_eq!(other333.parent_id, Some(other222.id));
+        assert_eq!(other333.display_name, "333");
+        assert!(!other.is_selectable && !other222.is_selectable);
+
+        // 同名异父：两条 leaf=Shared 各自保留，父不同
+        let alpha_sh = by("Alpha.Shared");
+        let beta_sh = by("Beta.Shared");
+        assert_ne!(alpha_sh.id, beta_sh.id);
+        assert_eq!(alpha_sh.display_name, "Shared");
+        assert_eq!(beta_sh.display_name, "Shared");
+        assert_eq!(alpha_sh.parent_id, Some(by("Alpha").id));
+        assert_eq!(beta_sh.parent_id, Some(by("Beta").id));
+        assert_ne!(alpha_sh.parent_id, beta_sh.parent_id);
+
+        // Noselect 容器 + 子夹；Noinferiors 仅标志
+        let noselect = by("ArchiveRoot");
+        assert!(!noselect.is_selectable);
+        assert!(!noselect.is_synced, "Noselect 不抓取");
+        assert_eq!(noselect.display_name, "ArchiveRoot");
+        assert_eq!(by("ArchiveRoot.Leaf").parent_id, Some(noselect.id));
+        let nokids = by("NoKids");
+        assert!(nokids.is_selectable && nokids.is_noinferiors);
+
+        // 服务器命令：Noselect / 虚拟容器不得被 SELECT
+        let selects: Vec<String> = server.control.commands()
+            .into_iter()
+            .filter(|c| c.to_ascii_uppercase().contains(" SELECT "))
+            .collect();
+        let quoted = |n: &str| format!("\"{n}\"");
+        for n in ["ArchiveRoot", "INBOX.a", "INBOX.a.b", "Other", "Other.222", "Alpha", "Beta"] {
+            assert!(
+                !selects.iter().any(|c| c.contains(&quoted(n))),
+                "不可选节点 {n} 被 SELECT: {selects:?}"
+            );
+        }
+        assert!(selects.iter().any(|c| c.contains(&quoted("INBOX.GitHub"))));
+    }
+
+    /// R-20261216：7xm 形态（delimiter = "/"）其他文件夹层级与 Noselect 容器。
+    #[tokio::test]
+    async fn r20261216_slash_delimiter_other_folder_hierarchy() {
+        let mut cfg = MiniImapConfig::new("me@local.test", "pw", vec![]);
+        cfg.list_lines = Some(vec![
+            "* LIST (\\HasNoChildren) \"/\" INBOX",
+            "* LIST (\\HasChildren \\Noselect) \"/\" \"&UXZO1mWHTvZZOQ-\"",
+            "* LIST (\\HasNoChildren) \"/\" \"&UXZO1mWHTvZZOQ-/&dtFjpw-\"",
+            "* LIST (\\HasNoChildren) \"/\" \"&UXZO1mWHTvZZOQ-/222\"",
+        ].into_iter().map(str::to_string).collect());
+        let server = spawn_mini_imap(cfg).await;
+        let store = Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap();
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(store));
+        let account_id = account_in(&db.lock().unwrap());
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(), server.addr.port(), Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel::<SyncEvent>();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx);
+        engine.creds = Some(LoginCreds { username: "me@local.test".into(), secret: "pw".into(), xoauth2: false });
+        engine.full_sync().await.expect("slash delimiter full_sync");
+
+        let folders = db.lock().unwrap().list_folders(account_id).unwrap();
+        let parent = folders.iter().find(|f| f.remote_name == "&UXZO1mWHTvZZOQ-").unwrap();
+        assert_eq!(parent.delimiter.as_deref(), Some("/"));
+        assert!(!parent.is_selectable, "Noselect 容器");
+        let note = folders.iter().find(|f| f.remote_name == "&UXZO1mWHTvZZOQ-/&dtFjpw-").unwrap();
+        assert_eq!(note.display_name, "监控", "RFC 3501 mUTF-7 解码叶名");
+        assert_eq!(note.parent_id, Some(parent.id));
+        let two = folders.iter().find(|f| f.remote_name == "&UXZO1mWHTvZZOQ-/222").unwrap();
+        assert_eq!(two.display_name, "222");
+        assert_eq!(two.parent_id, Some(parent.id));
+        assert!(folders.iter().all(|f| f.parent_id != Some(0)));
+    }
+
+    /// R-20261216：NIL 分隔符账号无层级——点号留在显示名里，全部为根夹。
+    #[tokio::test]
+    async fn r20261216_nil_delimiter_is_flat() {
+        let mut cfg = MiniImapConfig::new("me@local.test", "pw", vec![]);
+        cfg.list_lines = Some(vec![
+            "* LIST (\\HasNoChildren) NIL \"Flat\"",
+            "* LIST (\\HasNoChildren) NIL \"Flat.Child\"",
+        ].into_iter().map(str::to_string).collect());
+        let server = spawn_mini_imap(cfg).await;
+        let store = Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap();
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(store));
+        let account_id = account_in(&db.lock().unwrap());
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(), server.addr.port(), Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel::<SyncEvent>();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx);
+        engine.creds = Some(LoginCreds { username: "me@local.test".into(), secret: "pw".into(), xoauth2: false });
+        engine.full_sync().await.expect("nil delimiter full_sync");
+        let folders = db.lock().unwrap().list_folders(account_id).unwrap();
+        for rn in ["Flat", "Flat.Child"] {
+            let f = folders.iter().find(|f| f.remote_name == rn).unwrap();
+            assert!(f.parent_id.is_none(), "NIL 分隔符全部根夹: {rn}");
+            assert_eq!(f.delimiter, None);
+            assert_eq!(f.display_name, rn);
+        }
+    }
 }

@@ -1607,6 +1607,9 @@ impl JmailCore {
                 is_synced: f.is_synced,
                 parent_id: f.parent_id,
                 is_protected: f.is_protected,
+                delimiter: f.delimiter,
+                is_selectable: f.is_selectable,
+                is_no_inferiors: f.is_noinferiors,
             })
             .collect())
     }
@@ -1703,6 +1706,9 @@ impl JmailCore {
             is_synced: f.is_synced,
             parent_id: f.parent_id,
             is_protected: f.is_protected,
+            delimiter: f.delimiter,
+            is_selectable: f.is_selectable,
+            is_no_inferiors: f.is_noinferiors,
         })
     }
 

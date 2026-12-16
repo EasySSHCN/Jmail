@@ -229,6 +229,12 @@ pub enum SpecialUse {
     Trash,
     Junk,
     Archive,
+    /// RFC 6154 `\All`：全部邮件。
+    All,
+    /// RFC 6154 `\Flagged`：已星标/已标记。
+    Flagged,
+    /// RFC 6154 `\Important`：重要邮件。
+    Important,
 }
 
 impl SpecialUse {
@@ -240,6 +246,9 @@ impl SpecialUse {
             SpecialUse::Trash => "trash",
             SpecialUse::Junk => "junk",
             SpecialUse::Archive => "archive",
+            SpecialUse::All => "all",
+            SpecialUse::Flagged => "flagged",
+            SpecialUse::Important => "important",
         }
     }
     pub fn from_db(v: &str) -> Option<Self> {
@@ -250,23 +259,47 @@ impl SpecialUse {
             "trash" => Some(SpecialUse::Trash),
             "junk" => Some(SpecialUse::Junk),
             "archive" => Some(SpecialUse::Archive),
+            "all" => Some(SpecialUse::All),
+            "flagged" => Some(SpecialUse::Flagged),
+            "important" => Some(SpecialUse::Important),
             _ => None,
         }
     }
-    /// 从 IMAP LIST 属性推断（`\Sent`/`\Drafts`/…；SPECIAL-USE 能力）。
+    /// 从 IMAP LIST 属性推断（RFC 6154 `\Sent`/`\Drafts`/`\Trash`/`\Junk`/
+    /// `\Archive`/`\All`/`\Flagged`/`\Important`；`\Inbox` 为兼容扩展）。
+    /// 可多属性并存：按固定优先级稳定取一（不随服务器属性顺序漂移）。
     pub fn from_imap_attrs(attrs: &[String]) -> Option<Self> {
+        let mut found = [false; 9];
         for a in attrs {
-            match a.to_ascii_uppercase().as_str() {
-                "\\SENT" => return Some(SpecialUse::Sent),
-                "\\DRAFTS" => return Some(SpecialUse::Drafts),
-                "\\TRASH" => return Some(SpecialUse::Trash),
-                "\\JUNK" => return Some(SpecialUse::Junk),
-                "\\ARCHIVE" => return Some(SpecialUse::Archive),
-                "\\INBOX" | "INBOX" => return Some(SpecialUse::Inbox),
+            match a.trim().to_ascii_uppercase().as_str() {
+                "\\INBOX" | "INBOX" => found[0] = true,
+                "\\SENT" => found[1] = true,
+                "\\DRAFTS" => found[2] = true,
+                "\\TRASH" => found[3] = true,
+                "\\JUNK" => found[4] = true,
+                "\\ARCHIVE" => found[5] = true,
+                "\\ALL" => found[6] = true,
+                "\\FLAGGED" => found[7] = true,
+                "\\IMPORTANT" => found[8] = true,
                 _ => {}
             }
         }
-        None
+        const ORDER: [SpecialUse; 9] = [
+            SpecialUse::Inbox,
+            SpecialUse::Sent,
+            SpecialUse::Drafts,
+            SpecialUse::Trash,
+            SpecialUse::Junk,
+            SpecialUse::Archive,
+            SpecialUse::All,
+            SpecialUse::Flagged,
+            SpecialUse::Important,
+        ];
+        ORDER
+            .iter()
+            .enumerate()
+            .find(|(i, _)| found[*i])
+            .map(|(_, su)| *su)
     }
 
     /// R-20261216-004：标准文件夹识别（attrs 优先，名称回退）。
@@ -285,25 +318,43 @@ impl SpecialUse {
         let decoded = decode_modified_utf7_name(remote_name);
         let name = decoded.trim();
         // (别名, 用途)；比较用 eq_ignore_ascii_case（中文别名逐字节精确）。
+        // 全名精确匹配：INBOX.* 的叶名不参与特殊用途回退。
         const ALIASES: &[(&str, SpecialUse)] = &[
             ("INBOX", SpecialUse::Inbox),
             ("Sent", SpecialUse::Sent),
             ("Sent Messages", SpecialUse::Sent),
             ("Sent Items", SpecialUse::Sent),
             ("已发送", SpecialUse::Sent),
+            // Foxmail 实测别名：已发 / 发件
+            ("已发", SpecialUse::Sent),
+            ("发件", SpecialUse::Sent),
             ("Drafts", SpecialUse::Drafts),
+            ("Draft", SpecialUse::Drafts),
+            ("草稿", SpecialUse::Drafts),
             ("草稿箱", SpecialUse::Drafts),
             ("Trash", SpecialUse::Trash),
+            ("Deleted", SpecialUse::Trash),
             ("Deleted Messages", SpecialUse::Trash),
             ("Deleted Items", SpecialUse::Trash),
             ("已删除", SpecialUse::Trash),
+            ("废件", SpecialUse::Trash),
+            ("已删", SpecialUse::Trash),
             ("Junk", SpecialUse::Junk),
             ("Junk E-mail", SpecialUse::Junk),
             ("Spam", SpecialUse::Junk),
+            ("垃圾", SpecialUse::Junk),
             ("垃圾邮件", SpecialUse::Junk),
             ("Archive", SpecialUse::Archive),
             ("Archives", SpecialUse::Archive),
             ("归档", SpecialUse::Archive),
+            ("All Mail", SpecialUse::All),
+            ("All", SpecialUse::All),
+            ("所有邮件", SpecialUse::All),
+            ("Starred", SpecialUse::Flagged),
+            ("Flagged", SpecialUse::Flagged),
+            ("已加星标", SpecialUse::Flagged),
+            ("Important", SpecialUse::Important),
+            ("重要", SpecialUse::Important),
         ];
         ALIASES
             .iter()
@@ -603,6 +654,19 @@ pub struct Folder {
     /// 默认五文件夹保护（不可删除/不可改远端名；special_use 映射仍可编辑）。
     #[serde(default)]
     pub is_protected: bool,
+    /// RFC 3501 LIST 分隔符（逐账号；`None` = NIL 无层级）。
+    #[serde(default)]
+    pub delimiter: Option<String>,
+    /// `\Noselect`/虚拟容器：不可 SELECT、不参与抓取。
+    #[serde(default = "default_true")]
+    pub is_selectable: bool,
+    /// `\Noinferiors`：不得再有子文件夹。
+    #[serde(default)]
+    pub is_noinferiors: bool,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 /// 邮件（`message` 表全列；rowid 为 FTS5 外部内容表 content_rowid）。
@@ -957,6 +1021,87 @@ mod tests {
             SpecialUse::resolve_special_use(&none, " 草稿箱 "),
             Some(SpecialUse::Drafts)
         );
+    }
+
+    /// R-20261216 层级文件夹补全：Foxmail 实测别名 + RFC 6154 `\All/\Flagged/\Important`。
+    #[test]
+    fn r20261216_special_use_foxmail_aliases_and_rfc6154_attrs() {
+        let none: Vec<String> = Vec::new();
+        let cases: &[(&str, SpecialUse)] = &[
+            ("Draft", SpecialUse::Drafts),
+            ("Deleted", SpecialUse::Trash),
+            ("废件", SpecialUse::Trash),
+            ("已删", SpecialUse::Trash),
+            ("草稿", SpecialUse::Drafts),
+            ("发件", SpecialUse::Sent),
+            ("已发", SpecialUse::Sent),
+            ("所有邮件", SpecialUse::All),
+            ("重要", SpecialUse::Important),
+            ("已加星标", SpecialUse::Flagged),
+            ("All Mail", SpecialUse::All),
+            ("Starred", SpecialUse::Flagged),
+            ("Important", SpecialUse::Important),
+            ("垃圾", SpecialUse::Junk),
+            ("draft", SpecialUse::Drafts),
+            ("DELETED", SpecialUse::Trash),
+        ];
+        for (n, want) in cases {
+            assert_eq!(
+                SpecialUse::resolve_special_use(&none, n),
+                Some(*want),
+                "alias {n}"
+            );
+        }
+        // 属性 \All/\Flagged/\Important（大小写不敏感）与 \Drafts/\Trash 等
+        let attr_cases: &[(&str, SpecialUse)] = &[
+            ("\\All", SpecialUse::All),
+            ("\\Flagged", SpecialUse::Flagged),
+            ("\\Important", SpecialUse::Important),
+            ("\\ALL", SpecialUse::All),
+            ("\\important", SpecialUse::Important),
+            ("\\Drafts", SpecialUse::Drafts),
+            ("\\Trash", SpecialUse::Trash),
+        ];
+        for (a, want) in attr_cases {
+            assert_eq!(
+                SpecialUse::resolve_special_use(&[(*a).to_string()], "INBOX.普通子夹"),
+                Some(*want),
+                "attr {a} 优先于名称"
+            );
+        }
+        // 多属性并存：固定优先级（Inbox > Sent > Drafts > Trash > Junk > Archive
+        // > All > Flagged > Important），不随响应顺序漂移。
+        let multi = vec!["\\Flagged".to_string(), "\\All".to_string()];
+        assert_eq!(
+            SpecialUse::from_imap_attrs(&multi),
+            Some(SpecialUse::All)
+        );
+        let multi_rev = vec!["\\All".to_string(), "\\Flagged".to_string()];
+        assert_eq!(
+            SpecialUse::from_imap_attrs(&multi_rev),
+            Some(SpecialUse::All)
+        );
+        // 非法/未知属性忽略，不阻断名称回退
+        let junk_attr = vec!["\\NoSuchFlag".to_string(), "NOT-A-SPECIAL-USE".to_string()];
+        assert_eq!(
+            SpecialUse::resolve_special_use(&junk_attr, "已发"),
+            Some(SpecialUse::Sent)
+        );
+        // INBOX.* 仍不做名称回退，即使叶名是别名
+        for n in [
+            "INBOX.All Mail",
+            "INBOX.Flagged",
+            "INBOX.Important",
+            "INBOX.已加星标",
+            "INBOX.废件",
+            "其他/已发送",
+        ] {
+            assert_eq!(SpecialUse::resolve_special_use(&none, n), None, "{n}");
+        }
+        // 枚举新值经 DB 文本往返
+        for su in [SpecialUse::All, SpecialUse::Flagged, SpecialUse::Important] {
+            assert_eq!(SpecialUse::from_db(su.as_str()), Some(su));
+        }
     }
 
     /// R-20261216-004：attrs 优先且不被名称覆盖；只有无关属性时仍走名称回退。

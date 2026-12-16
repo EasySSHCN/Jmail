@@ -661,6 +661,66 @@ impl Store {
         special_use: Option<SpecialUse>,
         sort_order: i64,
     ) -> Result<i64, StoreError> {
+        self.upsert_folder_impl(
+            account_id,
+            remote_name,
+            display_name,
+            special_use,
+            sort_order,
+            None,
+            None,
+            true,
+            false,
+            false,
+        )
+    }
+
+    /// R-20261216 层级文件夹补全：同步通道 upsert 同时写入 parent_id、LIST
+    /// delimiter、`\Noselect`（is_selectable）与 `\Noinferiors`。
+    ///
+    /// display_name 仍是用户映射优先：仅当旧值为空/仍是远端全名解码形态/
+    /// 编码残留时，才用本次传入的叶名刷新；用户改名值保持不动。
+    #[allow(clippy::too_many_arguments)]
+    pub fn upsert_folder_full(
+        &self,
+        account_id: i64,
+        remote_name: &str,
+        display_name: &str,
+        special_use: Option<SpecialUse>,
+        sort_order: i64,
+        parent_id: Option<i64>,
+        delimiter: Option<&str>,
+        is_selectable: bool,
+        is_noinferiors: bool,
+    ) -> Result<i64, StoreError> {
+        self.upsert_folder_impl(
+            account_id,
+            remote_name,
+            display_name,
+            special_use,
+            sort_order,
+            parent_id,
+            delimiter,
+            is_selectable,
+            is_noinferiors,
+            true,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn upsert_folder_impl(
+        &self,
+        account_id: i64,
+        remote_name: &str,
+        display_name: &str,
+        special_use: Option<SpecialUse>,
+        sort_order: i64,
+        parent_id: Option<i64>,
+        delimiter: Option<&str>,
+        is_selectable: bool,
+        is_noinferiors: bool,
+        refresh_auto_display: bool,
+    ) -> Result<i64, StoreError> {
         let existing: Option<i64> = self
             .conn
             .query_row(
@@ -673,19 +733,71 @@ impl Store {
             // W21 R-20261204-069：special_use COALESCE——服务器未声明
             // （LIST 无属性 → None）≠ 撤销既有绑定，NULL 保留旧值防默认夹
             // 从左栏默认组降级消失（前端按 special_use 分组渲染）。
+            let decoded_full = jmail_mail::decode_modified_utf7(remote_name);
             self.conn.execute(
-                "UPDATE folder SET special_use = COALESCE(?2, special_use), sort_order = ?3 WHERE id = ?1",
-                params![id, special_use.map(|s| s.as_str()), sort_order],
+                "UPDATE folder SET special_use = COALESCE(?2, special_use), \
+                    sort_order = ?3, \
+                    parent_id = COALESCE(?4, parent_id), \
+                    delimiter = ?5, \
+                    is_selectable = ?6, \
+                    is_noinferiors = ?7, \
+                    display_name = CASE \
+                        WHEN ?11 != 0 AND ?2 IS NULL AND (display_name = ?8 OR display_name = ?9 \
+                            OR TRIM(COALESCE(display_name,'')) = '' OR display_name LIKE '%&%') \
+                        THEN ?10 ELSE display_name END \
+                 WHERE id = ?1",
+                params![
+                    id,
+                    special_use.map(|s| s.as_str()),
+                    sort_order,
+                    parent_id,
+                    delimiter,
+                    is_selectable as i64,
+                    is_noinferiors as i64,
+                    remote_name,
+                    decoded_full,
+                    display_name,
+                    refresh_auto_display as i64
+                ],
             )?;
             Ok(id)
         } else {
             self.conn.execute(
-                "INSERT INTO folder(account_id, remote_name, display_name, special_use, sort_order) \
-                 VALUES (?1,?2,?3,?4,?5)",
-                params![account_id, remote_name, display_name, special_use.map(|s| s.as_str()), sort_order],
+                "INSERT INTO folder(account_id, remote_name, display_name, special_use, sort_order, \
+                    parent_id, delimiter, is_selectable, is_noinferiors) \
+                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
+                params![
+                    account_id,
+                    remote_name,
+                    display_name,
+                    special_use.map(|s| s.as_str()),
+                    sort_order,
+                    parent_id,
+                    delimiter,
+                    is_selectable as i64,
+                    is_noinferiors as i64
+                ],
             )?;
             Ok(self.conn.last_insert_rowid())
         }
+    }
+
+    /// R-20261216：设置文件夹父节点（None = 根；同步时按 delimiter 解析后写入）。
+    pub fn set_folder_parent(
+        &self,
+        folder_id: i64,
+        parent_id: Option<i64>,
+    ) -> Result<(), StoreError> {
+        if let Some(pid) = parent_id {
+            if pid == folder_id {
+                return Err(StoreError::Config("文件夹不能以自身为父".into()));
+            }
+        }
+        self.conn.execute(
+            "UPDATE folder SET parent_id = ?2 WHERE id = ?1",
+            params![folder_id, parent_id],
+        )?;
+        Ok(())
     }
 
     /// W21 R-20261204-069：默认五文件夹缺失重建（存量恢复，幂等）。
@@ -902,7 +1014,8 @@ impl Store {
     pub fn list_folders(&self, account_id: i64) -> Result<Vec<Folder>, StoreError> {
         let mut stmt = self.conn.prepare(
             "SELECT id, account_id, remote_name, display_name, special_use, uidvalidity, last_uid, \
-             highest_modseq, sync_state, is_synced, sort_order, parent_id, is_protected \
+             highest_modseq, sync_state, is_synced, sort_order, parent_id, is_protected, \
+             delimiter, is_selectable, is_noinferiors \
              FROM folder WHERE account_id = ?1 ORDER BY sort_order, id",
         )?;
         let rows = stmt.query_map([account_id], |r| {
@@ -920,6 +1033,9 @@ impl Store {
                 sort_order: r.get(10)?,
                 parent_id: r.get(11)?,
                 is_protected: r.get::<_, i64>(12)? != 0,
+                delimiter: r.get(13)?,
+                is_selectable: r.get::<_, i64>(14)? != 0,
+                is_noinferiors: r.get::<_, i64>(15)? != 0,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -928,7 +1044,8 @@ impl Store {
     pub fn get_folder(&self, id: i64) -> Result<Option<Folder>, StoreError> {
         let mut stmt = self.conn.prepare(
             "SELECT id, account_id, remote_name, display_name, special_use, uidvalidity, last_uid, \
-             highest_modseq, sync_state, is_synced, sort_order, parent_id, is_protected FROM folder WHERE id = ?1",
+             highest_modseq, sync_state, is_synced, sort_order, parent_id, is_protected, \
+             delimiter, is_selectable, is_noinferiors FROM folder WHERE id = ?1",
         )?;
         Ok(stmt.query_row([id], |r| {
             Ok(Folder {
@@ -945,6 +1062,9 @@ impl Store {
                 sort_order: r.get(10)?,
                 parent_id: r.get(11)?,
                 is_protected: r.get::<_, i64>(12)? != 0,
+                delimiter: r.get(13)?,
+                is_selectable: r.get::<_, i64>(14)? != 0,
+                is_noinferiors: r.get::<_, i64>(15)? != 0,
             })
         }).optional()?)
     }

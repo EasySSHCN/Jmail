@@ -334,14 +334,25 @@ impl MailProvider for ImapClient {
     }
 
     async fn list_folders(&mut self) -> Result<Vec<RemoteFolder>, ProtocolError> {
-        let (lines, ok, text) = self.command(r#"LIST "" "*""#).await?;
+        // RFC 6154：服务器声明 SPECIAL-USE 能力时请求 SPECIAL-USE 属性，
+        // 否则走普通 LIST（属性仍可能随服务器默认返回）。
+        let special_use_cap = self
+            .capabilities
+            .iter()
+            .any(|c| c.eq_ignore_ascii_case("SPECIAL-USE"));
+        let cmd = if special_use_cap {
+            r#"LIST "" "*" RETURN (SPECIAL-USE)"#
+        } else {
+            r#"LIST "" "*""#
+        };
+        let (lines, ok, text) = self.command(cmd).await?;
         if !ok {
             return Err(ProtocolError::Proto(format!("LIST 失败: {text}")));
         }
         let mut out = Vec::new();
         for l in &lines {
             if let LineKind::Untagged(u) = imap_parser::classify_line(l) {
-                if let Some((attrs, _sep, name)) = imap_parser::parse_list_response(&u) {
+                if let Some((attrs, delimiter, name)) = imap_parser::parse_list_response(&u) {
                     // R-20261216-004：attrs 优先；缺省时按解码后的名称精确回退
                     // （INBOX.* 不做标准识别，见 SpecialUse::resolve_special_use）。
                     let special_use =
@@ -350,6 +361,7 @@ impl MailProvider for ImapClient {
                         name,
                         special_use,
                         attrs,
+                        delimiter,
                         exists: None,
                     });
                 }

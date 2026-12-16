@@ -1011,6 +1011,66 @@ pub const WAL_CHECKPOINT_THRESHOLD: u64 = 32 * 1024 * 1024;
         assert!(store.get_folder(dup).unwrap().is_none());
         assert!(store.get_folder(inbox).unwrap().is_some());
     }
+
+    /// R-20261216 层级文件夹：upsert 写入 delimiter/parent_id/Noselect/Noinferiors，
+    /// 自动全名 display 被叶名刷新，用户改名值保持不动。
+    #[test]
+    fn r20261216_upsert_folder_full_hierarchy_and_flags() {
+        use jmail_model::SpecialUse;
+        let store = Store::open_memory(&generate_db_key_hex()).unwrap();
+        let acc = test_account(&store);
+        let inbox = store
+            .upsert_folder_full(acc, "INBOX", "收件箱", Some(SpecialUse::Inbox), 0, None, Some("."), true, false)
+            .unwrap();
+        // 模拟旧数据：普通夹 display 是整条 wire 全名
+        let child = store
+            .upsert_folder(acc, "INBOX.GitHub", "INBOX.GitHub", None, 1)
+            .unwrap();
+        // 新同步：叶名 + parent_id + delimiter + 可选的还原
+        store
+            .upsert_folder_full(
+                acc,
+                "INBOX.GitHub",
+                "GitHub",
+                None,
+                1,
+                Some(inbox),
+                Some("."),
+                true,
+                false,
+            )
+            .unwrap();
+        let f = store.get_folder(child).unwrap().unwrap();
+        assert_eq!(f.display_name, "GitHub", "旧自动全名应刷新为叶名");
+        assert_eq!(f.parent_id, Some(inbox));
+        assert_eq!(f.delimiter.as_deref(), Some("."));
+        assert!(f.is_selectable && !f.is_noinferiors);
+
+        // 用户改名后同步不得覆盖
+        store.rename_folder(child, "我的 GitHub", None).unwrap();
+        store
+            .upsert_folder_full(acc, "INBOX.GitHub", "GitHub", None, 1, Some(inbox), Some("."), true, false)
+            .unwrap();
+        assert_eq!(store.get_folder(child).unwrap().unwrap().display_name, "我的 GitHub");
+
+        // Noselect 虚拟容器 + set_folder_parent + NIL 分隔符
+        let virt = store
+            .upsert_folder_full(acc, "Missing", "Missing", None, 2, None, Some("."), false, true)
+            .unwrap();
+        let leaf = store
+            .upsert_folder_full(acc, "Missing.Deep", "Deep", None, 3, None, Some("."), true, false)
+            .unwrap();
+        store.set_folder_parent(leaf, Some(virt)).unwrap();
+        let vf = store.get_folder(virt).unwrap().unwrap();
+        assert!(!vf.is_selectable && vf.is_noinferiors);
+        assert_eq!(store.get_folder(leaf).unwrap().unwrap().parent_id, Some(virt));
+
+        let flat = store
+            .upsert_folder_full(acc, "Flat", "Flat", None, 4, None, None, true, false)
+            .unwrap();
+        assert_eq!(store.get_folder(flat).unwrap().unwrap().delimiter, None);
+        assert!(store.set_folder_parent(virt, Some(virt)).is_err(), "禁止自指父");
+    }
 }
 impl Store {
     /// 就地改库密钥（SQLCipher `PRAGMA rekey`）。

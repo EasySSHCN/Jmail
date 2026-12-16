@@ -122,8 +122,28 @@ pub struct RemoteFolder {
     pub name: String,
     pub attrs: Vec<String>,
     pub special_use: Option<SpecialUse>,
+    /// RFC 3501 LIST 返回的层级分隔符；`None` = NIL（无层级，全部为根夹）。
+    /// 逐账号由 LIST 响应给出，不得写死 `.` 或 `/`。
+    pub delimiter: Option<String>,
     /// LIST 返回的 `\Exists` 形态极少；多数服务器由 SELECT 给出，保持 Option。
     pub exists: Option<u32>,
+}
+
+impl RemoteFolder {
+    /// `\Noselect`：节点保留在树中但不可 SELECT、不得参与抓取。
+    pub fn is_selectable(&self) -> bool {
+        !self
+            .attrs
+            .iter()
+            .any(|a| a.eq_ignore_ascii_case("\\Noselect"))
+    }
+
+    /// `\Noinferiors`：不得再有子文件夹（仅提示/约束，仍可 SELECT）。
+    pub fn is_noinferiors(&self) -> bool {
+        self.attrs
+            .iter()
+            .any(|a| a.eq_ignore_ascii_case("\\Noinferiors"))
+    }
 }
 
 /// SELECT 结果。

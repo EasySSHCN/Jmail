@@ -58,6 +58,77 @@ enum FolderSyncResult {
     Empty,
     Cancelled,
 }
+
+/// R-20261216：按 LIST delimiter 取 wire 名末段（NIL/空分隔符 = 整名为叶）。
+fn wire_leaf<'a>(name: &'a str, delimiter: Option<&str>) -> &'a str {
+    match delimiter.filter(|d| !d.is_empty()) {
+        Some(d) => name.rsplit_once(d).map(|(_, leaf)| leaf).unwrap_or(name),
+        None => name,
+    }
+}
+
+/// 父路径 = 去掉末段的完整前缀；根夹/末段为空返回 None。
+fn parent_wire_name(name: &str, delimiter: Option<&str>) -> Option<String> {
+    let d = delimiter.filter(|d| !d.is_empty())?;
+    let (parent, leaf) = name.rsplit_once(d)?;
+    if parent.is_empty() || leaf.is_empty() {
+        None
+    } else {
+        Some(parent.to_string())
+    }
+}
+
+/// 展示名：特殊夹用本地化固定名；普通夹只取名解码后的末段叶名。
+fn folder_display_name(f: &jmail_protocol::RemoteFolder) -> String {
+    if let Some(u) = f.special_use {
+        return match u {
+            jmail_model::SpecialUse::Inbox => "收件箱",
+            jmail_model::SpecialUse::Sent => "已发送",
+            jmail_model::SpecialUse::Drafts => "草稿箱",
+            jmail_model::SpecialUse::Trash => "已删除",
+            jmail_model::SpecialUse::Junk => "垃圾邮件",
+            jmail_model::SpecialUse::Archive => "归档",
+            jmail_model::SpecialUse::All => "所有邮件",
+            jmail_model::SpecialUse::Flagged => "已加星标",
+            jmail_model::SpecialUse::Important => "重要",
+        }
+        .to_string();
+    }
+    jmail_mail::decode_modified_utf7(wire_leaf(&f.name, f.delimiter.as_deref()))
+}
+
+/// 缺失父路径补建虚拟容器（不可 SELECT、不抓取），递归到根；
+/// 已存在（真实 LIST 夹或旧虚拟容器）则直接复用其 id。
+fn ensure_parent_folder(
+    db: &Store,
+    account_id: i64,
+    wire: &str,
+    delimiter: &str,
+    by_name: &mut std::collections::HashMap<String, i64>,
+    sort_order: i64,
+) -> Result<i64, SyncError> {
+    if let Some(id) = by_name.get(wire) {
+        return Ok(*id);
+    }
+    let display = jmail_mail::decode_modified_utf7(wire_leaf(wire, Some(delimiter)));
+    let parent_id = match parent_wire_name(wire, Some(delimiter)) {
+        Some(p) => Some(ensure_parent_folder(db, account_id, &p, delimiter, by_name, sort_order)?),
+        None => None,
+    };
+    let id = db.upsert_folder_full(
+        account_id,
+        wire,
+        &display,
+        None,
+        sort_order,
+        parent_id,
+        Some(delimiter),
+        false,
+        false,
+    )?;
+    by_name.insert(wire.to_string(), id);
+    Ok(id)
+}
 /// 重登录凭据（IDLE 断线重连用；从 KeyStore 解出后注入，DB/日志零落地）。
 #[derive(Debug, Clone)]
 pub struct LoginCreds {
@@ -233,28 +304,23 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
         for (i, f) in folders.iter().enumerate() {
             // R-20261203-014：LIST 返回的 mailbox 名是 RFC 3501 modified UTF-7
             // 原编码（remote_name 原样入库，SELECT/EXAMINE 协议操作仍用它）；
-            // display_name 存解码 UTF-8。special_use 有权威中文名映射；其余
-            // 文件夹（&UXZO1mWHTvZZOQ- 等）经 modified UTF-7 解码显示。
-            // W21 R-068：该 display 只作 INSERT 新夹兜底——upsert UPDATE 列清单
-            // 已排除 display_name，用户映射中文永不被覆盖。
-            // W21 R-20261204-069：LIST 无标志（None）≠ 撤销绑定——upsert COALESCE
-            // 保留既有 special_use（前端默认组绑定不清除）；display 仍走 W6 契约
-            //（无标志夹解码恒等，INBOX 解码恒等 'INBOX'）。
-            let display = match f.special_use {
-                Some(u) => match u {
-                    jmail_model::SpecialUse::Inbox => "收件箱",
-                    jmail_model::SpecialUse::Sent => "已发送",
-                    jmail_model::SpecialUse::Drafts => "草稿箱",
-                    jmail_model::SpecialUse::Trash => "已删除",
-                    jmail_model::SpecialUse::Junk => "垃圾邮件",
-                    jmail_model::SpecialUse::Archive => "归档",
-                }
-                .to_string(),
-                None => jmail_mail::decode_modified_utf7(&f.name),
-            };
+            // R-20261216：普通夹 display_name = 解码后的末段叶名（层次子夹只显
+            // 叶名，不显示全路径）；特殊夹用本地化固定名；delimiter 与
+            // Noselect/Noinferiors 标志一并落库。
+            let display = folder_display_name(f);
             let folder_id = {
                 let db = self.lock_db()?;
-                db.upsert_folder(self.account_id, &f.name, &display, f.special_use, i as i64)?
+                db.upsert_folder_full(
+                    self.account_id,
+                    &f.name,
+                    &display,
+                    f.special_use,
+                    i as i64,
+                    None,
+                    f.delimiter.as_deref(),
+                    f.is_selectable(),
+                    f.is_noinferiors(),
+                )?
             };
             // W21 R-20261204-061 → R-069 白名单收窄：仅归档夹参与合并去重
             //（五默认夹 \Inbox/\Drafts/\Sent/\Trash/\Junk 永不合并——P0 回归
@@ -275,6 +341,34 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
             }
             folder_ids.push(folder_id);
         }
+        // R-20261216 阶段一·建树：全部 LIST 行先落库（父可能后到），再按各夹
+        // LIST delimiter 拆 wire 全名计算 parent_id；父缺失补建 Noselect 虚拟容器。
+        {
+            let db = self.lock_db()?;
+            let mut by_name: std::collections::HashMap<String, i64> = db
+                .list_folders(self.account_id)?
+                .into_iter()
+                .map(|f| (f.remote_name, f.id))
+                .collect();
+            for (i, f) in folders.iter().enumerate() {
+                let parent_id = match parent_wire_name(&f.name, f.delimiter.as_deref()) {
+                    Some(parent_wire) => {
+                        let delim = f.delimiter.as_deref().unwrap_or("");
+                        Some(ensure_parent_folder(
+                            &db,
+                            self.account_id,
+                            &parent_wire,
+                            delim,
+                            &mut by_name,
+                            i as i64,
+                        )?)
+                    }
+                    None => None,
+                };
+                db.set_folder_parent(folder_ids[i], parent_id)?;
+                by_name.insert(f.name.clone(), folder_ids[i]);
+            }
+        }
         // 阶段二：逐夹抓取。单夹失败收集错误 → 用 creds 重连 → 继续其余夹；
         // 全部结束后若有错误则汇总上抛（本轮已成功夹数据均已落库）。
         let mut errors: Vec<String> = Vec::new();
@@ -288,6 +382,15 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                 return Ok(outcome);
             }
             let folder_id = folder_ids[i];
+            // R-20261216：\Noselect 节点仅作容器——不 SELECT、不抓取。
+            if !f.is_selectable() {
+                self.emit(
+                    SyncEventKind::FolderSynced,
+                    Some(f.name.clone()),
+                    format!("文件夹 {}/{}：Noselect 容器，跳过抓取", i + 1, folder_count),
+                );
+                continue;
+            }
             match self
                 .sync_one_folder(f, folder_id, &mut outcome)
                 .await
@@ -367,6 +470,9 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
         folder_id: i64,
         outcome: &mut outcome::Outcome,
     ) -> Result<FolderSyncResult, SyncError> {
+        if !f.is_selectable() {
+            return Ok(FolderSyncResult::Empty);
+        }
         let sel = self.provider.select(&f.name).await?;
         let remote_uv = sel.uidvalidity as i64;
         let local = {
