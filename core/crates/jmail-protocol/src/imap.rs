@@ -119,8 +119,8 @@ impl ImapClient {
 
     async fn write_line(&mut self, line: &str) -> Result<(), ProtocolError> {
         let conn = self.conn.as_mut().ok_or_else(|| ProtocolError::Proto("连接未建立".into()))?;
-        conn.get_mut().write_all(format!("{line}\r\n").as_bytes()).await.map_err(ProtocolError::io)?;
-        conn.get_mut().flush().await.map_err(ProtocolError::io)
+        conn.get_mut().write_all(format!("{line}\r\n").as_bytes()).await.map_err(ProtocolError::from_io)?;
+        conn.get_mut().flush().await.map_err(ProtocolError::from_io)
     }
 
     /// 读一行；行尾 `{n}` → 内联读 n 字节继续拼行（字面量内联，M1 解析器约定）。
@@ -129,9 +129,10 @@ impl ImapClient {
         let mut out: Vec<u8> = Vec::with_capacity(512);
         loop {
             let mut line = Vec::new();
-            conn.read_until(b'\n', &mut line).await.map_err(ProtocolError::io)?;
+            conn.read_until(b'\n', &mut line).await.map_err(ProtocolError::from_io)?;
             if line.is_empty() {
-                return Err(ProtocolError::Io("连接关闭".into()));
+                // R-20261216-004：对端 EOF 明确分类为 ConnectionClosed（可重连）。
+                return Err(ProtocolError::ConnectionClosed("连接关闭（EOF）".into()));
             }
             out.extend_from_slice(&line);
             // 尾部 `\r\n` + 之前是否有 `{digits}`
@@ -156,7 +157,7 @@ impl ImapClient {
             match brace {
                 Some(n) => {
                     let mut lit = vec![0u8; n];
-                    conn.read_exact(&mut lit).await.map_err(ProtocolError::io)?;
+                    conn.read_exact(&mut lit).await.map_err(ProtocolError::from_io)?;
                     out.extend_from_slice(&lit);
                     // 字面量后继续读逻辑行余下部分（以 CRLF 结束）
                 }
@@ -245,7 +246,11 @@ impl ImapClient {
         let mut greeting = Vec::new();
         {
             let mut rd = BufReader::new(&mut stream);
-            rd.read_until(b'\n', &mut greeting).await.map_err(ProtocolError::io)?;
+            rd.read_until(b'\n', &mut greeting).await.map_err(ProtocolError::from_io)?;
+        }
+        if greeting.is_empty() {
+            // R-20261216-004：连接建立后对端立即 EOF（无问候）——归为断线而非协议异常。
+            return Err(ProtocolError::ConnectionClosed("问候前连接关闭（EOF）".into()));
         }
         let g = String::from_utf8_lossy(&greeting);
         if !g.starts_with("* OK") && !g.starts_with("* PREAUTH") {
@@ -337,9 +342,13 @@ impl MailProvider for ImapClient {
         for l in &lines {
             if let LineKind::Untagged(u) = imap_parser::classify_line(l) {
                 if let Some((attrs, _sep, name)) = imap_parser::parse_list_response(&u) {
+                    // R-20261216-004：attrs 优先；缺省时按解码后的名称精确回退
+                    // （INBOX.* 不做标准识别，见 SpecialUse::resolve_special_use）。
+                    let special_use =
+                        jmail_model::SpecialUse::resolve_special_use(&attrs, &name);
                     out.push(RemoteFolder {
                         name,
-                        special_use: jmail_model::SpecialUse::from_imap_attrs(&attrs),
+                        special_use,
                         attrs,
                         exists: None,
                     });
@@ -575,9 +584,9 @@ impl MailProvider for ImapClient {
             return Err(ProtocolError::Proto("APPEND 未收到 continuation".into()));
         }
         let conn = self.conn.as_mut().ok_or_else(|| ProtocolError::Proto("连接未建立".into()))?;
-        conn.get_mut().write_all(mime).await.map_err(ProtocolError::io)?;
-        conn.get_mut().write_all(b"\r\n").await.map_err(ProtocolError::io)?;
-        conn.get_mut().flush().await.map_err(ProtocolError::io)?;
+        conn.get_mut().write_all(mime).await.map_err(ProtocolError::from_io)?;
+        conn.get_mut().write_all(b"\r\n").await.map_err(ProtocolError::from_io)?;
+        conn.get_mut().flush().await.map_err(ProtocolError::from_io)?;
         loop {
             let line = self.read_line_timeout(Duration::from_secs(60)).await?;
             if let LineKind::Tagged { tag: t, ok, text, .. } = imap_parser::classify_line(&line) {

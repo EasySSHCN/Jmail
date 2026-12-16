@@ -2279,12 +2279,14 @@ pub fn encode_modified_utf7(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
     let mut buf: Vec<u16> = Vec::new();
     for ch in input.chars() {
-        if ch.is_ascii() && ch != '&' {
-            flush_mutf7(&mut buf, &mut out);
-            out.push(ch);
-        } else if ch == '&' {
+        // RFC 3501 §5.1.3：仅可打印 US-ASCII（0x20..=0x7E，除 '&'）原样输出；
+        // 控制字符（含 DEL）与全部非 ASCII 必须进入 modified BASE64 段。
+        if ch == '&' {
             flush_mutf7(&mut buf, &mut out);
             out.push_str("&-");
+        } else if (0x20..=0x7e).contains(&(ch as u32)) {
+            flush_mutf7(&mut buf, &mut out);
+            out.push(ch);
         } else {
             let mut tmp = [0u16; 2];
             for u in ch.encode_utf16(&mut tmp) {
@@ -3785,6 +3787,61 @@ mod mime_tests {
         assert_eq!(decode_modified_utf7("AT&T Mail"), "AT&T Mail");
         // base64 解码必败（含非法字符）→ 原样回退
         assert_eq!(decode_modified_utf7("&A*A-"), "&A*A-");
+    }
+
+    // ── R-20261216-004（文件夹映射缺陷）：mUTF-7 编解码完整性 ────────────────
+
+    /// 空段 / & 转义 / - 终止 / 非 ASCII / 代理对 / 控制字符的完整双向矩阵。
+    #[test]
+    fn r004_mutf7_completeness() {
+        // 空输入与空段
+        assert_eq!(decode_modified_utf7(""), "");
+        assert_eq!(encode_modified_utf7(""), "");
+        assert_eq!(decode_modified_utf7("&-"), "&");
+        assert_eq!(decode_modified_utf7("&--"), "&-");
+        assert_eq!(decode_modified_utf7("a&-b"), "a&b");
+        assert_eq!(encode_modified_utf7("a&b"), "a&-b");
+        // `-` 终止：相邻编码段与 ASCII 交错
+        assert_eq!(decode_modified_utf7("&AQA-&AQA-"), "ĀĀ");
+        assert_eq!(decode_modified_utf7("&AQA-x&AQA-"), "ĀxĀ");
+        // 非 ASCII（BMP）
+        assert_eq!(encode_modified_utf7("通"), "&kBo-");
+        assert_eq!(encode_modified_utf7("a通b"), "a&kBo-b");
+        assert_eq!(decode_modified_utf7("a&kBo-b"), "a通b");
+        // 代理对（U+1F600 → D83D DE00 → UTF-16BE base64 2D3eAA，无 padding）
+        assert_eq!(encode_modified_utf7("😀"), "&2D3eAA-");
+        assert_eq!(decode_modified_utf7("&2D3eAA-"), "😀");
+        // 不成对高代理（D800）→ 非法段原样保留，不 panic
+        assert_eq!(decode_modified_utf7("&2AA-"), "&2AA-");
+        assert_eq!(decode_modified_utf7("&2D3e-"), "&2D3e-");
+        // 控制字符（不可打印 ASCII）按 RFC 3501 必须编码，不得裸输出
+        assert_eq!(encode_modified_utf7("\u{0001}"), "&AAE-");
+        assert_eq!(decode_modified_utf7("&AAE-"), "\u{0001}");
+        assert_eq!(encode_modified_utf7("a\u{0001}b"), "a&AAE-b");
+        // 可打印 ASCII（空格/波浪号）原样保留
+        assert_eq!(encode_modified_utf7("Sent Messages~1"), "Sent Messages~1");
+        // 全量往返：ASCII/中文/emoji/控制字符/字面 &/空段混合
+        for name in [
+            "INBOX",
+            "INBOX.报表",
+            "Sent Messages",
+            "A&B",
+            "&-literal",
+            "通x知y栏",
+            "😀收件",
+            "emoji😀文件夹",
+            "a\u{0001}b",
+            "草稿箱",
+            "",
+        ] {
+            let enc = encode_modified_utf7(name);
+            let dec = decode_modified_utf7(&enc);
+            assert_eq!(dec, name, "mUTF-7 roundtrip: {name:?} -> {enc:?} -> {dec:?}");
+            // 二次往返幂等
+            assert_eq!(decode_modified_utf7(&encode_modified_utf7(&dec)), name);
+        }
+        // INBOX 前缀不因特殊规则被改写（仅精确 INBOX 不编码，而 ASCII 本就不变）
+        assert_eq!(encode_modified_utf7("INBOX.报表"), "INBOX.&YqWIaA-");
     }
 
     // ── W7（R-20261203-015 真实库实证）：嵌套 multipart 递归展平 + 附件检测 ────

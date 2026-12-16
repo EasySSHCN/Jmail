@@ -310,3 +310,72 @@ async fn smtp_auth_xoauth2_success_and_failure() {
     assert!(msg.contains("535"), "须携带服务器最终失败码原文: {msg}");
     assert!(!msg.contains("tok-bad"), "access token 不得进错误文案: {msg}");
 }
+
+/// R-20261216-004：LIST fixture 10 夹——INBOX（无属性）+ 4 个 INBOX.* 自定义夹
+/// + 5 个标准夹（带 LIST 属性）→ list_folders 返回 10 条且 special_use 正确；
+/// INBOX.* 四条均为 None（不得前缀误判为 Inbox），INBOX 按名称精确回退为 Inbox。
+#[tokio::test]
+async fn r004_list_folders_ten_with_special_use_fallback() {
+    let mut cfg = MiniImapConfig::new("me@local.test", "pw", vec![]);
+    cfg.list_lines = Some(vec![
+        r#"* LIST (\HasNoChildren) "/" "INBOX""#.to_string(),
+        r#"* LIST (\HasNoChildren) "/" "INBOX.npm""#.to_string(),
+        r#"* LIST (\HasNoChildren) "/" "INBOX.GitHub""#.to_string(),
+        r#"* LIST (\HasNoChildren) "/" "INBOX.&kBp35Q-""#.to_string(),
+        r#"* LIST (\HasNoChildren) "/" "INBOX.&YqWIaA-""#.to_string(),
+        r#"* LIST (\Sent \HasNoChildren) "/" "Sent Messages""#.to_string(),
+        r#"* LIST (\Drafts \HasNoChildren) "/" "Drafts""#.to_string(),
+        r#"* LIST (\Trash \HasNoChildren) "/" "Deleted Messages""#.to_string(),
+        r#"* LIST (\Junk \HasNoChildren) "/" "Junk""#.to_string(),
+        r#"* LIST (\Archive \HasNoChildren) "/" "Archive""#.to_string(),
+    ]);
+    let server = spawn_mini_imap(cfg).await;
+    let mut client = ImapClient::new(mock_cfg(&server.addr));
+    client.connect().await.expect("connect");
+    client.login("me@local.test", "pw").await.expect("login");
+    let folders = client.list_folders().await.expect("list");
+    assert_eq!(folders.len(), 10, "10 条全量返回: {folders:?}");
+
+    let su = |name: &str| {
+        folders
+            .iter()
+            .find(|f| f.name == name)
+            .unwrap_or_else(|| panic!("缺文件夹 {name}"))
+            .special_use
+    };
+    use jmail_model::SpecialUse as SU;
+    assert_eq!(su("INBOX"), Some(SU::Inbox), "无属性 INBOX 按名称精确回退");
+    for custom in [
+        "INBOX.npm",
+        "INBOX.GitHub",
+        "INBOX.&kBp35Q-",
+        "INBOX.&YqWIaA-",
+    ] {
+        assert_eq!(su(custom), None, "INBOX.* 自定义夹不得当标准夹: {custom}");
+    }
+    assert_eq!(su("Sent Messages"), Some(SU::Sent));
+    assert_eq!(su("Drafts"), Some(SU::Drafts));
+    assert_eq!(su("Deleted Messages"), Some(SU::Trash));
+    assert_eq!(su("Junk"), Some(SU::Junk));
+    assert_eq!(su("Archive"), Some(SU::Archive));
+
+    // INBOX.* 含 mUTF-7 编码名仍原样保留 wire remote_name（协议命令用）
+    assert!(folders.iter().any(|f| f.name == "INBOX.&kBp35Q-"));
+}
+
+/// R-20261216-004：SELECT 中途对端断开 → 协议层归为 ConnectionClosed（EOF），
+/// 不再是含糊的泛化 io 文案。
+#[tokio::test]
+async fn r004_select_eof_is_connection_closed() {
+    let cfg = MiniImapConfig::new("me@local.test", "pw", default_mock_messages());
+    cfg.select_drop.lock().expect("lock").insert("INBOX".to_string());
+    let server = spawn_mini_imap(cfg).await;
+    let mut client = ImapClient::new(mock_cfg(&server.addr));
+    client.connect().await.expect("connect");
+    client.login("me@local.test", "pw").await.expect("login");
+    let err = client.select("INBOX").await.expect_err("SELECT 应因断线失败");
+    assert!(
+        matches!(err, ProtocolError::ConnectionClosed(_)),
+        "应先分类为 ConnectionClosed，实际: {err:?}"
+    );
+}

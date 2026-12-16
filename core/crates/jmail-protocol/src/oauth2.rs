@@ -425,6 +425,7 @@ fn redact_error(e: ProtocolError, secrets: &[&str]) -> ProtocolError {
         ProtocolError::Tls(m) => ProtocolError::Tls(fix(m, secrets)),
         ProtocolError::Timeout(m) => ProtocolError::Timeout(fix(m, secrets)),
         ProtocolError::Io(m) => ProtocolError::Io(fix(m, secrets)),
+        ProtocolError::ConnectionClosed(m) => ProtocolError::ConnectionClosed(fix(m, secrets)),
         ProtocolError::Unsupported(m) => ProtocolError::Unsupported(fix(m, secrets)),
         ProtocolError::Limit(m) => ProtocolError::Limit(fix(m, secrets)),
         ProtocolError::NotFound(m) => ProtocolError::NotFound(fix(m, secrets)),

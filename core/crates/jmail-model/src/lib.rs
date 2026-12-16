@@ -268,6 +268,144 @@ impl SpecialUse {
         }
         None
     }
+
+    /// R-20261216-004：标准文件夹识别（attrs 优先，名称回退）。
+    ///
+    /// - LIST 属性已声明特殊用途时直接采用（attrs 声明不被名字覆盖）；
+    /// - 属性缺省（未声明特殊用途，含只有 `\HasNoChildren` 等）时，将
+    ///   remote_name 按 RFC 3501 modified UTF-7 解码 → trim → ASCII 大小写
+    ///   不敏感**精确匹配**标准别名；
+    /// - INBOX 仅精确匹配 `INBOX`；`INBOX.*` 前缀一律不做标准识别（企业
+    ///   自定义夹如实作为普通文件夹列出）；
+    /// - 未命中返回 None（保留既有 special_use=NULL 语义）。
+    pub fn resolve_special_use(attrs: &[String], remote_name: &str) -> Option<Self> {
+        if let Some(su) = Self::from_imap_attrs(attrs) {
+            return Some(su);
+        }
+        let decoded = decode_modified_utf7_name(remote_name);
+        let name = decoded.trim();
+        // (别名, 用途)；比较用 eq_ignore_ascii_case（中文别名逐字节精确）。
+        const ALIASES: &[(&str, SpecialUse)] = &[
+            ("INBOX", SpecialUse::Inbox),
+            ("Sent", SpecialUse::Sent),
+            ("Sent Messages", SpecialUse::Sent),
+            ("Sent Items", SpecialUse::Sent),
+            ("已发送", SpecialUse::Sent),
+            ("Drafts", SpecialUse::Drafts),
+            ("草稿箱", SpecialUse::Drafts),
+            ("Trash", SpecialUse::Trash),
+            ("Deleted Messages", SpecialUse::Trash),
+            ("Deleted Items", SpecialUse::Trash),
+            ("已删除", SpecialUse::Trash),
+            ("Junk", SpecialUse::Junk),
+            ("Junk E-mail", SpecialUse::Junk),
+            ("Spam", SpecialUse::Junk),
+            ("垃圾邮件", SpecialUse::Junk),
+            ("Archive", SpecialUse::Archive),
+            ("Archives", SpecialUse::Archive),
+            ("归档", SpecialUse::Archive),
+        ];
+        ALIASES
+            .iter()
+            .find(|(alias, _)| name.eq_ignore_ascii_case(alias))
+            .map(|(_, su)| *su)
+    }
+}
+
+/// R-20261216-004：仅用于标准夹名称匹配的 modified UTF-7 解码。
+///
+/// 依赖方向为 jmail-mail → jmail-model，故模型层保留一份最小解码实现
+/// （与 `jmail_mail::decode_modified_utf7` 同口径：`&-` 字面 &、UTF-16BE、
+/// 代理对重组、宽容接受段内 `+`/`&`、非法段原样保留）。
+fn decode_modified_utf7_name(input: &str) -> String {
+    let b = input.as_bytes();
+    let n = b.len();
+    let mut out = String::with_capacity(n);
+    let mut i = 0;
+    while i < n {
+        if b[i] != b'&' {
+            let ch = input[i..].chars().next().expect("非空位置必有 char");
+            out.push(ch);
+            i += ch.len_utf8();
+            continue;
+        }
+        let rest = &input[i + 1..];
+        match rest.find('-') {
+            Some(0) => {
+                out.push('&');
+                i += 2;
+            }
+            Some(end) => {
+                let body = &rest[..end];
+                let valid = body.len() % 4 != 1
+                    && body
+                        .chars()
+                        .all(|c| c.is_ascii_alphanumeric() || matches!(c, ',' | '+' | '&'));
+                if valid {
+                    if let Some(s) = decode_mutf7_name_b64(body) {
+                        out.push_str(&s);
+                        i += end + 2;
+                        continue;
+                    }
+                }
+                out.push('&');
+                i += 1;
+            }
+            None => {
+                out.push('&');
+                i += 1;
+            }
+        }
+    }
+    out
+}
+
+fn decode_mutf7_name_b64(body: &str) -> Option<String> {
+    let mut bits: u32 = 0;
+    let mut nbits: u32 = 0;
+    let mut bytes: Vec<u8> = Vec::with_capacity(body.len() * 6 / 8 + 1);
+    for c in body.chars() {
+        let v: u32 = match c {
+            'A'..='Z' => c as u32 - 'A' as u32,
+            'a'..='z' => c as u32 - 'a' as u32 + 26,
+            '0'..='9' => c as u32 - '0' as u32 + 52,
+            '+' | '&' => 62,
+            ',' | '/' => 63,
+            _ => return None,
+        };
+        bits = (bits << 6) | v;
+        nbits += 6;
+        if nbits >= 8 {
+            nbits -= 8;
+            bytes.push((bits >> nbits) as u8);
+            bits &= (1 << nbits) - 1;
+        }
+    }
+    if bytes.len() % 2 != 0 {
+        return None;
+    }
+    let units: Vec<u16> = bytes
+        .chunks(2)
+        .map(|c| u16::from_be_bytes([c[0], c[1]]))
+        .collect();
+    let mut s = String::new();
+    let mut k = 0;
+    while k < units.len() {
+        let u = units[k];
+        let ch = if (0xD800..0xDC00).contains(&u) {
+            let lo = *units.get(k + 1)?;
+            if !(0xDC00..0xE000).contains(&lo) {
+                return None;
+            }
+            k += 2;
+            char::from_u32(0x10000 + ((u as u32 - 0xD800) << 10) + (lo as u32 - 0xDC00))?
+        } else {
+            k += 1;
+            char::from_u32(u as u32)?
+        };
+        s.push(ch);
+    }
+    Some(s)
 }
 
 /// 抓取状态（`message.fetch_state` TEXT；先头后体按需，02 §5.2）。
@@ -740,6 +878,118 @@ mod tests {
             Some(SpecialUse::Sent)
         );
         assert_eq!(SpecialUse::from_imap_attrs(&[]), None);
+    }
+
+    /// R-20261216-004：attrs 缺失时按名称精确回退——INBOX 仅精确匹配。
+    #[test]
+    fn r004_resolve_special_use_inbox_exact() {
+        let none: Vec<String> = Vec::new();
+        for n in ["INBOX", "inbox", " InBox "] {
+            assert_eq!(
+                SpecialUse::resolve_special_use(&none, n),
+                Some(SpecialUse::Inbox),
+                "{n}"
+            );
+        }
+        // INBOX.* 前缀一律不做标准识别（解码后同样不匹配）
+        for n in [
+            "INBOX.报表",
+            "INBOX.通知",
+            "INBOX.npm",
+            "INBOX.GitHub",
+            "INBOX.&YqWIaA-",
+            "INBOX.&kBp35Q-",
+            "INBOX.Sent",
+            "INBOX.Trash",
+        ] {
+            assert_eq!(SpecialUse::resolve_special_use(&none, n), None, "{n}");
+        }
+        // 近义但不是精确别名
+        for n in ["My INBOX", "INBOX2", "Inbox Archive", "Sent Mail", "Trash Bin"] {
+            assert_eq!(SpecialUse::resolve_special_use(&none, n), None, "{n}");
+        }
+    }
+
+    /// R-20261216-004：全部英文/中文别名（含 mUTF-7 编码形态）逐项断言。
+    #[test]
+    fn r004_resolve_special_use_aliases() {
+        let none: Vec<String> = Vec::new();
+        let cases: &[(&str, SpecialUse)] = &[
+            ("Sent", SpecialUse::Sent),
+            ("sent messages", SpecialUse::Sent),
+            ("SENT ITEMS", SpecialUse::Sent),
+            ("已发送", SpecialUse::Sent),
+            ("Sent Messages", SpecialUse::Sent),
+            ("Drafts", SpecialUse::Drafts),
+            ("drafts", SpecialUse::Drafts),
+            ("草稿箱", SpecialUse::Drafts),
+            ("Trash", SpecialUse::Trash),
+            ("Deleted Messages", SpecialUse::Trash),
+            ("deleted items", SpecialUse::Trash),
+            ("已删除", SpecialUse::Trash),
+            ("Junk", SpecialUse::Junk),
+            ("Junk E-mail", SpecialUse::Junk),
+            ("spam", SpecialUse::Junk),
+            ("垃圾邮件", SpecialUse::Junk),
+            ("Archive", SpecialUse::Archive),
+            ("Archives", SpecialUse::Archive),
+            ("归档", SpecialUse::Archive),
+            // mUTF-7 编码后解码再匹配（wire remote_name 形态）
+            ("&XfJT0ZAB-", SpecialUse::Sent),        // 已发送
+            ("&g0l6P3ux-", SpecialUse::Drafts),       // 草稿箱
+            ("&XfJSIJZk-", SpecialUse::Trash),        // 已删除
+            ("&V4NXPpCuTvY-", SpecialUse::Junk),      // 垃圾邮件
+            ("&X1JoYw-", SpecialUse::Archive),        // 归档
+        ];
+        for (n, want) in cases {
+            assert_eq!(
+                SpecialUse::resolve_special_use(&none, n),
+                Some(*want),
+                "alias {n}"
+            );
+        }
+        // trim 后匹配
+        assert_eq!(
+            SpecialUse::resolve_special_use(&none, "  Sent Messages  "),
+            Some(SpecialUse::Sent)
+        );
+        assert_eq!(
+            SpecialUse::resolve_special_use(&none, " 草稿箱 "),
+            Some(SpecialUse::Drafts)
+        );
+    }
+
+    /// R-20261216-004：attrs 优先且不被名称覆盖；只有无关属性时仍走名称回退。
+    #[test]
+    fn r004_resolve_special_use_attrs_priority() {
+        let sent = vec!["\\Sent".to_string()];
+        assert_eq!(
+            SpecialUse::resolve_special_use(&sent, "INBOX.自定义"),
+            Some(SpecialUse::Sent)
+        );
+        assert_eq!(
+            SpecialUse::resolve_special_use(&sent, "INBOX"),
+            Some(SpecialUse::Sent),
+            "attrs 声明不被名字覆盖"
+        );
+        let inbox = vec!["\\Inbox".to_string()];
+        assert_eq!(
+            SpecialUse::resolve_special_use(&inbox, "INBOX"),
+            Some(SpecialUse::Inbox)
+        );
+        let archive = vec!["\\Archive".to_string()];
+        assert_eq!(
+            SpecialUse::resolve_special_use(&archive, "Trash"),
+            Some(SpecialUse::Archive),
+            "attrs 声明不被名字覆盖（Trash 别名不覆盖 \\Archive）"
+        );
+        // 无特殊用途声明的属性不阻断名称回退
+        let plain = vec!["\\HasNoChildren".to_string()];
+        assert_eq!(
+            SpecialUse::resolve_special_use(&plain, "Drafts"),
+            Some(SpecialUse::Drafts)
+        );
+        assert_eq!(SpecialUse::resolve_special_use(&plain, "INBOX.报表"), None);
     }
 
     #[test]

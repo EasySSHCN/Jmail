@@ -828,9 +828,10 @@ mod engine_tests {
             assert_eq!(f.remote_name, "&UXZO1mWHTvZZOQ-", "remote_name 原编码保留（SELECT 用）");
             assert_eq!(f.display_name, "其他文件夹", "display_name 存解码 UTF-8");
         }
-        // mock 全链仍走通；mock LIST 无 SPECIAL-USE 属性 → INBOX 走解码路径
-        // （ASCII 恒等不变）；special_use 有值时的权威中文映射由 engine.rs match
-        // 分支保证（上方 upsert 直驱段已验证 display 落库语义）。
+        // mock 全链仍走通；R-20261216-004：mock LIST 的 INBOX 无 SPECIAL-USE 属性
+        // → 名称精确回退识别为 Inbox，display_name 用权威中文映射「收件箱」；
+        // special_use 有值时的权威中文映射由 engine.rs match 分支保证（上方
+        // upsert 直驱段已验证无标志夹 display 解码落库语义）。
         let (tx, _rx) = mpsc::unbounded_channel();
         let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx);
         engine.full_sync().await.unwrap();
@@ -841,7 +842,11 @@ mod engine_tests {
             .into_iter()
             .find(|f| f.remote_name == "INBOX")
             .expect("INBOX");
-        assert_eq!(inbox.display_name, "INBOX", "INBOX 解码恒等（mock 无 SPECIAL-USE 属性）");
+        assert_eq!(
+            inbox.display_name, "收件箱",
+            "无 \\Inbox 属性 INBOX 按名称回退识别为标准夹"
+        );
+        assert_eq!(inbox.special_use, Some(jmail_model::SpecialUse::Inbox));
     }
 
     // ── W15 R-W4#1：sync_op STORE 回放执行器（UID STORE FLAGS 真实上推）──────
@@ -1033,11 +1038,11 @@ mod engine_tests {
 
         let store = db.lock().unwrap();
         let folders = store.list_folders(account_id).unwrap();
-        // W6 契约（无标志夹 display 解码恒等）：INBOX 无 \Inbox 属性 →
-        // display='INBOX'、special_use=None（绑定靠 COALESCE 保留既有值）；
-        // 其余四夹 mock 有标志 → 权威中文。断言以「行存在 + 绑定不被清」为准。
+        // R-20261216-004：INBOX 无 \Inbox 属性 → 名称精确回退识别为 Inbox，
+        // display='收件箱'、special_use=Some("inbox")；其余四夹 mock 有标志 → 权威中文。
+        // 断言以「行存在 + 绑定正确」为准。
         let defaults = [
-            ("INBOX", "INBOX", None),
+            ("INBOX", "收件箱", Some("inbox")),
             ("Drafts", "草稿箱", Some("drafts")),
             ("Sent Messages", "已发送", Some("sent")),
             ("Deleted Messages", "已删除", Some("trash")),
@@ -1240,5 +1245,111 @@ mod engine_tests {
             let _ = inbox_id;
         }
         assert!(db.lock().unwrap().pending_sync_ops(account_id, 100).unwrap().is_empty());
+    }
+
+    /// R-20261216-004：两阶段同步 + 单夹 SELECT 断线隔离。
+    /// LIST 10 夹；Sent Messages 的每次 SELECT 直接断开（故障注入）。断言：
+    /// full_sync 返回 Err（汇总错误），但 10 条文件夹已全部落库（阶段一）；
+    /// 重连后其余 9 夹继续同步完成（is_synced=true），失败夹仅自身未同步可重试。
+    #[tokio::test]
+    async fn r004_full_sync_two_phase_survives_select_disconnect() {
+        let mut cfg = MiniImapConfig::new("me@local.test", "pw", default_mock_messages());
+        cfg.list_lines = Some(vec![
+            r#"* LIST (\HasNoChildren) "/" "INBOX""#.into(),
+            r#"* LIST (\HasNoChildren) "/" "INBOX.npm""#.into(),
+            r#"* LIST (\HasNoChildren) "/" "INBOX.GitHub""#.into(),
+            r#"* LIST (\HasNoChildren) "/" "INBOX.&kBp35Q-""#.into(),
+            r#"* LIST (\HasNoChildren) "/" "INBOX.&YqWIaA-""#.into(),
+            r#"* LIST (\Sent) "/" "Sent Messages""#.into(),
+            r#"* LIST (\Drafts) "/" "Drafts""#.into(),
+            r#"* LIST (\Trash) "/" "Deleted Messages""#.into(),
+            r#"* LIST (\Junk) "/" "Junk""#.into(),
+            r#"* LIST (\Archive) "/" "Archive""#.into(),
+        ]);
+        cfg.select_drop
+            .lock()
+            .expect("select drop lock")
+            .insert("Sent Messages".into());
+        let server = spawn_mini_imap(cfg).await;
+        let store = Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap();
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(store));
+        let account_id = account_in(&db.lock().unwrap());
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        let (tx, mut rx) = mpsc::unbounded_channel::<SyncEvent>();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx);
+        engine.creds = Some(LoginCreds {
+            username: "me@local.test".into(),
+            secret: "pw".into(),
+            xoauth2: false,
+        });
+
+        let err = engine
+            .full_sync()
+            .await
+            .expect_err("单夹 SELECT 断线应汇总为 Err");
+        let msg = err.to_string();
+        assert!(msg.contains("Sent Messages"), "错误应含失败夹名: {msg}");
+        assert!(msg.contains("1 个文件夹同步失败"), "应汇总失败数: {msg}");
+
+        let folders = db.lock().unwrap().list_folders(account_id).unwrap();
+        assert_eq!(
+            folders.len(),
+            10,
+            "阶段一已落全量 10 夹: {:?}",
+            folders.iter().map(|f| &f.remote_name).collect::<Vec<_>>()
+        );
+        assert_eq!(
+            folders
+                .iter()
+                .filter(|f| f.special_use == Some(jmail_model::SpecialUse::Inbox))
+                .count(),
+            1,
+            "INBOX 无属性按名称回退为标准夹；INBOX.* 不计入"
+        );
+        let failed = folders
+            .iter()
+            .find(|f| f.remote_name == "Sent Messages")
+            .expect("Sent Messages 行已落库");
+        assert!(!failed.is_synced, "故障夹本轮未完成、可重试");
+        let synced = folders.iter().filter(|f| f.is_synced).count();
+        assert_eq!(
+            synced, 9,
+            "其余 9 夹（含失败夹之后的 Drafts/Trash/Junk/Archive）继续完成"
+        );
+
+        // 重连确有发生：LOGIN 至少两次（初始 + 重连）；失败夹之后的夹被 SELECT
+        let cmds = server.control.commands();
+        let logins = cmds
+            .iter()
+            .filter(|c| c.to_ascii_uppercase().contains(" LOGIN "))
+            .count();
+        assert!(logins >= 2, "单夹失败后用 creds 重连，LOGIN 次数={logins}");
+        let selects: Vec<_> = cmds
+            .iter()
+            .filter(|c| c.to_ascii_uppercase().contains(" SELECT "))
+            .collect();
+        for after in ["Drafts", "Deleted Messages", "Junk", "Archive"] {
+            assert!(
+                selects.iter().any(|c| c.contains(after)),
+                "重连后继续 {after}: {selects:?}"
+            );
+        }
+        // 事件流出现 Failed（含失败夹名）
+        let mut failed_events = Vec::new();
+        while let Ok(ev) = rx.try_recv() {
+            if ev.kind == crate::engine::SyncEventKind::Failed {
+                failed_events.push(ev.detail);
+            }
+        }
+        assert!(
+            failed_events.iter().any(|d| d.contains("Sent Messages")),
+            "Failed 事件含失败夹: {failed_events:?}"
+        );
     }
 }

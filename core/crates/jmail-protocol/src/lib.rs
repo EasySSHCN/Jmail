@@ -70,6 +70,10 @@ pub enum ProviderKind {
 pub enum ProtocolError {
     #[error("io: {0}")]
     Io(String),
+    /// R-20261216-004：对端 EOF / 连接被重置/断开（区别于本地其它 io 错误）。
+    /// 同步引擎据此及一般单夹错误重连后继续其余文件夹。
+    #[error("连接已关闭: {0}")]
+    ConnectionClosed(String),
     #[error("协议响应异常: {0}")]
     Proto(String),
     #[error("认证失败: {0}")]
@@ -89,6 +93,26 @@ pub enum ProtocolError {
 impl ProtocolError {
     pub fn io(e: impl std::fmt::Display) -> Self {
         Self::Io(e.to_string())
+    }
+
+    /// R-20261216-004：按 io::ErrorKind 区分 EOF/断线（ConnectionClosed）与
+    /// 其它本地 io 错误（Io）。对端读 0 字节（UnexpectedEof）、连接重置/中止、
+    /// 管道破裂、未连接均归为断线。
+    pub fn from_io(e: std::io::Error) -> Self {
+        use std::io::ErrorKind;
+        match e.kind() {
+            ErrorKind::UnexpectedEof
+            | ErrorKind::ConnectionReset
+            | ErrorKind::ConnectionAborted
+            | ErrorKind::BrokenPipe
+            | ErrorKind::NotConnected => Self::ConnectionClosed(e.to_string()),
+            _ => Self::Io(e.to_string()),
+        }
+    }
+
+    /// 是否为可经重连恢复的对端断线类错误。
+    pub fn is_connection_closed(&self) -> bool {
+        matches!(self, Self::ConnectionClosed(_))
     }
 }
 

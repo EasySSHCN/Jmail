@@ -9,7 +9,7 @@
 //! SMTP：220 / EHLO(SIZE/AUTH PLAIN) / AUTH PLAIN 校验 / MAIL/RCPT/DATA（点倒置还原捕获）/ 221。
 //! 安全语义：mock 走明文（Security::None 为测试显式选择；生产路径仍 D-16 强校验）。
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWriteExt, BufReader};
@@ -103,6 +103,10 @@ pub struct MiniImapConfig {
     /// [42] = 本地 uid 错位、服务端原件仍在真实 uid 形态。模拟「服务端在
     /// 首同步之后发生变化」——静态邮件表表达不了的时序。
     pub search_header_hits: Arc<Mutex<HashMap<String, Vec<u32>>>>,
+    /// R-20261216-004：SELECT 断线故障注入——集合内文件夹名的每次 SELECT
+    /// 都直接断开连接（不回任何响应，客户端读到 EOF/ConnectionClosed）。
+    /// 跨连接共享（Arc<Mutex<…>>），用于验证引擎单夹隔离 + 重连继续。
+    pub select_drop: Arc<Mutex<HashSet<String>>>,
 }
 
 impl MiniImapConfig {
@@ -117,6 +121,7 @@ impl MiniImapConfig {
             copy_uid_style: CopyUidStyle::Tagged,
             copy_reject_uid: Arc::new(Mutex::new(None)),
             search_header_hits: Arc::new(Mutex::new(HashMap::new())),
+            select_drop: Arc::new(Mutex::new(HashSet::new())),
         }
     }
 }
@@ -299,7 +304,17 @@ async fn serve_imap(
                 }
             },
             "SELECT" => {
-                let name = line.rsplit(' ').next().unwrap_or("").trim_matches('"').to_string();
+                let name = line
+                    .splitn(3, ' ')
+                    .nth(2)
+                    .unwrap_or("")
+                    .trim()
+                    .trim_matches('"')
+                    .to_string();
+                // R-20261216-004：故障注入——命中集合的夹直接断开连接（EOF）。
+                if cfg.select_drop.lock().expect("select drop lock").contains(&name) {
+                    return Ok(());
+                }
                 selected = Some(name.clone());
                 // 非 INBOX 文件夹视为空（Sent/Archive 等占位）
                 let exists = if name == "INBOX" { cfg.messages.len() as u32 } else { 0 };
