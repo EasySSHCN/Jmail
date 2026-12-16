@@ -39,6 +39,18 @@
           "abilities": ["EntryAbility"],
           "when": "always"
         }
+      },
+      {
+        // R-20261216-002 hotfix：userAuth.getEnrolledState（API 12+）需要 ACCESS_BIOMETRIC
+        // （normal 级，install 时静默授予，无弹窗）。缺此权限时调用抛 BusinessError 201，
+        // probeEnrolled 三类全 false → 已录人脸/指纹仍误报"未录入"。
+        // 仅探测本机已录入凭证数（credentialCount），不采集任何生物特征内容。
+        "name": "ohos.permission.ACCESS_BIOMETRIC",
+        "reason": "$string:perm_biometric",
+        "usedScene": {
+          "abilities": ["EntryAbility"],
+          "when": "always"
+        }
       }
     ],
     "abilities": [

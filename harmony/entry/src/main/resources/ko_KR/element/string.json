@@ -1,4 +1,4 @@
-{
+﻿{
   "string": [
     {
       "name": "module_desc",
@@ -27,6 +27,22 @@
     {
       "name": "perm_bgrun",
       "value": "백그라운드에서 새 메일을 계속 가져오는 데 사용"
+    },
+    {
+      "name": "perm_biometric",
+      "value": "앱 잠금을 위해 등록된 얼굴·지문·화면 잠금 PIN 감지에 사용됩니다"
+    },
+    {
+      "name": "applock_gate_hint",
+      "value": "앱이 잠겼습니다. 신원 확인 후 계속하세요"
+    },
+    {
+      "name": "applock_gate_retry_hint",
+      "value": "인증 실패. 다시 시도하거나 다른 방법을 사용하세요"
+    },
+    {
+      "name": "applock_gate_unlock",
+      "value": "잠금 해제"
     },
     {
       "name": "brand_word_mail",

@@ -1,4 +1,4 @@
-{
+﻿{
   "string": [
     {
       "name": "module_desc",
@@ -27,6 +27,22 @@
     {
       "name": "perm_bgrun",
       "value": "用於在背景保持收取新郵件"
+    },
+    {
+      "name": "perm_biometric",
+      "value": "用於偵測本機是否已錄入人臉、指紋或鎖屏 PIN，以啟用應用鎖"
+    },
+    {
+      "name": "applock_gate_hint",
+      "value": "應用已鎖定，請驗證身分後繼續"
+    },
+    {
+      "name": "applock_gate_retry_hint",
+      "value": "驗證未通過，請重試或使用其他方式"
+    },
+    {
+      "name": "applock_gate_unlock",
+      "value": "解鎖"
     },
     {
       "name": "brand_word_mail",

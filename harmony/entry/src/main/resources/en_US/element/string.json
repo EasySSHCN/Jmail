@@ -1,4 +1,4 @@
-{
+﻿{
   "string": [
     {
       "name": "module_desc",
@@ -27,6 +27,22 @@
     {
       "name": "perm_bgrun",
       "value": "Used to keep fetching new mail in the background"
+    },
+    {
+      "name": "perm_biometric",
+      "value": "Used to detect enrolled face, fingerprint or lock-screen PIN for the app lock"
+    },
+    {
+      "name": "applock_gate_hint",
+      "value": "App is locked. Verify your identity to continue."
+    },
+    {
+      "name": "applock_gate_retry_hint",
+      "value": "Verification failed. Retry or use another method"
+    },
+    {
+      "name": "applock_gate_unlock",
+      "value": "Unlock"
     },
     {
       "name": "brand_word_mail",

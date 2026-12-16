@@ -41,6 +41,7 @@ import { MovedRef, SpecialUse, foldersOf, moveThreadTo, resolveSpecialFolder, se
   setThreadStarred, undoMove } from '../commons/MailActions';
 import { NetWatcher } from '../commons/NetWatcher';
 import { bindToastContext, toast } from '../commons/Toast';
+import { AppLockGate } from '../security/AppLock';
 
 import { DrawerContent } from '../components/DrawerContent';
 import { ThreadDataSource, ThreadListPane, ThreadListView } from '../components/ThreadListPane';
@@ -3111,6 +3112,10 @@ struct Index {
           }
         })
       }
+
+      // R-20261216-002：应用锁屏 gate（@StorageLink 订阅原始 boolean STATE_KEY，锁定态全屏拦截）。
+      // 放在隐私门之后 → 未同意隐私前不会被锁屏遮挡（lockIfEnabled 由 EntryAbility 驱动）。
+      AppLockGate()
     }
     .width('100%')
     .height('100%')

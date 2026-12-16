@@ -7,6 +7,7 @@ import { CredentialVault } from '../commons/CredentialVault';
 import { PrivacyPrefs } from '../components/PrivacyGate';
 import { LocalePrefs } from '../commons/LocalePrefs';
 import { ThemePrefs } from '../commons/ThemePrefs';
+import { AppLock } from '../security/AppLock';
 
 const DOMAIN: number = 0x0000;
 const TAG: string = 'EntryAbility';
@@ -129,6 +130,8 @@ export default class EntryAbility extends UIAbility {
         return;
       }
       hilog.info(DOMAIN, TAG, 'loadContent succeeded');
+      // R-20261216-002：冷启锁闸（开关打开即上锁；Index 渲染 LockGate 全屏覆盖层拦截）。
+      AppLock.lockIfEnabled(this.context);
     });
   }
 
@@ -138,9 +141,13 @@ export default class EntryAbility extends UIAbility {
 
   onForeground(): void {
     hilog.info(DOMAIN, TAG, 'onForeground');
+    // R-20261216-002：回前台重锁（后台停留超 GRACE_MS=30s 才拦，内部自判）。
+    AppLock.onForeground(this.context);
   }
 
   onBackground(): void {
     hilog.info(DOMAIN, TAG, 'onBackground');
+    // R-20261216-002：记录后台时刻（配合 onForeground 宽限判定）。
+    AppLock.onBackground();
   }
 }

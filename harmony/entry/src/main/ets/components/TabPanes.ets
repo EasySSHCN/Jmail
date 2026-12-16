@@ -322,6 +322,9 @@ export struct SettingsPane {
     if (ctx !== undefined) {
       this.currentLang = LocalePrefs.getSync(ctx);
       this.themeLabel = themeLabelOf(ThemePrefs.readSync(ctx).themeMode);
+      // R-20261216-002：应用锁开关态重启回读（旧实现 @Local 初值恒 false，
+      // 已开启的应用锁在重启后设置页仍显示"关"，与真实状态两层不一致）。
+      this.appLockOn = AppLock.isEnabled(ctx);
     }
   }
 
