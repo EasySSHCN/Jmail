@@ -1,0 +1,112 @@
+# Jmail 0.8.13 合规自检（docs/08 §7.3 第 4 步）
+
+> 执行：privacy-v11-fix（子代理）· 2026-12-16 21:2x（Asia/Shanghai）
+> 范围：仅站点隐私文案、`/privacy/v1.0/` 存档页与本文档；未 commit/push/上传，未派子代理，未运行产品。
+> 结论：**合规必修项已闭环**——隐私 v1.1 页面元信息/标题/i18n 统一、v1.0 历史存档补齐；ICP/App 备案/软著按 0.8.11 口径留档为「备案材料在办」；D-22 白名单零新增；JMAILVIP1 正则 0 命中；secret 不入仓（仓内范围）。
+
+## 1. 隐私政策 v1.1 一致性（含存档页）
+
+**判据**：`privacy.html` 的 `<title>`、description、og:title、正文版本行及 `assets/i18n.js` 的 `pv.title` / `pv.meta.html` 等版本标识统一为 v1.1；正文为 v1.1（2026-12-14 生效）；`/privacy/v1.0/` 存档页存在且可从现行页进入；全站其它引用无旧版本号。
+
+**改动**：
+- `website/privacy.html`：title v1.0→v1.1；meta description / og:title v1.0→v1.1；正文版本行去掉「存档页待建，上线前补」，加 `/privacy/v1.0/` 与「历史版本 v1.0」链接；i18n.js 缓存戳更新为 `v=20261216a`。
+- `website/assets/i18n.js`：`pv.title` 简/繁/英三语统一 v1.1；`pv.meta.html` 三语补 `/privacy/v1.0/` 链接与「历史版本 v1.0」链接。
+- `website/privacy/v1.0/index.html`：新建 v1.0 历史存档页（`noindex, follow`）。
+- 其余页面（15 页页脚、`agreement.html`、`docs.html`、`sitemap.xml` 等）只引用 `privacy.html`，不携带版本号；`keywords` 无版本字段、`twitter:title` 无版本字段，均无旧版冲突。
+
+**v1.0 原文来源**：Git 历史提交 `62273daf2e94804c5d9cb0e5bd40458784f0cfcb`（2026-12-10，`website/privacy.html`；即 v0.8.0/`9fbff23` 引入 v1.1 改动之前的版本）。存档页正文据该提交还原并去除用于当前 i18n 的 `data-i18n*` 属性；v1.0 原文的生效日期为占位符（`【生效日期占位】`），已在存档页注明「v1.0 原文未载明」。存档页不含 v1.1 新增的「应用锁 / 生物识别」「本机备份包」两行。
+
+**判据命令与结果**（在 `Jmail/` 执行）：
+```powershell
+Select-String -Path website\privacy.html -Pattern 'v1\.0|v1\.1'
+# → title/description/og:title 均已为 v1.1；正文行 = 版本 v1.1 + 生效日期 2026-12-14 + 存档链接
+Select-String -Path website\assets\i18n.js -Pattern '"pv\.title"'
+# → zh/hant/en 均为 v1.1
+Test-Path website\privacy\v1.0\index.html
+# → True
+Select-String -Path website\privacy\v1.0\index.html -Pattern 'noindex|版本：v1\.0'
+# → name="robots" content="noindex, follow"；版本：v1.0
+```
+
+**结果：PASS**。页面标题/meta/i18n 与正文 v1.1 一致，存档页补齐并可回溯。
+
+## 2. ICP / App 备案 / 软著材料状态（照 0.8.11 留档）
+
+**口径来源**：`docs/0.8.11-发布日志.md` S1（2026-12-15 23:27）——SDK 清单无变更无需 App 备案同步；隐私 v1.1；软著/备案号按内测豁免口径（YG 2026-12-04 授权，R-20261203-027，官网直发内测分发不上商店）跳过，正式上架前恢复全量（manual-intervention A3/B1）。`docs/08-engineering-release.md` §7.3 同口径。
+
+**当前状态**：
+- **备案材料在办**；**ICP 备案号待下发**（尚无实际备案号）。
+- 软著登记材料：按 0.8.11 记录留档，未取得登记号；App 备案：本版 SDK 清单零新增，无同步变更项。
+- 页脚 ICP：`website/api/site/site-config.example.json` 为 `icp.enabled=false`、`icp.text="<ICP备案号占位>"`（默认不启用真实备案号）；`website/assets/site.js::initIcpSlot()` 仅在 `icp.enabled && icp.text` 时替换 `#icp-slot` 文案，未配置/接口异常时保留静态占位文案。备案号下发后配置 `enabled=true` + `text` 即可展示。
+- 正式公开分发前须按 §7.3 恢复全量合规自检并取得软著/ICP/App 备案（manual-intervention A3/B1）。
+
+**判据命令与结果**：
+```powershell
+git grep -I -n -E 'ICP备[0-9]{4}|软著登字第|软件著作权登记号|登记号[：:]' -- website windows android harmony
+# → 0 命中，EXIT=1（当前仓库/页面/产物元数据无实际备案号/软著号）
+Get-Content website\api\site\site-config.example.json
+# → icp.enabled=false，icp.text="<ICP备案号占位>"
+```
+
+**结果：按留档口径 PASS，状态标注「备案材料在办」**（非“已取得证号”）。
+
+## 3. D-22 SDK 白名单零新增
+
+**判据**：与 `v0.8.11` 对比，0.8.13 不新增第三方 SDK；D-22 白名单仅推送 SDK（厂商/FCM/Push Kit）、WebView2，其余需 ADR 审批（ADR v0.1b 已加入华为 Login Kit）。
+
+**判据命令与结果**：
+```powershell
+git diff --stat v0.8.11 -- android/app/build.gradle.kts android/gradle/libs.versions.toml harmony/oh-package.json5 harmony/entry/oh-package.json5 windows/src-tauri/Cargo.toml windows/package.json
+# → 仅 android/app/build.gradle.kts | 4 ++--（2 insertions/2 deletions，versionCode/versionName）
+git diff v0.8.11 -- core/Cargo.lock windows/src-tauri/Cargo.lock | Select-String -Pattern '^[+-]\s*(name|version|source) '
+# → 仅内部 crate version 0.8.11 → 0.8.13；无新增 name/source
+```
+依赖面（当前工作树）：Android = androidx 系 + `jna:5.14.0@aar` + `kotlinx-coroutines-android:1.9.0` + `junit:4.13.2`；华为/小米/FCM 推送三项均为注释 `PLACEHOLDER` 未启用；Harmony 两个 `oh-package.json5` 的 `dependencies` 均为 `{}`；Windows 仍为 Tauri2/WebView2 等既有依赖。
+
+**结果：PASS（白名单零新增）**；SDK 清单无变更 ⇒ App 备案同步变更项不适用。
+
+## 4. JMAILVIP1 激活码正则 0 命中
+
+**判据命令与结果**（在 `Jmail/` 执行）：
+```powershell
+git grep -I -nE 'JMAILVIP1\.[A-Za-z0-9_-]{60,}\.[A-Za-z0-9_-]{60,}' -- .
+# → 0 命中，EXIT=1（已跟踪工作树）
+git grep --untracked -I -nE 'JMAILVIP1\.[A-Za-z0-9_-]{60,}\.[A-Za-z0-9_-]{60,}' -- .
+# → 0 命中，EXIT=1（已跟踪 + 未跟踪非 ignored 文件）
+```
+范围说明：`-I` 跳过二进制；`.gitignore` 忽略目录（`reqpool/`、`jmail_vip_data/`、`dist/`、`releases/`、`evidence/` 等）不在扫描范围。
+
+**结果：PASS（0 命中）**。
+
+## 5. secret 不入仓（仓库范围）
+
+**判据命令与结果**：
+```powershell
+git ls-files website/api/download
+# → website/api/download/README.md, file.php, token.php（3 件）
+Get-ChildItem website\api\download -Recurse -Force
+# → 仅上述 3 件；本地工作树无 download-secret.txt
+git log --all --name-only --format= -- '*download-secret*'
+# → 无输出
+git ls-files | Select-String -Pattern '\.env|\.pem$|\.key$|\.keystore$|\.p12$|\.pk8$|\.age$|keys\.php$'
+# → 0 命中
+```
+代码证据：`website/api/download/token.php` 中下载数据目录指向 webroot 外 `/www/wwwroot/jmail-data`，secret 路径为 `/www/wwwroot/jmail-data/download-secret.txt`；`website/api/download/README.md` 明确 secret 不入仓。**仓内 PASS**；服务器侧 secret 文件不在仓库范围，本次未访问/未校验。
+
+## 6. 本次校验结果（对应任务步骤 4）
+
+在 `Jmail/` 执行：
+```powershell
+python .tmp\validate_privacy.py
+# → privacy.html: balanced=YES errors=0 links=42 bad_links=0
+# → privacy/v1.0/index.html: balanced=YES errors=0 links=19 bad_links=0
+# → 8 项版本/存档断言全部 PASS；VALIDATE_EXIT=0
+node --check website\assets\i18n.js
+# → NODE_CHECK_EXIT=0
+```
+HTML 配平使用 Python `html.parser`（`HTMLParser` 开闭标签栈）；链接存在性检查覆盖 `privacy.html` 与存档页全部本地 `href/src`（排除 http(s)/mailto/#），本地链接缺失 0；`node --check` 通过。
+
+## 7. 结论与遗留
+
+- 必修项 **PASS**：隐私 v1.1 统一（title/meta/og/i18n/正文）+ `/privacy/v1.0/` 存档页 + 从现行页链接进入；合规文档落盘。
+- **仍待后续处理（不属本子代理范围）**：0.8.13 正式公开分发前的软著/ICP/App 备案证号取得（当前「备案材料在办」，ICP 备案号待下发）；服务器侧 secret 文件核验；fix-hierarchy 等既有改动入库/发布由主会话按流程处理。

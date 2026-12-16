@@ -15,6 +15,9 @@ oh_modules/
 # 发布归档（Release 资产走 GitHub/Gitee attachment，不入库）
 releases/
 
+# 本地取证产物（R-20261216：LEAD 批准补规则；只忽略不删文件）
+/evidence/
+
 # 内部部署文档（含服务器路径与 CI 细节，W18 教训：不公开上传）
 website/DEPLOY-UPDATE.md
 

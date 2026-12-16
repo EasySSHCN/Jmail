@@ -354,9 +354,9 @@
     "fb.beta.note": { zh: "🧪 想尝鲜？在内容里写「报名内测」即可加入 beta 通道名单（beta 与正式版数据目录隔离）。", hant: "🧪 想嘗鮮？在內容裡寫「報名內測」即可加入 beta 通道名單（beta 與正式版資料目錄隔離）。", en: "🧪 Want early builds? Include \"beta signup\" in your message to join the beta list (beta and stable use isolated data directories)." },
 
     /* ---------- 隐私政策 ---------- */
-    "pv.title": { zh: "隐私政策 · Jmail（v1.0）", hant: "隱私政策 · Jmail（v1.0）", en: "Privacy Policy · Jmail (v1.0)" },
+    "pv.title": { zh: "隐私政策 · Jmail（v1.1）", hant: "隱私政策 · Jmail（v1.1）", en: "Privacy Policy · Jmail (v1.1)" },
     "pv.h1": { zh: "隐私政策", hant: "隱私政策", en: "Privacy Policy" },
-    "pv.meta.html": { zh: "版本：v1.1 · 生效日期：2026-12-14 · 历史版本永久存档于 <code class=\"inline\">/privacy/v1.0/</code>", hant: "版本：v1.1 · 生效日期：2026-12-14 · 歷史版本永久存檔於 <code class=\"inline\">/privacy/v1.0/</code>", en: "Version: v1.1 · Effective date: 2026-12-14 · Historic versions permanently archived under <code class=\"inline\">/privacy/v1.0/</code>" },
+    "pv.meta.html": { zh: "版本：v1.1 · 生效日期：2026-12-14 · 历史版本永久存档于 <a href=\"privacy/v1.0/\"><code class=\"inline\">/privacy/v1.0/</code></a> · <a href=\"privacy/v1.0/\">历史版本 v1.0</a>", hant: "版本：v1.1 · 生效日期：2026-12-14 · 歷史版本永久存檔於 <a href=\"privacy/v1.0/\"><code class=\"inline\">/privacy/v1.0/</code></a> · <a href=\"privacy/v1.0/\">歷史版本 v1.0</a>", en: "Version: v1.1 · Effective date: 2026-12-14 · Historic versions permanently archived under <a href=\"privacy/v1.0/\"><code class=\"inline\">/privacy/v1.0/</code></a> · <a href=\"privacy/v1.0/\">Historic version v1.0</a>" },
     "pv.lead.html": { zh: "Jmail 以「本地优先」为产品底线。本政策说明我们对每一类数据的处理方式；核心承诺一句话——<strong>邮件是你的，只存在你的设备里。</strong>", hant: "Jmail 以「本地優先」為產品底線。本政策說明我們對每一類資料的處理方式；核心承諾一句話——<strong>郵件是你的，只存在你的裝置裡。</strong>", en: "Jmail draws the line at \"local-first\". This policy explains how every category of data is handled; the core promise in one sentence — <strong>your mail is yours and lives only on your devices.</strong>" },
     "pv.pledge.h2": { zh: "一、四条基本承诺", hant: "一、四條基本承諾", en: "1. Four basic commitments" },
     "pv.pledge1": { zh: "无广告", hant: "無廣告", en: "No ads" },
