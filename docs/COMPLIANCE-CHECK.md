@@ -1,5 +1,20 @@
 # Jmail 合规自检（docs/08 §7.3 第 4 步）
 
+## 0.8.15 合规自检（release-0815 · 2026-12-17，全 PASS）
+
+> 范围：0.8.15 缺陷修复批（R-20261217-009 存量 base64 / R-006 自动检查更新 / R-007 进度条 / R-008 升级应用假成功）发布前合规自检；执行 release-0815；证据 evidence/release-0815/s1-compliance.txt 与 docs/0.8.15-发布日志.md S1。
+
+- **JMAILVIP1 激活码正则 0 命中**：已跟踪与 --untracked（工作树 clean + ignored 构建资产）均 0 命中（-I 跳过二进制；reqpool/evidence/dist/releases 等忽略目录不在扫描范围）。
+- **secret 不入仓（仓内范围）**：git ls-files website/api/download 仅 README.md / file.php / token.php 3 件；download-secret 历史 0；.env/.pem/.key/.keystore/.p12/.pk8/.age/keys.php 已跟踪 0 件。
+- **D-22 SDK 白名单零新增**：与 0.8.14 比仅 ndroid/app/build.gradle.kts 4 行（versionName/versionCode 2 增 2 删）；core/Cargo.lock、windows/src-tauri/Cargo.lock 新增 name/source 0 行。SDK 清单无变更 ⇒ App 备案同步变更项不适用。
+- **隐私政策 v1.1 + 存档页**：website/privacy.html title/description/og:title 与 ssets/i18n.js pv.title 三语均 v1.1；website/privacy/v1.0/index.html 存在；0.8.15 无新增数据项。
+- **备案材料在办留档**：ICP/软著/登记号沿用 docs/COMPLIANCE-CHECK.md「备案材料在办（ICP 备案号待下发，软著材料在办）」留档口径（LEAD 2026-12-16 21:25 裁定）。
+- **版本一致性**：erify-version-sync.ps1 → [PASS] 四处版本一致：0.8.15（Android versionCode 80150 / 鸿蒙 versionCode 28）。
+- **构建产物已按脱敏三层复扫**：三端 0 残留（Android 仅 classes.dex 命中既有 MIT 版权行 EasySSH×1，已留档）——详见 docs/0.8.15-发布日志.md S2。
+
+---
+# Jmail 合规自检（docs/08 §7.3 第 4 步）
+
 ## 0.8.14 合规自检（release-0814 · 2026-12-17，全 PASS）
 
 > 范围：0.8.14 批（R-20261217-003 base64 正文乱码修复）发布前合规自检；执行 release-0814；证据 `evidence/release-0814/s1-compliance.txt` 与 `docs/0.8.14-发布日志.md` S1。
