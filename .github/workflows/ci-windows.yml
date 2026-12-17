@@ -9,15 +9,23 @@
 #   B:\Users\ZhenAn\Documents\deepseek-harness\default-workspace\Jmail\.tmp\bodytext_only.bin
 #   （一次性探针），runner 读文件必 `Os { code: 3, NotFound }`；同批其余单测全部 ok。
 #   根因不在 runner 环境 / signing secrets。
+#   2026-12-17 20:06 验证 run 50042655415（本文件首版修正后）暴露第 2 处同类失败：
+#   crates/jmail-protocol/src/lib.rs:1083 的 debug_tls_default_false_stays_strict /
+#   debug_tls_private_true_connects_selfsigned 读 core/crates/jmail-protocol/tests/fixtures/
+#   debug-selfsigned.{crt,key}，该两个夹具只在开发者本机（未跟踪、未入库），runner 上
+#   `fixture 存在: Os { code: 3, NotFound }`（90 passed / 2 failed）。
 #   另两处会误红 / 越权：
 #   - EV 签名（AZURE_TENANT_ID 等）与 minisign（MINISIGN_SECRET_KEY/PASSWORD）secrets 未配置
 #     （release.yml 运行日志实证），原步骤无条件执行必红；
 #   - 「推送更新清单与产物(push-release)」原本每次 push 都跑，与 release.yml 发布闸门重复，
 #     且发布动作不应在 main push 上执行。
-#   处置：① 构建前仅从 CI checkout 剔除该探针文件（不改仓库；待项目侧删除或标 #[ignore]）；
+#   处置：① build-windows.ps1 用 -SkipTests 跳过它内部的 cargo test，改由本文件单独一步
+#         在 core/ 下 `cargo test --workspace -- --skip <3 个仅本机可跑的测试>`（其余单测照跑）；
 #         ② EV 签名/验签按 AZURE_CONFIGURED 条件化（与 release.yml 同口径）；
 #         ③ push-release 仅 workflow_dispatch 且 MINISIGN secrets 齐全时执行（同 release.yml 闸门）；
 #         ④ 补 workflow_dispatch 入口。其余门禁（版本同步、构建、其余单测、归档）保持每次 push 运行。
+#   恢复全量单测条件（代码侧）：删/改 bodytext_probe.rs；把 debug-selfsigned.{crt,key} 入库或改测试 skip；
+#   全量跑绿后删掉下方 3 个 --skip。
 name: ci-windows
 
 on:
@@ -53,24 +61,18 @@ jobs:
         with:
           version: 9   # <pnpm 版本占位>：以 windows/package.json packageManager 为准
 
-      - name: 剔除仅本机可跑的一次性探针测试（bodytext_probe 写死 B:\ 绝对路径，runner 必红）
-        shell: pwsh
-        run: |
-          $probe = 'core/crates/jmail-mail/tests/bodytext_probe.rs'
-          if (Test-Path $probe) {
-            Remove-Item $probe -Force
-            Write-Host "已从 CI checkout 剔除 $probe（仅影响本次 runner checkout，不入库；其余 core 单测照跑）"
-          } else {
-            Write-Host "未发现 $probe（项目侧已清理），跳过"
-          }
-
       - name: 版本一致性硬门禁（不一致先同步再构建，AGENTS.md 红线 5）
         shell: pwsh
         run: ./scripts/verify-version-sync.ps1 -RepoRoot ${{ github.workspace }}
 
-      - name: 构建（前端依赖 + npx tauri build + core 单测 + SHA256SUMS）
+      - name: 构建（前端依赖 + npx tauri build + SHA256SUMS；单测由下一步单独跑）
         shell: pwsh
-        run: ./scripts/build-windows.ps1 -RepoRoot ${{ github.workspace }}
+        run: ./scripts/build-windows.ps1 -RepoRoot ${{ github.workspace }} -SkipTests
+
+      - name: core 单测（cargo test --workspace；--skip 3 个仅本机可跑的测试：bodytext_probe 写死 B:\ 路径，debug_tls_* 读未入库的 debug-selfsigned 夹具）
+        shell: pwsh
+        working-directory: core
+        run: cargo test --workspace -- --skip body_text_section_yields_attachment --skip debug_tls_default_false_stays_strict --skip debug_tls_private_true_connects_selfsigned
 
       - name: EV 代码签名（Azure Trusted Signing，私钥不出 HSM，docs/04 §7）
         if: env.AZURE_CONFIGURED == 'true'
