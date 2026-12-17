@@ -269,23 +269,43 @@ pub async fn run_update(app: AppHandle, state: &crate::AppState, current: &str) 
     let paths = swap::plan_paths(&downloaded);
     let data_dir_for_log = data_dir.clone();
     let log_fn = move |event: &str, detail: &str| log::append(&data_dir_for_log, event, detail);
-    match swap::swap_and_relaunch(&paths, &manifest.version, &log_fn) {
+    match swap::swap_and_relaunch(&paths, &manifest.version, Some(&manifest.sha256), &log_fn) {
         Ok(deferred) => {
-            log(log::events::COMPLETE_OK, &format!("version={} deferred={deferred}", manifest.version));
-            emit_progress(&app, phases::DONE, Some(100.0), "升级完成，即将重启…");
-            let _ = app.emit(
-                "update-result",
-                UpdateResultEvent {
-                    ok: true,
-                    phase: phases::DONE,
-                    message: if deferred {
-                        format!("新版本 {} 将在本程序退出后完成替换", manifest.version)
-                    } else {
-                        format!("新版本 {} 已就绪，即将重启", manifest.version)
+            if deferred {
+                // 延迟脚本尚未执行：只记“已派发/待验证”，不计 COMPLETE_OK（成功统计口径
+                // 只认校验通过）。脚本真实结果落 defer-upgrade.log 的 result=ok|failed。
+                log(
+                    log::events::SWAP_DEFERRED,
+                    &format!(
+                        "version={} pending: 替换脚本已派发，结果以 defer-upgrade.log 的 result=ok|failed 为准",
+                        manifest.version
+                    ),
+                );
+                let _ = app.emit(
+                    "update-result",
+                    UpdateResultEvent {
+                        ok: true,
+                        phase: phases::SWAP,
+                        message: format!(
+                            "新版 {} 的替换脚本已派发，本程序退出后执行替换并校验目标版本；结果见安装目录 defer-upgrade.log",
+                            manifest.version
+                        ),
+                        manual_fallback: false,
                     },
-                    manual_fallback: false,
-                },
-            );
+                );
+            } else {
+                log(log::events::COMPLETE_OK, &format!("version={} verified", manifest.version));
+                emit_progress(&app, phases::DONE, Some(100.0), "升级完成，即将重启…");
+                let _ = app.emit(
+                    "update-result",
+                    UpdateResultEvent {
+                        ok: true,
+                        phase: phases::DONE,
+                        message: format!("新版本 {} 已校验就绪，即将重启", manifest.version),
+                        manual_fallback: false,
+                    },
+                );
+            }
             Ok(())
         }
         Err(e) => {

@@ -87,10 +87,18 @@ pub mod events {
     pub const SWAP_FAILED: &str = "SWAP_FAILED";
     pub const SWAP_DEFERRED: &str = "SWAP_DEFERRED";
     pub const SWAP_OK: &str = "SWAP_OK";
+    // 2026-12-17 假成功修复：替换分步/校验/回滚/拉起失败可追因（COMPLETE_OK 只在
+    // 直替路径校验通过后记；deferred 不计 COMPLETE_OK，成功与否以 defer-upgrade.log 为准）。
+    pub const SWAP_STEP: &str = "SWAP_STEP";
+    pub const SWAP_VERIFY_OK: &str = "SWAP_VERIFY_OK";
+    pub const SWAP_VERIFY_FAILED: &str = "SWAP_VERIFY_FAILED";
+    pub const SWAP_ROLLED_BACK: &str = "SWAP_ROLLED_BACK";
+    pub const SWAP_LAUNCH_FAILED: &str = "SWAP_LAUNCH_FAILED";
     pub const COMPLETE_OK: &str = "COMPLETE_OK";
     pub const OLD_CLEANED: &str = "OLD_CLEANED";
     pub const OLD_CLEAN_FAILED: &str = "OLD_CLEAN_FAILED";
     pub const UPGRADED_BOOT: &str = "UPGRADED_BOOT";
+    pub const UPGRADED_BOOT_REJECTED: &str = "UPGRADED_BOOT_REJECTED";
 
     // ── §2.2-M1-更新成功率：本地可统计口径（AGENTS 案例「死代码不得当已实现证据」
     // 的反向应用——事件已在时间线里，缺的只是聚合读取口）。

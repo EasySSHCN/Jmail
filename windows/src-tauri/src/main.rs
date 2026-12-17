@@ -462,19 +462,40 @@ fn main() {
                 let args: Vec<String> = std::env::args().collect();
                 if let Some(pos) = args.iter().position(|a| a == "--upgraded") {
                     let ver = args.get(pos + 1).cloned().unwrap_or_default();
-                    let exe_dir = std::env::current_exe()
-                        .ok()
+                    let current = std::env::current_exe().ok();
+                    // 2026-12-17 假成功修复：--upgraded 回执必须由**当前 exe 的真实 PE 版本**
+                    // 与回执版本一致来证明；旧版 exe 被误拉起（版本不符）不得记 UPGRADED_BOOT，
+                    // 也不得清理 jmail.old.exe 回滚备份。
+                    let exe_ver = current
+                        .as_deref()
+                        .and_then(|p| crate::updater::swap::exe_version(p).ok())
+                        .unwrap_or_default();
+                    let ver_ok = !ver.is_empty()
+                        && crate::updater::swap::version_matches(&exe_ver, &ver);
+                    let exe_dir = current
+                        .as_ref()
                         .and_then(|p| p.parent().map(std::path::Path::to_path_buf));
                     if let Some(dir) = exe_dir {
-                        crate::updater::log::append(
-                            &data_dir,
-                            crate::updater::log::events::UPGRADED_BOOT,
-                            &format!("version={ver} exe_dir={}", dir.display()),
-                        );
-                        let log_fn = |e: &str, d: &str| {
-                            crate::updater::log::append(&data_dir, e, d);
-                        };
-                        crate::updater::swap::cleanup_stale_old(&dir, &log_fn);
+                        if ver_ok {
+                            crate::updater::log::append(
+                                &data_dir,
+                                crate::updater::log::events::UPGRADED_BOOT,
+                                &format!("version={ver} actual={exe_ver} exe_dir={}", dir.display()),
+                            );
+                            let log_fn = |e: &str, d: &str| {
+                                crate::updater::log::append(&data_dir, e, d);
+                            };
+                            crate::updater::swap::cleanup_stale_old(&dir, &log_fn);
+                        } else {
+                            crate::updater::log::append(
+                                &data_dir,
+                                crate::updater::log::events::UPGRADED_BOOT_REJECTED,
+                                &format!(
+                                    "expected={ver} actual={exe_ver} exe_dir={}（版本不符：不记升级成功、不清理回滚备份）",
+                                    dir.display()
+                                ),
+                            );
+                        }
                     }
                 }
             }
