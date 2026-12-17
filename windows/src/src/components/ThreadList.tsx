@@ -15,6 +15,7 @@ import { fmtSize } from "./format";
 import { PagerBar } from "./PagerBar";
 import { toForwardInit, toReplyInit } from "./composeInit";
 import { openReaderWin } from "../readerWin";
+import { threadListEmptyHintKey } from "./threadListEmpty";
 import type { ThreadSummaryDto } from "../api/types";
 
 export function relTime(epochMs: number): string {
@@ -588,7 +589,7 @@ export function ThreadList() {
         {s.threads.length === 0 && !s.threadsLoading && (
           <div className="empty-pane" style={{ height: "100%" }}>
             <div className="big">{s.searchActive ? t("list.noResults") : t("list.empty")}</div>
-            <div>{s.searchActive ? "" : t("list.emptyHint")}</div>
+            <div>{s.searchActive ? "" : t(threadListEmptyHintKey(s.accounts))}</div>
           </div>
         )}
         {useVirtual ? (
