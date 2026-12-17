@@ -7,14 +7,14 @@ import { useT } from "../i18n";
 import { api } from "../api/client";
 import { useStore } from "../store";
 import { fmtSize, decodeImapUtf7 } from "./format";
-import { folderPathLabel } from "./folderTree";
+import { folderDisplayLabel, folderPathLabel } from "./folderTree";
 import type { FolderDto, FolderStats, SpecialUse } from "../api/types";
 
 /** W35⑩：弹窗选项名——按 parent_id 显示层级路径（各段为叶名/特殊夹本地化名）；
  * R-101⑨：括号内服务器真实名不显示，远端 wire 全名放 option title 悬浮提示。
  * R-20261216：绑定值仍是 folder.id，core 映射落完整 remote_name。 */
 function optionBaseName(f: FolderDto): string {
-  return decodeImapUtf7(f.displayName) || decodeImapUtf7(f.remoteName);
+  return folderDisplayLabel(f);
 }
 
 function optionLabel(f: FolderDto, folders: FolderDto[]): string {

@@ -2490,4 +2490,109 @@ d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk=\r\n";
             assert_eq!(f.display_name, rn);
         }
     }
+
+    /// R-20261218：QQ 真实 LIST 形态（根夹「其他文件夹」\NoSelect\HasChildren +
+    /// 子夹 wire 名「&UXZO...-/&T911WQ-」等，delimiter="/"）→ 根作父、子显叶名、
+    /// 根不重复（无虚拟容器行）、remote_name 全路径原样保留。
+    const QQ_LIST_LINES: [&str; 11] = [
+        r#"* LIST (\HasNoChildren) "/" INBOX"#,
+        r#"* LIST (\Drafts) "/" "Drafts""#,
+        r#"* LIST (\Sent) "/" "Sent Messages""#,
+        r#"* LIST (\Trash) "/" "Deleted Messages""#,
+        r#"* LIST (\Junk) "/" "Junk""#,
+        r#"* LIST (\NoSelect \HasChildren) "/" "&UXZO1mWHTvZZOQ-""#,
+        r#"* LIST (\HasNoChildren) "/" "&UXZO1mWHTvZZOQ-/&T911WQ-""#,
+        r#"* LIST (\HasNoChildren) "/" "&UXZO1mWHTvZZOQ-/QQ&kK5O9ouilgU-""#,
+        r#"* LIST (\HasNoChildren) "/" "&UXZO1mWHTvZZOQ-/&d+1P4ZAad+U-""#,
+        r#"* LIST (\HasNoChildren) "/" "&UXZO1mWHTvZZOQ-/&dtFjpw-""#,
+        r#"* LIST (\HasNoChildren) "/" "&UXZO1mWHTvZZOQ-/oksmtp@yeah.net""#,
+    ];
+
+    #[tokio::test]
+    async fn r20261218_qq_other_folder_root_hierarchy_leaf_names() {
+        let mut cfg = MiniImapConfig::new("me@local.test", "pw", vec![]);
+        cfg.list_lines = Some(QQ_LIST_LINES.iter().map(|s| s.to_string()).collect());
+        let server = spawn_mini_imap(cfg).await;
+        let store = Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap();
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(store));
+        let account_id = account_in(&db.lock().unwrap());
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(), server.addr.port(), Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel::<SyncEvent>();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx);
+        engine.creds = Some(LoginCreds { username: "me@local.test".into(), secret: "pw".into(), xoauth2: false });
+        engine.full_sync().await.expect("QQ full_sync");
+
+        let folders = db.lock().unwrap().list_folders(account_id).unwrap();
+        let root = folders.iter().find(|f| f.remote_name == "&UXZO1mWHTvZZOQ-").unwrap();
+        assert_eq!(root.display_name, "其他文件夹");
+        assert_eq!(root.parent_id, None, "根「其他文件夹」是顶层父节点");
+        assert_eq!(root.delimiter.as_deref(), Some("/"));
+        assert!(!root.is_selectable, "\\NoSelect 根仅作容器");
+        assert_eq!(root.special_use, None);
+        // 真实 QQ 子夹 → 叶名 + 挂根，绝不显示全路径
+        for (rn, leaf) in [
+            ("&UXZO1mWHTvZZOQ-/&T911WQ-", "保留"),
+            ("&UXZO1mWHTvZZOQ-/QQ&kK5O9ouilgU-", "QQ邮件订阅"),
+            ("&UXZO1mWHTvZZOQ-/&d+1P4ZAad+U-", "短信通知"),
+            ("&UXZO1mWHTvZZOQ-/&dtFjpw-", "监控"),
+            ("&UXZO1mWHTvZZOQ-/oksmtp@yeah.net", "oksmtp@yeah.net"),
+        ] {
+            let f = folders.iter().find(|f| f.remote_name == rn).unwrap();
+            assert_eq!(f.display_name, leaf, "{rn} 叶名");
+            assert!(!f.display_name.contains('/'), "{rn} 不得带全路径");
+            assert_eq!(f.parent_id, Some(root.id), "{rn} 挂根");
+            assert_eq!(f.delimiter.as_deref(), Some("/"));
+            assert_eq!(f.special_use, None);
+        }
+        // 不产生额外虚拟「其他文件夹」行（根只有一条）
+        assert_eq!(
+            folders.iter().filter(|f| f.display_name == "其他文件夹").count(),
+            1,
+            "根不重复、无虚拟容器叠层"
+        );
+        // 侧栏计数口径：非 special 夹 = 根 + 5 子夹
+        assert_eq!(folders.iter().filter(|f| f.special_use.is_none()).count(), 6);
+    }
+
+    /// R-20261218：旧库（0.8.13 前）QQ 行全路径 display_name + NULL delimiter /
+    /// parent —— 下一轮 full_sync 的 upsert 刷新为叶名并补父链（升级修复路径）。
+    #[tokio::test]
+    async fn r20261218_qq_legacy_fullpath_rows_refresh_on_sync() {
+        let mut cfg = MiniImapConfig::new("me@local.test", "pw", vec![]);
+        cfg.list_lines = Some(QQ_LIST_LINES.iter().map(|s| s.to_string()).collect());
+        let server = spawn_mini_imap(cfg).await;
+        let store = Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap();
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(store));
+        let account_id = account_in(&db.lock().unwrap());
+        {
+            let s = db.lock().unwrap();
+            s.upsert_folder(account_id, "&UXZO1mWHTvZZOQ-", "其他文件夹", None, 0).unwrap();
+            s.upsert_folder(account_id, "&UXZO1mWHTvZZOQ-/&T911WQ-", "其他文件夹/保留", None, 1).unwrap();
+            s.upsert_folder(account_id, "&UXZO1mWHTvZZOQ-/&d+1P4ZAad+U-", "其他文件夹/短信通知", None, 2).unwrap();
+        }
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(), server.addr.port(), Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel::<SyncEvent>();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx);
+        engine.creds = Some(LoginCreds { username: "me@local.test".into(), secret: "pw".into(), xoauth2: false });
+        engine.full_sync().await.expect("QQ legacy upgrade full_sync");
+
+        let folders = db.lock().unwrap().list_folders(account_id).unwrap();
+        let root = folders.iter().find(|f| f.remote_name == "&UXZO1mWHTvZZOQ-").unwrap();
+        for (rn, leaf) in [
+            ("&UXZO1mWHTvZZOQ-/&T911WQ-", "保留"),
+            ("&UXZO1mWHTvZZOQ-/&d+1P4ZAad+U-", "短信通知"),
+        ] {
+            let f = folders.iter().find(|f| f.remote_name == rn).unwrap();
+            assert_eq!(f.display_name, leaf, "旧全路径行同步后刷新叶名 {rn}");
+            assert_eq!(f.parent_id, Some(root.id), "旧行补父链 {rn}");
+        }
+    }
 }

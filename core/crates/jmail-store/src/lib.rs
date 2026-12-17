@@ -1071,6 +1071,84 @@ pub const WAL_CHECKPOINT_THRESHOLD: u64 = 32 * 1024 * 1024;
         assert_eq!(store.get_folder(flat).unwrap().unwrap().delimiter, None);
         assert!(store.set_folder_parent(virt, Some(virt)).is_err(), "禁止自指父");
     }
+
+    /// R-20261218：QQ 旧库全路径 display_name 归一化 + 根「其他文件夹」补父链。
+    /// 旧库（0.8.13 前）行：display=解码全路径（其他文件夹/保留）、delimiter=NULL、
+    /// parent_id=NULL —— 打开库即可修复，不等下一轮 sync。
+    #[test]
+    fn r20261218_repair_qq_fullpath_display_and_parent() {
+        let store = Store::open_memory(&generate_db_key_hex()).unwrap();
+        let acc = test_account(&store);
+        let root = store
+            .upsert_folder(acc, "&UXZO1mWHTvZZOQ-", "其他文件夹", None, 0)
+            .unwrap();
+        let keep = store
+            .upsert_folder(acc, "&UXZO1mWHTvZZOQ-/&T911WQ-", "其他文件夹/保留", None, 1)
+            .unwrap();
+        let qqsub = store
+            .upsert_folder(acc, "&UXZO1mWHTvZZOQ-/QQ&kK5O9ouilgU-", "其他文件夹/QQ邮件订阅", None, 2)
+            .unwrap();
+        let sms = store
+            .upsert_folder(acc, "&UXZO1mWHTvZZOQ-/&d+1P4ZAad+U-", "其他文件夹/短信通知", None, 3)
+            .unwrap();
+        let monitor = store
+            .upsert_folder(acc, "&UXZO1mWHTvZZOQ-/&dtFjpw-", "其他文件夹/监控", None, 4)
+            .unwrap();
+        let mail = store
+            .upsert_folder(acc, "&UXZO1mWHTvZZOQ-/oksmtp@yeah.net", "其他文件夹/oksmtp@yeah.net", None, 5)
+            .unwrap();
+        // 多级形态：其他文件夹/A（旧全名）→ 其他文件夹/A/B
+        let a = store
+            .upsert_folder(acc, "&UXZO1mWHTvZZOQ-/A", "其他文件夹/A", None, 6)
+            .unwrap();
+        let b = store
+            .upsert_folder(acc, "&UXZO1mWHTvZZOQ-/A/B", "其他文件夹/A/B", None, 7)
+            .unwrap();
+        // 用户改名值：外层的 sync/修复都不得覆盖 display_name
+        let custom = store
+            .upsert_folder(acc, "&UXZO1mWHTvZZOQ-/Custom", "我的订阅", None, 8)
+            .unwrap();
+        // 无 "/" 前缀关系的夹保持平铺（NIL/普通名不误拆）
+        let flat = store.upsert_folder(acc, "Flat", "Flat", None, 9).unwrap();
+        let flat_child = store.upsert_folder(acc, "Flat.Child", "Flat.Child", None, 10).unwrap();
+        let solo = store.upsert_folder(acc, "Solo/Name", "Solo/Name", None, 11).unwrap();
+
+        let n = store.repair_folder_display_names().unwrap();
+        assert!(n >= 15, "7 display + 8 parent 修复: {n}");
+        let g = |id: i64| store.get_folder(id).unwrap().unwrap();
+
+        assert_eq!(g(root).display_name, "其他文件夹");
+        assert_eq!(g(root).parent_id, None);
+        for (id, leaf) in [
+            (keep, "保留"),
+            (qqsub, "QQ邮件订阅"),
+            (sms, "短信通知"),
+            (monitor, "监控"),
+            (mail, "oksmtp@yeah.net"),
+            (a, "A"),
+        ] {
+            assert_eq!(g(id).display_name, leaf, "id={id} 叶名");
+            assert_eq!(g(id).parent_id, Some(root), "id={id} 挂根「其他文件夹」");
+        }
+        // 多级：B 挂 A（不是拍平到根）
+        assert_eq!(g(b).display_name, "B");
+        assert_eq!(g(b).parent_id, Some(a));
+        // 全路径协议名原样保留（SELECT/映射仍用 remote_name）
+        assert_eq!(g(keep).remote_name, "&UXZO1mWHTvZZOQ-/&T911WQ-");
+        assert_eq!(g(b).remote_name, "&UXZO1mWHTvZZOQ-/A/B");
+        // 用户改名值不被 display 修复覆盖，但父链是远端事实可补
+        assert_eq!(g(custom).display_name, "我的订阅");
+        assert_eq!(g(custom).parent_id, Some(root));
+        // 平铺夹不误拆
+        assert_eq!(g(flat).display_name, "Flat");
+        assert_eq!(g(flat).parent_id, None);
+        assert_eq!(g(flat_child).display_name, "Flat.Child");
+        assert_eq!(g(flat_child).parent_id, None);
+        assert_eq!(g(solo).display_name, "Solo/Name");
+        assert_eq!(g(solo).parent_id, None);
+        // 幂等
+        assert_eq!(store.repair_folder_display_names().unwrap(), 0, "repair 幂等");
+    }
 }
 impl Store {
     /// 就地改库密钥（SQLCipher `PRAGMA rekey`）。

@@ -10,9 +10,11 @@ import { decodeImapUtf7 } from "../src/components/format";
 import {
   buildFolderTree,
   decodeFolderPath,
+  folderDisplayLabel,
   folderLeafName,
   folderPathLabel,
   isSelectableFolder,
+  otherGroupLayout,
 } from "../src/components/folderTree";
 import type { FolderDto, ThreadSummaryDto } from "../src/api/types";
 
@@ -303,6 +305,56 @@ check(
   folderPathLabel([inboxNoAttr, npmChild], npmChild) === "收件箱 / npm" &&
     npmChild.remoteName === "INBOX.npm",
   folderPathLabel([inboxNoAttr, npmChild], npmChild),
+);
+
+// ── F. R-20261218 QQ 根夹「其他文件夹」形态（LB 0.8.14 截图）──────────────
+const qqRoot = folder(70, "&UXZO1mWHTvZZOQ-", "其他文件夹", null, null, "/", false);
+const qqKeep = folder(71, "&UXZO1mWHTvZZOQ-/&T911WQ-", "保留", null, 70, "/");
+const qqSub = folder(72, "&UXZO1mWHTvZZOQ-/QQ&kK5O9ouilgU-", "QQ邮件订阅", null, 70, "/");
+const qqSms = folder(73, "&UXZO1mWHTvZZOQ-/&d+1P4ZAad+U-", "短信通知", null, 70, "/");
+const qqMon = folder(74, "&UXZO1mWHTvZZOQ-/&dtFjpw-", "监控", null, 70, "/");
+const qqMail = folder(75, "&UXZO1mWHTvZZOQ-/oksmtp@yeah.net", "oksmtp@yeah.net", null, 70, "/");
+const qqFolders = [qqRoot, qqKeep, qqSub, qqSms, qqMon, qqMail];
+const qqTree = buildFolderTree(qqFolders);
+const qqLayout = otherGroupLayout(qqTree, qqTree.roots, "其他文件夹");
+check(
+  "F1 QQ 根「其他文件夹」作父：子显叶名，根充当组头不重复（entries 不含根）",
+  qqLayout.headerRoot?.id === 70 &&
+    qqLayout.entries.map((f) => f.id).join(",") === "71,72,73,74,75" &&
+    qqLayout.entries.every((f) => f.displayName !== "其他文件夹" && !f.displayName.includes("/")) &&
+    qqTree.childrenOf.get(70)?.length === 5,
+  JSON.stringify(qqLayout.entries.map((f) => f.displayName)),
+);
+check(
+  "F2 旧库全路径 display 兜底取叶名（QQ 中文+delimiter /）；remoteName 原样保留",
+  folderDisplayLabel(folder(76, "&UXZO1mWHTvZZOQ-/&T911WQ-", "其他文件夹/保留", null, 70, "/")) === "保留" &&
+    folderDisplayLabel(folder(77, "&UXZO1mWHTvZZOQ-/QQ&kK5O9ouilgU-", "其他文件夹/QQ邮件订阅", null, 70, "/")) === "QQ邮件订阅" &&
+    qqKeep.remoteName === "&UXZO1mWHTvZZOQ-/&T911WQ-",
+);
+check(
+  "F3 映射候选路径按 parent_id 显叶名不重复：其他文件夹 / 保留",
+  (() => {
+    const stale = folder(78, "&UXZO1mWHTvZZOQ-/&T911WQ-", "其他文件夹/保留", null, 70, "/");
+    return folderPathLabel([qqRoot, stale], stale) === "其他文件夹 / 保留";
+  })(),
+);
+const qqA = folder(81, "&UXZO1mWHTvZZOQ-/A", "A", null, 70, "/");
+const qqB = folder(82, "&UXZO1mWHTvZZOQ-/A/B", "B", null, 81, "/");
+const qqDeepTree = buildFolderTree([qqRoot, qqA, qqB]);
+const qqDeepLayout = otherGroupLayout(qqDeepTree, qqDeepTree.roots, "其他文件夹");
+check(
+  "F4 多级「其他文件夹/A/B」：逐级 parent_id 树 + 组内入口仅 A，B 挂 A",
+  qqDeepLayout.headerRoot?.id === 70 &&
+    qqDeepLayout.entries.map((f) => f.id).join(",") === "81" &&
+    qqDeepTree.childrenOf.get(81)?.[0].id === 82 &&
+    folderPathLabel([qqRoot, qqA, qqB], qqB) === "其他文件夹 / A / B",
+);
+const plainOther = folder(90, "Other", "Other", null, null, "/");
+const plainTree = buildFolderTree([plainOther]);
+const plainLayout = otherGroupLayout(plainTree, plainTree.roots, "其他文件夹");
+check(
+  "F5 无同名真实根夹时沿用虚拟组头（entries=根夹，行为不回退）",
+  plainLayout.headerRoot === null && plainLayout.entries.map((f) => f.id).join(",") === "90",
 );
 
 console.log(results.join("\n"));

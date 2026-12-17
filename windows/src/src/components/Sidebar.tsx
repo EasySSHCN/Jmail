@@ -12,12 +12,12 @@ import { api } from "../api/client";
 import type { FolderDto, SpecialUse } from "../api/types";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { NameDialog } from "./FolderDialogs";
-import { decodeImapUtf7 } from "./format";
 import {
   buildFolderTree,
   decodeFolderPath,
-  folderLeafName,
+  folderDisplayLabel,
   isSelectableFolder,
+  otherGroupLayout,
 } from "./folderTree";
 import {
   MappingDialog,
@@ -55,13 +55,14 @@ const SPECIAL_ORDER: SpecialUse[] = [
 ];
 
 /** W14 R-047：显示名解析——特殊夹按当前语言 i18n，否则库内 display_name
- *（R-20261216：普通夹只存叶子名；旧数据兜底按账号 delimiter 取末段再解码）。 */
+ *（R-20261216：普通夹只存叶子名；R-20261218：旧库全路径自动名按 delimiter
+ * 取叶名兜底，用户改名值原样保留）。 */
 function folderDisplayName(
   f: FolderDto,
   t: (key: string) => string,
 ): string {
   if (f.specialUse) return t(`folder.${f.specialUse}`);
-  return decodeImapUtf7(f.displayName) || folderLeafName(f.remoteName, f.delimiter ?? null);
+  return folderDisplayLabel(f);
 }
 
 type MenuState =
@@ -375,22 +376,59 @@ export function Sidebar() {
                       (f) => !specialRootIds.has(f.id) && !hiddenByFold(f),
                     );
                     const otherCount = s.folders.filter((f) => !f.specialUse).length;
+                    // R-20261218：根夹本身叫「其他文件夹」（QQ）时它就是真实父节点，
+                    // 直接充当组头（不再叠同名虚拟组头）；子项按 parent_id 递归显叶名。
+                    const otherLayout = otherGroupLayout(
+                      tree,
+                      otherRoots,
+                      t("folder.otherGroup"),
+                    );
+                    const groupRoot = otherLayout.headerRoot;
                     return (
                       <>
                         {specials.map((f) => renderFolder(f))}
                         {otherRoots.length > 0 && (
                           <>
-                            <div
-                              className="row folder-row folder-group"
-                              onClick={() => setOtherGroupOpenState(!otherGroupOpen)}
-                              title={t("folder.otherGroup")}
-                            >
-                              <span className="acc-caret">{otherGroupOpen ? "▾" : "▸"}</span>
-                              <span>📁 {t("folder.otherGroup")}</span>
-                              <span className="count">{otherCount}</span>
-                            </div>
+                            {groupRoot ? (
+                              <div
+                                className={`row folder-row folder-group${s.selectedFolderId === groupRoot.id ? " active" : ""}`}
+                                data-folder-id={groupRoot.id}
+                                data-parent-id={groupRoot.parentId ?? ""}
+                                aria-disabled={!isSelectableFolder(groupRoot)}
+                                onClick={() => {
+                                  if (isSelectableFolder(groupRoot)) {
+                                    void s.selectFolder(groupRoot.id);
+                                  } else {
+                                    setOtherGroupOpenState(!otherGroupOpen);
+                                  }
+                                }}
+                                title={`${decodeFolderPath(groupRoot.remoteName, groupRoot.delimiter ?? null)}${isSelectableFolder(groupRoot) ? "" : " · " + t("folder.container")}`}
+                              >
+                                <span
+                                  className="acc-caret"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setOtherGroupOpenState(!otherGroupOpen);
+                                  }}
+                                >
+                                  {otherGroupOpen ? "▾" : "▸"}
+                                </span>
+                                <span>📁 {folderDisplayName(groupRoot, t)}</span>
+                                <span className="count">{otherCount}</span>
+                              </div>
+                            ) : (
+                              <div
+                                className="row folder-row folder-group"
+                                onClick={() => setOtherGroupOpenState(!otherGroupOpen)}
+                                title={t("folder.otherGroup")}
+                              >
+                                <span className="acc-caret">{otherGroupOpen ? "▾" : "▸"}</span>
+                                <span>📁 {t("folder.otherGroup")}</span>
+                                <span className="count">{otherCount}</span>
+                              </div>
+                            )}
                             {otherGroupOpen &&
-                              otherRoots.map((f) => renderFolder(f, 1))}
+                              otherLayout.entries.map((f) => renderFolder(f, 1))}
                           </>
                         )}
                       </>

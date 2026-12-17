@@ -875,40 +875,126 @@ impl Store {
         Ok(built)
     }
 
-    /// W21 R-20261204-068：存量 display_name 修复（幂等，Store::open 挂载）。
-    /// ①空白行 → 解码(remote_name) 兜底；②display_name 仍是编码形态
-    /// （= remote_name 的历史 upsert 残留，或父夹已解码但子段残留的
-    /// 部分解码形态，快照库 id=9 实证）→ 重解码。用户映射值（非编码形态）
-    /// 永不动。返回修复行数。
+    /// W21 R-20261204-068 + R-20261218：存量 display_name / parent_id 修复
+    /// （幂等，Store::open 挂载）。
+    ///
+    /// ① 空白 / 编码残留 / display == remote_name → 解码；
+    /// ② 自动全名（display == 解码后的 remote_name）→ 按分隔符取叶名。QQ 旧库
+    ///    （0.8.13 前同步落的是「其他文件夹/保留」全路径）打开即显示「保留」，
+    ///    不再等下一轮 sync 才刷新；
+    /// ③ parent_id 缺失且父夹已存在 → 按同一分隔符补链（根「其他文件夹」是真实
+    ///    父节点，不另建虚拟容器）。
+    ///
+    /// 用户映射值（非自动形态）永不动 display_name。分隔符来源：该行显式值 →
+    /// 同账号其它行显式值 → `/` 前缀推断（wire 名 = 同账号已存在夹名 + "/" +
+    /// 余段；旧库 delimiter 列为 NULL 的 QQ 形态即命中）。NIL 账号（无此前缀
+    /// 关系）保持平铺不动。返回修复行数（display 更新 + parent 补链）。
     pub fn repair_folder_display_names(&self) -> Result<usize, StoreError> {
-        let mut fixed = 0usize;
-        let mut stmt = self.conn.prepare(
-            "SELECT id, remote_name, display_name FROM folder \
-             WHERE TRIM(COALESCE(display_name,'')) = '' \
-                OR (display_name = remote_name) \
-                OR (display_name LIKE '%&%')",
-        )?;
-        let rows = stmt.query_map([], |r| {
-            Ok((
-                r.get::<_, i64>(0)?,
-                r.get::<_, String>(1)?,
-                r.get::<_, String>(2)?,
-            ))
-        })?;
-        let pending: Vec<(i64, String, String)> = rows.flatten().collect();
-        for (id, remote_name, display) in pending {
-            if !display.trim().is_empty() && !jmail_mail::looks_like_modified_utf7(&display) {
-                // 用户映射的正常显示名（纯 ASCII/中文，无编码段痕迹）→ 不动
-                continue;
-            }
-            let decoded = jmail_mail::decode_modified_utf7(&remote_name);
-            if decoded.trim().is_empty() || decoded == display {
-                continue;
-            }
-            fixed += self.conn.execute(
-                "UPDATE folder SET display_name = ?2 WHERE id = ?1",
-                params![id, decoded],
+        use std::collections::HashMap;
+        struct Row {
+            id: i64,
+            account_id: i64,
+            remote_name: String,
+            display_name: String,
+            delimiter: Option<String>,
+            parent_id: Option<i64>,
+        }
+        let rows: Vec<Row> = {
+            let mut stmt = self.conn.prepare(
+                "SELECT id, account_id, remote_name, COALESCE(display_name,''), delimiter, parent_id \
+                 FROM folder",
             )?;
+            let mapped = stmt.query_map([], |r| {
+                Ok(Row {
+                    id: r.get(0)?,
+                    account_id: r.get(1)?,
+                    remote_name: r.get(2)?,
+                    display_name: r.get(3)?,
+                    delimiter: r.get(4)?,
+                    parent_id: r.get(5)?,
+                })
+            })?;
+            mapped.collect::<Result<Vec<_>, _>>()?
+        };
+        // 同账号 remote_name → id；同账号已知分隔符（任一行显式给出即采用）。
+        let mut names: HashMap<i64, HashMap<String, i64>> = HashMap::new();
+        let mut acct_delim: HashMap<i64, String> = HashMap::new();
+        for r in &rows {
+            names
+                .entry(r.account_id)
+                .or_default()
+                .insert(r.remote_name.clone(), r.id);
+            if let Some(d) = r.delimiter.as_deref().filter(|d| !d.is_empty()) {
+                acct_delim.entry(r.account_id).or_insert_with(|| d.to_string());
+            }
+        }
+        let mut fixed = 0usize;
+        for r in &rows {
+            let decoded_full = jmail_mail::decode_modified_utf7(&r.remote_name);
+            // 自动生成形态才允许改写 display_name；用户改名值保持不动。
+            let auto = r.display_name.trim().is_empty()
+                || r.display_name == r.remote_name
+                || jmail_mail::looks_like_modified_utf7(&r.display_name)
+                || r.display_name == decoded_full;
+            let delim: Option<String> = r
+                .delimiter
+                .as_deref()
+                .filter(|d| !d.is_empty())
+                .map(str::to_owned)
+                .or_else(|| {
+                    acct_delim
+                        .get(&r.account_id)
+                        .filter(|d| r.remote_name.contains(d.as_str()))
+                        .cloned()
+                })
+                .or_else(|| {
+                    let map = names.get(&r.account_id)?;
+                    (r.remote_name.contains('/')
+                        && map.keys().any(|other| {
+                            other != &r.remote_name
+                                && r.remote_name.starts_with(&format!("{other}/"))
+                        }))
+                    .then(|| "/".to_string())
+                });
+            if auto {
+                let desired = match delim.as_deref() {
+                    Some(d) if r.remote_name.contains(d) => {
+                        let leaf = r
+                            .remote_name
+                            .rsplit_once(d)
+                            .map(|(_, l)| l)
+                            .unwrap_or(&r.remote_name);
+                        jmail_mail::decode_modified_utf7(leaf)
+                    }
+                    _ => decoded_full.clone(),
+                };
+                if !desired.trim().is_empty() && desired != r.display_name {
+                    fixed += self.conn.execute(
+                        "UPDATE folder SET display_name = ?2 WHERE id = ?1",
+                        params![r.id, desired],
+                    )?;
+                }
+            }
+            if r.parent_id.is_none() {
+                if let Some(d) = delim.as_deref() {
+                    if let Some((parent_wire, leaf)) = r.remote_name.rsplit_once(d) {
+                        if !parent_wire.is_empty() && !leaf.is_empty() {
+                            if let Some(pid) = names
+                                .get(&r.account_id)
+                                .and_then(|m| m.get(parent_wire))
+                                .copied()
+                            {
+                                if pid != r.id {
+                                    fixed += self.conn.execute(
+                                        "UPDATE folder SET parent_id = ?2 WHERE id = ?1",
+                                        params![r.id, pid],
+                                    )?;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
         Ok(fixed)
     }

@@ -63,6 +63,45 @@ export function folderLeafName(remoteName: string, delimiter: string | null): st
   return decodeImapUtf7(parts[parts.length - 1] ?? remoteName);
 }
 
+/** 展示名（普通夹）：旧库存量 display_name 仍是解码后的全路径
+ * （== decodeFolderPath(remoteName)）时按 delimiter 取叶名（QQ「其他文件夹/保留」
+ * → 「保留」）；用户改名值、叶名原样返回。 */
+export function folderDisplayLabel(f: FolderDto): string {
+  const display = decodeImapUtf7(f.displayName);
+  const delim = f.delimiter ?? null;
+  if (delim && f.remoteName.includes(delim)) {
+    const full = decodeFolderPath(f.remoteName, delim);
+    if (display === full) return folderLeafName(f.remoteName, delim);
+  }
+  return display || folderLeafName(f.remoteName, delim);
+}
+
+/** 非特殊根夹聚合组的口径（R-20261218）：若某个根夹本身就是「其他文件夹」
+ * （QQ 个人文件夹真实父节点），它充当组头，不再叠一个同名虚拟组头；组内条目
+ * 为其子夹 + 其余根夹（根自身不重复出现）。否则沿用虚拟组头。 */
+export interface OtherGroupLayout {
+  headerRoot: FolderDto | null;
+  entries: FolderDto[];
+}
+
+export function otherGroupLayout(
+  tree: FolderTree,
+  otherRoots: FolderDto[],
+  groupLabel: string,
+): OtherGroupLayout {
+  const label = groupLabel.trim();
+  const headerRoot =
+    otherRoots.find((f) => folderDisplayLabel(f).trim() === label) ?? null;
+  if (!headerRoot) return { headerRoot: null, entries: otherRoots };
+  return {
+    headerRoot,
+    entries: [
+      ...(tree.childrenOf.get(headerRoot.id) ?? []),
+      ...otherRoots.filter((f) => f.id !== headerRoot.id),
+    ],
+  };
+}
+
 /** 映射候选等下拉用：按 parent_id 拼层级路径（每段为叶名/本地化名），
  * 仅用于展示；绑定值仍用 folder.id，协议/映射落完整 remote_name。 */
 export function folderPathLabel(folders: FolderDto[], f: FolderDto): string {
@@ -75,7 +114,5 @@ export function folderPathLabel(folders: FolderDto[], f: FolderDto): string {
     chain.unshift(cur);
     cur = cur.parentId != null ? byId.get(cur.parentId) : undefined;
   }
-  return chain
-    .map((x) => decodeImapUtf7(x.displayName) || decodeImapUtf7(x.remoteName))
-    .join(" / ");
+  return chain.map((x) => folderDisplayLabel(x)).join(" / ");
 }
