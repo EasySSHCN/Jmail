@@ -10,8 +10,15 @@ import React from "react";
 import { useT, type Lang } from "../i18n";
 import { TOOLBAR_POOL } from "../api/types";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { api, onUpdateProgress, onUpdateResult } from "../api/client";
-import { checkForUpdateShared } from "../updateBanner";
+import { api } from "../api/client";
+import {
+  checkForUpdateShared,
+  setAutoUpdateEnabled,
+  startUpgrade,
+  useUpdateBanner,
+  useUpgradeState,
+} from "../updateBanner";
+import { upgradeProgressView } from "../updateLogic";
 import { getDeviceId, useStore, VIP_DEVICE_LIMIT } from "../store";
 import { applyTokensToDom, getCustomPrimary, primaryPalette, setCustomPrimary } from "../tokens";
 import { RulesView } from "./RulesView";
@@ -980,59 +987,25 @@ export function SettingsView() {
     }
   };
   // W12 R-025：在线升级状态
-  const [checking, setChecking] = React.useState(false);
   const [latest, setLatest] = React.useState<LatestRelease | null>(null);
   // R-20261204-103⑧：三色状态（ok=已是最新·绿 / avail=新版本·橙 / fail=失败·红），
   // 渲染于「检查更新」按钮右侧行内（原灰色 muted 底部行移除；updText = 状态文案）。
   const [updState, setUpdState] = React.useState<"idle" | "ok" | "avail" | "fail">("idle");
   const [updText, setUpdText] = React.useState("");
-  const [autoUpdate, setAutoUpdate] = React.useState(
-    () => localStorage.getItem("jmail.updater.auto") !== "0",
-  );
-  // W42 D-08：升级动线状态（perform_update → update-progress/update-result 事件驱动）
-  const [upgrading, setUpgrading] = React.useState(false);
-  const [updPercent, setUpdPercent] = React.useState<number | null>(null);
-  const [updMsg, setUpdMsg] = React.useState("");
-  const [updFail, setUpdFail] = React.useState<{ manual: boolean; message: string } | null>(null);
+  // 0.8.15：auto 开关 / 检查中 / 升级进度全部读共享 store（updateBanner.ts）——
+  // 设置页不再持有第二套调度与第二套升级状态；横幅发起的升级在此页同样可见进度。
+  const banner = useUpdateBanner();
+  const autoUpdate = banner.autoUpdate;
+  const checking = banner.checking;
+  const upg = useUpgradeState();
+  const upgView = upgradeProgressView(upg);
+  // done 也视为进行中（壳侧 1.2s 后重启交接），与旧实现 ok 分支保持按钮禁用口径一致
+  const upgrading = upg.status === "running" || upg.status === "done";
 
-  React.useEffect(() => {
-    let unProgress: (() => void) | undefined;
-    let unResult: (() => void) | undefined;
-    void onUpdateProgress((ev) => {
-      setUpdPercent(ev.percent ?? null);
-      setUpdMsg(ev.message);
-    }).then((u) => (unProgress = u));
-    void onUpdateResult((ev) => {
-      if (ev.ok) {
-        setUpdPercent(100);
-        setUpdMsg(ev.message);
-        // ok 分支保持 upgrading=true：壳侧 1.2s 后自动重启交接，不复位按钮
-      } else {
-        setUpgrading(false);
-        setUpdFail({ manual: ev.manualFallback, message: ev.message });
-      }
-    }).then((u) => (unResult = u));
-    return () => {
-      unProgress?.();
-      unResult?.();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const performUpdate = async () => {
+  const performUpdate = () => {
     if (upgrading || !latest) return;
-    setUpgrading(true);
-    setUpdFail(null);
-    setUpdPercent(0);
-    setUpdMsg(t("updater.progressStart"));
-    try {
-      await api.performUpdate();
-    } catch (e) {
-      // Promise 拒绝（"PHASE|message"）仅兜底：终态已由 update-result 事件落 setUpdFail；
-      // 若事件未达（极端时序）也在此复位按钮。
-      void e;
-      setTimeout(() => setUpgrading((u) => (u ? false : u)), 500);
-    }
+    // 与横幅同一条共享升级动线（进度/终态事件落共享 store，两处同源显示）
+    startUpgrade();
   };
   const [sig, setSig] = React.useState(() => localStorage.getItem("jmail.signature") ?? "");
   const tabs: Array<{ key: Tab; label: string }> = [
@@ -1068,19 +1041,16 @@ export function SettingsView() {
   /** W12 R-025：检查更新（壳侧 latest.json 拉取 + 版本比较；JMAIL_UPDATE_URL
    * 可覆盖测试清单）。忽略此版本持久记忆。
    * R-20261204-100⑪：状态机竞态修复——(a) checkingRef 互斥：手动点击/定时触发/
-   * 重复入队不再并发（按钮不因并发触发反复翻转「正在检查更新…」）；(b) 每次完成
-   * 落 lastCheckAt 时间戳，自动检查只在距上次检查 ≥ 复查间隔或从未检查时发起。 */
+   * 重复入队不再并发（按钮不因并发触发反复翻转「正在检查更新…」）。
+   * 0.8.15：改走共享检查入口（同一把互斥锁 + 同一状态源；成功才写 lastCheckAt、
+   * 失败由执行器写日志）；删除本页第二套定时调度 effect，设置页只读共享状态。 */
     const checkingRef = React.useRef(false);
     const checkUpdate = async () => {
     if (checkingRef.current) return;
     checkingRef.current = true;
-    setChecking(true);
     setUpdState("idle");
     setUpdText("");
     try {
-      // LB 2026-12-14：改走共享检查入口（updateBanner.checkForUpdateShared）——
-      // 与主界面横幅同一状态源 + 模块级互斥：手动检查后横幅同步亮起，且不会与
-      // 主界面定时检查并发双发；失败仍向上抛出（下方 catch 维持 fail 态）。
       const r = await checkForUpdateShared();
       const ignored = localStorage.getItem("jmail.updater.ignored") ?? "";
       // W42 D-08：forced（低于 min_version 强更线）无视「忽略此版本」记忆——
@@ -1104,46 +1074,12 @@ export function SettingsView() {
       void e;
     } finally {
       checkingRef.current = false;
-      setChecking(false);
-      try {
-        localStorage.setItem("jmail.updater.lastCheckAt", String(Date.now()));
-      } catch {
-        /* 存储不可用静默 */
-      }
     }
   };
-  // W12 R-025：启动 3s 后首查 + 周期复查（W14 R-097：时长可自定义，默认 24h=1 天）
-  // R-20261204-100⑪：复查计时锚定 lastCheckAt（而非 effect 挂载时刻）——
-  // 原实现每次 intervalH 变化（编辑复查时长字段失焦）/每次进出设置页都重置
-  // 3s 首查定时器 = LB 实测「未到复查时间按钮自动切正在检查更新…多次」根因。
+  // 0.8.15：自动检查调度只在 App/updateBanner（startAutoUpdateCheck）一处；
+  // 原设置页挂载期第二套 effect（3s 首查+周期复查）已删除，避免双调度与
+  // 设置页独有一份检查结果。复查间隔仍取 store，auto 开关切换时传给共享运行时。
   const intervalH = s.updateCheckIntervalHours;
-  React.useEffect(() => {
-    if (!autoUpdate) return;
-    let cancelled = false;
-    let timer = 0;
-    const fire = () => {
-      if (!cancelled) void checkUpdate();
-    };
-    let last = 0;
-    try {
-      last = Number(localStorage.getItem("jmail.updater.lastCheckAt") ?? "0") || 0;
-    } catch {
-      /* 存储不可用 → 视为从未检查 */
-    }
-    const ivMs = Math.max(1, intervalH) * 3600_000;
-    if (last === 0 || Date.now() - last >= ivMs) {
-      // 从未检查或已到期 → 3s 后检查（仍有 checkingRef 互斥兜底）
-      timer = window.setTimeout(fire, 3000);
-    } else {
-      // 未到期 → 精确安排到到期时刻（intervalH 变化只重排，不立即触发）
-      timer = window.setTimeout(fire, Math.max(1000, last + ivMs - Date.now()));
-    }
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoUpdate, intervalH]);
 
   // R-20261204-099⑯：复查时长**五个独立数字输入框并排**（时[仅 0/6/12]/天/周/
   // 月/年；默认 0/1/0/0/0；各框带单位后缀）——替换原「数值+单位下拉」形态
@@ -1308,8 +1244,8 @@ export function SettingsView() {
                   aria-label={t("updater.autoLabel")}
                   onClick={() => {
                     const v = !autoUpdate;
-                    setAutoUpdate(v);
-                    localStorage.setItem("jmail.updater.auto", v ? "1" : "0");
+                    // 0.8.15：共享开关——落盘 + 立即启停自动检查调度（运行时生效）
+                    setAutoUpdateEnabled(v, intervalH);
                   }}
                 >
                   <span className="knob" />
@@ -1392,7 +1328,9 @@ export function SettingsView() {
                 </div>
               )}
               {/* W42 D-08：升级进度条（download 段百分比；其余阶段不定态文案） */}
-              {upgrading && (
+              {/* 0.8.15：进度条读共享 useUpgradeState（横幅/设置页任一入口发起升级，
+                  本页都渲染同一进度；不再只看本页本地 upgrading） */}
+              {upgView.showBar && (
                 <div className="rowline">
                   <span className="label">{t("updater.progressLabel")}</span>
                   <span style={{ flex: 1, display: "flex", alignItems: "center", gap: 8 }}>
@@ -1403,42 +1341,47 @@ export function SettingsView() {
                         borderRadius: 9999,
                         background: "var(--c-surface-alt)",
                         overflow: "hidden",
-                        display: "inline-block",
+                        display: "block",
                       }}
                     >
                       <span
                         style={{
                           display: "block",
                           height: "100%",
-                          width: `${Math.max(3, Math.min(100, updPercent ?? 0))}%`,
+                          width: `${upgView.widthPercent}%`,
                           background: "var(--c-primary)",
                           transition: "width 240ms ease",
                         }}
                       />
                     </span>
                     <span className="muted" style={{ fontSize: "var(--fs-sm)", minWidth: 44 }}>
-                      {updPercent !== null ? `${Math.round(updPercent)}%` : "…"}
+                      {upgView.percent !== null ? `${Math.round(upgView.percent)}%` : "…"}
                     </span>
                   </span>
                 </div>
               )}
-              {(upgrading || updMsg) && (
+              {upgView.showStatus && (
                 <div className="rowline">
                   <span className="label">{t("updater.statusLabel")}</span>
                   <span className="kv" style={{ whiteSpace: "pre-wrap" }}>
-                    {updMsg}
+                    {upg.message}
                   </span>
                 </div>
               )}
               {/* W42 D-08：失败态（红）+ 验签失败/校验失败 → 跳浏览器手动下载回退 */}
-              {updFail && (
+              {upgView.failed && (
                 <div className="rowline">
                   <span className="label" />
                   <span className="upd-status upd-fail" style={{ flex: 1 }}>
-                    ✕ {updFail.message}
+                    ✕ {upg.message}
                   </span>
-                  {updFail.manual && latest && (
-                    <button className="primary" onClick={() => void api.openExternal(latest.url)}>
+                  {upgView.manualFallback && (
+                    <button
+                      className="primary"
+                      onClick={() =>
+                        void api.openExternal(latest?.url ?? "https://jmail.cn/download.html")
+                      }
+                    >
                       {t("updater.manualDl")}
                     </button>
                   )}

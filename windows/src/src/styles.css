@@ -609,6 +609,8 @@ kbd {
   overflow: hidden;
 }
 .updatebanner-progress-fill {
+  /* 0.8.15：元素是 <span>，必须块级化，内联 width/height 才生效（否则填充块 0 尺寸） */
+  display: block;
   height: 100%; background: var(--c-primary); transition: width 200ms ease;
 }
 /* percent=null（总大小未知）→ 不定态滚动条（XDownload 同款视觉） */

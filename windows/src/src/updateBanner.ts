@@ -3,10 +3,17 @@
 // 状态单一来源：设置页手动「检查更新」与主界面定时检查共用一把互斥锁与一份结果
 // ——手动触发后横幅同步亮起，且不会因两条调度链并发而双份请求。
 // 纯判定逻辑在 updateLogic.ts（可被行为断言脚本独立编译验证）。
+// 0.8.15 修复（updater-rc 定位）：
+// ① 启动 auto=on 一律 3s 首检；每次 fire 后重排下一次（周期复查）；成功才写
+//    lastCheckAt，失败退避重试 + 日志（console + data\error-log.txt）不再静默；
+// ② auto 开关运行时生效（setAutoUpdateEnabled 落盘 + 启停调度 + 共享状态）；
+// ③ 升级入口统一（startUpgrade）：横幅/设置页共用共享 upgrade store。
 import React from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { api, onUpdateProgress, onUpdateResult } from "./api/client";
 import {
-  decideBanner,
+  createAutoUpdateRuntime,
+  createUpdateCheckRunner,
   upgradeFromProgress,
   upgradeFromResult,
   upgradeRunning,
@@ -20,15 +27,29 @@ type BannerState = {
   show: boolean;
   closable: boolean;
   checking: boolean;
+  /** 0.8.15：auto 开关的共享状态（设置页读取，切换即时启停调度） */
+  autoUpdate: boolean;
   /** R-20261214-008：升级进度共享状态（横幅关闭不销毁，重开恢复进度态） */
   upgrade: UpgradeUiState;
 };
+
+const AUTO_KEY = "jmail.updater.auto";
+const LAST_CHECK_KEY = "jmail.updater.lastCheckAt";
+
+function readAutoUpdateEnabled(): boolean {
+  try {
+    return localStorage.getItem(AUTO_KEY) !== "0";
+  } catch {
+    return true; // 存储不可用 → 默认开启自动检查（与 App 原口径一致）
+  }
+}
 
 let state: BannerState = {
   info: null,
   show: false,
   closable: false,
   checking: false,
+  autoUpdate: readAutoUpdateEnabled(),
   upgrade: UPGRADE_IDLE,
 };
 const listeners = new Set<() => void>();
@@ -36,8 +57,6 @@ function setState(patch: Partial<BannerState>) {
   state = { ...state, ...patch };
   for (const l of listeners) l();
 }
-
-let checkingRef = false;
 
 function readIgnored(): string {
   try {
@@ -47,48 +66,55 @@ function readIgnored(): string {
   }
 }
 
-function writeLastCheckAt(): void {
+function readLastCheckAt(): number {
   try {
-    localStorage.setItem("jmail.updater.lastCheckAt", String(Date.now()));
+    return Number(localStorage.getItem(LAST_CHECK_KEY) ?? "0") || 0;
   } catch {
-    /* 存储不可用静默（与设置页原实现同口径） */
+    return 0; // 存储不可用 → 视为从未检查
   }
 }
 
+/** 失败日志：console.error + 尽力落盘 data\error-log.txt（非 Tauri 环境仅 console）。 */
+function logUpdaterError(stage: string, e: unknown): void {
+  const detail = e instanceof Error ? e.stack ?? e.message : String(e);
+  const msg = `[jmail][updater] ${stage}: ${detail}`;
+  console.error(msg);
+  try {
+    const stamp = new Date().toISOString();
+    void invoke("write_error_log", { message: `[${stamp}] ${msg.slice(0, 4000)}` }).catch(
+      () => void 0,
+    );
+  } catch {
+    /* 诊断通道自身异常不打扰功能 */
+  }
+}
+
+/** 共享检查执行器：mutex + auto 10s 合并守卫（内存 lastAttemptAt）+ 成功才写
+ * lastCheckAt + 失败回调日志。设置页手动与主界面定时共用。 */
+const bannerCheckRunner = createUpdateCheckRunner({
+  now: () => Date.now(),
+  checkUpdate: () => api.checkUpdate(),
+  readIgnored,
+  writeLastCheckAt: (at) => {
+    try {
+      localStorage.setItem(LAST_CHECK_KEY, String(at));
+    } catch {
+      /* 存储不可用静默 */
+    }
+  },
+  onChecking: (checking) => setState({ checking }),
+  onResult: (info, d) => setState({ info, show: d.show, closable: d.closable }),
+  onError: (e) => logUpdaterError("check failed", e),
+});
+
 /** 共享检查入口：设置页手动触发与主界面定时触发共用。
  * - 互斥：进行中时直接返回当前状态（不并发双发）；
- * - auto=true（定时静默路径）：距上次检查 <10s 视为刚查过，跳过（防两条调度链
- *   在间隔边界同时到期造成边界双发）；
- * - 失败向上抛出（设置页据此显示 fail 态；定时路径由调用方 .catch 静默）；
+ * - auto=true（定时静默路径）：距上次尝试 <10s 视为刚查过，跳过（内存 lastAttemptAt，
+ *   不再依赖 lastCheckAt，避免失败后 10s 窗口错乱）；手动（无 auto）绕过该守卫；
+ * - 失败向上抛出（设置页据此显示 fail 态；执行器已写日志，不再静默）；
  * - 成功后落 lastCheckAt 并按 ignored/forced 判定横幅可见性。 */
 export async function checkForUpdateShared(opts?: { auto?: boolean }): Promise<UpdateInfo | null> {
-  if (checkingRef) return state.info;
-  if (opts?.auto) {
-    let last = 0;
-    try {
-      last = Number(localStorage.getItem("jmail.updater.lastCheckAt") ?? "0") || 0;
-    } catch {
-      /* 存储不可用 → 视为从未检查 */
-    }
-    if (last > 0 && Date.now() - last < 10_000) return state.info;
-  }
-  checkingRef = true;
-  setState({ checking: true });
-  try {
-    const r = await api.checkUpdate();
-    const ignored = readIgnored();
-    const info: UpdateInfo | null =
-      r && r.version && (r.forced || r.version !== ignored) ? r : null;
-    const d = decideBanner(info, ignored);
-    setState({ info, show: d.show, closable: d.closable, checking: false });
-    return info;
-  } catch (e) {
-    setState({ checking: false });
-    throw e;
-  } finally {
-    checkingRef = false;
-    writeLastCheckAt();
-  }
+  return bannerCheckRunner.check(opts);
 }
 
 /** 关闭横幅：普通版本写「忽略此版本」记忆并隐藏；forced 不可关（升级动线不可
@@ -136,10 +162,10 @@ export function attachUpdateEvents(): () => void {
   };
 }
 
-/** 横幅「点击升级」入口：进行中重复点击无效（守卫）；percent 从 null（不定态）
- * 起步，由 progress 事件驱动。Promise 拒绝仅兜底（终态由 update-result 事件落
- * store）；事件未达（极端时序）500ms 后复位为失败态。 */
-export function startUpgradeFromBanner(): void {
+/** 升级入口（横幅/设置页共用）：进行中重复点击无效（守卫）；percent 从 null
+ * （不定态）起步，由 progress 事件驱动。Promise 拒绝仅兜底（终态由
+ * update-result 事件落 store）；事件未达（极端时序）500ms 后复位为失败态。 */
+export function startUpgrade(): void {
   if (upgradeRunning(state.upgrade)) return;
   lastStartToken++;
   const token = lastStartToken;
@@ -160,6 +186,11 @@ export function startUpgradeFromBanner(): void {
       }
     }, 500);
   });
+}
+
+/** 横幅「点击升级」入口（语义别名，与设置页 startUpgrade 同一条共享动线）。 */
+export function startUpgradeFromBanner(): void {
+  startUpgrade();
 }
 
 /** 订阅升级进度状态（与横幅共享 store 同源）。 */
@@ -184,28 +215,32 @@ export function useUpdateBanner(): BannerState {
   );
 }
 
-/** 启动 3s 后首检 + 按 intervalHours 周期静默复查（计时锚定 lastCheckAt，与
- * 设置页原实现同口径——intervalH 变化只重排、不立即触发；失败静默）。 */
+/** 自动检查运行时：调度核心在 updateLogic.ts（可 fake timers 单测），这里接真实
+ * window.setTimeout / localStorage / 共享检查入口；失败回调写日志。 */
+const autoUpdateRuntime = createAutoUpdateRuntime({
+  isEnabled: readAutoUpdateEnabled,
+  now: () => Date.now(),
+  setTimeout: (fn, ms) => window.setTimeout(fn, ms),
+  clearTimeout: (h) => window.clearTimeout(h as number),
+  getLastCheckAt: readLastCheckAt,
+  check: () => checkForUpdateShared({ auto: true }).then(() => undefined),
+  onError: (e) => logUpdaterError("auto check failed; retry scheduled", e),
+});
+
+/** 启动自动检查（App 在 auto=on 时调用）：一律 3s 首检（历史 lastCheckAt 未过期
+ * 也不压制启动首检）；每次 fire 后重排下一次（成功按 interval，失败短退避）；
+ * 返回清理函数。auto=off 时不排任何定时器。 */
 export function startAutoUpdateCheck(intervalHours: number): () => void {
-  let cancelled = false;
-  let timer = 0;
-  const fire = () => {
-    if (!cancelled) void checkForUpdateShared({ auto: true }).catch(() => void 0);
-  };
-  let last = 0;
+  return autoUpdateRuntime.start(intervalHours);
+}
+
+/** 设置页 auto 开关（运行时生效）：落 localStorage + 共享状态 + 立即启停调度。 */
+export function setAutoUpdateEnabled(enabled: boolean, intervalHours: number): void {
   try {
-    last = Number(localStorage.getItem("jmail.updater.lastCheckAt") ?? "0") || 0;
+    localStorage.setItem(AUTO_KEY, enabled ? "1" : "0");
   } catch {
-    /* 存储不可用 → 视为从未检查 */
+    /* 存储不可用仍按运行时开关生效 */
   }
-  const ivMs = Math.max(1, intervalHours) * 3600_000;
-  if (last === 0 || Date.now() - last >= ivMs) {
-    timer = window.setTimeout(fire, 3000);
-  } else {
-    timer = window.setTimeout(fire, Math.max(1000, last + ivMs - Date.now()));
-  }
-  return () => {
-    cancelled = true;
-    window.clearTimeout(timer);
-  };
+  autoUpdateRuntime.setEnabled(enabled, intervalHours);
+  setState({ autoUpdate: enabled });
 }
