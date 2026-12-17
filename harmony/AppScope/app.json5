@@ -15,8 +15,10 @@
     // 导致真成功被判失败并触发降级重试；本版按 SDK d.ts 完整枚举重映射并以 12500000 判解锁。
     // 0.8.13 三端统一（R-20261216-004 + R-20261216-003）：0.8.12 鸿蒙单端特例归零；
     // versionName 0.8.12 → 0.8.13，鸿蒙 versionCode 沿用自身序列 25 → 26。
-    "versionCode": 26,
-    "versionName": "0.8.13",
+    // 0.8.14（R-20261217-003 base64 正文修复批）：versionName 0.8.13 → 0.8.14，
+    // 鸿蒙 versionCode 沿用自身序列 26 → 27（不取 Android 80140 口径）。
+    "versionCode": 27,
+    "versionName": "0.8.14",
     "icon": "$media:app_icon",
     "label": "$string:app_name"
   }
