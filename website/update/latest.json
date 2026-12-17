@@ -1,10 +1,10 @@
 {
-    "$comment": "v0.8.11 由 scripts\\gen-latest-json.ps1 从版本源生成（tauri.conf.json=cargo=gradle=harmony 四处一致）；version/pub_date/url/sha256 均为本次实测值，sha256 取自 Jmail-0.8.11.exe（21,092,864 B）。signature 由 CI minisign 签名。契约见 docs/09 §4.1 与 docs/04 §6.1。",
-    "version": "0.8.11",
-    "pub_date": "2026-12-16",
-    "notes": "v0.8.11：联测缺陷修复四件（D1 收件箱侧栏系统文件夹重复渲染去重；D2 长纯文本正文叠字乱码修复；D3 导出 MBOX/EML 可用+SAF 授权持久化+报错本地化；D4 应用锁无生物凭据时给可行引导）；Android/鸿蒙 debug 私网 TLS 例外（release 恒关闭，联测专用）；更新横幅交互修正（点击升级+横幅内进度条）；三端同版本号 0.8.11。",
+    "$comment": "v0.8.13 由 scripts/sign-latest-0813.py 按唯一签名路径生成（minisign -S -l → python json.dumps(ensure_ascii=False) → minisign -V）；version/pub_date/url/sha256 均为本次实测值，sha256 取自 Jmail-0.8.13.exe（21,143,040 B，脱敏后）。signature 由 minisign Ed25519 legacy 签名。契约见 docs/09 §4.1 与 docs/04 §6.1。",
+    "version": "0.8.13",
+    "pub_date": "2026-12-17",
+    "notes": "v0.8.13：文件夹映射与同步修复（R-20261216-004）——映射候选含标准文件夹（INBOX/Sent/Drafts/Trash/Junk/Archive）、企业邮箱 INBOX.* 不再被误当全部、按服务器 delimiter 建 parent_id 层级树、mUTF-7 文件夹名解码显示、Noselect 仅容器不可选、Noinferiors 不展子夹、同步单夹失败隔离并可重连；A+B 同步修复——SINCE 命中 UID 集合抓取、literal 短超时/畸形判/重置连接、ingest 不吞错；官网全站版本串统一（R-20261216-003）；ThreadList 空态副文案条件化。三端同版本 0.8.13（Android versionCode 80130，鸿蒙 versionCode 26）。",
     "min_version": "0.1.0",
-    "url": "https://jmail.cn/downloads/Jmail-0.8.11.exe",
-    "sha256": "597a8df8869f0789cc246f030979c1313754b0b8e6f88d1addf82dbaaac637b9",
-    "signature": "untrusted comment: signature from minisign secret key\nRWTCTlXOlD7J1s3Jaa6UrM5Z252+BDK0xavdHFdeXG/YdDVuJfbZo15UkndAaX+pzNJMq3C9rgfpdqpsvQTGfjqqNXxUwjlFmww=\ntrusted comment: timestamp:1797352018\tfile:canon0811.txt\nB6yIHtzsDtAkn75EsvYx8+wp34+0ZnCxUr/nHqeNY++Rg09sYAU8T4a55dLA2QZcjZzIBs10kDmIL0N2IWzDBg=="
+    "url": "https://jmail.cn/downloads/Jmail-0.8.13.exe",
+    "sha256": "9c83f546a27ec52d63e18d256f11ce481eac8afa967abd6a3cc6f6909e2fec42",
+    "signature": "untrusted comment: signature from minisign secret key\nRWTCTlXOlD7J1k6b0TxgfqbekqaYY24rREtZw4mlgBTyDlcFo8/K/g2C4hALZznza/011aNB4zsCZxWuzR6uZE5C7C6eyzNtkw8=\ntrusted comment: timestamp:1797478369\tfile:canon0813.txt\nfdFWBqo5H7szfHH4jDGcC6iKOxGpMbc4MUkxgbdgTOs9bE7/tmS4aXMVTkiWb1lodTSK4X9ZgOjGXwW0rMx4Dg=="
 }
