@@ -251,7 +251,7 @@ fn spawn_main_window(
                         let _ = win2.hide();
                     }
                     crate::close_behavior::CloseAction::Quit => {
-                        save_window_state(&win2, &cfg_path2);
+                        // 窗口状态由 quit_app 统一落盘（与托盘退出同一路径，单一口径）。
                         crate::quit_app(win2.app_handle());
                     }
                 }
@@ -303,10 +303,27 @@ pub(crate) fn minimize_main_to_tray(app: &tauri::AppHandle, data_dir: &Path) -> 
     win.hide().map_err(|e| e.to_string())
 }
 
-/// 真退出唯一入口（托盘「退出」与关闭对话框「完全退出」共用既有流程：
-/// app.exit(0) → 事件循环退出 → 进程终止，托盘图标随进程消失）。
+/// 真退出唯一入口（托盘「退出」、X→quit 与关闭对话框「完全退出」共用：
+/// ① 落盘主窗状态（窗口记忆与托盘路径一致）→ ② app.exit(0) → 事件循环
+/// ExitWithCode(0) → 进程终止（Tauri App::run 结束后 std::process::exit）→
+/// 托盘图标/WebView2 子进程随宿主终止 → ③ 兜底看门狗：优雅退出 5s 后进程
+/// 仍在则强制退出（防事件循环被阻塞导致「点了退出进程还在」；正常退出时
+/// 该线程随进程终止，不产生任何副作用）。
 pub(crate) fn quit_app(app: &tauri::AppHandle) {
+    if let Some(st) = app.try_state::<AppState>() {
+        save_main_window_state(app, &st.data_dir);
+    }
     app.exit(0);
+    arm_exit_fallback_watchdog(crate::close_behavior::EXIT_FALLBACK_TIMEOUT);
+}
+
+/// 退出兜底看门狗（可单测的策略分离在 close_behavior::EXIT_FALLBACK_TIMEOUT）。
+fn arm_exit_fallback_watchdog(timeout: std::time::Duration) {
+    std::thread::spawn(move || {
+        std::thread::sleep(timeout);
+        // 走到这里说明优雅退出未在超时内完成：直接终止进程（含 WebView2 子进程随宿主退出）。
+        std::process::exit(0);
+    });
 }
 
 // ── W40：系统托盘（LB 指令，参照 Foxmail 托盘语义）────────────────────────────
@@ -354,7 +371,10 @@ fn handle_tray_menu_event(app: &tauri::AppHandle, event: MenuEvent) {
     match event.id().as_ref() {
         TRAY_ID_SHOW => show_main_window(app),
         TRAY_ID_MINIMIZE => {
-            if let Some(w) = app.get_webview_window("main") {
+            // 与 X→tray / 关闭对话框「最小化到托盘」同口径：先落盘窗口状态再隐藏。
+            if let Some(st) = app.try_state::<AppState>() {
+                let _ = minimize_main_to_tray(app, &st.data_dir);
+            } else if let Some(w) = app.get_webview_window("main") {
                 let _ = w.hide();
             }
         }

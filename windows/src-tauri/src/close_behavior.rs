@@ -12,6 +12,11 @@ use std::path::Path;
 pub const CLOSE_BEHAVIOR_KEY: &str = "closeBehavior";
 pub const DEFAULT_CLOSE_BEHAVIOR: CloseBehavior = CloseBehavior::Ask;
 
+/// 优雅退出（app.exit(0)）的等待上限：正常路径由事件循环 ExitWithCode(0)
+/// 收尾（通常 <1s）；超过该上限进程仍在则由看门狗强制终止（见 main.rs
+/// arm_exit_fallback_watchdog）。仅兜底，不改变正常退出语义。
+pub const EXIT_FALLBACK_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CloseBehavior {
     Ask,
@@ -47,6 +52,17 @@ impl CloseBehavior {
             Self::Quit => CloseAction::Quit,
         }
     }
+
+    /// 「点 X 后是否保留进程」：仅“最小化到托盘”为真；ask 需再问、quit 必须退出。
+    pub fn keeps_process_on_close(self) -> bool {
+        matches!(self, Self::MinimizeToTray)
+    }
+}
+
+/// 「该关闭动作是否保留后台进程」：仅 HideToTray 为真；Prompt/Quit 都不保留
+/// （Prompt 由对话框的最终选择决定 tray/quit）。单测锁定「托盘才保留进程」。
+pub fn action_keeps_process(action: CloseAction) -> bool {
+    matches!(action, CloseAction::HideToTray)
 }
 
 /// 读取偏好：文件不存在 / JSON 损坏 / 无字段 / 非法值一律回退 `Ask`
@@ -135,5 +151,46 @@ mod tests {
             CloseAction::HideToTray
         );
         assert_eq!(CloseBehavior::Quit.action(), CloseAction::Quit);
+    }
+
+    /// 三态语义锁定：只有 tray 保留进程；ask/quit 都不保留（ask 对话框选完
+    /// 后 tray→保留 / quit→退出，与设置页三态共用同一 closeBehavior 值）。
+    #[test]
+    fn only_tray_keeps_process_alive() {
+        assert!(!CloseBehavior::Ask.keeps_process_on_close());
+        assert!(CloseBehavior::MinimizeToTray.keeps_process_on_close());
+        assert!(!CloseBehavior::Quit.keeps_process_on_close());
+        assert!(!action_keeps_process(CloseBehavior::Ask.action()));
+        assert!(action_keeps_process(CloseBehavior::MinimizeToTray.action()));
+        assert!(!action_keeps_process(CloseBehavior::Quit.action()));
+    }
+
+    /// 前端 store 落盘的字符串字面量必须与壳侧消费一致（ask/tray/quit）；
+    /// 任一值读错都会导致「设置成退出却仍驻留」或反之。
+    #[test]
+    fn persisted_string_values_match_close_actions() {
+        for (raw, behavior, action, keeps) in [
+            ("ask", CloseBehavior::Ask, CloseAction::Prompt, false),
+            (
+                "tray",
+                CloseBehavior::MinimizeToTray,
+                CloseAction::HideToTray,
+                true,
+            ),
+            ("quit", CloseBehavior::Quit, CloseAction::Quit, false),
+        ] {
+            let v = serde_json::Value::String(raw.to_string());
+            let got = CloseBehavior::from_value(Some(&v));
+            assert_eq!(got, behavior, "ui-config closeBehavior={raw}");
+            assert_eq!(got.action(), action);
+            assert_eq!(action_keeps_process(got.action()), keeps);
+        }
+    }
+
+    /// 退出兜底超时有界（过短会误杀优雅退出/WebView2 收尾；过长等于没有兜底）。
+    #[test]
+    fn exit_fallback_timeout_is_bounded() {
+        assert!(EXIT_FALLBACK_TIMEOUT >= std::time::Duration::from_secs(2));
+        assert!(EXIT_FALLBACK_TIMEOUT <= std::time::Duration::from_secs(15));
     }
 }

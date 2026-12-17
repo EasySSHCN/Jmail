@@ -450,11 +450,10 @@ pub fn minimize_main_to_tray(app: AppHandle, state: State<'_, AppState>) -> Resu
     crate::minimize_main_to_tray(&app, &state.data_dir)
 }
 
-/// 关闭对话框选「完全关闭（托盘也退出）」：保存窗口状态后复用既有退出流程
-/// （与托盘「退出」共用 quit_app → app.exit(0)）。
+/// 关闭对话框选「完全关闭（托盘也退出）」：复用唯一退出入口 quit_app
+/// （内部先落盘窗口状态 → app.exit(0) → 5s 兜底看门狗）。
 #[tauri::command]
-pub fn quit_from_close_dialog(app: AppHandle, state: State<'_, AppState>) {
-    crate::save_main_window_state(&app, &state.data_dir);
+pub fn quit_from_close_dialog(app: AppHandle) {
     crate::quit_app(&app);
 }
 
