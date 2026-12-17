@@ -33,6 +33,9 @@ pub struct MockMessage {
     /// 日期，则任何窗口 >0 的用例都会随墙上时钟漂移出窗口（时效性定时炸弹）。
     /// 窗口外/历史样本必须用 [`MockMessage::with_internaldate`] 显式指定。
     pub internaldate_days: i64,
+    /// 追加到 BODY[HEADER] 的额外 MIME 头行（如 Content-Type / CTE；不含 CRLF）。
+    /// base64-body-rc 回归用：模拟真实服务器 HEADER 段携带顶层 MIME 头。
+    pub extra_headers: Vec<String>,
 }
 
 impl MockMessage {
@@ -46,7 +49,14 @@ impl MockMessage {
             body: body.to_string(),
             body_parts: Vec::new(),
             internaldate_days: jmail_model::now_epoch_ms().div_euclid(86_400_000),
+            extra_headers: Vec::new(),
         }
+    }
+
+    /// 追加一条头部行（如 `Content-Type: text/plain; charset=utf-8`）。
+    pub fn with_header(mut self, line: &str) -> Self {
+        self.extra_headers.push(line.to_string());
+        self
     }
 
     /// 附加 BODY[part] 部件（R-018 附件下载链测试）。
@@ -489,10 +499,15 @@ async fn serve_imap(
                             wr.write_all(b")\r\n").await?;
                             continue;
                         }
-                        let header = format!(
-                            "From: {}\r\nTo: {}\r\nSubject: {}\r\nMessage-ID: {}\r\n\r\n",
+                        let mut header = format!(
+                            "From: {}\r\nTo: {}\r\nSubject: {}\r\nMessage-ID: {}\r\n",
                             m.from, m.to, m.subject, m.message_id
                         );
+                        for h in &m.extra_headers {
+                            header.push_str(h);
+                            header.push_str("\r\n");
+                        }
+                        header.push_str("\r\n");
                         if wants_text {
                             wr.write_all(
                                 format!(

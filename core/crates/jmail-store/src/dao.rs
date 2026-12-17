@@ -421,6 +421,39 @@ impl Store {
         Ok(migrated)
     }
 
+    /// base64-body-rc 存量修复**候选**（只读，不改写）：本账户全文邮件中命中
+    /// 「严格 base64 编码体」形态的 body_text 行。真正改写由同步引擎取远端外层头
+    /// 核验 CTE 后进行（`SyncEngine::repair_legacy_base64_bodies`）；本函数只做
+    /// 候选筛选，避免把无头启发式当成解码依据。
+    pub fn list_legacy_base64_body_candidates(
+        &self,
+        account_id: i64,
+    ) -> Result<Vec<(i64, i64, i64, i64, String)>, StoreError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT m.id, m.folder_id, m.uid, m.uidvalidity, m.body_text \
+             FROM message m JOIN folder f ON f.id = m.folder_id \
+             WHERE f.account_id = ?1 AND m.orphaned = 0 AND m.fetch_state = 'full' \
+               AND m.uid > 0 AND length(m.body_text) >= 32",
+        )?;
+        let rows = stmt.query_map(params![account_id], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, i64>(1)?,
+                r.get::<_, i64>(2)?,
+                r.get::<_, i64>(3)?,
+                r.get::<_, String>(4)?,
+            ))
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            let row = row?;
+            if jmail_mail::looks_like_base64_body_text(&row.4) {
+                out.push(row);
+            }
+        }
+        Ok(out)
+    }
+
     // ── 账户 / 身份 ─────────────────────────────────────────
 
     #[allow(clippy::too_many_arguments)]

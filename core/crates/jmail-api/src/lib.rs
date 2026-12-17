@@ -4516,14 +4516,23 @@ impl JmailCore {
                     }
                     client.select(&remote_name).await?;
                     let body = client.fetch_body(&remote_name, uid).await?;
+                    // base64-body-rc：BODY[TEXT] 不含顶层 MIME 头；单部件需外层头
+                    // 的 CTE/charset/ctype 才能解码。补拉头段（失败时留空 → 行为同旧）。
+                    let header = client
+                        .fetch_envelope(&remote_name, uid)
+                        .await
+                        .ok()
+                        .and_then(|m| m.header)
+                        .unwrap_or_default();
                     client.logout().await?;
-                    Ok::<_, JmailError>(body)
+                    Ok::<_, JmailError>((body, header))
                 })
                 .await
                 .map_err(|e| JmailError::Config(format!("join: {e}")))??;
-            let text = jmail_mail::text_from_body_section(&section);
+            let (section, header) = section;
+            let text = jmail_mail::text_from_body_section_with_headers(&section, &header);
             let atts = jmail_mail::extract_attachments(&section);
-            let html_ref = match jmail_mail::html_from_body_section(&section) {
+            let html_ref = match jmail_mail::html_from_body_section_with_headers(&section, &header) {
                 Some(html) => Some(
                     self.blob
                         .write(account_id, html.as_bytes())

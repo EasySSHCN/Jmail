@@ -258,6 +258,142 @@ mod engine_tests {
         assert!(!new.body_text.contains("Content-Transfer-Encoding"), "CTE 头不得入库");
     }
 
+    // ── base64-body-rc：单部件裸 base64 正文 + 外层头解码（IMAP/POP3 同源）────
+
+    #[test]
+    fn base64_body_rc_to_new_message_decodes_single_part_with_header() {
+        let body = jmail_mail::b64_76("DSH-Home 每日简报 2026-12-16（周三）\r\n第二行".as_bytes());
+        let mut fm = jmail_protocol::FetchedMessage { uid: 626, seq: 1, ..Default::default() };
+        fm.header = Some(
+            b"From: GZ Mail API <sender@example.test>\r\n\
+Subject: report\r\n\
+MIME-Version: 1.0\r\n\
+Content-Type: text/plain; charset=\"utf-8\"\r\n\
+Content-Transfer-Encoding: base64\r\n\r\n"
+                .to_vec(),
+        );
+        let new = crate::engine::to_new_message(1, 2, 4242, &fm, Some(body.as_bytes()), &[]);
+        assert!(new.body_text.starts_with("DSH-Home 每日简报 2026-12-16（周三）"), "{:?}", new.body_text);
+        assert!(new.body_text.contains("第二行"));
+        assert!(!new.body_text.contains("5pel"), "不得残留 base64 源文");
+    }
+
+    #[test]
+    fn base64_body_rc_to_new_message_without_header_keeps_legacy_behavior() {
+        let raw = "d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk=";
+        let mut fm = jmail_protocol::FetchedMessage { uid: 627, seq: 1, ..Default::default() };
+        fm.header = None;
+        let new = crate::engine::to_new_message(1, 2, 4242, &fm, Some(raw.as_bytes()), &[]);
+        assert_eq!(new.body_text, raw, "外层头缺失 → 同现状原样");
+    }
+
+    #[test]
+    fn base64_body_rc_pop3_message_from_raw_decodes() {
+        let raw = b"From: <sender@example.test>\r\n\
+To: sender@example.test\r\n\
+Subject: self-send\r\n\
+MIME-Version: 1.0\r\n\
+Content-Type: text/plain; charset=utf-8\r\n\
+Content-Transfer-Encoding: base64\r\n\
+\r\n\
+d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk=\r\n";
+        let new = crate::engine::pop3_to_new_message(1, 2, 99, raw, &[]);
+        assert_eq!(new.body_text, "worker6 self-send verification body");
+    }
+
+    #[tokio::test]
+    async fn base64_body_rc_full_sync_fetches_header_and_decodes() {
+        use base64::Engine as _;
+        let encoded =
+            base64::engine::general_purpose::STANDARD.encode("worker6 self-send verification body".as_bytes());
+        let msg = MockMessage::new(1, "self-send", "sender@example.test", "me@local.test", &encoded)
+            .with_header("MIME-Version: 1.0")
+            .with_header("Content-Type: text/plain; charset=utf-8")
+            .with_header("Content-Transfer-Encoding: base64");
+        let server = spawn_mini_imap(MiniImapConfig::new("me@local.test", "pw", vec![msg])).await;
+        let store = Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap();
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(store));
+        let account_id = account_in(&db.lock().unwrap());
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx);
+        engine.first_sync_limit = 500;
+        engine.full_sync().await.expect("full_sync");
+        let store = db.lock().unwrap();
+        let folders = store.list_folders(account_id).unwrap();
+        let inbox = folders.iter().find(|f| f.remote_name == "INBOX").unwrap();
+        let msgs = store.list_messages(inbox.id, 0, 10).unwrap();
+        assert_eq!(msgs.len(), 1);
+        assert_eq!(msgs[0].body_text, "worker6 self-send verification body");
+        assert_ne!(msgs[0].body_text, encoded, "body_text 不得是 base64 源文");
+    }
+
+    #[tokio::test]
+    async fn base64_body_rc_legacy_repair_requires_outer_header_cte() {
+        use base64::Engine as _;
+        let b64 = |s: &str| base64::engine::general_purpose::STANDARD.encode(s.as_bytes());
+        let encoded = b64("worker6 self-send verification body");
+        let ambiguous = b64("plain base64-looking text that must stay untouched");
+        let msg1 = MockMessage::new(1, "self-send", "sender@example.test", "me@local.test", &encoded)
+            .with_header("MIME-Version: 1.0")
+            .with_header("Content-Type: text/plain; charset=utf-8")
+            .with_header("Content-Transfer-Encoding: base64");
+        let msg2 = MockMessage::new(2, "ambiguous", "sender@example.test", "me@local.test", &ambiguous);
+        let server = spawn_mini_imap(MiniImapConfig::new("me@local.test", "pw", vec![msg1, msg2])).await;
+        let store = Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap();
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(store));
+        let account_id = account_in(&db.lock().unwrap());
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx);
+        engine.first_sync_limit = 500;
+        engine.full_sync().await.expect("full_sync");
+        let inbox_id;
+        let uid1_id;
+        {
+            let store = db.lock().unwrap();
+            let folders = store.list_folders(account_id).unwrap();
+            inbox_id = folders.iter().find(|f| f.remote_name == "INBOX").unwrap().id;
+            let msgs = store.list_messages(inbox_id, 0, 10).unwrap();
+            let m1 = msgs.iter().find(|m| m.uid == 1).unwrap();
+            let m2 = msgs.iter().find(|m| m.uid == 2).unwrap();
+            assert_eq!(m1.body_text, "worker6 self-send verification body");
+            assert_eq!(m2.body_text, ambiguous, "无 MIME 外层头 → 原样");
+            uid1_id = m1.id;
+            // 模拟存量脏行：uid1 的 body_text 被旧版本写成 base64 源文
+            store.update_message_body(uid1_id, &encoded, "", jmail_model::FetchState::Full).unwrap();
+            store.meta_set("legacy_base64_body_repair", "v0").unwrap();
+        }
+        let fixed = engine.repair_legacy_base64_bodies().await.unwrap();
+        assert_eq!(fixed, 1, "只有外层头 CTE=base64 的 uid1 被修复；无头 uid2 不动");
+        {
+            let store = db.lock().unwrap();
+            let msgs = store.list_messages(inbox_id, 0, 10).unwrap();
+            let m1 = msgs.iter().find(|m| m.uid == 1).unwrap();
+            let m2 = msgs.iter().find(|m| m.uid == 2).unwrap();
+            assert_eq!(m1.body_text, "worker6 self-send verification body");
+            assert_eq!(m2.body_text, ambiguous, "外层头缺失的行不得猜 base64");
+            assert_eq!(
+                store.meta_get("legacy_base64_body_repair").unwrap().as_deref(),
+                Some("v1"),
+                "修复完成置幂等锁"
+            );
+        }
+        assert_eq!(engine.repair_legacy_base64_bodies().await.unwrap(), 0, "幂等：二次 0 行");
+    }
+
     #[tokio::test]
     async fn second_run_is_incremental_noop() {
         let server = spawn_mini_imap(MiniImapConfig::new("me@local.test", "pw", default_mock_messages())).await;

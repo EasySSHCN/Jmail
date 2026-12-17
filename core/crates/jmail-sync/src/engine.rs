@@ -456,6 +456,21 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                 format!("sync_op 回放：成功 {} / 失败 {} / 退避 {}", ops.done, ops.failed, ops.retried),
             );
         }
+        // base64-body-rc 存量修复（一次）：已入库的裸 base64 body_text 不会随新
+        // 拉取自动纠正——按远端外层头核验 CTE 后重解码回写；失败不影响本轮同步。
+        match self.repair_legacy_base64_bodies().await {
+            Ok(n) if n > 0 => self.emit(
+                SyncEventKind::FolderSynced,
+                None,
+                format!("存量 base64 正文修复：{n} 封（按远端外层头 CTE 核验）"),
+            ),
+            Ok(_) => {}
+            Err(e) => self.emit(
+                SyncEventKind::Failed,
+                None,
+                format!("存量 base64 正文修复失败：{e}"),
+            ),
+        }
         self.emit(
             SyncEventKind::Completed,
             None,
@@ -470,6 +485,63 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
             ),
         );
         Ok(outcome)
+    }
+
+    /// base64-body-rc 存量修复（每库一次，meta 锁 `legacy_base64_body_repair=v1`）：
+    /// 已入库 body_text 命中严格 base64 候选（`looks_like_base64_body_text`）的行，
+    /// 逐封 SELECT 夹 + `fetch_envelope` 取**远端外层头**；仅当外层头 CTE 为
+    /// base64/QP 时 `text_from_body_section_with_headers` 才会产出不同文本 → 回写。
+    /// 外层头缺失/CTE 非编码传输/UIDVALIDITY 不符 → 原文不动（不做无条件猜 base64）。
+    /// 网络错误时保留锁未置位，下一轮全量同步重试。
+    pub async fn repair_legacy_base64_bodies(&mut self) -> Result<usize, SyncError> {
+        {
+            let db = self.lock_db()?;
+            if db.meta_get("legacy_base64_body_repair")?.as_deref() == Some("v1") {
+                return Ok(0);
+            }
+        }
+        let candidates = {
+            let db = self.lock_db()?;
+            db.list_legacy_base64_body_candidates(self.account_id)?
+        };
+        let mut fixed = 0usize;
+        let mut had_error = false;
+        for (id, folder_id, uid, uidvalidity, stored) in candidates {
+            let folder = {
+                let db = self.lock_db()?;
+                db.get_folder(folder_id)?
+            };
+            let Some(folder) = folder else { continue };
+            let sel = match self.provider.select(&folder.remote_name).await {
+                Ok(s) => s,
+                Err(_) => {
+                    had_error = true;
+                    continue;
+                }
+            };
+            if sel.uidvalidity as i64 != uidvalidity {
+                continue;
+            }
+            let header = match self.provider.fetch_envelope(&folder.remote_name, uid as u32).await {
+                Ok(m) => m.header,
+                Err(_) => {
+                    had_error = true;
+                    continue;
+                }
+            };
+            let Some(header) = header else { continue };
+            let decoded = jmail_mail::text_from_body_section_with_headers(stored.as_bytes(), &header);
+            if decoded != stored && !decoded.trim().is_empty() {
+                let db = self.lock_db()?;
+                db.update_message_body(id, &decoded, "", jmail_model::FetchState::Full)?;
+                fixed += 1;
+            }
+        }
+        if !had_error {
+            let db = self.lock_db()?;
+            db.meta_set("legacy_base64_body_repair", "v1")?;
+        }
+        Ok(fixed)
     }
 
     /// R-20261216-004：阶段二单夹同步（SELECT → 增量/首同步抓取 → 进度落库）。
@@ -736,7 +808,12 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
             // M1-W3 缺口 #8：HTML part → zstd+AEAD blobs → body_html_ref
             let html_ref = body
                 .as_deref()
-                .and_then(jmail_mail::html_from_body_section)
+                .and_then(|b| {
+                    jmail_mail::html_from_body_section_with_headers(
+                        b,
+                        fm.header.as_deref().unwrap_or(&[]),
+                    )
+                })
                 .and_then(|html| {
                     self.blob
                         .as_ref()
@@ -763,7 +840,10 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                     // 即时累计：后续消息/单夹失败时已完成计数不丢。
                     outcome.pulled_new += 1;
                     if let Some(b) = &body {
-                        let text = jmail_mail::text_from_body_section(b);
+                        let text = jmail_mail::text_from_body_section_with_headers(
+                            b,
+                            fm.header.as_deref().unwrap_or(&[]),
+                        );
                         let atts = jmail_mail::extract_attachments(b);
                         let db = self.lock_db()?;
                         db.update_message_body(id, &text, "", FetchState::Full)?;
@@ -1473,7 +1553,12 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                         };
                         let html_ref = body
                             .as_deref()
-                            .and_then(jmail_mail::html_from_body_section)
+                            .and_then(|b| {
+                                jmail_mail::html_from_body_section_with_headers(
+                                    b,
+                                    fm.header.as_deref().unwrap_or(&[]),
+                                )
+                            })
                             .and_then(|html| {
                                 self.blob
                                     .as_ref()
@@ -1492,7 +1577,10 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                         if let InsertOutcome::Inserted(id) = db.insert_message(&new)? {
                             pulled += 1;
                             if let Some(b) = &body {
-                                let text = jmail_mail::text_from_body_section(b);
+                                let text = jmail_mail::text_from_body_section_with_headers(
+                                    b,
+                                    fm.header.as_deref().unwrap_or(&[]),
+                                );
                                 let atts = jmail_mail::extract_attachments(b);
                                 db.update_message_body(id, &text, "", FetchState::Full)?;
                                 // R-20261203-018：IDLE 增量邮件附件元数据同步入库
@@ -1601,8 +1689,12 @@ pub fn to_new_message(
         .map(|a| a.to_display())
         .collect::<Vec<_>>();
     recipients.extend(env.cc.iter().map(|a| a.to_display()));
-    // BODY[TEXT] 段 → 纯文本（R-006：multipart 展平 + base64/QP + gb18030 等 charset）
-    let body_text = body_text_section.map(jmail_mail::text_from_body_section).unwrap_or_default();
+    // BODY[TEXT] 段 → 纯文本（R-006：multipart 展平 + base64/QP + gb18030 等 charset）。
+    // base64-body-rc：单部件裸正文需外层头上下文（IMAP BODY[TEXT] 不含顶层 MIME 头）。
+    let outer_headers = fm.header.as_deref().unwrap_or(&[]);
+    let body_text = body_text_section
+        .map(|sec| jmail_mail::text_from_body_section_with_headers(sec, outer_headers))
+        .unwrap_or_default();
     // ── 反钓鱼风险位真实计算（07 §12 五信号；core-cap）──────────────────────
     // 收信链是唯一同时握有 ENVELOPE（显示名/Reply-To）、原始头段
     // （Authentication-Results）与正文部件（HTML 链接 / 附件名）的位置 → 在此
@@ -1615,7 +1707,8 @@ pub fn to_new_message(
         .as_deref()
         .and_then(|h| jmail_mail::trusted_auth_results(h, receiver_domains));
     let reply_to_json_v = addr_json(&env.reply_to);
-    let html_v = body_text_section.and_then(jmail_mail::html_from_body_section);
+    let html_v = body_text_section
+        .and_then(|sec| jmail_mail::html_from_body_section_with_headers(sec, outer_headers));
     let attachment_names: Vec<String> = body_text_section
         .map(|sec| {
             jmail_mail::extract_attachments(sec)
@@ -1918,7 +2011,12 @@ impl<'a> Pop3SyncEngine<'a> {
             let html_ref = fm
                 .body
                 .as_deref()
-                .and_then(jmail_mail::html_from_body_section)
+                .and_then(|b| {
+                    jmail_mail::html_from_body_section_with_headers(
+                        b,
+                        fm.header.as_deref().unwrap_or(&[]),
+                    )
+                })
                 .and_then(|html| {
                     self.blob
                         .as_ref()
@@ -1939,7 +2037,10 @@ impl<'a> Pop3SyncEngine<'a> {
                     InsertOutcome::Inserted(id) => {
                         // 正文/附件/HTML 与 IMAP 同一段收尾逻辑
                         let section = fm.body.clone().unwrap_or_default();
-                        let text = jmail_mail::text_from_body_section(&section);
+                        let text = jmail_mail::text_from_body_section_with_headers(
+                            &section,
+                            fm.header.as_deref().unwrap_or(&[]),
+                        );
                         let atts = jmail_mail::extract_attachments(&section);
                         db.update_message_body(id, &text, "", FetchState::Full)?;
                         db.replace_attachments(id, &atts)?;

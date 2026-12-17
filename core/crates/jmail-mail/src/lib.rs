@@ -1184,11 +1184,13 @@ fn parse_content_type(v: &str) -> (Option<String>, Option<String>) {
     let ctype = segs.next().map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
     let mut charset = None;
     for p in segs {
-        let p = p.trim();
-        if let Some(val) = p.strip_prefix("charset=").or_else(|| p.strip_prefix("CHARSET=")) {
-            let val = val.trim().trim_matches('"').to_string();
-            if !val.is_empty() {
-                charset = Some(val);
+        // 参数名大小写不敏感（charset= / CHARSET= / CharSet=，允许 `charset = x`）。
+        if let Some((k, v)) = p.split_once('=') {
+            if k.trim().eq_ignore_ascii_case("charset") {
+                let val = v.trim().trim_matches('"').to_string();
+                if !val.is_empty() {
+                    charset = Some(val);
+                }
             }
         }
     }
@@ -1441,6 +1443,86 @@ pub fn text_from_body_section(body_section: &[u8]) -> String {
         return part_to_utf8(&part).trim().to_string();
     }
     String::from_utf8_lossy(body_section).trim().to_string()
+}
+
+/// 带**外层邮件头**上下文的 BODY[TEXT] 段 → 纯文本（base64-body-rc 修复）。
+///
+/// IMAP `BODY.PEEK[TEXT]` 对**单部件**邮件只返回编码后的正文：顶层
+/// `Content-Type` / `Content-Transfer-Encoding` / charset 都不在段内。
+/// 本函数在段内既无 boundary 又无 mini 头（单部件裸正文）时，用外层头解析出的
+/// CTE（base64 / quoted-printable）、charset、ctype 完成解码；multipart 段与
+/// 自带 mini 头的段仍完整沿用 [`text_from_body_section`] 的既有逻辑。
+/// `outer_headers` 缺失/无 MIME 头时与 [`text_from_body_section`] 行为一致。
+pub fn text_from_body_section_with_headers(body_section: &[u8], outer_headers: &[u8]) -> String {
+    if detect_boundary(body_section).is_some() || has_mini_headers(body_section).is_some() {
+        return text_from_body_section(body_section);
+    }
+    match single_part_from_outer_headers(body_section, outer_headers) {
+        Some(part) => {
+            if part.is_text_html() {
+                return html_to_text(&part_to_utf8(&part));
+            }
+            part_to_utf8(&part).trim().to_string()
+        }
+        None => text_from_body_section(body_section),
+    }
+}
+
+/// 带外层邮件头上下文的 BODY[TEXT] 段 → HTML 正文（base64-body-rc 修复；
+/// 与 [`text_from_body_section_with_headers`] 同口径）。仅当外层 ctype 为
+/// text/html 时按外层 CTE/charset 解码返回；外层为 text/plain → None；
+/// multipart / 自带 mini 头 / 外层头缺失时与 [`html_from_body_section`] 一致。
+pub fn html_from_body_section_with_headers(
+    body_section: &[u8],
+    outer_headers: &[u8],
+) -> Option<String> {
+    if detect_boundary(body_section).is_some() || has_mini_headers(body_section).is_some() {
+        return html_from_body_section(body_section);
+    }
+    if let Some(part) = single_part_from_outer_headers(body_section, outer_headers) {
+        if part.is_text_html() {
+            return Some(part_to_utf8(&part));
+        }
+        if part.is_text_plain() {
+            return None;
+        }
+    }
+    html_from_body_section(body_section)
+}
+
+/// 用外层头构造「单部件裸正文」的 MimePart；返回 None = 不适用（沿用现状）：
+/// 无 MIME 头、顶层 multipart、非 text/* 类型。
+fn single_part_from_outer_headers(body_section: &[u8], outer_headers: &[u8]) -> Option<MimePart> {
+    if outer_headers.is_empty() {
+        return None;
+    }
+    let lines = lines_of(outer_headers);
+    let end = lines
+        .iter()
+        .position(|l| l.is_empty())
+        .unwrap_or(lines.len());
+    let head = &lines[..end];
+    let (ctype, charset, cte) = parse_mini_headers(head);
+    if let Some(c) = ctype.as_deref() {
+        let lc = c.to_ascii_lowercase();
+        // 顶层 multipart：正文段应自带 boundary/子部件，不按单部件解码；
+        // 非 text/*（application/octet-stream 等）不做文本解码，避免把二进制当正文。
+        if lc.starts_with("multipart/") || !lc.starts_with("text/") {
+            return None;
+        }
+    }
+    // 外层头完全没有 MIME 上下文 → 与现状完全一致（裸 UTF-8 直读）。
+    if ctype.is_none() && charset.is_none() && cte.is_none() {
+        return None;
+    }
+    Some(MimePart {
+        ctype,
+        charset,
+        cte,
+        disposition_attachment: head_has_disposition_attachment(head),
+        head_lines: head.iter().map(|l| l.to_vec()).collect(),
+        body: body_section.to_vec(),
+    })
 }
 
 /// 段首是否为 MIME mini 头（首行 Name: 形态且非 delimiter）。
@@ -1749,6 +1831,45 @@ pub fn html_from_body_section(body_section: &[u8]) -> Option<String> {
     let mut wrapped = b"Content-Type: text/html; charset=utf-8\r\nMIME-Version: 1.0\r\n\r\n".to_vec();
     wrapped.extend_from_slice(body_section);
     parse_html_body(&wrapped)
+}
+
+/// base64-body-rc 存量修复**候选**探测（只供迁移/修复入口使用，常规显示路径
+/// 不得调用）：整段仅 base64 字母表 + 空白、去空白长度 ≥32 且 %4==0、可解码为
+/// 合法 UTF-8、解码文本可打印率高且含空白。命中仅代表「值得核验」，真正改写
+/// 必须由调用方按邮件**外层头 CTE** 核验后做（见 `text_from_body_section_with_headers`），
+/// 外层头缺失或 CTE 非 base64/QP 时保持原文——不做无条件「猜 base64」。
+pub fn looks_like_base64_body_text(text: &str) -> bool {
+    let t = text.trim();
+    if t.len() < 32 {
+        return false;
+    }
+    let mut cleaned = Vec::with_capacity(t.len());
+    for b in t.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'+' | b'/' | b'=' => cleaned.push(b),
+            b' ' | b'\t' | b'\r' | b'\n' => {}
+            _ => return false,
+        }
+    }
+    if cleaned.len() < 32 || cleaned.len() % 4 != 0 {
+        return false;
+    }
+    use base64::Engine as _;
+    let Ok(decoded) = base64::engine::general_purpose::STANDARD.decode(&cleaned) else {
+        return false;
+    };
+    let Ok(s) = std::str::from_utf8(&decoded) else {
+        return false;
+    };
+    let total = s.chars().count();
+    if total == 0 {
+        return false;
+    }
+    let printable = s
+        .chars()
+        .filter(|c| !c.is_control() || matches!(c, '\r' | '\n' | '\t'))
+        .count();
+    printable * 100 >= total * 95 && s.chars().any(|c| c.is_whitespace())
 }
 
 /// 存量数据读取兜底探测：TEXT 段原文（multipart 源文）误存为 body_text 的形态。
@@ -3535,6 +3656,176 @@ mod mime_tests {
         // 已解码入库的正文不做二次变形
         let decoded = "已解码中文正文";
         assert_eq!(text_from_body_section(decoded.as_bytes()), decoded);
+    }
+
+    // ── base64-body-rc：单部件 BODY[TEXT] 不带顶层 MIME 头 → 外层头上下文解码 ──
+
+    #[test]
+    fn base64_body_rc_uid627_single_part_with_outer_headers() {
+        // 证据样本 uid627.eml 的外层头 + 原文 base64 体（48 字符 → 35 字节正文）
+        let outer = b"Return-Path: <sender@example.test>\r\n\
+From: <sender@example.test>\r\n\
+To: sender@example.test\r\n\
+Subject: self-send\r\n\
+MIME-Version: 1.0\r\n\
+Content-Type: text/plain; charset=utf-8\r\n\
+Content-Transfer-Encoding: base64\r\n\r\n";
+        let body = b"d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk=";
+        assert_eq!(
+            text_from_body_section_with_headers(body, outer),
+            "worker6 self-send verification body"
+        );
+        // 现状（不带外层头）保持 base64 原文：修复只在带外层头入口生效，不做猜 base64。
+        assert_eq!(
+            text_from_body_section(body),
+            "d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk="
+        );
+        assert!(html_from_body_section_with_headers(body, outer).is_none());
+    }
+
+    #[test]
+    fn base64_body_rc_uid626_long_utf8_with_quoted_charset() {
+        // 证据样本 uid626.eml 形态：单部件 text/plain; charset="utf-8" + base64 折行体
+        let text = format!(
+            "DSH-Home 每日简报 2026-12-16（周三）\r\n\r\n{}",
+            "今日摘要行内容测试……\r\n".repeat(350)
+        );
+        let body = b64_76(text.as_bytes());
+        let outer = b"Delivered-To: x\r\n\
+Content-Type: text/plain; charset=\"utf-8\"\r\n\
+MIME-Version: 1.0\r\n\
+Content-Transfer-Encoding: base64\r\n\
+From: GZ Mail API <sender@example.test>\r\n\r\n";
+        let got = text_from_body_section_with_headers(body.as_bytes(), outer);
+        assert!(got.starts_with("DSH-Home 每日简报 2026-12-16（周三）"), "{got}");
+        assert!(got.contains("今日摘要行内容测试"), "多行折行 base64 解码");
+        assert!(!got.contains("5pel"), "不得残留 base64 源文");
+    }
+
+    #[test]
+    fn base64_body_rc_qp_single_part_with_outer_headers() {
+        let outer = b"Content-Type: text/plain; charset=utf-8\r\n\
+Content-Transfer-Encoding: quoted-printable\r\n\r\n";
+        let body = b"=E4=BD=A0=E5=A5=BD=\r\n world";
+        assert_eq!(text_from_body_section_with_headers(body, outer), "你好 world");
+    }
+
+    #[test]
+    fn base64_body_rc_gb18030_single_part_with_outer_headers() {
+        use base64::Engine as _;
+        let (cow, _, _) = encoding_rs::GB18030.encode("单部件 GB18030 正文");
+        let body = base64::engine::general_purpose::STANDARD.encode(cow.as_ref());
+        let outer = b"Content-Type: text/plain; charset=GB18030\r\n\
+Content-Transfer-Encoding: base64\r\n\r\n";
+        assert_eq!(
+            text_from_body_section_with_headers(body.as_bytes(), outer),
+            "单部件 GB18030 正文"
+        );
+    }
+
+    #[test]
+    fn base64_body_rc_case_and_folded_outer_headers() {
+        use base64::Engine as _;
+        let body = base64::engine::general_purpose::STANDARD.encode("折行头与大小写".as_bytes());
+        let outer = b"content-type: text/plain;\r\n\tcharset=\"utf-8\"\r\n\
+content-transfer-encoding: BASE64\r\n\r\n";
+        assert_eq!(
+            text_from_body_section_with_headers(body.as_bytes(), outer),
+            "折行头与大小写"
+        );
+    }
+
+    #[test]
+    fn base64_body_rc_missing_outer_headers_keeps_legacy_behavior() {
+        use base64::Engine as _;
+        let raw = base64::engine::general_purpose::STANDARD.encode("普通正文".as_bytes());
+        // 外层头缺失 → 与现状完全一致（原样返回，不猜 base64）
+        assert_eq!(text_from_body_section_with_headers(raw.as_bytes(), b""), raw);
+        // 外层头存在但没有 MIME 头（如只有 From/Subject）→ 同样原样
+        let non_mime = b"From: a@example.test\r\nSubject: hi\r\n\r\n";
+        assert_eq!(text_from_body_section_with_headers(raw.as_bytes(), non_mime), raw);
+    }
+
+    #[test]
+    fn base64_body_rc_no_base64_guessing_on_8bit_body() {
+        use base64::Engine as _;
+        let raw = base64::engine::general_purpose::STANDARD.encode("看起来像 base64 的普通正文".as_bytes());
+        // 外层 CTE=8bit：不得按 base64 猜测解码（即便整段是合法 base64 字母表）
+        let outer = b"Content-Type: text/plain; charset=utf-8\r\n\
+Content-Transfer-Encoding: 8bit\r\n\r\n";
+        assert_eq!(
+            text_from_body_section_with_headers(raw.as_bytes(), outer),
+            raw
+        );
+    }
+
+    #[test]
+    fn base64_body_rc_html_single_part_with_outer_headers() {
+        let html = "<html><body><p>外层头 HTML 正文</p></body></html>";
+        let body = b64_76(html.as_bytes());
+        let outer = b"Content-Type: text/html; charset=\"utf-8\"\r\n\
+Content-Transfer-Encoding: base64\r\n\r\n";
+        assert_eq!(
+            html_from_body_section_with_headers(body.as_bytes(), outer).as_deref(),
+            Some(html)
+        );
+        assert!(text_from_body_section_with_headers(body.as_bytes(), outer).contains("外层头 HTML 正文"));
+        // 外层明确 text/plain → 不产出 HTML（即便内容看起来像 HTML）
+        let plain_outer = b"Content-Type: text/plain; charset=utf-8\r\n\
+Content-Transfer-Encoding: base64\r\n\r\n";
+        assert!(html_from_body_section_with_headers(body.as_bytes(), plain_outer).is_none());
+    }
+
+    #[test]
+    fn base64_body_rc_multipart_not_regressed() {
+        use base64::Engine as _;
+        let b64 = |s: &str| base64::engine::general_purpose::STANDARD.encode(s.as_bytes());
+        let outer = b"Content-Type: multipart/alternative; boundary=\"b1\"\r\n\r\n";
+        let section = format!(
+            "--b1\r\nContent-Type: text/plain; charset=utf-8\r\n\
+Content-Transfer-Encoding: base64\r\n\r\n{0}\r\n\
+--b1\r\nContent-Type: text/html; charset=utf-8\r\n\
+Content-Transfer-Encoding: base64\r\n\r\n{1}\r\n--b1--\r\n",
+            b64("multipart 纯文本部件"),
+            b64("<p>multipart HTML 部件</p>")
+        );
+        // multipart 仍走既有逐 part 展平，与外层头无关
+        assert_eq!(
+            text_from_body_section_with_headers(section.as_bytes(), outer),
+            text_from_body_section(section.as_bytes())
+        );
+        assert_eq!(text_from_body_section_with_headers(section.as_bytes(), outer), "multipart 纯文本部件");
+        assert_eq!(
+            html_from_body_section_with_headers(section.as_bytes(), outer).as_deref(),
+            Some("<p>multipart HTML 部件</p>")
+        );
+        // 段内自带 mini 头：mini 头优先，外层 8bit 不得覆盖
+        let outer_8bit = b"Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n";
+        let mini = format!(
+            "Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n{}\r\n",
+            b64("mini 头优先")
+        );
+        assert_eq!(
+            text_from_body_section_with_headers(mini.as_bytes(), outer_8bit),
+            "mini 头优先"
+        );
+    }
+
+    #[test]
+    fn base64_body_rc_legacy_candidate_guard() {
+        // 证据样本 uid627 的 base64 体（48 字符）→ 候选
+        assert!(looks_like_base64_body_text(
+            "d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk="
+        ));
+        // 普通正文不命中
+        assert!(!looks_like_base64_body_text("这是一封普通中文邮件正文，不是 base64。"));
+        assert!(!looks_like_base64_body_text("hello plain body text"));
+        // 合法 base64 但解码为二进制（非 UTF-8）→ 不命中
+        assert!(!looks_like_base64_body_text("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="));
+        // 过短 → 不命中
+        assert!(!looks_like_base64_body_text("SGVsbG8="));
+        // 带非 base64 字符（冒号/汉字）→ 不命中
+        assert!(!looks_like_base64_body_text("Subject: SGVsbG8gd29ybGQgdGhpcyBpcyBhIHRlc3Q="));
     }
 
     #[test]
