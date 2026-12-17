@@ -22,6 +22,67 @@ use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWrite
 use tokio::net::TcpStream;
 use tokio_rustls::client::TlsStream;
 
+/// 同步慢根因 B 修复：literal 读取独立短超时（≤3s，独立于 30s 命令读超时）。
+///
+/// 服务器声明 `{n}` 却一字节不发（实测 6xm 形态 `{1077}\r\n BODY[TEXT] NIL)`）
+/// 时，旧实现 `read_exact(n)` 盲信长度，卡满 30s 并吃掉后续响应；现在 3s 内
+/// 判协议错误并重置连接（丢弃已被错位污染的读流），由引擎重连。
+pub const LITERAL_READ_TIMEOUT: Duration = Duration::from_secs(3);
+
+/// 读一条逻辑行（含内联 literal）：读失败时返回协议错误。
+async fn read_logical_line(conn: &mut BufReader<Stream>) -> Result<Vec<u8>, ProtocolError> {
+    let mut out: Vec<u8> = Vec::with_capacity(512);
+    loop {
+        let mut line = Vec::new();
+        conn.read_until(b'\n', &mut line).await.map_err(ProtocolError::from_io)?;
+        if line.is_empty() {
+            // R-20261216-004：对端 EOF 明确分类为 ConnectionClosed（可重连）。
+            return Err(ProtocolError::ConnectionClosed("连接关闭（EOF）".into()));
+        }
+        out.extend_from_slice(&line);
+        // 本行尾部 `\r\n` + 之前是否有 `{digits}`
+        let end = line.len() - 1; // \n
+        let end = if end > 0 && line[end - 1] == b'\r' { end - 1 } else { end };
+        let mut brace = None;
+        if end >= 2 && line[end - 1] == b'}' {
+            let mut i = end - 2;
+            while i > 0 && line[i].is_ascii_digit() {
+                i -= 1;
+            }
+            if i < end - 2 && line[i] == b'{' {
+                brace = Some(
+                    std::str::from_utf8(&line[i + 1..end - 1])
+                        .map_err(|_| ProtocolError::Proto("字面量长度非数字".into()))?
+                        .parse::<usize>()
+                        .map_err(|_| ProtocolError::Proto("字面量长度溢出".into()))?,
+                );
+            }
+        }
+        match brace {
+            Some(n) => {
+                let mut lit = vec![0u8; n];
+                match tokio::time::timeout(LITERAL_READ_TIMEOUT, conn.read_exact(&mut lit)).await {
+                    Ok(Ok(_)) => out.extend_from_slice(&lit),
+                    Ok(Err(e)) => {
+                        // 声明长度与收到不符（0 字节/截断/断线）→ 协议错误
+                        return Err(ProtocolError::Proto(format!(
+                            "字面量长度不符：声明 {n} 字节，读取中断（{e}）"
+                        )));
+                    }
+                    Err(_) => {
+                        return Err(ProtocolError::Proto(format!(
+                            "字面量读取超时：声明 {n} 字节，{}ms 内未收齐",
+                            LITERAL_READ_TIMEOUT.as_millis()
+                        )));
+                    }
+                }
+                // 字面量后继续读逻辑行余下部分（以 CRLF 结束）
+            }
+            None => return Ok(out),
+        }
+    }
+}
+
 /// 明文 / TLS 双态流。
 pub enum Stream {
     Plain(TcpStream),
@@ -124,46 +185,22 @@ impl ImapClient {
     }
 
     /// 读一行；行尾 `{n}` → 内联读 n 字节继续拼行（字面量内联，M1 解析器约定）。
+    ///
+    /// B 修复：任何读取错误（literal 3s 短超时 / 声明长度未收齐 / 截断 / 断线）
+    /// 都意味着流已错位或不可用 → 丢弃连接（conn=None、selected=None），
+    /// 调用方据此报错、引擎走 `reconnect_provider`；不再用 30s 盲等污染后续响应。
     async fn read_line_with_literals(&mut self) -> Result<Vec<u8>, ProtocolError> {
-        let conn = self.conn.as_mut().ok_or_else(|| ProtocolError::Proto("连接未建立".into()))?;
-        let mut out: Vec<u8> = Vec::with_capacity(512);
-        loop {
-            let mut line = Vec::new();
-            conn.read_until(b'\n', &mut line).await.map_err(ProtocolError::from_io)?;
-            if line.is_empty() {
-                // R-20261216-004：对端 EOF 明确分类为 ConnectionClosed（可重连）。
-                return Err(ProtocolError::ConnectionClosed("连接关闭（EOF）".into()));
-            }
-            out.extend_from_slice(&line);
-            // 尾部 `\r\n` + 之前是否有 `{digits}`
-            let trimmed = &out[..];
-            let end = trimmed.len() - 1; // \n
-            let end = if end > 0 && trimmed[end - 1] == b'\r' { end - 1 } else { end };
-            let mut brace = None;
-            if end >= 2 && trimmed[end - 1] == b'}' {
-                let mut i = end - 2;
-                while i > 0 && trimmed[i].is_ascii_digit() {
-                    i -= 1;
-                }
-                if i < end - 2 && trimmed[i] == b'{' {
-                    brace = Some(
-                        std::str::from_utf8(&trimmed[i + 1..end - 1])
-                            .map_err(|_| ProtocolError::Proto("字面量长度非数字".into()))?
-                            .parse::<usize>()
-                            .map_err(|_| ProtocolError::Proto("字面量长度溢出".into()))?,
-                    );
-                }
-            }
-            match brace {
-                Some(n) => {
-                    let mut lit = vec![0u8; n];
-                    conn.read_exact(&mut lit).await.map_err(ProtocolError::from_io)?;
-                    out.extend_from_slice(&lit);
-                    // 字面量后继续读逻辑行余下部分（以 CRLF 结束）
-                }
-                None => return Ok(out),
-            }
+        let result = {
+            let Some(conn) = self.conn.as_mut() else {
+                return Err(ProtocolError::Proto("连接未建立".into()));
+            };
+            read_logical_line(conn).await
+        };
+        if result.is_err() {
+            self.conn = None;
+            self.selected = None;
         }
+        result
     }
 
     async fn read_line_timeout(&mut self, timeout: Duration) -> Result<Vec<u8>, ProtocolError> {
@@ -179,7 +216,15 @@ impl ImapClient {
         self.write_line(&format!("{tag} {cmd}")).await?;
         let mut lines = Vec::new();
         let final_kind = loop {
-            let line = self.read_line_timeout(Duration::from_secs(30)).await?;
+            let line = match self.read_line_timeout(Duration::from_secs(30)).await {
+                Ok(l) => l,
+                Err(e) => {
+                    // 命令响应读超时：流可能停在行/字面量中途（已错位）→ 丢弃连接重连。
+                    self.conn = None;
+                    self.selected = None;
+                    return Err(e);
+                }
+            };
             let kind = imap_parser::classify_line(&line);
             match &kind {
                 LineKind::Tagged { tag: t, .. } if *t == tag => {
@@ -431,6 +476,38 @@ impl MailProvider for ImapClient {
         since: &str,
     ) -> Result<Option<u32>, ProtocolError> {
         ImapClient::first_uid_since(self, folder, since).await
+    }
+
+    /// A 修复：SINCE 命中 UID 全集（不再只回 min 让引擎按连续区间抓窗外旧信）。
+    async fn uids_since(
+        &mut self,
+        folder: &str,
+        since: &str,
+    ) -> Result<Vec<u32>, ProtocolError> {
+        ImapClient::uids_since(self, folder, since).await
+    }
+
+    /// A 修复：全量窗（window=0）UID 全集（`UID SEARCH ALL`）。
+    async fn all_uids(&mut self, folder: &str) -> Result<Vec<u32>, ProtocolError> {
+        ImapClient::all_uids(self, folder).await
+    }
+
+    /// A 修复：按 UID 集合 `UID FETCH 3,5,6 (...)` 批量取头/信封。
+    async fn fetch_uid_set(
+        &mut self,
+        folder: &str,
+        uids: &[u32],
+    ) -> Result<Vec<FetchedMessage>, ProtocolError> {
+        ImapClient::fetch_uid_set(self, folder, uids).await
+    }
+
+    /// A 修复：按 UID 集合 `UID FETCH 3,5,6 (UID BODY.PEEK[TEXT])` 批量取正文。
+    async fn fetch_body_set(
+        &mut self,
+        folder: &str,
+        uids: &[u32],
+    ) -> Result<Vec<(u32, Vec<u8>)>, ProtocolError> {
+        ImapClient::fetch_body_set(self, folder, uids).await
     }
 
     async fn fetch_uid_range(
@@ -806,6 +883,18 @@ impl ImapClient {
         folder: &str,
         since: &str,
     ) -> Result<Option<u32>, ProtocolError> {
+        Ok(self.uids_since(folder, since).await?.into_iter().min())
+    }
+
+    /// A 修复：`UID SEARCH SINCE <d-Mon-yyyy>` → 窗口内 **UID 全集**。
+    ///
+    /// 引擎据此按 UID 集合抓取（`UID FETCH 3,5,6`），不再只取 min 后按
+    /// `[min..max]` 连续区间抓取窗外旧邮件（6xm 服务器对旧邮件回畸形 literal）。
+    pub async fn uids_since(
+        &mut self,
+        folder: &str,
+        since: &str,
+    ) -> Result<Vec<u32>, ProtocolError> {
         self.selected_or_err(folder)?;
         if since.is_empty() || !since.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
             return Err(ProtocolError::Proto(format!("非法 SINCE 日期: {since:?}")));
@@ -814,14 +903,103 @@ impl ImapClient {
         if !ok {
             return Err(ProtocolError::Proto(format!("UID SEARCH SINCE 被拒: {text}")));
         }
-        let mut hits: Vec<u32> = Vec::new();
+        Ok(collect_search_hits(&lines))
+    }
+
+    /// A 修复：全量窗口（window=0）`UID SEARCH ALL` → 该夹全部 UID。
+    pub async fn all_uids(&mut self, folder: &str) -> Result<Vec<u32>, ProtocolError> {
+        self.selected_or_err(folder)?;
+        let (lines, ok, text) = self.command("UID SEARCH ALL").await?;
+        if !ok {
+            return Err(ProtocolError::Proto(format!("UID SEARCH ALL 被拒: {text}")));
+        }
+        Ok(collect_search_hits(&lines))
+    }
+
+    /// A 修复：按显式 UID 集合批量取信封+头（`UID FETCH 3,5,6 (...)`，单 RTT）。
+    pub async fn fetch_uid_set(
+        &mut self,
+        folder: &str,
+        uids: &[u32],
+    ) -> Result<Vec<FetchedMessage>, ProtocolError> {
+        self.selected_or_err(folder)?;
+        if uids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let set = uid_set_to_string(uids)?;
+        let cmd = format!(
+            "UID FETCH {set} (UID FLAGS INTERNALDATE ENVELOPE BODY.PEEK[HEADER])"
+        );
+        let (lines, ok, text) = self.command(&cmd).await?;
+        if !ok {
+            return Err(ProtocolError::Proto(format!("UID FETCH 失败: {text}")));
+        }
+        let mut out = Vec::new();
         for l in &lines {
-            if let LineKind::Untagged(u) = imap_parser::classify_line(l) {
-                hits.extend(imap_parser::parse_search_response(&u));
+            if let LineKind::Untagged(_) = imap_parser::classify_line(l) {
+                if let Ok(Some(attrs)) = imap_parser::parse_fetch_response(l) {
+                    out.push(attrs_to_message(attrs));
+                }
             }
         }
-        Ok(hits.into_iter().min())
+        Ok(out)
     }
+
+    /// A 修复：按显式 UID 集合批量取正文（`UID FETCH 3,5,6 (UID BODY.PEEK[TEXT])`）。
+    pub async fn fetch_body_set(
+        &mut self,
+        folder: &str,
+        uids: &[u32],
+    ) -> Result<Vec<(u32, Vec<u8>)>, ProtocolError> {
+        self.selected_or_err(folder)?;
+        if uids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let set = uid_set_to_string(uids)?;
+        let cmd = format!("UID FETCH {set} (UID BODY.PEEK[TEXT])");
+        let (lines, ok, text) = self.command(&cmd).await?;
+        if !ok {
+            return Err(ProtocolError::Proto(format!("批量取正文失败: {text}")));
+        }
+        let mut out = Vec::new();
+        for l in &lines {
+            if let LineKind::Untagged(_) = imap_parser::classify_line(l) {
+                if let Ok(Some(attrs)) = imap_parser::parse_fetch_response(l) {
+                    if let (Some(uid), Some(b)) = (attrs.uid, attrs.body) {
+                        out.push((uid, b));
+                    }
+                }
+            }
+        }
+        Ok(out)
+    }
+}
+
+/// `UID SEARCH` 响应行集合 → 命中 UID 列表（`* SEARCH 1 3 5`）。
+fn collect_search_hits(lines: &[Vec<u8>]) -> Vec<u32> {
+    let mut hits: Vec<u32> = Vec::new();
+    for l in lines {
+        if let LineKind::Untagged(u) = imap_parser::classify_line(l) {
+            hits.extend(imap_parser::parse_search_response(&u));
+        }
+    }
+    hits
+}
+
+/// 显式 UID 集合 → IMAP sequence-set 的逗号列表（`3,5,6`）。
+/// 集合为空时由调用方短路；空集合不发起 FETCH。
+fn uid_set_to_string(uids: &[u32]) -> Result<String, ProtocolError> {
+    if uids.is_empty() {
+        return Err(ProtocolError::Proto("UID 集合为空".into()));
+    }
+    let mut out = String::new();
+    for (i, u) in uids.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        out.push_str(&u.to_string());
+    }
+    Ok(out)
 }
 
 /// RFC 3501 §9 日期格式的月份缩写（**恒为英文**，不随 locale 变化）。

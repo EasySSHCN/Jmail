@@ -78,6 +78,16 @@ fn parent_wire_name(name: &str, delimiter: Option<&str>) -> Option<String> {
     }
 }
 
+/// B 修复：仅「服务器正常响应但该封无正文」按缺失处理（保持 header-only 语义）；
+/// 超时/断线/畸形 literal 等协议错误返回 false → 调用方上抛（不再 `.ok()` 吞）。
+fn is_missing_body_err(e: &ProtocolError) -> bool {
+    match e {
+        ProtocolError::NotFound(_) => true,
+        ProtocolError::Proto(m) => m.contains("响应未含 BODY"),
+        _ => false,
+    }
+}
+
 /// 展示名：特殊夹用本地化固定名；普通夹只取名解码后的末段叶名。
 fn folder_display_name(f: &jmail_protocol::RemoteFolder) -> String {
     if let Some(u) = f.special_use {
@@ -496,100 +506,104 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
             return Ok(FolderSyncResult::Empty);
         }
         let max_uid = if sel.uidnext > 1 { sel.uidnext - 1 } else { sel.exists };
-        // 增量：last_uid+1 续拉；首同步（或新 generation）：最近 N 封窗口
+        // 增量：last_uid+1 续拉；首同步（或新 generation）：UID 集合窗口（A 修复）
         let incremental = local_uv == remote_uv && local_last_uid > 0;
-        let from: u32 = if incremental {
+        let mut pulled = 0u64;
+        if incremental {
             // T2：增量路径**不叠加**时间窗口（只按 last_uid 续拉，07 §3.2）
-            (local_last_uid as u32).saturating_add(1)
+            let from = (local_last_uid as u32).saturating_add(1);
+            if from <= max_uid {
+                let msgs = self.provider.fetch_uid_range(&f.name, from, max_uid).await?;
+                // B 修复：批量正文失败不再吞错回退空表/逐封吞超时——错误上抛，
+                // 由 full_sync 记 Failed + 重连 + 汇总（不再静默吞）。
+                let bodies: std::collections::HashMap<u32, Vec<u8>> = self
+                    .provider
+                    .fetch_body_range(&f.name, from, max_uid)
+                    .await?
+                    .into_iter()
+                    .collect();
+                match self
+                    .ingest_messages(
+                        f,
+                        folder_id,
+                        remote_uv,
+                        sel.highest_modseq,
+                        &msgs,
+                        &bodies,
+                        outcome,
+                        from.saturating_sub(1),
+                    )
+                    .await?
+                {
+                    FolderSyncResult::Cancelled => return Ok(FolderSyncResult::Cancelled),
+                    FolderSyncResult::Synced { pulled: p } => pulled = p,
+                    FolderSyncResult::Empty => {}
+                }
+            }
         } else {
             let count_from = count_window_from(max_uid, self.first_sync_limit);
-            self.apply_since_window(&f.name, count_from, max_uid).await?
-        };
-        let mut pulled = 0u64;
-        if from <= max_uid {
-            let msgs = self.provider.fetch_uid_range(&f.name, from, max_uid).await?;
-            // M1-W3 缺口 #9：正文批量取（UID FETCH n:m (BODY.PEEK[TEXT])，单 RTT/批，
-            // 500 封 500 RTT → 1 RTT）；批量失败回退逐封 fetch_body（W1 口径兜底）。
-            let bodies: std::collections::HashMap<u32, Vec<u8>> =
-                match self.provider.fetch_body_range(&f.name, from, max_uid).await {
-                    Ok(v) => v.into_iter().collect(),
-                    Err(_) => std::collections::HashMap::new(),
-                };
-            for fm in msgs {
-                // W12 R-020：消息边界取消点（已插入条目完整、未处理条目留待
-                // 下次增量续拉——uid 窗口语义天然续传）
-                if self.cancelled() {
-                    let fname = f.name.clone();
-                    self.emit(
-                        SyncEventKind::Cancelled,
-                        Some(fname.clone()),
-                        format!("用户取消（{fname} 已拉取 {pulled} 封已落库）"),
-                    );
-                    // 文件夹进度标记本轮已同步到取消点（下次续拉 last_uid）
-                    {
-                        let db = self.lock_db()?;
-                        db.update_folder_progress(
-                            folder_id,
-                            remote_uv,
-                            (from + pulled as u32).saturating_sub(1) as i64,
-                            sel.highest_modseq.unwrap_or(0) as i64,
-                            true,
-                        )?;
-                    }
-                    return Ok(FolderSyncResult::Cancelled);
-                }
-                let body = match bodies.get(&fm.uid) {
-                    Some(b) => Some(b.clone()),
-                    None => self.provider.fetch_body(&f.name, fm.uid).await.ok(),
-                };
-                // M1-W3 缺口 #8：HTML part → zstd+AEAD blobs → body_html_ref
-                let html_ref = body
-                    .as_deref()
-                    .and_then(jmail_mail::html_from_body_section)
-                    .and_then(|html| {
-                        self.blob
-                            .as_ref()
-                            .and_then(|store| store.write(self.account_id, html.as_bytes()).ok())
-                    });
-                let mut new = to_new_message(
-                    self.account_id,
-                    folder_id,
-                    remote_uv,
-                    &fm,
-                    body.as_deref(),
-                    &self.receiver_domains,
-                );
-                new.body_html_ref = html_ref;
-                let (ins, uid) = {
-                    let db = self.lock_db()?;
-                    let r = db.insert_message(&new)?;
-                    let uid = fm.uid;
-                    (r, uid)
-                };
-                match ins {
-                    InsertOutcome::Inserted(id) => {
-                        pulled += 1;
-                        // 即时累计：后续消息/单夹失败时已完成计数不丢。
-                        outcome.pulled_new += 1;
-                        if let Some(b) = &body {
-                            let text = jmail_mail::text_from_body_section(b);
-                            let atts = jmail_mail::extract_attachments(b);
-                            let db = self.lock_db()?;
-                            db.update_message_body(id, &text, "", FetchState::Full)?;
-                            // R-20261203-018：附件元数据入库（attachment 表，
-                            // part_path = IMAP BODY[part] 路径；正文不落 blob）
-                            db.replace_attachments(id, &atts)?;
+            let since = imap_since_date(self.sync_window_days, jmail_model::now_epoch_ms());
+            match self.first_sync_uid_set(&f.name, count_from, max_uid, since.as_deref()).await? {
+                Some(uids) => {
+                    // A 修复主路径：只抓 SINCE/ALL 命中的 UID 集合（`UID FETCH 3,5,6`），
+                    // 窗口外旧邮件（其 UID 落在 [min..max] 区间内）不再被 FETCH。
+                    if !uids.is_empty() {
+                        let msgs = self.provider.fetch_uid_set(&f.name, &uids).await?;
+                        let bodies: std::collections::HashMap<u32, Vec<u8>> = self
+                            .provider
+                            .fetch_body_set(&f.name, &uids)
+                            .await?
+                            .into_iter()
+                            .collect();
+                        match self
+                            .ingest_messages(
+                                f,
+                                folder_id,
+                                remote_uv,
+                                sel.highest_modseq,
+                                &msgs,
+                                &bodies,
+                                outcome,
+                                count_from.saturating_sub(1),
+                            )
+                            .await?
+                        {
+                            FolderSyncResult::Cancelled => return Ok(FolderSyncResult::Cancelled),
+                            FolderSyncResult::Synced { pulled: p } => pulled = p,
+                            FolderSyncResult::Empty => {}
                         }
-                        // W26：逐封新邮件事件（正文/附件就绪后发出；门面规则引擎
-                        // 在 sync 收尾按这些 rowid 应用 incoming 过滤规则）。
-                        self.emit_new_message(Some(f.name.clone()), id);
-                    }
-                    InsertOutcome::DedupFlagsUpdated(id) => {
-                        outcome.flags_updated += 1;
-                        let _ = id;
                     }
                 }
-                let _ = uid;
+                None => {
+                    // 提供方不支持 UID 集合检索 → 保持旧「SINCE 最小 UID 起连续区间」口径。
+                    let from = self.apply_since_window(&f.name, count_from, max_uid).await?;
+                    if from <= max_uid {
+                        let msgs = self.provider.fetch_uid_range(&f.name, from, max_uid).await?;
+                        let bodies: std::collections::HashMap<u32, Vec<u8>> = self
+                            .provider
+                            .fetch_body_range(&f.name, from, max_uid)
+                            .await?
+                            .into_iter()
+                            .collect();
+                        match self
+                            .ingest_messages(
+                                f,
+                                folder_id,
+                                remote_uv,
+                                sel.highest_modseq,
+                                &msgs,
+                                &bodies,
+                                outcome,
+                                from.saturating_sub(1),
+                            )
+                            .await?
+                        {
+                            FolderSyncResult::Cancelled => return Ok(FolderSyncResult::Cancelled),
+                            FolderSyncResult::Synced { pulled: p } => pulled = p,
+                            FolderSyncResult::Empty => {}
+                        }
+                    }
+                }
             }
         }
         {
@@ -602,6 +616,172 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                 true,
             )?;
             db.set_account_last_sync(self.account_id, jmail_model::now_epoch_ms())?;
+        }
+        Ok(FolderSyncResult::Synced { pulled })
+    }
+
+    /// A 修复：首同步 UID 集合解析。
+    ///
+    /// - 有 SINCE 窗口（30/90 天）→ `uids_since` 命中全集；
+    /// - 全量窗口（0/≥36500）→ `all_uids` 全量 UID 列表；
+    /// - 两者都再按封数窗口（`count_from..=max_uid`）取交集并去重排序；
+    /// - 提供方 Unsupported → 返回 `None`（调用方回退旧连续区间口径）；
+    /// - 检索本身失败（超时/断线/协议错）→ **上抛**（不再像旧 `apply_since_window`
+    ///   那样吞错回退封数窗口，避免把连接级故障静默掩盖）。
+    async fn first_sync_uid_set(
+        &mut self,
+        folder: &str,
+        count_from: u32,
+        max_uid: u32,
+        since: Option<&str>,
+    ) -> Result<Option<Vec<u32>>, SyncError> {
+        let search = match since {
+            Some(date) => self.provider.uids_since(folder, date).await,
+            None => self.provider.all_uids(folder).await,
+        };
+        let hits = match search {
+            Ok(h) => h,
+            Err(ProtocolError::Unsupported(_)) => return Ok(None),
+            Err(e) => return Err(e.into()),
+        };
+        let mut seen = std::collections::HashSet::new();
+        let mut uids: Vec<u32> = hits
+            .into_iter()
+            .filter(|u| *u >= count_from && *u <= max_uid && seen.insert(*u))
+            .collect();
+        uids.sort_unstable();
+        match since {
+            Some(date) => {
+                if uids.is_empty() {
+                    self.emit(
+                        SyncEventKind::FolderSynced,
+                        Some(folder.to_string()),
+                        format!(
+                            "首同步窗口：近 {} 天（SINCE {date}）内无邮件 → 跳过该夹历史存量",
+                            self.sync_window_days
+                        ),
+                    );
+                } else {
+                    self.emit(
+                        SyncEventKind::FolderSynced,
+                        Some(folder.to_string()),
+                        format!(
+                            "首同步窗口：近 {} 天（SINCE {date}）→ 命中 {} 封（UID 集合抓取）",
+                            self.sync_window_days,
+                            uids.len()
+                        ),
+                    );
+                }
+            }
+            None => {
+                self.emit(
+                    SyncEventKind::FolderSynced,
+                    Some(folder.to_string()),
+                    format!("首同步全量窗口：UID 集合 {} 封", uids.len()),
+                );
+            }
+        }
+        Ok(Some(uids))
+    }
+
+    /// 已取回的一批消息落库（首同步/增量/回退共用）。返回本轮拉新数或取消。
+    ///
+    /// B 修复：`bodies` 缺该 UID 时逐封 `fetch_body`——仅「服务器正常响应但无
+    /// 正文」按缺失处理（保持原 header-only 语义）；超时/断线/畸形 literal
+    /// 等协议错误一律 `Err` 上抛（不再 `.ok()` 吞掉）。
+    #[allow(clippy::too_many_arguments)]
+    async fn ingest_messages(
+        &mut self,
+        f: &jmail_protocol::RemoteFolder,
+        folder_id: i64,
+        remote_uv: i64,
+        highest_modseq: Option<u64>,
+        msgs: &[jmail_protocol::FetchedMessage],
+        bodies: &std::collections::HashMap<u32, Vec<u8>>,
+        outcome: &mut outcome::Outcome,
+        mut last_done_uid: u32,
+    ) -> Result<FolderSyncResult, SyncError> {
+        let mut pulled = 0u64;
+        for fm in msgs {
+            // W12 R-020：消息边界取消点（已插入条目完整、未处理条目留待
+            // 下次增量续拉——uid 窗口语义天然续传）
+            if self.cancelled() {
+                let fname = f.name.clone();
+                self.emit(
+                    SyncEventKind::Cancelled,
+                    Some(fname.clone()),
+                    format!("用户取消（{fname} 已拉取 {pulled} 封已落库）"),
+                );
+                // 文件夹进度标记本轮已同步到取消点（下次续拉 last_uid）
+                {
+                    let db = self.lock_db()?;
+                    db.update_folder_progress(
+                        folder_id,
+                        remote_uv,
+                        last_done_uid as i64,
+                        highest_modseq.unwrap_or(0) as i64,
+                        true,
+                    )?;
+                }
+                return Ok(FolderSyncResult::Cancelled);
+            }
+            let body = match bodies.get(&fm.uid) {
+                Some(b) => Some(b.clone()),
+                None => match self.provider.fetch_body(&f.name, fm.uid).await {
+                    Ok(b) => Some(b),
+                    Err(e) if is_missing_body_err(&e) => None,
+                    Err(e) => return Err(e.into()),
+                },
+            };
+            // M1-W3 缺口 #8：HTML part → zstd+AEAD blobs → body_html_ref
+            let html_ref = body
+                .as_deref()
+                .and_then(jmail_mail::html_from_body_section)
+                .and_then(|html| {
+                    self.blob
+                        .as_ref()
+                        .and_then(|store| store.write(self.account_id, html.as_bytes()).ok())
+                });
+            let mut new = to_new_message(
+                self.account_id,
+                folder_id,
+                remote_uv,
+                fm,
+                body.as_deref(),
+                &self.receiver_domains,
+            );
+            new.body_html_ref = html_ref;
+            let (ins, uid) = {
+                let db = self.lock_db()?;
+                let r = db.insert_message(&new)?;
+                let uid = fm.uid;
+                (r, uid)
+            };
+            match ins {
+                InsertOutcome::Inserted(id) => {
+                    pulled += 1;
+                    // 即时累计：后续消息/单夹失败时已完成计数不丢。
+                    outcome.pulled_new += 1;
+                    if let Some(b) = &body {
+                        let text = jmail_mail::text_from_body_section(b);
+                        let atts = jmail_mail::extract_attachments(b);
+                        let db = self.lock_db()?;
+                        db.update_message_body(id, &text, "", FetchState::Full)?;
+                        // R-20261203-018：附件元数据入库（attachment 表，
+                        // part_path = IMAP BODY[part] 路径；正文不落 blob）
+                        db.replace_attachments(id, &atts)?;
+                    }
+                    // W26：逐封新邮件事件（正文/附件就绪后发出；门面规则引擎
+                    // 在 sync 收尾按这些 rowid 应用 incoming 过滤规则）。
+                    self.emit_new_message(Some(f.name.clone()), id);
+                }
+                InsertOutcome::DedupFlagsUpdated(id) => {
+                    outcome.flags_updated += 1;
+                    let _ = id;
+                }
+            }
+            let _ = uid;
+            last_done_uid = fm.uid;
         }
         Ok(FolderSyncResult::Synced { pulled })
     }
@@ -1274,16 +1454,22 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                 let max_uid = if sel.uidnext > 1 { sel.uidnext - 1 } else { sel.exists };
                 if from <= max_uid {
                     let msgs = self.provider.fetch_uid_range(folder_name, from, max_uid).await?;
-                    let bodies: std::collections::HashMap<u32, Vec<u8>> =
-                        match self.provider.fetch_body_range(folder_name, from, max_uid).await {
-                            Ok(v) => v.into_iter().collect(),
-                            Err(_) => std::collections::HashMap::new(),
-                        };
+                    // B 修复：批量正文失败不再吞错；错误上抛由 IDLE 循环退避重连。
+                    let bodies: std::collections::HashMap<u32, Vec<u8>> = self
+                        .provider
+                        .fetch_body_range(folder_name, from, max_uid)
+                        .await?
+                        .into_iter()
+                        .collect();
                     let mut pulled = 0u64;
                     for fm in msgs {
                         let body = match bodies.get(&fm.uid) {
                             Some(b) => Some(b.clone()),
-                            None => self.provider.fetch_body(folder_name, fm.uid).await.ok(),
+                            None => match self.provider.fetch_body(folder_name, fm.uid).await {
+                                Ok(b) => Some(b),
+                                Err(e) if is_missing_body_err(&e) => None,
+                                Err(e) => return Err(e.into()),
+                            },
                         };
                         let html_ref = body
                             .as_deref()

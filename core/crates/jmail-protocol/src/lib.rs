@@ -236,6 +236,54 @@ pub trait MailProvider: Send {
         let _ = (folder, since);
         Err(ProtocolError::Unsupported("该提供方不支持 SINCE 时间窗口裁剪".into()))
     }
+    /// 同步慢根因 A 修复：首同步 `SINCE` 窗口命中的 **UID 全集**（`UID SEARCH SINCE`
+    /// 结果原样返回），引擎据此用 `UID FETCH 3,5,6` 集合抓取，不再取 min 后按
+    /// `[min..max]` 连续区间抓窗外旧邮件。默认 Unsupported → 引擎回退旧口径。
+    async fn uids_since(
+        &mut self,
+        folder: &str,
+        since: &str,
+    ) -> Result<Vec<u32>, ProtocolError> {
+        let _ = (folder, since);
+        Err(ProtocolError::Unsupported("该提供方不支持 SINCE UID 集合".into()))
+    }
+    /// 首同步全量窗口（window=0/≥36500）：`UID SEARCH ALL` 全量 UID 列表。
+    /// 默认 Unsupported → 引擎回退封数窗口连续区间。增量路径不经此处。
+    async fn all_uids(&mut self, folder: &str) -> Result<Vec<u32>, ProtocolError> {
+        let _ = folder;
+        Err(ProtocolError::Unsupported("该提供方不支持 UID 全量列表".into()))
+    }
+    /// 按显式 UID 集合批量取信封+头（`UID FETCH 3,5,6 (...)`）。默认逐 UID 退化。
+    async fn fetch_uid_set(
+        &mut self,
+        folder: &str,
+        uids: &[u32],
+    ) -> Result<Vec<FetchedMessage>, ProtocolError> {
+        let mut out = Vec::new();
+        for &uid in uids {
+            let mut msgs = self.fetch_uid_range(folder, uid, uid).await?;
+            out.append(&mut msgs);
+        }
+        Ok(out)
+    }
+    /// 按显式 UID 集合批量取正文（`UID FETCH 3,5,6 (UID BODY.PEEK[TEXT])`）。
+    /// 默认逐 UID 退化：仅「响应无正文」按缺失跳过，协议/超时错误照常上抛。
+    async fn fetch_body_set(
+        &mut self,
+        folder: &str,
+        uids: &[u32],
+    ) -> Result<Vec<(u32, Vec<u8>)>, ProtocolError> {
+        let mut out = Vec::new();
+        for &uid in uids {
+            match self.fetch_body(folder, uid).await {
+                Ok(b) => out.push((uid, b)),
+                Err(ProtocolError::NotFound(_)) => {}
+                Err(ProtocolError::Proto(m)) if m.contains("响应未含 BODY") => {}
+                Err(e) => return Err(e),
+            }
+        }
+        Ok(out)
+    }
     /// UID 窗口批量取（信封+头；正文经 `fetch_body` 按需，02 §5.2 先头后体）。
     async fn fetch_uid_range(
         &mut self,

@@ -6,7 +6,7 @@ use crate::imap::{connect_and_login, ImapClient, ImapConfig};
 use crate::smtp::{AuthMech, SmtpClient, SmtpConfig};
 use crate::testmock::{
     default_mock_messages, spawn_mini_imap, spawn_mini_smtp, spawn_mini_smtp_with_mechs,
-    MiniImapConfig,
+    MiniImapConfig, MockMessage,
 };
 use crate::{MailProvider, ProtocolError};
 use jmail_model::Security;
@@ -378,4 +378,121 @@ async fn r004_select_eof_is_connection_closed() {
         matches!(err, ProtocolError::ConnectionClosed(_)),
         "应先分类为 ConnectionClosed，实际: {err:?}"
     );
+}
+
+/// A 修复：`uids_since` 返回窗口内 **UID 全集**（不再只回 min）；
+/// `all_uids` 返回该夹全量 UID 列表（全量窗口按 UID 集合抓取）。
+#[tokio::test]
+async fn uids_since_returns_full_hit_set_and_all_uids_lists_everything() {
+    let today = crate::imap::imap_date_from_days(jmail_model::now_epoch_ms().div_euclid(86_400_000));
+    let old = crate::imap::imap_date_from_days(jmail_model::now_epoch_ms().div_euclid(86_400_000) - 400);
+    let msgs = vec![
+        MockMessage::new(1, "old-1", "a@x.test", "me@local.test", "b1").with_internaldate(&old),
+        MockMessage::new(2, "new-2", "a@x.test", "me@local.test", "b2").with_internaldate(&today),
+        MockMessage::new(3, "old-3", "a@x.test", "me@local.test", "b3").with_internaldate(&old),
+        MockMessage::new(4, "new-4", "a@x.test", "me@local.test", "b4").with_internaldate(&today),
+        MockMessage::new(5, "new-5", "a@x.test", "me@local.test", "b5").with_internaldate(&today),
+    ];
+    let server = spawn_mini_imap(MiniImapConfig::new("me@local.test", "pw", msgs)).await;
+    let mut client = ImapClient::new(mock_cfg(&server.addr));
+    client.connect().await.expect("connect");
+    client.login("me@local.test", "pw").await.expect("login");
+    client.select("INBOX").await.expect("select");
+
+    let set = client.uids_since("INBOX", &today).await.expect("uids_since");
+    assert_eq!(set, vec![2, 4, 5], "SINCE 命中全集（非 min=2 单值）");
+    assert_eq!(client.all_uids("INBOX").await.expect("all_uids"), vec![1, 2, 3, 4, 5]);
+    let cmds = server.control.commands();
+    assert!(cmds.iter().any(|c| c.contains("UID SEARCH SINCE")), "序列: {cmds:?}");
+    assert!(cmds.iter().any(|c| c.contains("UID SEARCH ALL")), "序列: {cmds:?}");
+}
+
+/// B 修复（协议层）：服务器对某 UID 回 6xm 形态畸形 literal（声明 1077 字节
+/// 却 0 字节）→ 客户端 ≤3s 内判协议错误并重置连接（不再卡满 30s）；重连后
+/// 正常响应不被污染。
+#[tokio::test]
+async fn malformed_literal_short_timeout_and_connection_reset() {
+    let cfg = MiniImapConfig::new(
+        "me@local.test",
+        "pw",
+        vec![
+            MockMessage::new(1, "好邮件", "a@x.test", "me@local.test", "正常正文"),
+            MockMessage::new(2, "畸形旧邮件", "a@x.test", "me@local.test", "畸形正文"),
+        ],
+    )
+    .with_malformed_literal("INBOX", 2);
+    let server = spawn_mini_imap(cfg).await;
+    let mut client = ImapClient::new(mock_cfg(&server.addr));
+    client.connect().await.expect("connect");
+    client.login("me@local.test", "pw").await.expect("login");
+    client.select("INBOX").await.expect("select");
+
+    let started = std::time::Instant::now();
+    let err = client.fetch_body("INBOX", 2).await.expect_err("畸形 literal 必须报错");
+    let elapsed = started.elapsed();
+    assert!(matches!(err, ProtocolError::Proto(_)), "应判协议错误（非笼统超时/io）: {err:?}");
+    assert!(err.to_string().contains("字面量"), "错误应点明字面量: {err}");
+    assert!(
+        elapsed >= Duration::from_secs(2) && elapsed < Duration::from_secs(5),
+        "literal 短超时应在 3s 量级（非 30s 命令超时），实际 {elapsed:?}"
+    );
+    assert!(client.selected.is_none(), "协议错误后必须重置连接（selected 清空）");
+    let err2 = client.fetch_body("INBOX", 1).await.expect_err("重置后未重连不可继续");
+    assert!(matches!(err2, ProtocolError::Proto(_)), "实际: {err2:?}");
+
+    // 重连后正常取回（后续响应未被畸形 literal 污染）
+    client.connect().await.expect("reconnect");
+    client.login("me@local.test", "pw").await.expect("relogin");
+    client.select("INBOX").await.expect("reselect");
+    let good = client.fetch_body("INBOX", 1).await.expect("重连后取正常邮件");
+    assert_eq!(String::from_utf8_lossy(&good), "正常正文");
+}
+
+/// B 修复（协议层·batch）：`UID FETCH 1,2,3 (UID BODY.PEEK[TEXT])` 中 uid2 回
+/// 畸形 literal → 整批 Err（≤3s）、连接重置；畸形之后的正常记录（uid3）不会
+/// 被错位解析进结果；重连后 `fetch_body_set` 能干净取回 uid1/uid3。
+/// 同时断言命令确为集合式 `1,2,3`（非 `1:2` 连续区间）。
+#[tokio::test]
+async fn malformed_literal_in_uid_set_batch_errors_and_resets_without_poisoning() {
+    let cfg = MiniImapConfig::new(
+        "me@local.test",
+        "pw",
+        vec![
+            MockMessage::new(1, "好1", "a@x.test", "me@local.test", "正文一"),
+            MockMessage::new(2, "畸形", "a@x.test", "me@local.test", "畸形正文"),
+            MockMessage::new(3, "好3", "a@x.test", "me@local.test", "正文三"),
+        ],
+    )
+    .with_malformed_literal("INBOX", 2);
+    let server = spawn_mini_imap(cfg).await;
+    let mut client = ImapClient::new(mock_cfg(&server.addr));
+    client.connect().await.expect("connect");
+    client.login("me@local.test", "pw").await.expect("login");
+    client.select("INBOX").await.expect("select");
+
+    let started = std::time::Instant::now();
+    let err = client
+        .fetch_body_set("INBOX", &[1, 2, 3])
+        .await
+        .expect_err("批量含畸形 literal 必须整体报错（不吞后续响应）");
+    assert!(matches!(err, ProtocolError::Proto(_)), "实际: {err:?}");
+    assert!(err.to_string().contains("字面量"), "错误应点明字面量: {err}");
+    assert!(started.elapsed() < Duration::from_secs(5), "literal 短超时 ≤3s 量级: {:?}", started.elapsed());
+    assert!(client.selected.is_none(), "协议错误后连接已重置");
+
+    let cmds = server.control.commands();
+    assert!(
+        cmds.iter().any(|c| c.contains("UID FETCH 1,2,3 (UID BODY.PEEK[TEXT])")),
+        "必须发集合式 UID FETCH 1,2,3: {cmds:?}"
+    );
+
+    // 重连后集合抓取干净：uid1/uid3 正文正确、uid2 未混入
+    client.connect().await.expect("reconnect");
+    client.login("me@local.test", "pw").await.expect("relogin");
+    client.select("INBOX").await.expect("reselect");
+    let mut bodies = client.fetch_body_set("INBOX", &[1, 3]).await.expect("重连后集合取正文");
+    bodies.sort_by_key(|(uid, _)| *uid);
+    assert_eq!(bodies.len(), 2, "重连后干净结果: {bodies:?}");
+    assert_eq!(String::from_utf8_lossy(&bodies[0].1), "正文一");
+    assert_eq!(String::from_utf8_lossy(&bodies[1].1), "正文三");
 }

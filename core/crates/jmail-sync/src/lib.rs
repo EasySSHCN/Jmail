@@ -358,6 +358,483 @@ mod engine_tests {
         );
     }
 
+    // ── 同步慢根因 A+B 修复回归（0.8.13）───────────────────────────────────
+
+    fn uid_fetch_sets(cmds: &[String]) -> Vec<String> {
+        cmds.iter()
+            .filter_map(|c| {
+                let t: Vec<&str> = c.split_whitespace().collect();
+                if t.len() > 3
+                    && t[1].eq_ignore_ascii_case("UID")
+                    && t[2].eq_ignore_ascii_case("FETCH")
+                {
+                    Some(t[3].to_string())
+                } else {
+                    None
+                }
+            })
+            .collect()
+    }
+
+    /// A 修复（引擎层·LEAD 补充①）：窗口按 SINCE 命中 UID 集合抓取。
+    /// uid 1..6、SINCE 只命中 {3,5,6}（1/2/4 为窗口外旧邮件）：断言头/体 FETCH
+    /// 命令均为集合 `3,5,6`，不含 1/2/4，也不出现连续区间 `:`；库内只落 3 封。
+    #[tokio::test]
+    async fn first_sync_fetches_since_hit_uids_as_set_not_range() {
+        let today = jmail_protocol::imap::imap_date_from_days(
+            jmail_model::now_epoch_ms().div_euclid(86_400_000),
+        );
+        let old = jmail_protocol::imap::imap_date_from_days(
+            jmail_model::now_epoch_ms().div_euclid(86_400_000) - 400,
+        );
+        let msgs = vec![
+            MockMessage::new(1, "旧1", "o@x.test", "me@local.test", "旧正文1").with_internaldate(&old),
+            MockMessage::new(2, "旧2", "o@x.test", "me@local.test", "旧正文2").with_internaldate(&old),
+            MockMessage::new(3, "新3", "n@x.test", "me@local.test", "新正文3").with_internaldate(&today),
+            MockMessage::new(4, "旧4", "o@x.test", "me@local.test", "旧正文4").with_internaldate(&old),
+            MockMessage::new(5, "新5", "n@x.test", "me@local.test", "新正文5").with_internaldate(&today),
+            MockMessage::new(6, "新6", "n@x.test", "me@local.test", "新正文6").with_internaldate(&today),
+        ];
+        let server = spawn_mini_imap(MiniImapConfig::new("me@local.test", "pw", msgs)).await;
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(
+            Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap(),
+        ));
+        let account_id = account_in(&db.lock().unwrap());
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx);
+        engine.sync_window_days = 90;
+
+        let outcome: Outcome = engine.full_sync().await.expect("full_sync");
+        assert_eq!(outcome.pulled_new, 3, "仅 SINCE 命中 3 封入库");
+        let cmds = server.control.commands();
+        assert!(cmds.iter().any(|c| c.contains("UID SEARCH SINCE")), "序列: {cmds:?}");
+        let fetch_sets = uid_fetch_sets(&cmds);
+        assert_eq!(fetch_sets.len(), 2, "头+正文各一次集合 FETCH: {cmds:?}");
+        assert!(
+            fetch_sets.iter().all(|s| s == "3,5,6"),
+            "FETCH 必须为 SINCE 命中集合 3,5,6，不含 1/2/4: {fetch_sets:?}"
+        );
+        assert!(
+            !fetch_sets.iter().any(|s| s.contains(':')),
+            "不得再按连续 UID 区间抓取: {fetch_sets:?}"
+        );
+        let store = db.lock().unwrap();
+        let inbox = store
+            .list_folders(account_id)
+            .unwrap()
+            .into_iter()
+            .find(|f| f.remote_name == "INBOX")
+            .expect("INBOX");
+        let rows = store.list_messages(inbox.id, 0, 10).unwrap();
+        let mut subjects: Vec<String> = rows.iter().filter_map(|m| m.subject.clone()).collect();
+        subjects.sort();
+        assert_eq!(
+            subjects,
+            vec!["新3".to_string(), "新5".to_string(), "新6".to_string()],
+            "窗口外旧邮件不得入库"
+        );
+    }
+
+    /// A 修复（引擎层·全量窗口 window=0）：先 `UID SEARCH ALL` 取全量 UID 列表，
+    /// 仍按 UID 集合抓取（`1,2,5`，不按 `1:5` 连续区间）。
+    #[tokio::test]
+    async fn full_window_uses_uid_search_all_and_set_fetch() {
+        let msgs = vec![
+            MockMessage::new(1, "m1", "a@x.test", "me@local.test", "b1"),
+            MockMessage::new(2, "m2", "a@x.test", "me@local.test", "b2"),
+            MockMessage::new(5, "m5", "a@x.test", "me@local.test", "b5"),
+        ];
+        let server = spawn_mini_imap(MiniImapConfig::new("me@local.test", "pw", msgs)).await;
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(
+            Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap(),
+        ));
+        let account_id = account_in(&db.lock().unwrap());
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx);
+        engine.sync_window_days = 0;
+
+        let outcome: Outcome = engine.full_sync().await.expect("full_sync");
+        assert_eq!(outcome.pulled_new, 3);
+        let cmds = server.control.commands();
+        assert!(
+            cmds.iter().any(|c| c.contains("UID SEARCH ALL")),
+            "全量模式须先取全量 UID 列表: {cmds:?}"
+        );
+        let fetch_sets = uid_fetch_sets(&cmds);
+        assert_eq!(fetch_sets.len(), 2, "头+正文各一次集合 FETCH: {cmds:?}");
+        assert!(
+            fetch_sets.iter().all(|s| s == "1,2,5"),
+            "全量模式也走 UID 集合（1,2,5）: {fetch_sets:?}"
+        );
+        assert!(
+            !fetch_sets.iter().any(|s| s.contains(':')),
+            "全量模式不得按连续区间 1:5 抓取: {fetch_sets:?}"
+        );
+    }
+
+    /// B 修复 + LEAD 补充③：窗口内邮件命中畸形 literal → 单夹判协议错、连接
+    /// 重置、full_sync 用 creds 重连后继续其余夹，最后汇总 Err（不静默吞）；
+    /// 总耗时在 3s 量级（旧实现单封卡满 30s）。
+    #[tokio::test]
+    async fn malformed_literal_fails_folder_reconnects_and_continues_others() {
+        let today = jmail_protocol::imap::imap_date_from_days(
+            jmail_model::now_epoch_ms().div_euclid(86_400_000),
+        );
+        let mut cfg = MiniImapConfig::new("me@local.test", "pw", vec![])
+            .with_folder_messages(
+                "INBOX.&YqWIaA-",
+                vec![MockMessage::new(1, "报表窗口内畸形", "a@x.test", "me@local.test", "坏正文")
+                    .with_internaldate(&today)],
+            )
+            .with_folder_messages(
+                "INBOX.&T911WQ-",
+                vec![MockMessage::new(1, "保留正常", "a@x.test", "me@local.test", "保留正文")
+                    .with_internaldate(&today)],
+            )
+            .with_folder_messages(
+                "INBOX",
+                vec![MockMessage::new(1, "收件箱正常", "a@x.test", "me@local.test", "收件箱正文")
+                    .with_internaldate(&today)],
+            )
+            .with_malformed_literal("INBOX.&YqWIaA-", 1);
+        cfg.list_lines = Some(vec![
+            r#"* LIST (\HasNoChildren) "." "INBOX.&YqWIaA-""#.into(),
+            r#"* LIST (\HasNoChildren) "." "INBOX.&T911WQ-""#.into(),
+            r#"* LIST (\HasNoChildren) "." INBOX"#.into(),
+        ]);
+        let server = spawn_mini_imap(cfg).await;
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(
+            Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap(),
+        ));
+        let account_id = account_in(&db.lock().unwrap());
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx);
+        engine.sync_window_days = 90;
+        engine.creds = Some(LoginCreds {
+            username: "me@local.test".into(),
+            secret: "pw".into(),
+            xoauth2: false,
+        });
+
+        let started = std::time::Instant::now();
+        let err = engine.full_sync().await.expect_err("畸形 literal 必须汇总为 Err");
+        let elapsed = started.elapsed();
+        let msg = err.to_string();
+        assert!(msg.contains("报表"), "错误应含失败夹名（解码后）: {msg}");
+        assert!(msg.contains("字面量"), "错误应含字面量协议错误: {msg}");
+        assert!(elapsed < Duration::from_secs(10), "literal 短超时不卡 30s: {elapsed:?}");
+
+        let folders = db.lock().unwrap().list_folders(account_id).unwrap();
+        let by = |rn: &str| {
+            folders
+                .iter()
+                .find(|f| f.remote_name == rn)
+                .unwrap_or_else(|| panic!("缺夹 {rn}"))
+        };
+        assert!(!by("INBOX.&YqWIaA-").is_synced, "畸形 literal 夹本轮失败未完成");
+        assert!(by("INBOX.&T911WQ-").is_synced, "重连后其余夹继续同步（保留）");
+        assert!(by("INBOX").is_synced, "重连后其余夹继续同步（INBOX）");
+        {
+            let store = db.lock().unwrap();
+            let inbox = by("INBOX");
+            let rows = store.list_messages(inbox.id, 0, 10).unwrap();
+            assert_eq!(rows.len(), 1);
+            assert_eq!(rows[0].subject.as_deref(), Some("收件箱正常"));
+            let keep = by("INBOX.&T911WQ-");
+            let rows = store.list_messages(keep.id, 0, 10).unwrap();
+            assert_eq!(rows.len(), 1);
+            assert_eq!(rows[0].subject.as_deref(), Some("保留正常"));
+        }
+        let cmds = server.control.commands();
+        let logins = cmds
+            .iter()
+            .filter(|c| c.to_ascii_uppercase().contains(" LOGIN "))
+            .count();
+        assert!(logins >= 2, "单夹失败后必须重连重登，LOGIN 次数={logins}");
+        let selects: Vec<String> = cmds
+            .iter()
+            .filter(|c| c.to_ascii_uppercase().contains(" SELECT "))
+            .cloned()
+            .collect();
+        assert!(
+            selects.iter().any(|c| c.contains("INBOX.&T911WQ-")),
+            "重连后继续 保留: {selects:?}"
+        );
+        assert!(
+            selects.iter().any(|c| c.ends_with("\"INBOX\"")),
+            "重连后继续 INBOX: {selects:?}"
+        );
+    }
+
+    /// LEAD 补充④：6xm 形态等价 mock 端到端回归。
+    /// LIST 顺序与真实服务器一致：npm→GitHub→通知→报表→保留→Spam→Trash→Sent→
+    /// Drafts→INBOX（INBOX 最后）；报表 uid 4,5,6,12,13,14 与 保留 uid 37..=54
+    /// 为窗口外旧邮件且注入畸形 literal（0 字节）。SINCE(90 天) 命中集合不含这些
+    /// 旧 UID → 不应被 FETCH → 整轮成功、INBOX 最后也收齐、自寄件在库。
+    #[tokio::test]
+    async fn sixm_shape_fixture_syncs_inbox_last_without_touching_malformed_old() {
+        let today = jmail_protocol::imap::imap_date_from_days(
+            jmail_model::now_epoch_ms().div_euclid(86_400_000),
+        );
+        let old = jmail_protocol::imap::imap_date_from_days(
+            jmail_model::now_epoch_ms().div_euclid(86_400_000) - 400,
+        );
+        let mk = |uid: u32, subject: String, day: &str| {
+            MockMessage::new(uid, &subject, "s@x.test", "me@local.test", "body").with_internaldate(day)
+        };
+        let report_old: Vec<u32> = vec![4, 5, 6, 12, 13, 14];
+        let report_set: String = (1..=17u32)
+            .filter(|u| !report_old.contains(u))
+            .map(|u| u.to_string())
+            .collect::<Vec<_>>()
+            .join(",");
+        let keep_old: Vec<u32> = (37..=54).collect();
+        let keep_set: String = (1..=58u32)
+            .filter(|u| !keep_old.contains(u))
+            .map(|u| u.to_string())
+            .collect::<Vec<_>>()
+            .join(",");
+        let mut malformed: Vec<(&str, u32)> = Vec::new();
+        let report_msgs: Vec<MockMessage> = (1..=17u32)
+            .map(|u| {
+                let is_old = report_old.contains(&u);
+                if is_old {
+                    malformed.push(("INBOX.&YqWIaA-", u));
+                }
+                mk(u, format!("报表-{u}"), if is_old { &old } else { &today })
+            })
+            .collect();
+        let keep_msgs: Vec<MockMessage> = (1..=58u32)
+            .map(|u| {
+                let is_old = keep_old.contains(&u);
+                if is_old {
+                    malformed.push(("INBOX.&T911WQ-", u));
+                }
+                mk(u, format!("保留-{u}"), if is_old { &old } else { &today })
+            })
+            .collect();
+        let inbox_msgs: Vec<MockMessage> = (614..=627u32)
+            .map(|u| {
+                let subject = if u == 627 {
+                    "Jmail 0.8.13 foldermap verify6 self-send 20261217".to_string()
+                } else {
+                    format!("INBOX-{u}")
+                };
+                mk(u, subject, &today)
+            })
+            .collect();
+        let mut cfg = MiniImapConfig::new("me@local.test", "pw", inbox_msgs)
+            .with_folder_messages(
+                "INBOX.npm",
+                (1..=29u32).map(|u| mk(u, format!("npm-{u}"), &today)).collect(),
+            )
+            .with_folder_messages(
+                "INBOX.GitHub",
+                (1..=303u32).map(|u| mk(u, format!("GitHub-{u}"), &today)).collect(),
+            )
+            .with_folder_messages(
+                "INBOX.&kBp35Q-",
+                (1..=148u32).map(|u| mk(u, format!("通知-{u}"), &today)).collect(),
+            )
+            .with_folder_messages("INBOX.&YqWIaA-", report_msgs)
+            .with_folder_messages("INBOX.&T911WQ-", keep_msgs)
+            .with_folder_messages("Spam", vec![])
+            .with_folder_messages(
+                "Trash",
+                (1..=8u32).map(|u| mk(u, format!("Trash-{u}"), &today)).collect(),
+            )
+            .with_folder_messages(
+                "Sent",
+                (1..=264u32).map(|u| mk(u, format!("Sent-{u}"), &today)).collect(),
+            )
+            .with_folder_messages("Drafts", vec![]);
+        for (folder, uid) in &malformed {
+            cfg = cfg.with_malformed_literal(folder, *uid);
+        }
+        cfg.list_lines = Some(
+            [
+                r#"* LIST (\HasNoChildren) "." "INBOX.npm""#,
+                r#"* LIST (\HasNoChildren) "." "INBOX.GitHub""#,
+                r#"* LIST (\HasNoChildren) "." "INBOX.&kBp35Q-""#,
+                r#"* LIST (\HasNoChildren) "." "INBOX.&YqWIaA-""#,
+                r#"* LIST (\HasNoChildren) "." "INBOX.&T911WQ-""#,
+                r#"* LIST (\Junk \HasNoChildren) "." "Spam""#,
+                r#"* LIST (\Trash \HasNoChildren) "." "Trash""#,
+                r#"* LIST (\Sent \HasNoChildren) "." "Sent""#,
+                r#"* LIST (\Drafts \HasNoChildren) "." "Drafts""#,
+                r#"* LIST (\HasChildren) "." "INBOX""#,
+            ]
+            .into_iter()
+            .map(str::to_string)
+            .collect(),
+        );
+        let server = spawn_mini_imap(cfg).await;
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(
+            Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap(),
+        ));
+        let account_id = account_in(&db.lock().unwrap());
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx);
+        engine.sync_window_days = 90;
+
+        let started = std::time::Instant::now();
+        let outcome: Outcome = engine.full_sync().await.expect("6xm 形态首同步应完整成功");
+        assert!(started.elapsed() < Duration::from_secs(30), "不应因旧畸形 literal 卡住: {:?}", started.elapsed());
+        // 窗口内应落：29+303+148+(17-6)+(58-18)+0+8+264+0+14 = 817
+        assert_eq!(outcome.pulled_new, 817, "窗口内邮件总数");
+
+        // 命令序列：SELECT 顺序与 LIST 一致（INBOX 最后）
+        let cmds = server.control.commands();
+        let select_order: Vec<String> = cmds
+            .iter()
+            .filter_map(|c| {
+                let t: Vec<&str> = c.split_whitespace().collect();
+                if t.len() > 2 && t[1].eq_ignore_ascii_case("SELECT") {
+                    Some(t[2].trim_matches('"').to_string())
+                } else {
+                    None
+                }
+            })
+            .collect();
+        assert_eq!(
+            select_order,
+            vec![
+                "INBOX.npm",
+                "INBOX.GitHub",
+                "INBOX.&kBp35Q-",
+                "INBOX.&YqWIaA-",
+                "INBOX.&T911WQ-",
+                "Spam",
+                "Trash",
+                "Sent",
+                "Drafts",
+                "INBOX",
+            ],
+            "SELECT 顺序应与 LIST 一致（INBOX 最后）"
+        );
+
+        // 按 SELECT 分段收集各夹 FETCH 集合：报表/保留/INBOX 必须是窗口命中集合
+        let mut per_folder: std::collections::HashMap<String, Vec<String>> =
+            std::collections::HashMap::new();
+        let mut current = String::new();
+        for c in &cmds {
+            let t: Vec<&str> = c.split_whitespace().collect();
+            if t.len() > 2 && t[1].eq_ignore_ascii_case("SELECT") {
+                current = t[2].trim_matches('"').to_string();
+            } else if t.len() > 3
+                && t[1].eq_ignore_ascii_case("UID")
+                && t[2].eq_ignore_ascii_case("FETCH")
+            {
+                per_folder.entry(current.clone()).or_default().push(t[3].to_string());
+            }
+        }
+        let report_sets = per_folder.get("INBOX.&YqWIaA-").expect("报表 FETCH");
+        assert_eq!(report_sets.len(), 2, "报表：头+正文两次集合 FETCH: {report_sets:?}");
+        assert!(
+            report_sets.iter().all(|s| *s == report_set),
+            "报表 FETCH 集合应为 SINCE 命中全集（不含旧畸形 uid 4/5/6/12/13/14）: {report_sets:?} vs {report_set}"
+        );
+        let keep_sets = per_folder.get("INBOX.&T911WQ-").expect("保留 FETCH");
+        assert_eq!(keep_sets.len(), 2, "保留：头+正文两次集合 FETCH: {keep_sets:?}");
+        assert!(
+            keep_sets.iter().all(|s| *s == keep_set),
+            "保留 FETCH 集合应为 SINCE 命中全集（不含旧畸形 uid 37..=54）: {keep_sets:?}"
+        );
+        for s in report_sets {
+            let uids: Vec<u32> = s.split(',').filter_map(|x| x.parse().ok()).collect();
+            assert!(
+                !uids.iter().any(|u| report_old.contains(u)),
+                "报表 FETCH 集合混入窗口外旧畸形 UID: {s}"
+            );
+            assert!(!s.contains(':'), "不得出现连续区间: {s}");
+        }
+        for s in keep_sets {
+            let uids: Vec<u32> = s.split(',').filter_map(|x| x.parse().ok()).collect();
+            assert!(
+                !uids.iter().any(|u| keep_old.contains(u)),
+                "保留 FETCH 集合混入窗口外旧畸形 UID: {s}"
+            );
+            assert!(!s.contains(':'), "不得出现连续区间: {s}");
+        }
+        let inbox_set: Vec<String> = (614..=627u32).map(|u| u.to_string()).collect();
+        let inbox_set = inbox_set.join(",");
+        let inbox_sets = per_folder.get("INBOX").expect("INBOX FETCH");
+        assert_eq!(inbox_sets.len(), 2, "INBOX：头+正文两次集合 FETCH: {inbox_sets:?}");
+        assert!(
+            inbox_sets.iter().all(|s| *s == inbox_set),
+            "INBOX 作为最后一夹按 UID 集合 614..627 抓取: {inbox_sets:?}"
+        );
+
+        // 库内核对
+        let store = db.lock().unwrap();
+        let folders = store.list_folders(account_id).unwrap();
+        let by = |rn: &str| {
+            folders
+                .iter()
+                .find(|f| f.remote_name == rn)
+                .unwrap_or_else(|| panic!("缺夹 {rn}"))
+        };
+        for rn in [
+            "INBOX.npm",
+            "INBOX.GitHub",
+            "INBOX.&kBp35Q-",
+            "INBOX.&YqWIaA-",
+            "INBOX.&T911WQ-",
+            "Spam",
+            "Trash",
+            "Sent",
+            "Drafts",
+            "INBOX",
+        ] {
+            assert!(by(rn).is_synced, "夹 {rn} 应已同步");
+        }
+        let count = |rn: &str| store.list_messages(by(rn).id, 0, 1000).unwrap().len();
+        assert_eq!(count("INBOX.npm"), 29);
+        assert_eq!(count("INBOX.GitHub"), 303);
+        assert_eq!(count("INBOX.&kBp35Q-"), 148);
+        assert_eq!(count("INBOX.&YqWIaA-"), 11, "报表窗口内 11 封");
+        assert_eq!(count("INBOX.&T911WQ-"), 40, "保留窗口内 40 封");
+        assert_eq!(count("Trash"), 8);
+        assert_eq!(count("Sent"), 264);
+        assert_eq!(count("INBOX"), 14, "INBOX 最后仍收齐 14 封");
+        assert_eq!(by("INBOX").last_uid, 627, "INBOX 末 UID = 627（自寄件）");
+        let inbox_rows = store.list_messages(by("INBOX").id, 0, 100).unwrap();
+        assert!(
+            inbox_rows
+                .iter()
+                .any(|m| m.subject.as_deref() == Some("Jmail 0.8.13 foldermap verify6 self-send 20261217")),
+            "自寄件（INBOX UID627）应按窗口内集合收入收件箱"
+        );
+    }
+
     // ── W35-F5（R-103① Bug A）收取管线 flags 保真回归锁 ─────────────────────    // 取证（data-w35 冻结库）：id=45（uid=3371 APPEND 无 \Seen）insert 时
     // flags_changed_at=NULL（未读入库），SEEN 于 +10.7min 由 openThread 写入
     //（sync_op #95/#96 吻合）——「入库即置已读」不成立；本组测试锁定保真行为。
@@ -648,9 +1125,10 @@ mod engine_tests {
         engine.full_sync().await.expect("full_sync");
 
         // 命令序列真实出现批量正文取（单 RTT），且不再出现逐封 UID FETCH 1 (BODY.PEEK[TEXT])
+        // A 修复后批量命令为集合式 `1,2`（非连续区间 `1:2`）。
         let cmds = server.control.commands();
-        let batch = cmds.iter().any(|c| c.contains("UID FETCH 1:2 (UID BODY.PEEK[TEXT])"));
-        assert!(batch, "必须有批量 BODY.PEEK[TEXT] 命令: {cmds:?}");
+        let batch = cmds.iter().any(|c| c.contains("UID FETCH 1,2 (UID BODY.PEEK[TEXT])"));
+        assert!(batch, "必须有集合式批量 BODY.PEEK[TEXT] 命令: {cmds:?}");
         let per_msg = cmds.iter().any(|c| {
             c.contains("UID FETCH 1 (BODY.PEEK[TEXT])") || c.contains("UID FETCH 2 (BODY.PEEK[TEXT])")
         });

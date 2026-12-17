@@ -107,6 +107,15 @@ pub struct MiniImapConfig {
     /// 都直接断开连接（不回任何响应，客户端读到 EOF/ConnectionClosed）。
     /// 跨连接共享（Arc<Mutex<…>>），用于验证引擎单夹隔离 + 重连继续。
     pub select_drop: Arc<Mutex<HashSet<String>>>,
+    /// 同步慢 A+B 修复回归：每夹独立邮件表（键 = wire 夹名，如 mUTF-7
+    /// "INBOX.&YqWIaA-"）。未列出的夹：INBOX 回落 `messages`，其余为空
+    /// （保持旧 fixture 行为：非 INBOX 夹恒空）。
+    pub folder_messages: HashMap<String, Vec<MockMessage>>,
+    /// 6xm 形态畸形 literal 注入集合（(wire 夹名, uid)）。命中时服务端回
+    /// `* {seq} FETCH (UID {uid} BODY[TEXT] {declared}\r\n BODY[TEXT] NIL)\r\n`
+    /// ——声明 declared 字节却一字节不发（0 字节），客户端须 ≤3s 判协议错误
+    /// 并重置连接，不得卡满 30s 或污染后续响应。
+    pub malformed_literal: Arc<Mutex<HashSet<(String, u32)>>>,
 }
 
 impl MiniImapConfig {
@@ -122,6 +131,34 @@ impl MiniImapConfig {
             copy_reject_uid: Arc::new(Mutex::new(None)),
             search_header_hits: Arc::new(Mutex::new(HashMap::new())),
             select_drop: Arc::new(Mutex::new(HashSet::new())),
+            folder_messages: HashMap::new(),
+            malformed_literal: Arc::new(Mutex::new(HashSet::new())),
+        }
+    }
+
+    /// 指定某夹的邮件表（如 6xm 形态的 INBOX.报表 / INBOX.保留）。
+    pub fn with_folder_messages(mut self, folder: &str, messages: Vec<MockMessage>) -> Self {
+        self.folder_messages.insert(folder.to_string(), messages);
+        self
+    }
+
+    /// 注入畸形 literal（声明长度却 0 字节）故障：命中 (夹名, uid) 的 FETCH。
+    pub fn with_malformed_literal(self, folder: &str, uid: u32) -> Self {
+        self.malformed_literal
+            .lock()
+            .expect("malformed lock")
+            .insert((folder.to_string(), uid));
+        self
+    }
+
+    /// 当前夹的邮件表（borrow 不 clone）。
+    fn messages_for(&self, folder: &str) -> &[MockMessage] {
+        if let Some(v) = self.folder_messages.get(folder) {
+            v.as_slice()
+        } else if folder == "INBOX" {
+            self.messages.as_slice()
+        } else {
+            &[]
         }
     }
 }
@@ -316,13 +353,10 @@ async fn serve_imap(
                     return Ok(());
                 }
                 selected = Some(name.clone());
-                // 非 INBOX 文件夹视为空（Sent/Archive 等占位）
-                let exists = if name == "INBOX" { cfg.messages.len() as u32 } else { 0 };
-                let uidnext = if name == "INBOX" {
-                    cfg.messages.iter().map(|m| m.uid).max().unwrap_or(0) + 1
-                } else {
-                    1
-                };
+                // 每夹独立邮件表：folder_messages 优先；未列出的非 INBOX 夹为空。
+                let msgs = cfg.messages_for(&name);
+                let exists = msgs.len() as u32;
+                let uidnext = msgs.iter().map(|m| m.uid).max().unwrap_or(0) + 1;
                 wr.write_all(format!("* {exists} EXISTS\r\n").as_bytes()).await?;
                 wr.write_all(b"* 0 RECENT\r\n").await?;
                 wr.write_all(format!("* OK [UIDVALIDITY {}] UIDs valid\r\n", cfg.uidvalidity).as_bytes()).await?;
@@ -351,6 +385,9 @@ async fn serve_imap(
                     // （RFC 3501 §6.4.4：SINCE = 内部日期 >= 给定日）。窗口裁剪
                     // 首同步链的 mock 侧；日期不可解析 → 空命中（测试立刻显形）。
                     let is_since = tokens.len() >= 3 && tokens[1].eq_ignore_ascii_case("SINCE");
+                    // A 修复：UID SEARCH ALL → 当前夹全部 UID（全量窗口 UID 集合）。
+                    let is_all = tokens.len() >= 2 && tokens[1].eq_ignore_ascii_case("ALL");
+                    let msgs = cfg.messages_for(selected.as_deref().unwrap_or(""));
                     let hits: Vec<u32> = if is_header_mid {
                         let mid = tokens[3..].join(" ");
                         let mid = mid.trim().trim_matches('"');
@@ -362,8 +399,7 @@ async fn serve_imap(
                             .cloned();
                         match injected {
                             Some(v) => v,
-                            None => cfg
-                                .messages
+                            None => msgs
                                 .iter()
                                 .filter(|m| m.message_id.eq_ignore_ascii_case(mid))
                                 .map(|m| m.uid)
@@ -372,24 +408,23 @@ async fn serve_imap(
                     } else if is_since {
                         let since_days = crate::imap::imap_date_to_days(tokens[2]);
                         match since_days {
-                            Some(days) => cfg
-                                .messages
+                            Some(days) => msgs
                                 .iter()
                                 .filter(|m| m.internaldate_days >= days)
                                 .map(|m| m.uid)
                                 .collect(),
                             None => Vec::new(),
                         }
+                    } else if is_all {
+                        msgs.iter().map(|m| m.uid).collect()
                     } else {
                         let mut v = Vec::new();
-                        if let Some(range) = rest.split(' ').last() {
-                            if let Some((a, b)) = range.split_once(':') {
-                                let a: u32 = a.parse().unwrap_or(1);
-                                let b: u32 = if b == "*" { u32::MAX } else { b.parse().unwrap_or(u32::MAX) };
-                                for m in &cfg.messages {
-                                    if m.uid >= a && m.uid <= b {
-                                        v.push(m.uid);
-                                    }
+                        let max_uid = msgs.iter().map(|m| m.uid).max().unwrap_or(0);
+                        if let Some(spec) = tokens.get(1) {
+                            let ranges = parse_uid_set(spec, max_uid);
+                            for m in msgs {
+                                if uid_in_ranges(m.uid, &ranges) {
+                                    v.push(m.uid);
                                 }
                             }
                         }
@@ -402,20 +437,42 @@ async fn serve_imap(
                     wr.write_all(format!("* SEARCH{uids}\r\n").as_bytes()).await?;
                     wr.write_all(format!("{tag} OK SEARCH completed\r\n").as_bytes()).await?;
                 } else if upper.starts_with("FETCH") {
-                    // UID FETCH <range> (...attrs...)
+                    // UID FETCH <uid-set> (...attrs...)（A 修复：支持 `3,5,6` 集合）
                     let tokens: Vec<&str> = rest.split(' ').collect();
                     let range = tokens.get(1).copied().unwrap_or("1:*");
                     let wants_text = upper.contains("BODY.PEEK[TEXT]") || upper.contains("BODY[TEXT]");
                     // R-20261203-018：BODY.PEEK[<part>] / BODY[<part>]（part 非 TEXT）→ 部件表直出
                     let part_req = extract_requested_part(&upper);
-                    let (a, b) = range.split_once(':').unwrap_or((range, range));
-                    let a: u32 = a.parse().unwrap_or(1);
-                    let b: u32 = if b == "*" { u32::MAX } else { b.parse().unwrap_or(u32::MAX) };
-                    for (i, m) in cfg.messages.iter().enumerate() {
-                        if m.uid < a || m.uid > b {
+                    let folder_key = selected.clone().unwrap_or_default();
+                    let msgs = cfg.messages_for(&folder_key);
+                    let max_uid = msgs.iter().map(|m| m.uid).max().unwrap_or(0);
+                    let ranges = parse_uid_set(range, max_uid);
+                    for (i, m) in msgs.iter().enumerate() {
+                        if !uid_in_ranges(m.uid, &ranges) {
                             continue;
                         }
                         let seq = i + 1;
+                        // 6xm 畸形 literal 注入：声明 N 字节却 0 字节（实测原样形态，
+                        // 只在 BODY[TEXT] 请求上出现——头部 FETCH 正常）。
+                        let malformed = wants_text
+                            && part_req.is_none()
+                            && cfg
+                                .malformed_literal
+                                .lock()
+                                .expect("malformed lock")
+                                .contains(&(folder_key.clone(), m.uid));
+                        if malformed {
+                            let declared = 1077usize.max(m.body.len() + 512);
+                            wr.write_all(
+                                format!(
+                                    "* {seq} FETCH (UID {} BODY[TEXT] {{{declared}}}\r\n BODY[TEXT] NIL)\r\n",
+                                    m.uid
+                                )
+                                .as_bytes(),
+                            )
+                            .await?;
+                            continue;
+                        }
                         if let Some((part_path, bytes)) = part_req.as_ref().and_then(|p| {
                             m.body_parts.iter().find(|(pp, _)| pp == p).map(|(pp, bb)| (pp.clone(), bb.clone()))
                         }) {
@@ -898,6 +955,45 @@ fn extract_requested_part(upper: &str) -> Option<String> {
         }
     }
     None
+}
+
+/// RFC 3501 sequence-set 子集 → 闭区间列表：`3,5,6` / `3:5` / `1:*` / `*`。
+/// `*` 取该夹最大 UID（空夹按 1）。
+fn parse_uid_set(spec: &str, max_uid: u32) -> Vec<(u32, u32)> {
+    let star = if max_uid == 0 { 1 } else { max_uid };
+    let mut out = Vec::new();
+    for part in spec.split(',') {
+        let part = part.trim();
+        if part.is_empty() {
+            continue;
+        }
+        if let Some((a, b)) = part.split_once(':') {
+            let (Some(a), Some(b)) = (parse_uid_token(a, star), parse_uid_token(b, star)) else {
+                continue;
+            };
+            if a <= b {
+                out.push((a, b));
+            } else {
+                out.push((b, a));
+            }
+        } else if let Some(u) = parse_uid_token(part, star) {
+            out.push((u, u));
+        }
+    }
+    out
+}
+
+fn parse_uid_token(tok: &str, star: u32) -> Option<u32> {
+    let t = tok.trim();
+    if t == "*" {
+        Some(star)
+    } else {
+        t.parse::<u32>().ok()
+    }
+}
+
+fn uid_in_ranges(uid: u32, ranges: &[(u32, u32)]) -> bool {
+    ranges.iter().any(|(a, b)| uid >= *a && uid <= *b)
 }
 
 /// 便捷：创建带 2 封中文/英文混排 mock 邮件的标准 fixture。
