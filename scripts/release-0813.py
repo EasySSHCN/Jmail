@@ -71,35 +71,61 @@ except Exception:
     print("GH-RELEASE-FAIL", out[:400], err[:200]); sys.exit(2)
 
 fails = 0
+gh_existing = {}
+for a in rel.get("assets", []) if isinstance(rel, dict) else []:
+    gh_existing[a.get("name")] = a.get("state")
 for path, name in ATTACH:
+    if gh_existing.get(name) == "uploaded":
+        print(f"GH-ASSET {name}: SKIP (already uploaded)")
+        continue
     rc, out, err = run(["curl", "-s", *gh_proxy, "--max-time", "900", "-X", "POST",
         "-H", f"Authorization: Bearer {gh_token}", "-H", "Content-Type: application/octet-stream",
         "--data-binary", f"@{path}",
         f"{url}?name={name}"])
-    ok = '"state": "uploaded"' in out
+    ok = False
+    try:
+        j = json.loads(out)
+        ok = j.get("state") == "uploaded"
+    except Exception:
+        ok = False
     print(f"GH-ASSET {name}: {'OK' if ok else 'FAIL ' + out[:200]}")
     if not ok: fails += 1
 
 # ---- Gitee ----
 rc, out, err = run(["curl", "-s", "--max-time", "30",
     f"https://gitee.com/api/v5/repos/easyssh/Jmail/releases/tags/{TAG}"])
-grel = {}
+grel = None
 try:
     grel = json.loads(out)
 except Exception:
+    grel = None
+if not isinstance(grel, dict):
     grel = {}
 if not grel.get("id"):
     rc, out, err = run(["curl", "-s", "--max-time", "60", "-X", "POST",
-        "-d", f"access_token={gt_token}", "-d", f"tag_name={TAG}", "-d", "name=Jmail 0.8.13", "-d", f"body={BODY}",
+        "-d", f"access_token={gt_token}", "-d", f"tag_name={TAG}", "-d", "target_commitish=fdb9c0be7d1e18dfbd1e241cfeef1adc96b032f0", "-d", "name=Jmail 0.8.13", "-d", f"body={BODY}",
         "https://gitee.com/api/v5/repos/easyssh/Jmail/releases"])
+    try:
+        grel = json.loads(out)
+    except Exception:
+        grel = None
+    if not isinstance(grel, dict):
+        grel = {}
 try:
-    grel = json.loads(out)
     gid = grel.get("id")
     print(f"GITEE-RELEASE id={gid} html={grel.get('html_url')}")
+    if not gid:
+        print("GITEE-RELEASE-FAIL", out[:400], err[:200]); sys.exit(2)
 except Exception:
     print("GITEE-RELEASE-FAIL", out[:400], err[:200]); sys.exit(2)
 
+gt_existing = {}
+for a in grel.get("assets", []):
+    gt_existing[a.get("name")] = a.get("browser_download_url")
 for path, name in ATTACH:
+    if gt_existing.get(name):
+        print(f"GITEE-ASSET {name}: SKIP (already uploaded)")
+        continue
     rc, out, err = run(["curl", "-s", "--max-time", "900", "-X", "POST",
         "-F", f"access_token={gt_token}", "-F", f"file=@{path}",
         f"https://gitee.com/api/v5/repos/easyssh/Jmail/releases/{gid}/attach_files"])
