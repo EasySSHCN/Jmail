@@ -530,6 +530,16 @@ kbd {
 .dlg .dlg-row { margin: 4px 0; }
 .dlg-actions { display: flex; gap: var(--sp-md); justify-content: flex-end; margin-top: var(--sp-lg); }
 .dlg-actions .cancel-btn { font-weight: 600; }
+/* 2026-12-17 LB：主窗关闭行为询问（两选项卡片按钮；颜色/间距全走 tokens） */
+.dlg-options { display: flex; flex-direction: column; gap: var(--sp-sm); }
+.dlg-option {
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-xs);
+  width: 100%; padding: var(--sp-md); text-align: left;
+  background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--r-md);
+}
+.dlg-option:hover { background: var(--c-surface-alt); border-color: var(--c-primary); }
+.dlg-option strong { font-size: var(--fs-base); font-weight: 600; }
+.dlg-option .muted { font-size: var(--fs-xs); }
 .linkdlg .linkurl {
   font-family: Consolas, monospace; font-size: var(--fs-xs);
   background: var(--c-surface-alt); border: 1px solid var(--c-border);

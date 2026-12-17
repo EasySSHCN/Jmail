@@ -1187,6 +1187,31 @@ export function SettingsView() {
                 {t("settings.layoutHint")}
               </div>
             </div>
+            {/* 2026-12-17 LB：关闭窗口时行为三态（与关闭对话框记忆共用 store.closeBehavior） */}
+            <div className="card">
+              <h3>{t("settings.closeBehavior")}</h3>
+              <div className="rowline">
+                <span className="label">{t("settings.closeBehaviorLabel")}</span>
+                {(
+                  [
+                    ["ask", "settings.closeBehaviorAsk"],
+                    ["tray", "settings.closeBehaviorTray"],
+                    ["quit", "settings.closeBehaviorQuit"],
+                  ] as const
+                ).map(([mode, key]) => (
+                  <button
+                    key={mode}
+                    className={s.closeBehavior === mode ? "primary" : ""}
+                    onClick={() => void s.setCloseBehavior(mode)}
+                  >
+                    {t(key)}
+                  </button>
+                ))}
+              </div>
+              <div className="muted" style={{ marginTop: 4 }}>
+                {t("settings.closeBehaviorHint")}
+              </div>
+            </div>
             {/* W25 R-052：自定义主题色（预设 6 色 + picker；即时生效 + 持久化） */}
             <CustomColorCard />
             {/* W25 R-052：智能通知（新邮件系统通知开关，默认开） */}

@@ -8,6 +8,7 @@
 // ephemeral 内存档）；W15 R-W4#4：jmail-img:// 图片代理协议注册（07 §13）。
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod close_behavior;
 mod commands;
 // W42 D-08：自更新六模块（mod 编排 / verify 三重校验 / download 流式 / swap
 // rename-swap / log 升级日志 / guard 语义版本+白名单；契约 docs/04 §6 / D-08）。
@@ -228,42 +229,84 @@ fn spawn_main_window(
         let _ = win.maximize();
     }
     let _ = win.set_focus();
-    // W12 R-023：关闭时保存窗口状态（ui-config.json windowState）
-    // W40（LB）：X 关闭语义改为「隐藏到托盘」（Foxmail 模式）——prevent_close +
-    // 状态落盘 + hide()；进程与托盘保持驻留，托盘「退出(X)」才是真退出。
+    // 2026-12-17 LB：主窗 X 关闭行为三态（偏好真源 ui-config.json closeBehavior；
+    // 缺省/旧配置迁移 = ask 每次询问）：
+    //   ask  → prevent_close + emit("close-requested") 通知前端弹两选项对话框；
+    //   tray → 保存窗口状态后隐藏主窗，托盘/后台保持（Foxmail 模式）；
+    //   quit → 保存窗口状态后走既有退出流程（app.exit(0)，托盘同步消失）。
     // 仅拦主窗：阅读窗/进度窗/解锁窗等子窗关闭保持原有销毁行为。
-    // 原 W32「关窗即 std::process::exit」兜底随托盘化退役（真退出由托盘
-    // app.exit(0) 路径承接，且主窗再无销毁路径触发原兜底场景）。
     {
         let win2 = win.clone();
         let cfg_path2 = cfg_path.clone();
+        let data_dir2 = data_dir.to_path_buf();
         win.on_window_event(move |e| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = e {
                 api.prevent_close();
-                let Ok(scale) = win2.scale_factor() else { return };
-                let Ok(pos) = win2.outer_position() else { return };
-                let Ok(size) = win2.outer_size() else { return };
-                let maximized = win2.is_maximized().unwrap_or(false);
-                let st = serde_json::json!({
-                    "w": size.width as f64 / scale,
-                    "h": size.height as f64 / scale,
-                    "x": pos.x as f64 / scale,
-                    "y": pos.y as f64 / scale,
-                    "maximized": maximized,
-                });
-                let mut cfg: serde_json::Value = std::fs::read_to_string(&cfg_path2)
-                    .ok()
-                    .and_then(|raw| serde_json::from_str(&raw).ok())
-                    .unwrap_or(serde_json::json!({}));
-                cfg["windowState"] = st;
-                if let Ok(s) = serde_json::to_string(&cfg) {
-                    let _ = std::fs::write(&cfg_path2, s);
+                match crate::close_behavior::read_close_behavior(&data_dir2).action() {
+                    crate::close_behavior::CloseAction::Prompt => {
+                        let _ = win2.app_handle().emit("close-requested", ());
+                    }
+                    crate::close_behavior::CloseAction::HideToTray => {
+                        save_window_state(&win2, &cfg_path2);
+                        let _ = win2.hide();
+                    }
+                    crate::close_behavior::CloseAction::Quit => {
+                        save_window_state(&win2, &cfg_path2);
+                        crate::quit_app(win2.app_handle());
+                    }
                 }
-                let _ = win2.hide();
             }
         });
     }
     Ok(win)
+}
+
+/// 保存主窗位置/大小到 ui-config.json（W12 R-023 原 CloseRequested 内联逻辑抽离；
+/// 最小化到托盘与完全退出共用）。
+fn save_window_state(win: &tauri::WebviewWindow, cfg_path: &Path) {
+    let Ok(scale) = win.scale_factor() else { return };
+    let Ok(pos) = win.outer_position() else { return };
+    let Ok(size) = win.outer_size() else { return };
+    let maximized = win.is_maximized().unwrap_or(false);
+    let st = serde_json::json!({
+        "w": size.width as f64 / scale,
+        "h": size.height as f64 / scale,
+        "x": pos.x as f64 / scale,
+        "y": pos.y as f64 / scale,
+        "maximized": maximized,
+    });
+    let mut cfg: serde_json::Value = std::fs::read_to_string(cfg_path)
+        .ok()
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .unwrap_or(serde_json::json!({}));
+    cfg["windowState"] = st;
+    if let Ok(s) = serde_json::to_string(&cfg) {
+        let _ = std::fs::write(cfg_path, s);
+    }
+}
+
+/// 保存主窗状态（不存在则跳过）：关闭对话框选「完全退出」前落盘，
+/// 保持与「最小化到托盘」路径一致的窗口记忆。
+pub(crate) fn save_main_window_state(app: &tauri::AppHandle, data_dir: &Path) {
+    if let Some(w) = app.get_webview_window("main") {
+        save_window_state(&w, &data_dir.join("ui-config.json"));
+    }
+}
+
+/// 最小化主窗到托盘（关闭对话框选「最小化到托盘」使用）：保存状态后隐藏，
+/// 托盘图标与后台同步保持（与 X 直接托盘路径同口径）。
+pub(crate) fn minimize_main_to_tray(app: &tauri::AppHandle, data_dir: &Path) -> Result<(), String> {
+    let win = app
+        .get_webview_window("main")
+        .ok_or_else(|| "主窗口不存在".to_string())?;
+    save_window_state(&win, &data_dir.join("ui-config.json"));
+    win.hide().map_err(|e| e.to_string())
+}
+
+/// 真退出唯一入口（托盘「退出」与关闭对话框「完全退出」共用既有流程：
+/// app.exit(0) → 事件循环退出 → 进程终止，托盘图标随进程消失）。
+pub(crate) fn quit_app(app: &tauri::AppHandle) {
+    app.exit(0);
 }
 
 // ── W40：系统托盘（LB 指令，参照 Foxmail 托盘语义）────────────────────────────
@@ -330,10 +373,9 @@ fn handle_tray_menu_event(app: &tauri::AppHandle, event: MenuEvent) {
         }
         TRAY_ID_QUIT => {
             // 真退出（Foxmail 语义）：托盘退出直接退出，无确认框。
-            // app.exit(0) → 事件循环退出 → cleanup_before_exit → 进程终止；
-            // 不复用 W32 的 std::process::exit 兜底（该兜底服务于「无窗驻留」，
-            // 正规退出路径 tauri 自行收尾）。
-            app.exit(0);
+            // 与关闭对话框「完全退出」共用 quit_app（app.exit(0) → 事件循环
+            // 退出 → cleanup_before_exit → 进程终止）。
+            crate::quit_app(app);
         }
         _ => {}
     }
@@ -685,6 +727,9 @@ fn main() {
             commands::refresh_attachments,
             commands::ui_config_get,
             commands::ui_config_set,
+            // 2026-12-17 LB：主窗关闭行为对话框选择落地
+            commands::minimize_main_to_tray,
+            commands::quit_from_close_dialog,
             // M1-W34（R-20261204-102）：网络 Tab 代理三按钮（不使用/系统代理/自定义）
             commands::proxy_config_get,
             commands::proxy_config_set,

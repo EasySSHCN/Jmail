@@ -21,6 +21,7 @@ import { OutboxView } from "./components/OutboxView";
 import { StatusBar } from "./components/StatusBar";
 import { ErrorDialog } from "./components/ErrorDialog";
 import { ConfirmDialog } from "./components/ConfirmDialog";
+import { CloseWindowDialog } from "./components/CloseWindowDialog";
 import { CommandPalette } from "./components/CommandPalette";
 import { MoveDialog } from "./components/FolderDialogs";
 import { UpdateBanner } from "./components/UpdateBanner";
@@ -94,6 +95,8 @@ function Shell() {
   const s = useStore();
   // W14 R-046：命令面板开关（顶栏 Ctrl+K 按钮触发）
   const [paletteOpen, setPaletteOpen] = React.useState(false);
+  // 2026-12-17 LB：主窗关闭行为询问（壳侧 CloseRequested → emit close-requested）
+  const [closeDialogOpen, setCloseDialogOpen] = React.useState(false);
   React.useEffect(() => {
     const open = () => setPaletteOpen(true);
     window.addEventListener("jmail-open-palette", open);
@@ -228,6 +231,29 @@ function Shell() {
     };
   }, []);
 
+  // ── 2026-12-17 LB：主窗关闭行为询问（偏好=ask 时点 X 由壳侧 emit 本事件）────
+  // 对话框选择 → store.setCloseBehavior（记忆）+ 壳侧隐藏/退出命令；下次点 X
+  // 壳侧直接按 ui-config 的 closeBehavior 执行，不再 emit 本事件。
+  React.useEffect(() => {
+    let unClose: (() => void) | undefined;
+    let dead = false;
+    void (async () => {
+      try {
+        const { listen } = await import("@tauri-apps/api/event");
+        if (dead) return;
+        unClose = await listen("close-requested", () => {
+          setCloseDialogOpen(true);
+        });
+      } catch {
+        /* 非 Tauri 环境（纯浏览器 dev）静默 */
+      }
+    })();
+    return () => {
+      dead = true;
+      unClose?.();
+    };
+  }, []);
+
   // ── W41 任务1：托盘菜单三语联动（语言跟随软件语言）───────────────────────
   // 语言真源 = 前端 i18n 引擎（store.lang，localStorage "jmail.lang"）；启动
   // 初始化（App 首帧 setState 回填）与设置页切换（store.setLang）都收敛到
@@ -301,6 +327,8 @@ function Shell() {
         {s.composeOpen && <ComposeWindow />}
         {s.wizardOpen && <AccountWizard />}
         <ErrorDialog />
+        {/* 2026-12-17 LB：关闭行为询问对话框（两选项，选择即记忆） */}
+        {closeDialogOpen && <CloseWindowDialog onDismiss={() => setCloseDialogOpen(false)} />}
         {/* W11 R-20261204-010：批量删除确认框（多选态 Toolbar 删除/操作条触发） */}
         {s.batchDeleteAsk && s.multiSelectedIds.length > 0 && (
           <ConfirmDialog

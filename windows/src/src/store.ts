@@ -5,6 +5,11 @@ import { api, fmtError, onSyncEvent } from "./api/client";
 import { DEFAULT_TOOLBAR, MsgFlags, TOOLBAR_POOL } from "./api/types";
 import { translate, type Lang } from "./i18n";
 import { decodeImapUtf7 } from "./components/format";
+import {
+  normalizeCloseBehavior,
+  readCloseBehaviorFromConfig,
+  type CloseBehavior,
+} from "./closeBehavior";
 import type {
   AccountIndexEntry,
   AppInfo,
@@ -307,6 +312,10 @@ interface Store {
   /** W25 R-052：智能通知开关（默认开；ui-config notifyOn 持久化） */
   notifyOn: boolean;
   setNotifyOn(v: boolean): Promise<void>;
+  /** 2026-12-17 LB：关闭主窗口行为三态（ui-config closeBehavior；缺省 ask） */
+  closeBehavior: CloseBehavior;
+  /** 对话框选择与设置页三态共用：立即生效并写 ui-config 记忆 */
+  setCloseBehavior(v: CloseBehavior): Promise<void>;
 }
 
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
@@ -473,6 +482,8 @@ export const useStore = create<Store>((set, get) => ({
   devices: [],
   devicesLoading: false,
   notifyOn: true,
+  // 2026-12-17 LB：关闭行为缺省 = 每次询问（旧配置无此字段迁移亦为 ask）
+  closeBehavior: "ask",
   // VIP 账户上限（-1 = 不限）；启动后由 refreshVipState() 用 core 真值覆盖
   effectiveLimit: FREE_ACCOUNT_LIMIT,
 
@@ -550,6 +561,8 @@ export const useStore = create<Store>((set, get) => ({
           if (typeof cfg.notifyOn === "boolean") {
             patch.notifyOn = cfg.notifyOn;
           }
+          // 2026-12-17 LB：关闭行为三态（缺失/非法/旧配置 → ask 每次询问）
+          patch.closeBehavior = readCloseBehaviorFromConfig(raw);
           // W26 注记：W25 的 ui-config「rules」mock 字段退役（数据面 = core 规则表，
           // rules_* 门面用例）；旧 mock 条目不再解析迁移（W25 管理面为演示口径）。
           // W14 R-057：列表列宽记忆（下限=最小可读宽度；R-20261204-099①上限放宽
@@ -1315,6 +1328,7 @@ export const useStore = create<Store>((set, get) => ({
           plainTextRead: st.plainTextRead,
           markReadOnOpen: st.markReadOnOpen,
           notifyOn: st.notifyOn,
+          closeBehavior: st.closeBehavior,
           ...patch,
         };
         await api.uiConfigSet(JSON.stringify(cfg));
@@ -1998,6 +2012,14 @@ export const useStore = create<Store>((set, get) => ({
     // W25 R-052：智能通知开关（ui-config 持久化）
     set({ notifyOn: v });
     await get().saveUiPatch({ notifyOn: v });
+  },
+
+  async setCloseBehavior(v) {
+    // 2026-12-17 LB：关闭行为三态（对话框选择 / 设置页共用口径）：
+    // 立即更新 store（设置页显示同步）并整份 ui-config 落盘（壳侧 CloseRequested 读取）。
+    const behavior = normalizeCloseBehavior(v);
+    set({ closeBehavior: behavior });
+    await get().saveUiPatch({ closeBehavior: behavior });
   },
 }));
 

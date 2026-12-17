@@ -441,6 +441,23 @@ pub async fn ui_config_set(state: State<'_, AppState>, json: String) -> Result<(
     std::fs::rename(&tmp, &path).map_err(|e| e.to_string())
 }
 
+// ── 2026-12-17 LB：主窗关闭行为对话框选择落地 ────────────────────────────────
+
+/// 关闭对话框选「最小化到托盘」：偏好由前端 store 落盘后调用，这里保存窗口
+/// 状态并隐藏主窗（托盘/后台保持）。
+#[tauri::command]
+pub fn minimize_main_to_tray(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    crate::minimize_main_to_tray(&app, &state.data_dir)
+}
+
+/// 关闭对话框选「完全关闭（托盘也退出）」：保存窗口状态后复用既有退出流程
+/// （与托盘「退出」共用 quit_app → app.exit(0)）。
+#[tauri::command]
+pub fn quit_from_close_dialog(app: AppHandle, state: State<'_, AppState>) {
+    crate::save_main_window_state(&app, &state.data_dir);
+    crate::quit_app(&app);
+}
+
 // ── 代理（M1-W34 R-20261204-102：网络 Tab 三按钮数据面；持久化 data\proxy.json
 //    归门面——本区只做壳侧桥接，与 conn_test 同构）──────────────────────────────
 

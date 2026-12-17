@@ -639,6 +639,19 @@ const zh: Record<string, string> = {
   "conflict.attempts": "已重试 {n} 次",
   "conflict.keepLocal": "保本地",
   "conflict.keepRemote": "保远端",
+  // ── 2026-12-17 LB：主窗关闭行为（三态设置 + 询问对话框）──
+  "settings.closeBehavior": "关闭窗口时",
+  "settings.closeBehaviorLabel": "点击关闭按钮时",
+  "settings.closeBehaviorAsk": "每次询问",
+  "settings.closeBehaviorTray": "最小化到托盘",
+  "settings.closeBehaviorQuit": "完全退出",
+  "settings.closeBehaviorHint": "选择后立即生效并被记住；下次点窗口关闭按钮时直接按此执行，不再弹窗。",
+  "closeDialog.title": "关闭 Jmail",
+  "closeDialog.body": "请选择关闭窗口时的行为（选择后会被记住，可在设置中修改）：",
+  "closeDialog.tray": "最小化到托盘",
+  "closeDialog.trayHint": "隐藏主窗口，后台继续运行；点击托盘图标可恢复。",
+  "closeDialog.quit": "完全关闭（托盘也退出）",
+  "closeDialog.quitHint": "退出整个程序并停止后台同步，托盘图标同步消失。",
 };
 
 const zhTW: Record<string, string> = {
@@ -1264,6 +1277,19 @@ const zhTW: Record<string, string> = {
   "conflict.attempts": "已重試 {n} 次",
   "conflict.keepLocal": "保本機",
   "conflict.keepRemote": "保遠端",
+  // ── 2026-12-17 LB：主視窗關閉行為（三態設定 + 詢問對話框）──
+  "settings.closeBehavior": "關閉視窗時",
+  "settings.closeBehaviorLabel": "點擊關閉按鈕時",
+  "settings.closeBehaviorAsk": "每次詢問",
+  "settings.closeBehaviorTray": "最小化到托盤",
+  "settings.closeBehaviorQuit": "完全結束",
+  "settings.closeBehaviorHint": "選擇後立即生效並記住；下次點視窗關閉按鈕時直接按此執行，不再彈窗。",
+  "closeDialog.title": "關閉 Jmail",
+  "closeDialog.body": "請選擇關閉視窗時的行為（選擇後會被記住，可在設定中修改）：",
+  "closeDialog.tray": "最小化到托盤",
+  "closeDialog.trayHint": "隱藏主視窗，背景繼續執行；點擊托盤圖示可恢復。",
+  "closeDialog.quit": "完全關閉（托盤也結束）",
+  "closeDialog.quitHint": "結束整個程式並停止背景同步，托盤圖示同步消失。",
 };
 
 const en: Record<string, string> = {
@@ -1890,6 +1916,19 @@ const en: Record<string, string> = {
   "conflict.attempts": "retried {n} time(s)",
   "conflict.keepLocal": "Keep local",
   "conflict.keepRemote": "Keep remote",
+  // ── 2026-12-17 LB: main-window close behavior (3-state setting + close dialog) ──
+  "settings.closeBehavior": "When closing the window",
+  "settings.closeBehaviorLabel": "When clicking the close button",
+  "settings.closeBehaviorAsk": "Ask every time",
+  "settings.closeBehaviorTray": "Minimize to tray",
+  "settings.closeBehaviorQuit": "Quit completely",
+  "settings.closeBehaviorHint": "Your choice takes effect immediately and is remembered; clicking the window close button follows it directly from now on without asking.",
+  "closeDialog.title": "Close Jmail",
+  "closeDialog.body": "Choose what happens when you close the window (your choice is remembered and can be changed in Settings):",
+  "closeDialog.tray": "Minimize to tray",
+  "closeDialog.trayHint": "Hide the main window and keep running in the background; click the tray icon to restore.",
+  "closeDialog.quit": "Quit completely (tray exits too)",
+  "closeDialog.quitHint": "Exit the whole app and stop background sync; the tray icon disappears.",
 };
 
 const DICTS: Record<Lang, Record<string, string>> = { zh, "zh-TW": zhTW, en };

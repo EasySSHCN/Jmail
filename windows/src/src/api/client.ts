@@ -76,6 +76,10 @@ export const api = {
     invoke("set_message_flags", { messageId, flags }),
   uiConfigGet: (): Promise<string> => invoke("ui_config_get"),
   uiConfigSet: (json: string): Promise<void> => invoke("ui_config_set", { json }),
+  /** 2026-12-17 LB：关闭对话框选「最小化到托盘」——保存窗口状态后隐藏主窗 */
+  minimizeMainToTray: (): Promise<void> => invoke("minimize_main_to_tray"),
+  /** 2026-12-17 LB：关闭对话框选「完全关闭」——复用托盘退出流程（app.exit(0)） */
+  quitFromCloseDialog: (): Promise<void> => invoke("quit_from_close_dialog"),
   // M1-W34（R-20261204-102）：网络 Tab 代理三按钮数据面（持久化 data\proxy.json 归门面）
   proxyConfigGet: (): Promise<string> => invoke("proxy_config_get"),
   proxyConfigSet: (
