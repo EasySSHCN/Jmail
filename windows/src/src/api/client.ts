@@ -80,6 +80,8 @@ export const api = {
   minimizeMainToTray: (): Promise<void> => invoke("minimize_main_to_tray"),
   /** 2026-12-17 LB：关闭对话框选「完全关闭」——复用托盘退出流程（app.exit(0)） */
   quitFromCloseDialog: (): Promise<void> => invoke("quit_from_close_dialog"),
+  /** 2026-12-17 LB：新邮件通知点击——聚焦主窗（show + unminimize + set_focus） */
+  focusMainWindow: (): Promise<void> => invoke("focus_main_window"),
   // M1-W34（R-20261204-102）：网络 Tab 代理三按钮数据面（持久化 data\proxy.json 归门面）
   proxyConfigGet: (): Promise<string> => invoke("proxy_config_get"),
   proxyConfigSet: (

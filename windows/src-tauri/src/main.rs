@@ -329,7 +329,7 @@ const TRAY_ID_QUIT: &str = "quit";
 
 /// 主窗前置（show + unminimize + set_focus；窗口缺失静默——解锁/便携分支首窗
 /// 尚未建立时菜单项无目标，属正常态）。
-fn show_main_window(app: &tauri::AppHandle) {
+pub(crate) fn show_main_window(app: &tauri::AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
         let _ = w.unminimize();
@@ -730,6 +730,8 @@ fn main() {
             // 2026-12-17 LB：主窗关闭行为对话框选择落地
             commands::minimize_main_to_tray,
             commands::quit_from_close_dialog,
+            // 2026-12-17 LB：新邮件通知点击聚焦主窗（复用托盘 show_main_window）
+            commands::focus_main_window,
             // M1-W34（R-20261204-102）：网络 Tab 代理三按钮（不使用/系统代理/自定义）
             commands::proxy_config_get,
             commands::proxy_config_set,

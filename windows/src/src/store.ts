@@ -10,6 +10,7 @@ import {
   readCloseBehaviorFromConfig,
   type CloseBehavior,
 } from "./closeBehavior";
+import { MailNotifier } from "./mailNotify";
 import type {
   AccountIndexEntry,
   AppInfo,
@@ -322,9 +323,6 @@ let toastTimer: ReturnType<typeof setTimeout> | null = null;
 /** W12 R-20261204-009：列表加载序列号令牌——新请求令旧响应作废（修
  * threadsLoading 早退竞态：快速切账号/翻页时旧慢响应覆盖新账号数据）。 */
 let loadSeq = 0;
-/** W26 R-052：智能通知精确计数——sync-all-state done 事件累加 pulledNew
- * （壳侧 SyncReport 权威值；取代 W25 的 MessageFetched 事件计数近似口径）。 */
-let pendingPulledNew = 0;
 /** F8（R-103⑫）：本轮收取失败摘要——sync-all-state failed 事件累计（监听即时
  * 浮出状态条原文），收尾消费：有失败则拦截「收取完成」假成功文案并 showError。 */
 let pendingSyncFailed = "";
@@ -359,42 +357,57 @@ async function notifySyncFailure(msg: string): Promise<void> {
  * 队列化后补丁按调用顺序落盘，竞态根除。 */
 let uiPatchQueue: Promise<void> = Promise.resolve();
 
-/** W25 R-052：新邮件系统通知（前端 Notification API 兜底——壳侧 Tauri
- * notification plugin 属 M2 出局项，报告已标注）。权限按需请求；点击通知
- * show + focus 主窗（@tauri-apps/api/window）。W26 起 n = 壳侧 SyncReport
- * pulledNew 权威精确值（sync-all-state done 累加，取代事件计数近似口径）。 */
-async function fireNewMailNotification(n: number): Promise<void> {
-  try {
-    if (!("Notification" in window)) return;
-    if (Notification.permission === "default") {
-      const p = await Notification.requestPermission();
-      if (p !== "granted") return;
-    }
-    if (Notification.permission !== "granted") return;
-    const s = useStore.getState();
-    const note = new Notification(translate(s.lang, "notify.appTitle"), {
-      body: translate(s.lang, "notify.newMail", { n }),
-    });
-    note.onclick = () => {
-      try {
-        void import("@tauri-apps/api/window")
-          .then(({ getCurrentWindow }) => {
-            const w = getCurrentWindow();
-            void w.show();
-            void w.setFocus();
-          })
-          .catch(() => {
-            /* 非 Tauri 环境 */
-          });
-      } catch {
-        /* 非 Tauri 环境 */
+/** 2026-12-17 LB：新邮件系统通知发射（前端 Notification API，沿用 W25 既有通道）。
+ * 每账号一条：title=账号邮箱，body=translate("notify.newMail",{n})（仅账号+计数，
+ * 不含发件人/主题/正文）。权限按需请求；点击回调由 MailNotifier 绑定到
+ * activateAccountInbox（focus 主窗 + selectAccount 收件箱）。 */
+function showNewMailNotification(title: string, body: string, onClick: () => void): void {
+  void (async () => {
+    try {
+      if (!("Notification" in window)) return;
+      if (Notification.permission === "default") {
+        const p = await Notification.requestPermission();
+        if (p !== "granted") return;
       }
-      note.close();
-    };
-  } catch {
-    /* 通知失败静默（不影响同步主流程） */
-  }
+      if (Notification.permission !== "granted") return;
+      const note = new Notification(title, { body });
+      note.onclick = () => {
+        try {
+          onClick();
+        } catch {
+          /* 定位失败不影响通知关闭 */
+        }
+        note.close();
+      };
+    } catch {
+      /* 通知失败静默（不影响同步主流程） */
+    }
+  })();
 }
+
+/** 2026-12-17 LB：通知点击定位——聚焦主窗（壳侧 focus_main_window 命令：show +
+ * unminimize + set_focus；core:window:default 不含这些权限，必须走壳命令）+
+ * 切回邮件页 + selectAccount（既有能力：选中账号并锚定收件箱 INBOX）。 */
+function activateAccountInbox(accountId: number): void {
+  const s = useStore.getState();
+  s.setView("mail");
+  void api.focusMainWindow().catch(() => {
+    /* 非 Tauri 环境 */
+  });
+  void s.selectAccount(accountId);
+}
+
+/** 2026-12-17 LB：新邮件通知聚合器（按账号+同轮合并+冷却控频+智能通知开关）。
+ * 事件源仍是壳侧 sync-all-state 的 done.pulledNew（权威值）；开关/语言实时读 store。 */
+const mailNotifier = new MailNotifier({
+  isEnabled: () => useStore.getState().notifyOn,
+  format: (email, count) => ({
+    title: email,
+    body: translate(useStore.getState().lang, "notify.newMail", { n: count }),
+  }),
+  show: showNewMailNotification,
+  activate: activateAccountInbox,
+});
 
 export const useStore = create<Store>((set, get) => ({
   ready: false,
@@ -676,11 +689,12 @@ export const useStore = create<Store>((set, get) => ({
         }
         set({ syncEvents: [...s.syncEvents.slice(-199), ev], syncStatus: text, syncHuman: human });
       });
-      // W26 R-052：sync-all-state 精确计数（done 态 pulledNew 累加 → 通知口径权威值）
+      // 2026-12-17 LB：sync-all-state done.pulledNew（壳侧权威值）→ 按账号聚合；
+      // 同轮合并/冷却控频/开关判定在 MailNotifier 内（见 mailNotify.ts）。
       void listen<SyncAllStateDto>("sync-all-state", (e) => {
         const st = e.payload;
-        if (st.state === "done") pendingPulledNew += st.pulledNew;
-        if (st.state === "cancelled") pendingPulledNew = 0;
+        mailNotifier.record(st);
+        if (st.state === "cancelled") mailNotifier.discardRound();
         // F8（R-103⑫）：failed 态不再丢弃——错误原文立即落状态条（终态即停，
         // 不等编排收尾；原文如「拒绝，无法连接。 (os error 10061)」），摘要累计
         // 供收尾拦截假「收取完成」。此前该分支只处理 done/cancelled，failed 的
@@ -1114,20 +1128,20 @@ export const useStore = create<Store>((set, get) => ({
   async syncAccount(id) {
     const s = get();
     if (s.syncActive) return;
-    // W26 R-052：通知计数清零（精确口径——sync-all-state done 累加 pulledNew）
-    pendingPulledNew = 0;
+    // 2026-12-17 LB：新一轮同步开始（按账号聚合的计数清零）
+    mailNotifier.beginRound();
     pendingSyncFailed = "";
     set({ syncActive: true, syncStatus: "", view: "mail" });
     try {
       // W12 R-020：单账号收取也走进度小窗编排（单账号模式）
       await api.syncAllSequential([id]);
-      // W26 R-052：智能通知（壳侧 SyncReport.pulledNew 权威精确值；>0 即通知）
-      const fetchedN = pendingPulledNew;
       // F8（R-103⑫）：本轮有失败（failed 事件已累计摘要）→ 错误浮出（状态条
       // + showError 同款），不再写「收取完成」假成功；有失败不触发新邮件通知。
       const failedMsg = pendingSyncFailed;
       pendingSyncFailed = "";
-      if (fetchedN > 0 && get().notifyOn && !failedMsg) void fireNewMailNotification(fetchedN);
+      // 2026-12-17 LB：本轮收尾 → 按账号一条通知（开关/冷却/内容格式在 notifier 内）
+      if (failedMsg) mailNotifier.discardRound();
+      else mailNotifier.finishRound();
       if (failedMsg) {
         set({
           syncActive: false,
@@ -1145,6 +1159,7 @@ export const useStore = create<Store>((set, get) => ({
     } catch (e) {
       // F8：编排命令聚合失败上抛（Err）——同款浮出，状态条同步错误文案。
       pendingSyncFailed = "";
+      mailNotifier.discardRound();
       const msg = fmtError(e).tech;
       set({
         syncActive: false,
@@ -1777,20 +1792,20 @@ export const useStore = create<Store>((set, get) => ({
   async syncAllAccounts() {
     const s = get();
     if (s.syncActive) return;
-    // W26 R-052：通知计数清零（精确口径）
-    pendingPulledNew = 0;
+    // 2026-12-17 LB：新一轮同步开始（按账号聚合的计数清零）
+    mailNotifier.beginRound();
     pendingSyncFailed = "";
     set({ syncActive: true, syncStatus: "", view: "mail" });
     try {
       // W12 R-020：逐账号顺序编排（进度子窗；前一完成再下一个）
       await api.syncAllSequential(s.accounts.map((a) => a.id));
-      // W26 R-052：全部账号合计新邮件（壳侧 pulledNew 权威精确值）
-      const fetchedN = pendingPulledNew;
       // F8（R-103⑫）：本轮有失败 → 错误浮出（状态条 + showError 同款），
       // 不再写「全部收取完成」假成功；有失败不触发新邮件通知。
       const failedMsg = pendingSyncFailed;
       pendingSyncFailed = "";
-      if (fetchedN > 0 && get().notifyOn && !failedMsg) void fireNewMailNotification(fetchedN);
+      // 2026-12-17 LB：本轮收尾 → 每账号一条通知（开关/冷却/内容格式在 notifier 内）
+      if (failedMsg) mailNotifier.discardRound();
+      else mailNotifier.finishRound();
       if (failedMsg) {
         set({
           syncActive: false,
@@ -1808,6 +1823,7 @@ export const useStore = create<Store>((set, get) => ({
     } catch (e) {
       // F8：编排命令聚合失败上抛（Err）——同款浮出，状态条同步错误文案。
       pendingSyncFailed = "";
+      mailNotifier.discardRound();
       const msg = fmtError(e).tech;
       set({
         syncActive: false,

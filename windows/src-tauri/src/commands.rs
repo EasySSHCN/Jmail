@@ -458,6 +458,14 @@ pub fn quit_from_close_dialog(app: AppHandle, state: State<'_, AppState>) {
     crate::quit_app(&app);
 }
 
+/// 2026-12-17 LB：新邮件通知点击聚焦主窗（show + unminimize + set_focus）。
+/// 前端 core:window:default 不含 allow-show/allow-unminimize/allow-set-focus，
+/// 与托盘「显示主窗口」共用 crate::show_main_window（壳侧唯一实现）。
+#[tauri::command]
+pub fn focus_main_window(app: AppHandle) {
+    crate::show_main_window(&app);
+}
+
 // ── 代理（M1-W34 R-20261204-102：网络 Tab 三按钮数据面；持久化 data\proxy.json
 //    归门面——本区只做壳侧桥接，与 conn_test 同构）──────────────────────────────
 
