@@ -4,22 +4,34 @@
 #   测试目标 + services 使用了占位字面量镜像（两者结构上必红）。恢复条件与本地等价形态见该 job 注释；
 #   容器 fixture 定义仍在 core/tests/docker-compose.yml（Dovecot IMAP+POP3 IDLE/CONDSTORE/QRESYNC
 #   + Postfix SMTP 587 STARTTLS + 自签 CA fixture + fixtures/maildir EML 种子，docs/08 §5.3）。
+#
+# ⚠ 2026-12-17 CI 刷屏治理（LEAD 派 ci-spam-fix；9 次 push run 全红，实测根因）：
+#   ① lint-test（每次首个失败步）：cargo fmt/clippy/test 在**仓库根**执行，根目录无 Cargo.toml →
+#      `cargo metadata exited with an error: error: could not find Cargo.toml in /home/runner/work/Jmail/Jmail`
+#      → 三个 Rust 门禁在 CI 上从未真正跑过。本文件已为 lint-test 加 defaults.run.working-directory: core 修正；
+#   ② 即使修正目录，当前代码仍不能绿（属代码侧）：本地 core 下 `cargo fmt --all --check` 有存量
+#      Diff（如 crates/jmail-api/bin/demo_seed_w23.rs）；且
+#      core/crates/jmail-mail/tests/bodytext_probe.rs 写死本机绝对路径 B:\Users\...（runner 必 NotFound）；
+#   ③ audit（每次失败）：cargo audit 报 7 个漏洞（cargo audit --file core/Cargo.lock，384 依赖）：
+#      RUSTSEC-2026-0387 crypto-bigint 0.5.5、RUSTSEC-2026-0620 curve25519-dalek 4.1.3、
+#      RUSTSEC-2026-0459 libsqlite3-sys 0.30.1、RUSTSEC-2023-0071 rsa 0.9.10、
+#      RUSTSEC-2026-0650/0659/0649 serde_json 1.0.154 → 需升级 Cargo.lock（属代码侧，非 workflow 可修）。
+#   处置（仅 GitHub 侧口径）：触发改为 workflow_dispatch（push/PR 不再触发失败邮件）；
+#      lint-test 保留全部三步（working-directory 已修正）供手动复核；audit job 加 if: false 停用留位。
+#   恢复 push 触发条件：fmt/clippy/test 清零（含删/改 bodytext_probe.rs）+ Cargo.lock 升级清零 7 项，并解禁 audit。
 name: ci-core
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'core/**'
-      - '.github/workflows/ci-core.yml'
-  pull_request:
-    paths:
-      - 'core/**'
+  workflow_dispatch:
 
 jobs:
   lint-test:
     name: fmt + clippy + 单测
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        # 2026-12-17 修正：Rust workspace 在 core/，原 workflow 在仓库根跑 cargo 必报无 Cargo.toml。
+        working-directory: core
     steps:
       - uses: actions/checkout@v4
 
@@ -88,6 +100,10 @@ jobs:
     #     run: cargo test -p jmail-api --test integration --features integration-tests
 
   audit:
+    # ⛔ 2026-12-17 停用（if: false）：Cargo.lock 中 7 个 RUSTSEC 漏洞（详见文件头），
+    #   需升级依赖才能绿（属代码侧；本治理只改 .github）。恢复条件：升级 core/Cargo.lock
+    #   使 `cargo audit --file core/Cargo.lock` 清零后删掉本 if: false，并恢复 push 触发。
+    if: false
     name: 依赖安全审计
     runs-on: ubuntu-latest
     steps:

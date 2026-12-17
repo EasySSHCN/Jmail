@@ -1,18 +1,17 @@
 # Jmail ci-harmony：HarmonyOS 构建流水线（docs/08 §4.1、docs/06）
 # 链路：ohos target .so（NAPI，D-11）→ hvigor assembleHap → AGC 签名（占位）→ HAP 归档
+#
+# ⚠ 2026-12-17 CI 刷屏治理（LEAD 派 ci-spam-fix；10 次 push run 全红，实测根因）：
+#   失败步 7「hvigor assembleHap」：`hvigorw: command not found`（exit 127）。
+#   原因：「安装 OpenHarmony SDK / NDK」「安装 DevEco command-line tools（hvigor）」两步仍是
+#   [占位] echo（未真正安装），ubuntu-latest 上没有 hvigorw / OHOS NDK → 结构上必红
+#   （release.yml 同因，属基础设施占位，非本次可直接修的 workflow 语法问题）。
+#   处置（仅 GitHub 侧口径）：触发改为 workflow_dispatch（push/PR 不再触发失败邮件）。
+#   恢复 push 触发条件：把 SDK/command-line-tools 安装步骤换成真实安装（action 或自建镜像）并跑绿。
 name: ci-harmony
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'core/**'
-      - 'harmony/**'
-      - '.github/workflows/ci-harmony.yml'
-  pull_request:
-    paths:
-      - 'core/**'
-      - 'harmony/**'
+  workflow_dispatch:
 
 jobs:
   build:

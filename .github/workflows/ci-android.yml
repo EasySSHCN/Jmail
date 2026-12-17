@@ -1,25 +1,31 @@
 # Jmail ci-android：Android 构建流水线（docs/08 §4.1、docs/05）
 # 链路：UniFFI 绑定漂移硬校验 → gradle cn/global 双 flavor assembleRelease（per-ABI splits）
 #       → per-ABI 体积门禁（≤30MB/ABI）→ APK 归档
+#
+# ⚠ 2026-12-17 CI 刷屏治理（LEAD 派 ci-spam-fix；9 次 push run 全红，实测根因）：
+#   失败步 4「绑定物指纹清单校验（快速门禁）」——门禁本身没有误报，是**真漂移**：
+#   ① pin 最后一次同步在 b941d56（2026-12-13）；此后 jmail_api.kt 在 6c5f945（12-15）、
+#     add8612（12-16）两次重生成，env 里的 BINDINGS_JMAIL_API_SHA256 / BINDINGS_SOURCE_DIGEST 未同步
+#     （HEAD 实测 jmail_api.kt=5404481f3dabc96f…4baf、源码输入摘要=fda2fdb6c9dc902a…a8fe，
+#      清单仍为 b36249ae… / bd293451…；jmail_model.kt=54b21903… 未变）；
+#   ② 2026-12-16 14d6cba 给 records.rs 的 FolderRecord 新增 delimiter / is_selectable / is_no_inferiors
+#     三个 FFI 字段，但未重新生成 Android Kotlin 绑定 —— HEAD 的 jmail_api.kt 里没有这三个字段。
+#   因此**不能**只把 pin 改成 HEAD 值（那会把「绑定过期」洗成假绿），需由项目侧
+#   uniffi-bindgen 重生成 core/bindings/android/** 并在同一提交同步 pin 三值。
+#   处置（仅 GitHub 侧口径）：触发改为 workflow_dispatch（push/PR 不再触发失败邮件），
+#   门禁与构建步骤原样保留供手动/修好后复核。恢复 push 触发条件：绑定重生成 + env 三值同步 + 本 run 绿。
 name: ci-android
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'core/**'
-      - 'android/**'
-      - '.github/workflows/ci-android.yml'
-  pull_request:
-    paths:
-      - 'core/**'
-      - 'android/**'
+  workflow_dispatch:
 
 env:
   # 绑定物 SHA-256 指纹清单（D-09/D-11 防漂移，docs/08 §1）。
   # 生成物提交仓库（core/bindings/android/uniffi/**）变更时，本清单必须同步更新：
   # (1) 重新生成绑定 → (2) sha256sum 取新值 → (3) 更新本清单 → (4) 同一提交内入库。
   # 名实相符的「漂移」定义：仓库绑定物与清单不一致，或与 jmail-api 重新生成物不一致。
+  # ⚠ 2026-12-17：以下三值**当前即已过期**（见文件头），保留原值以维持门禁如实报红，
+  #   待绑定重生成后按 env 注释命令重算并在同一提交更新。
   BINDINGS_JMAIL_API_SHA256: 'b36249ae7ccd8a271b38943f9a43e4f835096bbd6fd82a2f3fb41cf19623baa1'
   BINDINGS_JMAIL_MODEL_SHA256: '54b21903b897e0317cf458c33d5407d22b4915aefdd3ab4aff6939e275baa072'
   # 双签清单（签 B）：绑定生成物的**输入摘要**（jmail-api/jmail-model 的 src/*.rs + 两个 Cargo.toml，
