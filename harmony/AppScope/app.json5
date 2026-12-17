@@ -19,8 +19,8 @@
     // 鸿蒙 versionCode 沿用自身序列 26 → 27（不取 Android 80140 口径）。
     // 0.8.15（updater 自动检查/进度条 + 存量 base64 + 升级假成功批）：versionName 0.8.14 → 0.8.15，
     // 鸿蒙 versionCode 沿用自身序列 27 → 28（不取 Android 80150 口径）。
-    "versionCode": 28,
-    "versionName": "0.8.15",
+    "versionCode": 29,
+    "versionName": "0.8.16",
     "icon": "$media:app_icon",
     "label": "$string:app_name"
   }
