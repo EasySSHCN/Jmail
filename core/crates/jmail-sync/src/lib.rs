@@ -374,7 +374,7 @@ d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk=\r\n";
             uid1_id = m1.id;
             // 模拟存量脏行：uid1 的 body_text 被旧版本写成 base64 源文
             store.update_message_body(uid1_id, &encoded, "", jmail_model::FetchState::Full).unwrap();
-            store.meta_set("legacy_base64_body_repair", "v0").unwrap();
+            store.meta_set(&format!("legacy_base64_body_repair:{account_id}"), "v0").unwrap();
         }
         let fixed = engine.repair_legacy_base64_bodies().await.unwrap();
         assert_eq!(fixed, 1, "只有外层头 CTE=base64 的 uid1 被修复；无头 uid2 不动");
@@ -386,12 +386,357 @@ d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk=\r\n";
             assert_eq!(m1.body_text, "worker6 self-send verification body");
             assert_eq!(m2.body_text, ambiguous, "外层头缺失的行不得猜 base64");
             assert_eq!(
-                store.meta_get("legacy_base64_body_repair").unwrap().as_deref(),
-                Some("v1"),
+                store.meta_get(&format!("legacy_base64_body_repair:{account_id}")).unwrap().as_deref(),
+                Some("v2"),
                 "修复完成置幂等锁"
             );
         }
         assert_eq!(engine.repair_legacy_base64_bodies().await.unwrap(), 0, "幂等：二次 0 行");
+    }
+
+    /// 0.8.13 旧库场景（无 header 列/body_text=base64）+ 0.8.14 误置 v1 令牌：
+    /// 纯中文单行正文（无空白）旧候选门曾漏检；修复必须重抓远端 BODY[HEADER]+BODY[TEXT] 重解。
+    #[tokio::test]
+    async fn base64_body_rc_legacy_repair_chinese_no_space_after_poisoned_v1() {
+        use base64::Engine as _;
+        let plain = "这是一封旧邮件正文升级前已写成base64";
+        let encoded = base64::engine::general_purpose::STANDARD.encode(plain.as_bytes());
+        let msg = MockMessage::new(1, "旧邮件", "sender@example.test", "me@local.test", &encoded)
+            .with_header("MIME-Version: 1.0")
+            .with_header("Content-Type: text/plain; charset=utf-8")
+            .with_header("Content-Transfer-Encoding: base64");
+        let server = spawn_mini_imap(MiniImapConfig::new("me@local.test", "pw", vec![msg])).await;
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(
+            Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap(),
+        ));
+        let account_id = account_in(&db.lock().unwrap());
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx);
+        engine.first_sync_limit = 500;
+        engine.full_sync().await.expect("full_sync");
+        let (inbox_id, id) = {
+            let store = db.lock().unwrap();
+            let inbox = store
+                .list_folders(account_id)
+                .unwrap()
+                .into_iter()
+                .find(|f| f.remote_name == "INBOX")
+                .unwrap();
+            let m = store
+                .list_messages(inbox.id, 0, 10)
+                .unwrap()
+                .into_iter()
+                .find(|m| m.uid == 1)
+                .unwrap();
+            assert_eq!(m.body_text, plain, "新链路按远端头正确解码");
+            (inbox.id, m.id)
+        };
+        {
+            let store = db.lock().unwrap();
+            // 模拟 0.8.13 旧行：body_text=裸 base64；库内无 header 列（旧行无头可依）
+            store.update_message_body(id, &encoded, "", jmail_model::FetchState::Full).unwrap();
+            // 模拟 0.8.14 已把令牌误置 v1（无候选/跳过仍写）：v2 语义必须重新扫描
+            store.meta_set("legacy_base64_body_repair", "v1").unwrap();
+            store.meta_set(&format!("legacy_base64_body_repair:{account_id}"), "v1").unwrap();
+        }
+        let fixed = engine.repair_legacy_base64_bodies().await.unwrap();
+        assert_eq!(fixed, 1, "无空白中文 base64 旧行必须被重抓重解修复");
+        {
+            let store = db.lock().unwrap();
+            let m = store
+                .list_messages(inbox_id, 0, 10)
+                .unwrap()
+                .into_iter()
+                .find(|m| m.uid == 1)
+                .unwrap();
+            assert_eq!(m.body_text, plain);
+            assert_eq!(
+                store.meta_get(&format!("legacy_base64_body_repair:{account_id}")).unwrap().as_deref(),
+                Some("v2")
+            );
+        }
+        let mut saw_diag = false;
+        while let Ok(ev) = rx.try_recv() {
+            if ev.detail.contains("候选 1") && ev.detail.contains("成功 1") {
+                saw_diag = true;
+            }
+        }
+        assert!(saw_diag, "修复需输出候选/成功/跳过诊断");
+    }
+
+    /// 旧库 GBK/GB18030 中文 body_text=base64（解码非 UTF-8，旧候选门漏检）。
+    #[tokio::test]
+    async fn base64_body_rc_legacy_repair_gbk_candidate() {
+        use base64::Engine as _;
+        let plain = "GBK编码旧邮件正文这是一段足够长的存量邮件内容";
+        let (gbk, _, _) = encoding_rs::GB18030.encode(plain);
+        let encoded = base64::engine::general_purpose::STANDARD.encode(gbk.as_ref());
+        let msg = MockMessage::new(1, "旧邮件", "sender@example.test", "me@local.test", &encoded)
+            .with_header("MIME-Version: 1.0")
+            .with_header("Content-Type: text/plain; charset=GB18030")
+            .with_header("Content-Transfer-Encoding: base64");
+        let server = spawn_mini_imap(MiniImapConfig::new("me@local.test", "pw", vec![msg])).await;
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(
+            Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap(),
+        ));
+        let account_id = account_in(&db.lock().unwrap());
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx);
+        engine.first_sync_limit = 500;
+        engine.full_sync().await.expect("full_sync");
+        let id = {
+            let store = db.lock().unwrap();
+            let inbox = store
+                .list_folders(account_id)
+                .unwrap()
+                .into_iter()
+                .find(|f| f.remote_name == "INBOX")
+                .unwrap();
+            let m = store
+                .list_messages(inbox.id, 0, 10)
+                .unwrap()
+                .into_iter()
+                .find(|m| m.uid == 1)
+                .unwrap();
+            assert_eq!(m.body_text, plain);
+            store.update_message_body(m.id, &encoded, "", jmail_model::FetchState::Full).unwrap();
+            store.meta_set(&format!("legacy_base64_body_repair:{account_id}"), "v0").unwrap();
+            m.id
+        };
+        assert_eq!(engine.repair_legacy_base64_bodies().await.unwrap(), 1);
+        let store = db.lock().unwrap();
+        assert_eq!(store.get_message(id).unwrap().unwrap().body_text, plain);
+        assert_eq!(
+            store.meta_get(&format!("legacy_base64_body_repair:{account_id}")).unwrap().as_deref(),
+            Some("v2")
+        );
+    }
+
+    /// 网络/协议失败（BODY[TEXT] 畸形字面量 → 取正文失败）：不写完成令牌；
+    /// 下一轮（新连接/同 UID）重试成功。
+    #[tokio::test]
+    async fn base64_body_rc_legacy_repair_failure_keeps_token_and_retries_next_round() {
+        use base64::Engine as _;
+        let plain = "网络失败后下一轮重试正文";
+        let encoded = base64::engine::general_purpose::STANDARD.encode(plain.as_bytes());
+        let new_msg = || {
+            MockMessage::new(1, "旧邮件", "sender@example.test", "me@local.test", &encoded)
+                .with_header("MIME-Version: 1.0")
+                .with_header("Content-Type: text/plain; charset=utf-8")
+                .with_header("Content-Transfer-Encoding: base64")
+        };
+        let malformed = Arc::new(Mutex::new(std::collections::HashSet::new()));
+        let mut cfg = MiniImapConfig::new("me@local.test", "pw", vec![new_msg()]);
+        cfg.malformed_literal = malformed.clone();
+        let server = spawn_mini_imap(cfg).await;
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(
+            Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap(),
+        ));
+        let account_id = account_in(&db.lock().unwrap());
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx);
+        engine.first_sync_limit = 500;
+        engine.full_sync().await.expect("full_sync");
+        let (inbox_id, id) = {
+            let store = db.lock().unwrap();
+            let inbox = store
+                .list_folders(account_id)
+                .unwrap()
+                .into_iter()
+                .find(|f| f.remote_name == "INBOX")
+                .unwrap();
+            let m = store
+                .list_messages(inbox.id, 0, 10)
+                .unwrap()
+                .into_iter()
+                .find(|m| m.uid == 1)
+                .unwrap();
+            store.update_message_body(m.id, &encoded, "", jmail_model::FetchState::Full).unwrap();
+            store.meta_set(&format!("legacy_base64_body_repair:{account_id}"), "v0").unwrap();
+            (inbox.id, m.id)
+        };
+        malformed.lock().unwrap().insert(("INBOX".to_string(), 1));
+        let fixed0 = engine.repair_legacy_base64_bodies().await.unwrap();
+        assert_eq!(fixed0, 0, "取正文协议失败 → 0 修复");
+        {
+            let store = db.lock().unwrap();
+            assert_eq!(
+                store.meta_get(&format!("legacy_base64_body_repair:{account_id}")).unwrap().as_deref(),
+                Some("v0"),
+                "失败轮不得写完成令牌"
+            );
+            assert_eq!(store.get_message(id).unwrap().unwrap().body_text, encoded);
+        }
+        // 下一轮：新服务器（同 UID/UIDVALIDITY）+ 新连接，重试成功。
+        let server2 = spawn_mini_imap(MiniImapConfig::new("me@local.test", "pw", vec![new_msg()])).await;
+        let mut client2 = ImapClient::new(ImapConfig::new(
+            server2.addr.ip().to_string(),
+            server2.addr.port(),
+            Security::None,
+        ));
+        client2.connect().await.unwrap();
+        client2.login("me@local.test", "pw").await.unwrap();
+        let (tx2, _rx2) = mpsc::unbounded_channel();
+        let mut engine2 = SyncEngine::new(&mut client2, db.clone(), account_id, tx2);
+        assert_eq!(engine2.repair_legacy_base64_bodies().await.unwrap(), 1);
+        let store = db.lock().unwrap();
+        assert_eq!(store.get_message(id).unwrap().unwrap().body_text, plain);
+        assert_eq!(
+            store.meta_get(&format!("legacy_base64_body_repair:{account_id}")).unwrap().as_deref(),
+            Some("v2")
+        );
+        let _ = inbox_id;
+    }
+
+    /// UIDVALIDITY 不符属未决（不写完成令牌），原文不动。
+    #[tokio::test]
+    async fn base64_body_rc_legacy_repair_uidvalidity_mismatch_keeps_token() {
+        use base64::Engine as _;
+        let plain = "UIDVALIDITY不符不得改写";
+        let encoded = base64::engine::general_purpose::STANDARD.encode(plain.as_bytes());
+        let msg = || {
+            MockMessage::new(1, "旧邮件", "sender@example.test", "me@local.test", &encoded)
+                .with_header("MIME-Version: 1.0")
+                .with_header("Content-Type: text/plain; charset=utf-8")
+                .with_header("Content-Transfer-Encoding: base64")
+        };
+        let server = spawn_mini_imap(MiniImapConfig::new("me@local.test", "pw", vec![msg()])).await;
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(
+            Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap(),
+        ));
+        let account_id = account_in(&db.lock().unwrap());
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx);
+        engine.first_sync_limit = 500;
+        engine.full_sync().await.expect("full_sync");
+        let id = {
+            let store = db.lock().unwrap();
+            let inbox = store
+                .list_folders(account_id)
+                .unwrap()
+                .into_iter()
+                .find(|f| f.remote_name == "INBOX")
+                .unwrap();
+            let m = store
+                .list_messages(inbox.id, 0, 10)
+                .unwrap()
+                .into_iter()
+                .find(|m| m.uid == 1)
+                .unwrap();
+            store.update_message_body(m.id, &encoded, "", jmail_model::FetchState::Full).unwrap();
+            store.meta_set(&format!("legacy_base64_body_repair:{account_id}"), "v0").unwrap();
+            m.id
+        };
+        let mut cfg2 = MiniImapConfig::new("me@local.test", "pw", vec![msg()]);
+        cfg2.uidvalidity = 9999;
+        let server2 = spawn_mini_imap(cfg2).await;
+        let mut client2 = ImapClient::new(ImapConfig::new(
+            server2.addr.ip().to_string(),
+            server2.addr.port(),
+            Security::None,
+        ));
+        client2.connect().await.unwrap();
+        client2.login("me@local.test", "pw").await.unwrap();
+        let (tx2, _rx2) = mpsc::unbounded_channel();
+        let mut engine2 = SyncEngine::new(&mut client2, db.clone(), account_id, tx2);
+        assert_eq!(engine2.repair_legacy_base64_bodies().await.unwrap(), 0);
+        let store = db.lock().unwrap();
+        assert_eq!(store.get_message(id).unwrap().unwrap().body_text, encoded);
+        assert_eq!(
+            store.meta_get(&format!("legacy_base64_body_repair:{account_id}")).unwrap().as_deref(),
+            Some("v0"),
+            "未决候选不得写完成令牌"
+        );
+    }
+
+    /// 部分文件夹失败（full_sync 早退路径）也必须执行存量 base64 修复。
+    #[tokio::test]
+    async fn base64_body_rc_legacy_repair_runs_even_when_other_folder_fails() {
+        use base64::Engine as _;
+        let plain = "部分夹失败仍修复的旧正文";
+        let encoded = base64::engine::general_purpose::STANDARD.encode(plain.as_bytes());
+        let msg = MockMessage::new(1, "旧邮件", "sender@example.test", "me@local.test", &encoded)
+            .with_header("MIME-Version: 1.0")
+            .with_header("Content-Type: text/plain; charset=utf-8")
+            .with_header("Content-Transfer-Encoding: base64");
+        let cfg = MiniImapConfig::new("me@local.test", "pw", vec![msg]);
+        let select_drop = cfg.select_drop.clone();
+        let server = spawn_mini_imap(cfg).await;
+        let db: Arc<Mutex<Store>> = Arc::new(Mutex::new(
+            Store::open_memory(&jmail_store::generate_db_key_hex()).unwrap(),
+        ));
+        let account_id = account_in(&db.lock().unwrap());
+        let mut client = ImapClient::new(ImapConfig::new(
+            server.addr.ip().to_string(),
+            server.addr.port(),
+            Security::None,
+        ));
+        client.connect().await.unwrap();
+        client.login("me@local.test", "pw").await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let mut engine = SyncEngine::new(&mut client, db.clone(), account_id, tx);
+        engine.creds = Some(LoginCreds {
+            username: "me@local.test".into(),
+            secret: "pw".into(),
+            xoauth2: false,
+        });
+        engine.first_sync_limit = 500;
+        engine.full_sync().await.expect("full_sync");
+        let id = {
+            let store = db.lock().unwrap();
+            let inbox = store
+                .list_folders(account_id)
+                .unwrap()
+                .into_iter()
+                .find(|f| f.remote_name == "INBOX")
+                .unwrap();
+            let m = store
+                .list_messages(inbox.id, 0, 10)
+                .unwrap()
+                .into_iter()
+                .find(|m| m.uid == 1)
+                .unwrap();
+            store.update_message_body(m.id, &encoded, "", jmail_model::FetchState::Full).unwrap();
+            store.meta_set(&format!("legacy_base64_body_repair:{account_id}"), "v0").unwrap();
+            m.id
+        };
+        select_drop.lock().unwrap().insert("Sent Items".to_string());
+        let res = engine.full_sync().await;
+        assert!(res.is_err(), "Sent Items SELECT 掉线 → full_sync 汇总错误");
+        let store = db.lock().unwrap();
+        assert_eq!(
+            store.get_message(id).unwrap().unwrap().body_text,
+            plain,
+            "部分夹失败早退前仍必须跑存量修复"
+        );
     }
 
     #[tokio::test]

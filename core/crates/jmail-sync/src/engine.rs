@@ -437,6 +437,21 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                 None,
                 format!("本轮文件夹部分失败（其余夹已完成）：{msg}"),
             );
+            // 部分夹失败仍需跑存量 base64 修复（否则早退会把修复整段跳过）；
+            // 修复自身失败只记事件，不覆盖本轮文件夹错误。
+            match self.repair_legacy_base64_bodies().await {
+                Ok(n) if n > 0 => self.emit(
+                    SyncEventKind::FolderSynced,
+                    None,
+                    format!("存量 base64 正文修复：{n} 封（按远端外层头 CTE 核验）"),
+                ),
+                Ok(_) => {}
+                Err(e) => self.emit(
+                    SyncEventKind::Failed,
+                    None,
+                    format!("存量 base64 正文修复失败：{e}"),
+                ),
+            }
             return Err(SyncError::Protocol(ProtocolError::Proto(msg)));
         }
         // 探针 P-01（R-008 排查，2026-12-12）：replay 开始
@@ -487,16 +502,25 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
         Ok(outcome)
     }
 
-    /// base64-body-rc 存量修复（每库一次，meta 锁 `legacy_base64_body_repair=v1`）：
-    /// 已入库 body_text 命中严格 base64 候选（`looks_like_base64_body_text`）的行，
-    /// 逐封 SELECT 夹 + `fetch_envelope` 取**远端外层头**；仅当外层头 CTE 为
-    /// base64/QP 时 `text_from_body_section_with_headers` 才会产出不同文本 → 回写。
-    /// 外层头缺失/CTE 非编码传输/UIDVALIDITY 不符 → 原文不动（不做无条件猜 base64）。
-    /// 网络错误时保留锁未置位，下一轮全量同步重试。
+    /// base64-body-rc 存量修复（按账户幂等完成标记
+    /// `legacy_base64_body_repair:<account_id>=v2`）：
+    /// 已入库 body_text 命中 base64 **形状**候选（`looks_like_base64_body_text`）的行，
+    /// 逐封 SELECT 夹 + 按同 UID 重新取远端 `BODY[HEADER]` 与 `BODY[TEXT]`；
+    /// 仅当远端外层头 CTE 为 base64/QP、重解文本与库内不同且非空才回写
+    /// （`text_from_body_section_with_headers`）。旧库不存 header 列，远端头是唯一依据；
+    /// 外层头缺失/CTE 非编码传输 → 原文不动（不做无条件猜 base64）。
+    /// 令牌语义：只有全部候选都得到终态（成功回写 / 核验无需改）才写 `v2`；
+    /// 网络错误、header/body 缺失、UIDVALIDITY 不符等未决项一律保留未完成标记，
+    /// 下一轮 full_sync 继续重试。**注意 `v1` 是 0.8.14 的旧令牌（无候选也写）**——
+    /// 升级到 v2 后旧库会重新扫描一次。
     pub async fn repair_legacy_base64_bodies(&mut self) -> Result<usize, SyncError> {
+        const DONE: &str = "v2";
+        // 按账户隔离：meta 是库级表；多账户共库时旧实现用全局键，先同步的
+        // 账户会把全局令牌置位 → 其它账户的旧行永久不再扫描。
+        let meta_key = format!("legacy_base64_body_repair:{}", self.account_id);
         {
             let db = self.lock_db()?;
-            if db.meta_get("legacy_base64_body_repair")?.as_deref() == Some("v1") {
+            if db.meta_get(&meta_key)?.as_deref() == Some(DONE) {
                 return Ok(0);
             }
         }
@@ -504,42 +528,101 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
             let db = self.lock_db()?;
             db.list_legacy_base64_body_candidates(self.account_id)?
         };
+        let total = candidates.len();
         let mut fixed = 0usize;
-        let mut had_error = false;
+        let mut noop = 0usize;
+        let mut unresolved = 0usize;
+        let mut reasons: std::collections::BTreeMap<&'static str, usize> =
+            std::collections::BTreeMap::new();
         for (id, folder_id, uid, uidvalidity, stored) in candidates {
             let folder = {
                 let db = self.lock_db()?;
                 db.get_folder(folder_id)?
             };
-            let Some(folder) = folder else { continue };
+            let Some(folder) = folder else {
+                unresolved += 1;
+                *reasons.entry("folder_missing").or_insert(0) += 1;
+                continue;
+            };
             let sel = match self.provider.select(&folder.remote_name).await {
                 Ok(s) => s,
                 Err(_) => {
-                    had_error = true;
+                    unresolved += 1;
+                    *reasons.entry("select_failed").or_insert(0) += 1;
                     continue;
                 }
             };
             if sel.uidvalidity as i64 != uidvalidity {
+                unresolved += 1;
+                *reasons.entry("uidvalidity_mismatch").or_insert(0) += 1;
                 continue;
             }
             let header = match self.provider.fetch_envelope(&folder.remote_name, uid as u32).await {
                 Ok(m) => m.header,
                 Err(_) => {
-                    had_error = true;
+                    unresolved += 1;
+                    *reasons.entry("header_fetch_failed").or_insert(0) += 1;
                     continue;
                 }
             };
-            let Some(header) = header else { continue };
-            let decoded = jmail_mail::text_from_body_section_with_headers(stored.as_bytes(), &header);
-            if decoded != stored && !decoded.trim().is_empty() {
-                let db = self.lock_db()?;
-                db.update_message_body(id, &decoded, "", jmail_model::FetchState::Full)?;
-                fixed += 1;
+            let Some(header) = header else {
+                unresolved += 1;
+                *reasons.entry("header_missing").or_insert(0) += 1;
+                continue;
+            };
+            let remote_body = match self.provider.fetch_body(&folder.remote_name, uid as u32).await {
+                Ok(b) => b,
+                Err(_) => {
+                    unresolved += 1;
+                    *reasons.entry("body_fetch_failed").or_insert(0) += 1;
+                    continue;
+                }
+            };
+            let decoded = jmail_mail::text_from_body_section_with_headers(&remote_body, &header);
+            let remote_raw = String::from_utf8_lossy(&remote_body).trim().to_string();
+            // 外层头未验证出编码传输（CTE 非 base64/QP 或无 MIME 上下文）时
+            // 解码函数按原文返回；不把它当作可改写依据，保留原文（不误伤正常文本）。
+            if decoded == remote_raw {
+                noop += 1;
+                continue;
             }
-        }
-        if !had_error {
+            if decoded == stored {
+                noop += 1;
+                continue;
+            }
+            if decoded.trim().is_empty() {
+                unresolved += 1;
+                *reasons.entry("decoded_empty").or_insert(0) += 1;
+                continue;
+            }
             let db = self.lock_db()?;
-            db.meta_set("legacy_base64_body_repair", "v1")?;
+            db.update_message_body(id, &decoded, "", jmail_model::FetchState::Full)?;
+            fixed += 1;
+        }
+        if unresolved == 0 {
+            let db = self.lock_db()?;
+            db.meta_set(&meta_key, DONE)?;
+        }
+        if total > 0 || unresolved > 0 {
+            let reason_text = if reasons.is_empty() {
+                "无".to_string()
+            } else {
+                reasons
+                    .iter()
+                    .map(|(k, v)| format!("{k}={v}"))
+                    .collect::<Vec<_>>()
+                    .join("，")
+            };
+            let detail = format!(
+                "存量 base64 修复诊断：候选 {total}，成功 {fixed}，核验无需改 {noop}，未决 {unresolved}（{reason_text}）；{}",
+                if unresolved == 0 { "全部终态，记 v2" } else { "保留未完成标记，下轮重试" }
+            );
+            self.emit(SyncEventKind::FolderSynced, None, detail);
+            // 诊断日志（GUI 无控制台时仍可经事件流/日志采集观察）。
+            eprintln!(
+                "[JMAIL-REPAIR] legacy-base64 candidates={total} fixed={fixed} noop={noop} unresolved={unresolved} reasons={reason_text} meta={}",
+                if unresolved == 0 { DONE } else { "pending" }
+            );
         }
         Ok(fixed)
     }

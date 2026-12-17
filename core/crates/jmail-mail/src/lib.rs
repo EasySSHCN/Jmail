@@ -1834,8 +1834,9 @@ pub fn html_from_body_section(body_section: &[u8]) -> Option<String> {
 }
 
 /// base64-body-rc 存量修复**候选**探测（只供迁移/修复入口使用，常规显示路径
-/// 不得调用）：整段仅 base64 字母表 + 空白、去空白长度 ≥32 且 %4==0、可解码为
-/// 合法 UTF-8、解码文本可打印率高且含空白。命中仅代表「值得核验」，真正改写
+/// 不得调用）：整段仅 base64 字母表 + 空白、去空白长度 ≥32 且 %4==0、可解码。
+/// 这里只判「形状」——解码结果可能是任意 charset（GBK/GB18030）字节，也可能
+/// 不含空白（纯中文单行正文）；命中仅代表「值得按远端外层头核验」，真正改写
 /// 必须由调用方按邮件**外层头 CTE** 核验后做（见 `text_from_body_section_with_headers`），
 /// 外层头缺失或 CTE 非 base64/QP 时保持原文——不做无条件「猜 base64」。
 pub fn looks_like_base64_body_text(text: &str) -> bool {
@@ -1855,21 +1856,7 @@ pub fn looks_like_base64_body_text(text: &str) -> bool {
         return false;
     }
     use base64::Engine as _;
-    let Ok(decoded) = base64::engine::general_purpose::STANDARD.decode(&cleaned) else {
-        return false;
-    };
-    let Ok(s) = std::str::from_utf8(&decoded) else {
-        return false;
-    };
-    let total = s.chars().count();
-    if total == 0 {
-        return false;
-    }
-    let printable = s
-        .chars()
-        .filter(|c| !c.is_control() || matches!(c, '\r' | '\n' | '\t'))
-        .count();
-    printable * 100 >= total * 95 && s.chars().any(|c| c.is_whitespace())
+    base64::engine::general_purpose::STANDARD.decode(&cleaned).is_ok()
 }
 
 /// 存量数据读取兜底探测：TEXT 段原文（multipart 源文）误存为 body_text 的形态。
@@ -3813,15 +3800,30 @@ Content-Transfer-Encoding: base64\r\n\r\n{1}\r\n--b1--\r\n",
 
     #[test]
     fn base64_body_rc_legacy_candidate_guard() {
+        use base64::Engine as _;
+        let b64 = |b: &[u8]| base64::engine::general_purpose::STANDARD.encode(b);
         // 证据样本 uid627 的 base64 体（48 字符）→ 候选
         assert!(looks_like_base64_body_text(
             "d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk="
         ));
+        // 旧门（要求解码含空白）曾漏掉：纯中文单行正文（无任何空白字符）→ 仍是候选
+        let cn = b64("这是一封旧邮件正文，升级前已写成base64".as_bytes());
+        assert!(
+            !String::from_utf8(base64::engine::general_purpose::STANDARD.decode(&cn).unwrap())
+                .unwrap()
+                .chars()
+                .any(|c| c.is_whitespace()),
+            "夹具必须是无空白中文正文"
+        );
+        assert!(looks_like_base64_body_text(&cn), "无空白中文 base64 必须进候选");
+        // 旧门（要求解码合法 UTF-8）曾漏掉：GBK/GB18030 中文正文 → 仍是候选
+        let (gbk, _, _) = encoding_rs::GB18030.encode("这是一封GBK编码的旧邮件正文");
+        assert!(looks_like_base64_body_text(&b64(gbk.as_ref())), "GBK base64 必须进候选");
         // 普通正文不命中
         assert!(!looks_like_base64_body_text("这是一封普通中文邮件正文，不是 base64。"));
         assert!(!looks_like_base64_body_text("hello plain body text"));
-        // 合法 base64 但解码为二进制（非 UTF-8）→ 不命中
-        assert!(!looks_like_base64_body_text("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="));
+        // 形状合法但解码为二进制 → 仍进候选；是否改写由远端外层头 CTE 决定（不猜）
+        assert!(looks_like_base64_body_text("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="));
         // 过短 → 不命中
         assert!(!looks_like_base64_body_text("SGVsbG8="));
         // 带非 base64 字符（冒号/汉字）→ 不命中
