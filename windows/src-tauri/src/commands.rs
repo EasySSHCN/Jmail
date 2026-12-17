@@ -823,6 +823,9 @@ pub struct EmlFileDto {
 pub async fn main_window_ready(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
     boot_log(&state.data_dir, "main_window_ready");
     let _ = app.emit("boot-stage", "main_window_ready");
+    // R-20261218：主窗首绘就绪标记——第二实例到来时可安全 show/focus 主窗
+    // （未就绪前唤醒只前置 splash/unlock，防 W23 实证的 WebView2 pre-paint 白屏）。
+    crate::MAIN_READY.store(true, std::sync::atomic::Ordering::Release);
     if let Some(w) = app.get_webview_window("splash") {
         let _ = w.close();
     }

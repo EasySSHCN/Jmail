@@ -10,6 +10,9 @@
 
 mod close_behavior;
 mod commands;
+// R-20261218：单实例守卫 + 托盘唯一性（可测纯逻辑；真实锁/消息通道由
+// tauri-plugin-single-instance 提供，见 main() 最优先注册的插件）。
+mod single_instance;
 // W42 D-08：自更新六模块（mod 编排 / verify 三重校验 / download 流式 / swap
 // rename-swap / log 升级日志 / guard 语义版本+白名单；契约 docs/04 §6 / D-08）。
 mod updater;
@@ -25,6 +28,12 @@ use tauri::{
 
 /// W15 R-024②：进程入口时刻（boot-log.csv 时延零点；main 第一行置位）。
 pub static PROCESS_START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+
+/// R-20261218：主窗是否已就绪（frontend 调 main_window_ready 时置 true）。
+/// 第二实例唤醒走 wake_primary_instance：主窗未就绪时不 show（防 WebView2
+/// pre-paint 白屏，W23 实证）；主窗每次构建先复位 false。
+pub(crate) static MAIN_READY: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
 
 pub struct AppState {
     /// W15：门面延迟初始化（portable 主密码模式 = 解锁后才构造；unlock_app 置位；
@@ -157,6 +166,8 @@ fn spawn_main_window(
     app: &tauri::AppHandle,
     data_dir: &Path,
 ) -> Result<tauri::WebviewWindow, tauri::Error> {
+    // 先隐后显（R-023 v2）：新主窗 ready 前第二实例唤醒不得抢 show。
+    MAIN_READY.store(false, std::sync::atomic::Ordering::Release);
     let cfg_path = data_dir.join("ui-config.json");
     let saved_win: Option<(f64, f64, Option<f64>, Option<f64>, bool)> =
         std::fs::read_to_string(&cfg_path)
@@ -313,6 +324,10 @@ pub(crate) fn quit_app(app: &tauri::AppHandle) {
     if let Some(st) = app.try_state::<AppState>() {
         save_main_window_state(app, &st.data_dir);
     }
+    // R-20261218：显式移除托盘图标——不依赖 app.exit 后的事件循环清理顺序；
+    // 看门狗 process::exit 路径也必然先走到这里。remove_tray_by_id 从 manager
+    // 状态摘除并 close 原生图标，重复调用幂等（已摘除返回 None）。
+    let _ = app.remove_tray_by_id(single_instance::TRAY_ID);
     app.exit(0);
     arm_exit_fallback_watchdog(crate::close_behavior::EXIT_FALLBACK_TIMEOUT);
 }
@@ -351,6 +366,38 @@ pub(crate) fn show_main_window(app: &tauri::AppHandle) {
         let _ = w.show();
         let _ = w.unminimize();
         let _ = w.set_focus();
+    }
+}
+
+/// R-20261218：第二实例到来时唤醒第一实例（插件回调 → 主窗/解锁窗/启动窗前置）。
+/// 托盘隐藏态：主窗已是 ready，走 show_main_window（show + unminimize + set_focus）。
+/// 主窗未就绪（加载中 / 便携解锁期）：只前置启动窗或不动作，绝不抢 show 未绘完的主窗。
+pub(crate) fn wake_primary_instance(app: &tauri::AppHandle) {
+    let main = app.get_webview_window("main");
+    let unlock = app.get_webview_window("unlock");
+    let splash = app.get_webview_window("splash");
+    let main_ready = MAIN_READY.load(std::sync::atomic::Ordering::Acquire);
+    match single_instance::wake_target(
+        main.is_some(),
+        main_ready,
+        unlock.is_some(),
+        splash.is_some(),
+    ) {
+        single_instance::WakeTarget::Main => show_main_window(app),
+        single_instance::WakeTarget::Unlock => {
+            if let Some(w) = unlock {
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+        }
+        single_instance::WakeTarget::Splash => {
+            if let Some(w) = splash {
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+        }
+        single_instance::WakeTarget::StartupInProgress
+        | single_instance::WakeTarget::None => {}
     }
 }
 
@@ -453,7 +500,7 @@ fn build_tray_menu(app: &tauri::AppHandle, lang: &str) -> tauri::Result<tauri::m
 /// 静默返回（菜单重建无目标即无操作）。
 pub(crate) fn set_tray_menu(app: &tauri::AppHandle, lang: &str) -> tauri::Result<()> {
     let menu = build_tray_menu(app, lang)?;
-    if let Some(tray) = app.tray_by_id("jmail-tray") {
+    if let Some(tray) = app.tray_by_id(single_instance::TRAY_ID) {
         tray.set_menu(Some(menu))?;
     }
     Ok(())
@@ -463,9 +510,14 @@ pub(crate) fn set_tray_menu(app: &tauri::AppHandle, lang: &str) -> tauri::Result
 /// 菜单项按缺窗静默处理。W41 任务1：lang 参数化（首建跟随默认 zh，前端启动
 /// 后 set_tray_language 对齐实际语言；存会话态 tray_lang 供诊断）。
 fn build_tray(app: &tauri::AppHandle, lang: &str) -> tauri::Result<()> {
+    // R-20261218：托盘唯一性守卫——同 id 托盘已注册则幂等跳过，不再建第二个图标
+    // （正常由单实例插件保证仅第一实例进入 setup；此处防任何重复调用路径）。
+    if !single_instance::should_build_tray(app.tray_by_id(single_instance::TRAY_ID).is_some()) {
+        return Ok(());
+    }
     let version = app.package_info().version.to_string();
     let menu = build_tray_menu(app, lang)?;
-    let tray = TrayIconBuilder::with_id("jmail-tray")
+    let tray = TrayIconBuilder::with_id(single_instance::TRAY_ID)
         // 红底白 J LOGO（W13 tray 资产族正源；include_image! 路径相对 src-tauri）
         .icon(tauri::include_image!("icons/tray-32.png"))
         .menu(&menu)
@@ -507,6 +559,15 @@ fn main() {
     let cred_mode = read_cred_mode(&data_dir);
 
     tauri::Builder::default()
+        // R-20261218 单实例守卫（必须最先注册：插件 setup 在 app setup 之前跑；
+        // 第二实例在插件 setup 内把 argv 转发给第一实例回调 → 唤醒主窗 → exit(0)，
+        // 不走到 splash / 主窗 / 托盘创建。隐藏态第一实例的 main 窗被 show 唤醒）。
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(st) = app.try_state::<AppState>() {
+                commands::boot_log(&st.data_dir, "second_instance_wake");
+            }
+            wake_primary_instance(app);
+        }))
         // W41 任务2：托盘失败气泡通知（tauri-plugin-notification——主窗隐藏态
         // 收取失败系统通知浮出，F8 错误浮出链增强；前端经 JS 插件 API 调用）
         .plugin(tauri_plugin_notification::init())

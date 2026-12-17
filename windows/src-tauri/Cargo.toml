@@ -14,6 +14,13 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 # W40：系统托盘（Foxmail 模式）——托盘图标/右键菜单/左键 toggle 需 tray-icon feature
 tauri = { version = "2", features = ["tray-icon"] }
+# R-20261218 单实例守卫（LB 截图：0.8.14 关到托盘后再次启动 → 2 个 Jmail 托盘图标并存）：
+# tauri-plugin-single-instance Windows 实现 = 命名互斥量（<identifier>-sim）+ 隐藏消息窗
+# （<identifier>-siw / class <identifier>-sic，WM_COPYDATA），第二实例转发参数给第一实例
+# 回调后 exit(0)；必须在其它插件与 setup 之前注册（第二实例不建 splash/tray/主窗）。
+# 离线可用：rsproxy 缓存 2.5.5（manifest 要求 tauri 2.12+，本树 tauri 2.13.0；
+# edition 2024 / rust-version 1.90，本机 rustc 1.99.1 兼容）。
+tauri-plugin-single-instance = "2"
 # W41 任务2：托盘失败气泡通知（主窗隐藏态收取失败系统通知浮出；F8 链增强）
 tauri-plugin-notification = "2"
 serde = { version = "1", features = ["derive"] }
