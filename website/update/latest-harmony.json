@@ -1,15 +1,15 @@
 {
     "product": "Jmail",
     "platform": "harmonyos",
-    "version": "0.8.13",
-    "versionCode": 26,
-    "file": "Jmail-0.8.13-harmony-signed.hap",
-    "url": "https://jmail.cn/downloads/Jmail-0.8.13-harmony-signed.hap",
-    "size": "21946004",
-    "sha256": "6826dfe7a220003de4fba13f37e8b9b136aa96b0dbe340a180c724e79b4a47bb",
-    "releasedAt": "2026-12-17T11:32:46+08:00",
-    "notes": "Jmail 0.8.13 (HarmonyOS)：三端对齐版，含 R-20261216-004 文件夹映射与同步修复（层级文件夹 delimiter/parent_id、mUTF-7 解码、Noselect/Noinferiors、单夹失败隔离）、A+B 同步修复（SINCE 命中 UID 集合抓取、literal 短超时/畸形判/重置连接、ingest 不吞错）、R-20261216-003 版本串统一；versionCode 26；L1/L2/L3 三层全 PASS，buildMode=release。",
+    "version": "0.8.14",
+    "versionCode": 27,
+    "file": "Jmail-0.8.14-harmony-signed.hap",
+    "url": "https://jmail.cn/downloads/Jmail-0.8.14-harmony-signed.hap",
+    "size": "21960602",
+    "sha256": "cd6d2af7354905178a9dfd653588bab2b5b3304b719f9c8a7a0be1a3239cc894",
+    "releasedAt": "2026-12-17T14:01:18+08:00",
+    "notes": "Jmail 0.8.14 (HarmonyOS)：三端对齐版，base64 正文乱码修复（R-20261217-003）——按外层 MIME 头 Content-Transfer-Encoding / Content-Type / charset 解码单部件正文；嵌套 multipart（mini 头/缺外层头）行为不变；IMAP 拉取头 + 存量 base64 正文一次性修复；versionCode 27；L1/L2/L3 三层全 PASS，buildMode=release。",
     "note": "本清单仅描述 HarmonyOS 端产物。Windows 自更新清单见 update/latest.json；Android 见 downloads 目录 APK。sha256/size 为发布实测值。",
-    "supersededSha256": "0008253ef7aee5cf8fdb4f8d5161a4681b8a83d0bb1c4e549c1ff33594a671c1",
-    "supersededNote": "上一版 0.8.12 hap（versionCode 25，鸿蒙单端 hotfix），被本版 6826dfe7a220003de4fba13f37e8b9b136aa96b0dbe340a180c724e79b4a47bb（0.8.13 / vc26）取代。"
+    "supersededSha256": "6826dfe7a220003de4fba13f37e8b9b136aa96b0dbe340a180c724e79b4a47bb",
+    "supersededNote": "上一版 0.8.13 hap（versionCode 26，三端对齐版），被本版 cd6d2af7354905178a9dfd653588bab2b5b3304b719f9c8a7a0be1a3239cc894（0.8.14 / vc27）取代。"
 }
