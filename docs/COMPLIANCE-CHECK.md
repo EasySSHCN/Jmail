@@ -1,5 +1,19 @@
 # Jmail 合规自检（docs/08 §7.3 第 4 步）
 
+## 0.8.16 合规自检（release-0816 · 2026-12-18，全 PASS）
+
+> 范围：0.8.16 功能与修复批（R-20261217-010 关闭窗口行为三态 + close-exit / R-20261217-011 新邮件通知与点击聚焦 / R-20261218-001 Windows 单实例 + 托盘唯一性 / R-20261218-002 QQ 文件夹树旧库归一化）发布前合规自检；执行 release-0816b；证据 evidence/release-0816/s1-compliance.txt 与 docs/0.8.16-发布日志.md S1。
+
+- **JMAILVIP1 激活码正则 0 命中**：已跟踪与 --untracked 均 0 命中（reqpool/evidence/dist/releases 等忽略目录不在扫描范围）。
+- **secret 不入仓（仓内范围）**：git ls-files website/api/download 仅 README.md / file.php / token.php 3 件；download-secret 历史 0；.env/.pem/.key/.keystore/.p12/.pk8/.age/keys.php 已跟踪 0 件。
+- **D-22 SDK 白名单变更核对**：与 v0.8.15 比 android/app/build.gradle.kts 仅 versionName/versionCode 2 增 2 删；windows/src-tauri/Cargo.toml +11 行（tauri-plugin-single-instance = "2" 及其 lock 新增 1 个 crate：tauri-plugin-single-instance 2.5.5，Tauri 官方插件，非第三方广告/统计/推送 SDK）。SDK 清单有变更 ⇒ 已核对 App 备案同步变更需求；备案材料在办（ICP 备案号待下发，软著材料在办），按 LEAD 2026-12-16 21:25 裁定口径留档，不新增第三方 SDK。
+- **隐私政策 v1.1 + 存档页**：website/privacy.html title/description/og:title 与 assets/i18n.js pv.title 三语均 v1.1；website/privacy/v1.0/index.html 存在；0.8.16 无新增数据项。
+- **备案材料在办留档**：ICP/软著/登记号沿用 docs/COMPLIANCE-CHECK.md「备案材料在办（ICP 备案号待下发，软著材料在办）」留档口径（LEAD 2026-12-16 21:25 裁定）。
+- **版本一致性**：verify-version-sync.ps1 → [PASS] 四处版本一致：0.8.16（Android versionCode 80160 / 鸿蒙 versionCode 29）。
+- **构建产物已按脱敏三层复扫**：三端 0 残留（Android 仅 classes.dex 命中既有 MIT 版权行 EasySSH×1，已留档）——详见 docs/0.8.16-发布日志.md S2。
+
+---
+
 ## 0.8.15 合规自检（release-0815 · 2026-12-17，全 PASS）
 
 > 范围：0.8.15 缺陷修复批（R-20261217-009 存量 base64 / R-006 自动检查更新 / R-007 进度条 / R-008 升级应用假成功）发布前合规自检；执行 release-0815；证据 evidence/release-0815/s1-compliance.txt 与 docs/0.8.15-发布日志.md S1。

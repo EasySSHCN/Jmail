@@ -1,10 +1,10 @@
 {
-    "$comment": "v0.8.15 由 scripts/sign-latest-0815.py 按唯一签名路径生成（minisign -S -l → python json.dumps(ensure_ascii=False) → minisign -V）；version/pub_date/url/sha256 均为本次实测值，sha256 取自 Jmail-0.8.15.exe（22,476,800 B，脱敏后）。signature 由 minisign Ed25519 legacy 签名。契约见 docs/09 §4.1 与 docs/04 §6.1。",
-    "version": "0.8.15",
-    "pub_date": "2026-12-17",
-    "notes": "v0.8.15：缺陷修复批——① 存量 base64 正文修复（R-20261217-009）：候选门放宽（不再要求 UTF-8/可打印/空白），按同一 UID 重取 BODY[HEADER]+BODY[TEXT] 重解，按账户 v2 令牌（成功/无需修改才记，未决不写），full_sync 部分失败仍执行修复；② Windows 自动检查更新调度修复（R-20261217-006）：3s 首检 + 每次触发后重排、失败指数退避 60s→15min 封顶、成功才写 lastCheckAt、运行时开关启停；③ 升级进度条显示修复（R-20261217-007）：.updatebanner-progress-fill display:block，设置页与横幅共享升级状态与进度；④ 升级应用假成功修复（R-20261217-008）：deferred 脚本去吞错、每步失败回滚、FileVersion+SHA256 落位校验、--upgraded 版本校验。三端同版本 0.8.15（Android versionCode 80150，鸿蒙 versionCode 28）。",
+    "$comment": "v0.8.16 由 scripts/sign-latest-0816.py 按唯一签名路径生成（minisign -S -l → python json.dumps(ensure_ascii=False) → minisign -V）；version/pub_date/url/sha256 均为本次实测值，sha256 取自 Jmail-0.8.16.exe（21,218,304 B，脱敏后）。signature 由 minisign Ed25519 legacy 签名。契约见 docs/09 §4.1 与 docs/04 §6.1。",
+    "version": "0.8.16",
+    "pub_date": "2026-12-18",
+    "notes": "v0.8.16：功能与修复批——① Windows 关闭窗口行为三态（R-20261217-010）：点 X 弹「最小化到托盘 / 完全关闭（托盘也退出）」并记忆，设置项三态（每次询问 / 最小化到托盘 / 完全退出），关闭退出缺口补齐（统一落盘 + 5s 兜底看门狗）；② Windows 新邮件通知与点击聚焦（R-20261217-011）：按账号聚合「您收到 N 封新邮件」、轮内合并与控频、遵守智能通知开关、点击气泡聚焦收件箱，状态栏计数与气泡同源、同步进度窗完成后 1.5s 自动隐藏；③ Windows 单实例守卫 + 托盘唯一性（R-20261218-001）：关闭到托盘后再启动不再出现多托盘图标；④ QQ 文件夹树旧库修复（R-20261218-002）：旧库全路径 display_name 归一化 + 同名根虚拟组头去重。三端同版本 0.8.16（Android versionCode 80160，鸿蒙 versionCode 29）。",
     "min_version": "0.1.0",
-    "url": "https://jmail.cn/downloads/Jmail-0.8.15.exe",
-    "sha256": "4b08804cb50985d4042fc299e6cde213b0272834624b5cf7823c3f30a110ca7e",
-    "signature": "untrusted comment: signature from minisign secret key\nRWTCTlXOlD7J1jGCKYJc1mQ4lvKQDZGb33XYDKjz8Yh/G7qJ2xMtonYiwc5pOsMNW05r2y8hr3wIBJATUCPhHCX6bQlsKBd78gE=\ntrusted comment: timestamp:1797519271\tfile:canon0815.txt\nTBUSzPtQnmN6K3kZI2LcmR372IWldBKZCg4H4QsMgtneVsUjfHURewXGSIi6yL7eAMteYsiRnqL2QdJif2nbDw=="
+    "url": "https://jmail.cn/downloads/Jmail-0.8.16.exe",
+    "sha256": "c13e25d3a7ebc9410bc07c62387d71a1a69331a19674d658945db4304eae63a5",
+    "signature": "untrusted comment: signature from minisign secret key\nRWTCTlXOlD7J1tTyOYSINXrGmkgtghLSpKq1s/IWbw8AkntcZtKIaUPmZztqy2X1Rrs6gNcGZJMR5iuSwE0RWI2Eri9FamosPwE=\ntrusted comment: timestamp:1797580344\tfile:canon0816.txt\nNT77wp3R0VO0yCj7HYpXPHkCJJKXdY9QRKuwVu0UdNoTWXVz51sJbFVsCqlNDm39UqVRSc5rIUPqHfmVqe4+BQ=="
 }
