@@ -17,6 +17,11 @@
 //   日志写 "replaced, launching upgraded exe" 并拉起旧版 → 1-2 秒假成功。
 //   现脚本：Stop 语义 + 每步 try/catch 记真实错误并中止 + 回滚 + 版本/SHA 校验 +
 //   写失败先提权（RunAs）后明确提示 + 陈旧残留清理；Rust 直替路径同样补版本/SHA 校验。
+// 2026-12-18 自替换同路径读版本陈旧（LB 0.8.15→0.8.16 实测）：
+//   运行中的旧进程把自身 exe 改名为 jmail.old.exe、再把新版放到原路径后，在本进程内对
+//   原路径调用 GetFileVersionInfoW 仍会读到“当前已加载旧映像”的版本（实测 SHA 已是新版、
+//   独立进程/独立路径副本读数是新版）。故校验改为 SHA 优先，版本不符时再用同内容临时
+//   副本在独立路径复读 PE 版本，避免把成功顶替误判成版本不符并回滚。
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
@@ -449,31 +454,59 @@ pub fn version_matches(actual: &str, expected: &str) -> bool {
     }
 }
 
-/// 目标 exe 校验：PE 固定文件版本匹配 expected（Windows）+ SHA256 匹配（若提供）。
-/// 返回目标实际版本串（失败给真实原因）。
+#[cfg(windows)]
+static VERIFY_SNAPSHOT_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// 读取 PE 版本：同路径直读 + 独立路径临时副本复读。
+/// 运行中的旧进程替换自身 exe 后，同路径直读可能返回已加载旧映像的版本（Windows 行为），
+/// 因此直读不符或失败时，把目标复制到不同路径再读一次；临时副本始终清理。
+#[cfg(windows)]
+fn verify_version_with_fallback<F, G>(
+    target: &Path,
+    expected_version: &str,
+    direct: F,
+    snapshot: G,
+) -> Result<String, String>
+where
+    F: Fn(&Path) -> Result<String, String>,
+    G: Fn(&Path) -> Result<String, String>,
+{
+    match direct(target) {
+        Ok(actual) if version_matches(&actual, expected_version) => Ok(actual),
+        Ok(actual) => match snapshot(target) {
+            Ok(snap) if version_matches(&snap, expected_version) => Ok(snap),
+            Ok(snap) => Err(format!(
+                "版本不符: 期望 {expected_version} 实际 {actual}（独立副本 {snap}）（{}）",
+                target.display()
+            )),
+            Err(e) => Err(format!(
+                "版本不符: 期望 {expected_version} 实际 {actual}（独立副本读数失败: {e}）（{}）",
+                target.display()
+            )),
+        },
+        Err(direct_err) => match snapshot(target) {
+            Ok(snap) if version_matches(&snap, expected_version) => Ok(snap),
+            Ok(snap) => Err(format!(
+                "版本不符: 期望 {expected_version} 直读失败 {direct_err}（独立副本 {snap}）（{}）",
+                target.display()
+            )),
+            Err(copy_err) => Err(format!(
+                "版本读取失败: 直读 {direct_err}；独立副本 {copy_err}（{}）",
+                target.display()
+            )),
+        },
+    }
+}
+
+/// 目标 exe 校验：SHA256 匹配（若提供，先做）+ PE 固定文件版本匹配（Windows）。
+/// 返回目标实际版本串（失败给真实原因）。版本校验走“同路径直读 + 独立副本复读”，
+/// 避免运行中旧进程替换自身后同路径版本 API 返回旧映像版本（2026-12-18 实测）。
 pub fn verify_target_exe(
     target: &Path,
     expected_version: &str,
     expected_sha256: Option<&str>,
 ) -> Result<String, String> {
-    let actual_version = {
-        #[cfg(windows)]
-        {
-            let v = exe_version(target)?;
-            if !version_matches(&v, expected_version) {
-                return Err(format!(
-                    "版本不符: 期望 {expected_version} 实际 {v}（{}）",
-                    target.display()
-                ));
-            }
-            v
-        }
-        #[cfg(not(windows))]
-        {
-            let _ = target;
-            format!("{expected_version}.0")
-        }
-    };
+    // SHA 是内容绑定，先做：内容不符直接失败；也避免版本 API 陈旧把错误原因盖住。
     if let Some(want) = expected_sha256 {
         let want = want.trim().to_ascii_lowercase();
         if !want.is_empty() {
@@ -486,7 +519,38 @@ pub fn verify_target_exe(
             }
         }
     }
-    Ok(actual_version)
+    #[cfg(windows)]
+    {
+        verify_version_with_fallback(
+            target,
+            expected_version,
+            exe_version,
+            read_version_from_snapshot,
+        )
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = target;
+        Ok(format!("{expected_version}.0"))
+    }
+}
+
+/// 把目标复制到独立路径后读取 PE 版本，规避运行中旧进程对原路径的版本读陈旧。
+#[cfg(windows)]
+fn read_version_from_snapshot(target: &Path) -> Result<String, String> {
+    use std::sync::atomic::Ordering;
+    let seq = VERIFY_SNAPSHOT_SEQ.fetch_add(1, Ordering::Relaxed);
+    let tmp = std::env::temp_dir().join(format!(
+        "jmail-verify-snapshot-{}-{seq}.exe",
+        std::process::id()
+    ));
+    let copied = std::fs::copy(target, &tmp);
+    let version = match copied {
+        Ok(_) => exe_version(&tmp),
+        Err(e) => Err(format!("复制目标到独立路径失败: {e}")),
+    };
+    let _ = std::fs::remove_file(&tmp);
+    version
 }
 
 // ── 延迟替换脚本（运行时生成）────────────────────────────────────────────────
@@ -976,6 +1040,64 @@ mod tests {
         // 版本对但 sha 不符 → 失败（Move 成功仍是坏件）
         let bad_sha = verify_target_exe(&fixture, &three_part, Some("0".repeat(64).as_str())).unwrap_err();
         assert!(bad_sha.contains("SHA256 不符"), "{bad_sha}");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn w42_verify_version_uses_snapshot_when_own_path_read_is_stale() {
+        // 复现 2026-12-18 LB 0.8.15→0.8.16：运行中旧进程替换自身 exe 后，同路径直读
+        // 仍返回旧映像 0.8.15.0；独立路径副本读数是新版 0.8.16.0。修复前此用例失败。
+        let target = Path::new("P:\\Program Files (x86)\\Jmail\\Jmail.exe");
+        let got = verify_version_with_fallback(
+            target,
+            "0.8.16",
+            |_| Ok("0.8.15.0".to_string()),
+            |_| Ok("0.8.16.0".to_string()),
+        )
+        .expect("独立副本版本匹配时应通过");
+        assert_eq!(got, "0.8.16.0");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn w42_verify_version_accepts_snapshot_when_direct_read_errors() {
+        let target = Path::new("P:\\Program Files (x86)\\Jmail\\Jmail.exe");
+        let got = verify_version_with_fallback(
+            target,
+            "0.8.16",
+            |_| Err("无版本资源".to_string()),
+            |_| Ok("0.8.16.0".to_string()),
+        )
+        .expect("直读失败但独立副本匹配时应通过");
+        assert_eq!(got, "0.8.16.0");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn w42_verify_version_rejects_when_both_reads_mismatch() {
+        let target = Path::new("P:\\Program Files (x86)\\Jmail\\Jmail.exe");
+        let err = verify_version_with_fallback(
+            target,
+            "0.8.16",
+            |_| Ok("0.8.15.0".to_string()),
+            |_| Ok("0.8.15.0".to_string()),
+        )
+        .unwrap_err();
+        assert!(err.contains("版本不符"), "{err}");
+        assert!(err.contains("0.8.15.0"), "{err}");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn w42_read_version_snapshot_matches_direct_on_real_pe() {
+        let windir = std::env::var("WINDIR").unwrap_or_else(|_| "C:\\Windows".into());
+        let src = Path::new(&windir).join("System32").join("where.exe");
+        let dir = std::env::temp_dir().join(format!("jmail-w42-snapshot-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let fixture = dir.join("Jmail.exe");
+        std::fs::copy(&src, &fixture).unwrap();
+        assert_eq!(read_version_from_snapshot(&fixture).unwrap(), exe_version(&fixture).unwrap());
         std::fs::remove_dir_all(&dir).ok();
     }
 
