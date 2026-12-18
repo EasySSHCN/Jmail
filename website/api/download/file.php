@@ -99,6 +99,8 @@ $ok = false;
 foreach ((array)@glob(DL_DOWNLOADS . '/Jmail-*.exe') as $f) { if (basename($f) === $file) { $ok = true; break; } }
 if (!$ok) foreach ((array)@glob(DL_DOWNLOADS . '/Jmail-*.apk') as $f) { if (basename($f) === $file) { $ok = true; break; } }
 if (!$ok) foreach ((array)@glob(DL_DOWNLOADS . '/Jmail-*.hap') as $f) { if (basename($f) === $file) { $ok = true; break; } }
+// 旧用户升级救生包（0.8.15/0.8.16 → 0.8.17 一次性修复助手）：与 token.php 白名单同口径
+if (!$ok) foreach ((array)@glob(DL_DOWNLOADS . '/Jmail-Upgrade-Fix*.cmd') as $f) { if (basename($f) === $file) { $ok = true; break; } }
 if (!$ok) foreach ((array)@glob(DL_DOWNLOADS . '/SHA256SUMS') as $f) { if (basename($f) === $file) { $ok = true; break; } }
 if ($file === '' || !$ok) dl_fail('文件不存在或不在下载清单内', 403);
 $path = DL_DOWNLOADS . '/' . $file;

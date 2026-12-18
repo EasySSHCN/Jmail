@@ -137,6 +137,8 @@ venv/
 
 # 发布二进制一律不入库（含历史版本；发布物在 releases/v<ver>/ 与服务器 /downloads/）── # RELEASE_BIN_OUT_MARK
 /website/downloads/Jmail-*
+# 例外：Jmail 升级修复助手（文本脚本 .cmd，非二进制；旧用户一次性救生包，随仓入库以便发布/审计）
+!/website/downloads/Jmail-Upgrade-Fix*.cmd
 
 # 行为验证脚本运行时生成的 store 副本（脚本自清理，勿入库）── # VERIFY_STAGE_MARK
 windows/src/src/_store.verify.ts

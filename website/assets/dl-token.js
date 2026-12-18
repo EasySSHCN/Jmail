@@ -6,7 +6,8 @@
  * 直链不出现在 HTML 源码；data-dl-file 用 -file 后缀避免与 stats-admin.js 的
  * 数值型 data-dl 属性冲突。无 JS 环境由页面 noscript 文案明示（fail-closed）。
  * 服务端配套：api/download/token.php（签发）+ file.php（中转流式），
- * 白名单=downloads/ 下 Jmail-*.exe|apk|hap + SHA256SUMS；token 当日有效 + IP /24 宽松绑定。
+ * 白名单=downloads/ 下 Jmail-*.exe|apk|hap + SHA256SUMS + 升级救生包 Jmail-Upgrade-Fix*.cmd；
+ * token 当日有效 + IP /24 宽松绑定。
  * ============================================================ */
 (function () {
   "use strict";
@@ -29,7 +30,7 @@
     var a = ev.target && ev.target.closest ? ev.target.closest("a[data-dl-file]") : null;
     if (!a) return;
     var f = a.getAttribute("data-dl-file");
-    if (!f || !/^Jmail-.+\.(exe|apk|hap)$/.test(f)) return;
+    if (!f || !/^Jmail-.+\.(exe|apk|hap|cmd)$/.test(f)) return;
     ev.preventDefault();
     // 防重复点击：同一链接签名换取进行中时忽略再次点击
     if (a.dataset.dlBusy === "1") return;

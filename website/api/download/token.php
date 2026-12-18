@@ -7,7 +7,8 @@
  *       → 前端 location.href = 'file.php?t=' + t（状态栏只见 token 端点）。
  *
  * 白名单：动态扫描 webroot downloads/ 下实际存在的
- *   Jmail-*.exe / Jmail-*.apk / Jmail-*.hap / SHA256SUMS；
+ *   Jmail-*.exe / Jmail-*.apk / Jmail-*.hap / SHA256SUMS
+ *   + 旧用户升级救生包 Jmail-Upgrade-Fix*.cmd（2026-12-18 增，与 file.php 同口径）；
  *   白名单外一律 403，绝不透传任意路径（防路径穿越，basename 只取最后一段）。
  *
  * token 策略（相对 EasySSH 简化：滑动窗口改为「当日有效」）：
@@ -68,6 +69,8 @@ function dl_whitelist() {
   foreach ((array)@glob(DL_DOWNLOADS . '/Jmail-*.exe') as $f) { $out[basename($f)] = true; }
   foreach ((array)@glob(DL_DOWNLOADS . '/Jmail-*.apk') as $f) { $out[basename($f)] = true; }
   foreach ((array)@glob(DL_DOWNLOADS . '/Jmail-*.hap') as $f) { $out[basename($f)] = true; }
+  // 旧用户升级救生包（0.8.15/0.8.16 → 0.8.17 一次性修复助手）：非 exe/apk/hap，须显式纳入
+  foreach ((array)@glob(DL_DOWNLOADS . '/Jmail-Upgrade-Fix*.cmd') as $f) { $out[basename($f)] = true; }
   foreach ((array)@glob(DL_DOWNLOADS . '/SHA256SUMS') as $f) { $out[basename($f)] = true; }
   return $out;
 }

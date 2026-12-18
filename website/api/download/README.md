@@ -19,7 +19,7 @@ token.php：同 IP 限频 60 次/小时（复用 `api/feedback/common.php` 的 `
 
 ## 白名单
 
-`downloads/` 下实际存在的 `Jmail-*.exe` / `Jmail-*.apk` / `Jmail-*.hap` / `SHA256SUMS`（动态 glob 扫描，与 SHA256SUMS 口径一致）。白名单外一律 403，`basename()` 防路径穿越。
+`downloads/` 下实际存在的 `Jmail-*.exe` / `Jmail-*.apk` / `Jmail-*.hap` / `SHA256SUMS` + 旧用户升级救生包 `Jmail-Upgrade-Fix*.cmd`（2026-12-18 增，`token.php` 与 `file.php` 两处同口径；救生包为 `.cmd`，不匹配 exe/apk/hap 任何一条旧 glob，故必须显式纳入）。动态 glob 扫描，与 SHA256SUMS 口径一致（救生包不在 SHA256SUMS 内）。白名单外一律 403，`basename()` 防路径穿越。
 
 ## 部署说明
 
