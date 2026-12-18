@@ -37,6 +37,11 @@ pub static PROCESS_START: std::sync::OnceLock<std::time::Instant> = std::sync::O
 pub(crate) static MAIN_READY: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
+/// 0.8.18 结构加固：独立 updater 拉起新版时传入的升级唯一 id（--upgrade-id <id>）。
+/// main_window_ready 时据此写 boot-ok.json（健康确认回执）；旧版 updater 的
+/// `--upgraded <ver>`（无 upgrade-id）走 legacy 兼容分支，不写 boot-ok。
+pub(crate) static UPGRADE_ID: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
 pub struct AppState {
     /// W15：门面延迟初始化（portable 主密码模式 = 解锁后才构造；unlock_app 置位；
     /// dpapi/ephemeral 模式 setup 内同步置位）。
@@ -599,45 +604,125 @@ fn main() {
         })
         .setup(move |app| {
             let handle = app.handle().clone();
-            // W42 D-08：--upgraded 启动回执（swap.rs 分离重启带来的参数）——记录升级
-            // 成功时间线 + 清理 jmail.old.exe 回滚残留（删除失败留待下次，不阻断启动）。
+            // W42 D-08 + 0.8.18 结构加固：--upgraded 启动回执。
+            //   · 独立 updater 流程（有 pending-upgrade.json 且 --upgrade-id 匹配）：
+            //     由**新进程**读当前 exe 的 SHA256（主判据）+ PE 版本（辅助）对照 pending，
+            //     通过才记 UPGRADED_BOOT；不清理 jmail.old.exe（由独立 updater 在
+            //     main_window_ready 写出 boot-ok.json 后清理，健康确认失败仍可回滚）。
+            //   · 兼容 0.8.17 旧版 updater 流程（无 pending）：仍由**新进程**读当前 exe 的
+            //     PE 版本与 --upgraded 回执比对（不是旧进程读数）+ 清理 old 残留。
             {
                 let args: Vec<String> = std::env::args().collect();
-                if let Some(pos) = args.iter().position(|a| a == "--upgraded") {
-                    let ver = args.get(pos + 1).cloned().unwrap_or_default();
+                let arg_after = |name: &str| -> Option<String> {
+                    args.iter()
+                        .position(|a| a == name)
+                        .and_then(|p| args.get(p + 1).cloned())
+                };
+                if let Some(ver) = arg_after("--upgraded") {
+                    let upgrade_id = arg_after("--upgrade-id").unwrap_or_default();
+                    if !upgrade_id.is_empty() {
+                        let _ = crate::UPGRADE_ID.set(upgrade_id.clone());
+                    }
                     let current = std::env::current_exe().ok();
-                    // 2026-12-17 假成功修复：--upgraded 回执必须由**当前 exe 的真实 PE 版本**
-                    // 与回执版本一致来证明；旧版 exe 被误拉起（版本不符）不得记 UPGRADED_BOOT，
-                    // 也不得清理 jmail.old.exe 回滚备份。
-                    let exe_ver = current
-                        .as_deref()
-                        .and_then(|p| crate::updater::swap::exe_version(p).ok())
-                        .unwrap_or_default();
-                    let ver_ok = !ver.is_empty()
-                        && crate::updater::swap::version_matches(&exe_ver, &ver);
-                    let exe_dir = current
-                        .as_ref()
-                        .and_then(|p| p.parent().map(std::path::Path::to_path_buf));
-                    if let Some(dir) = exe_dir {
-                        if ver_ok {
-                            crate::updater::log::append(
-                                &data_dir,
-                                crate::updater::log::events::UPGRADED_BOOT,
-                                &format!("version={ver} actual={exe_ver} exe_dir={}", dir.display()),
-                            );
-                            let log_fn = |e: &str, d: &str| {
-                                crate::updater::log::append(&data_dir, e, d);
-                            };
-                            crate::updater::swap::cleanup_stale_old(&dir, &log_fn);
-                        } else {
-                            crate::updater::log::append(
-                                &data_dir,
-                                crate::updater::log::events::UPGRADED_BOOT_REJECTED,
-                                &format!(
-                                    "expected={ver} actual={exe_ver} exe_dir={}（版本不符：不记升级成功、不清理回滚备份）",
-                                    dir.display()
-                                ),
-                            );
+                    let pending = crate::updater::state::read_pending(&data_dir);
+                    match pending {
+                        Some(p) => {
+                            if !upgrade_id.is_empty() && upgrade_id == p.upgrade_id {
+                                let exe_sha = current
+                                    .as_deref()
+                                    .and_then(|x| crate::updater::verify::sha256_file(x).ok())
+                                    .unwrap_or_default();
+                                let file_version = current
+                                    .as_deref()
+                                    .and_then(|x| crate::updater::swap::exe_version(x).ok())
+                                    .unwrap_or_default();
+                                match crate::updater::state::evaluate_boot_ack(
+                                    &p,
+                                    &upgrade_id,
+                                    &exe_sha,
+                                    &file_version,
+                                ) {
+                                    Ok(()) => {
+                                        crate::updater::log::append(
+                                            &data_dir,
+                                            crate::updater::log::events::UPGRADED_BOOT,
+                                            &format!(
+                                                "version={} actual={} sha256={} upgrade_id={} mode=independent-updater（旧版备份由独立 updater 在健康确认后清理）",
+                                                p.version, file_version, exe_sha, upgrade_id
+                                            ),
+                                        );
+                                    }
+                                    Err(e) => {
+                                        crate::updater::log::append(
+                                            &data_dir,
+                                            crate::updater::log::events::UPGRADED_BOOT_REJECTED,
+                                            &format!(
+                                                "expected={} actual_version={} actual_sha256={} upgrade_id={} reason={e}（不记升级成功、不清理回滚备份）",
+                                                p.version, file_version, exe_sha, upgrade_id
+                                            ),
+                                        );
+                                    }
+                                }
+                            } else if !upgrade_id.is_empty() {
+                                crate::updater::log::append(
+                                    &data_dir,
+                                    crate::updater::log::events::UPGRADED_BOOT_REJECTED,
+                                    &format!(
+                                        "expected_upgrade_id={} actual_upgrade_id={upgrade_id}（不是独立 updater 拉起的升级实例：不记升级成功、不清理回滚备份）",
+                                        p.upgrade_id
+                                    ),
+                                );
+                            }
+                        }
+                        None => {
+                            // 独立 updater 拉起（带 --upgrade-id）但 pending 缺失/不可读：
+                            // 绝不可误走 legacy 清理路径（会删掉回滚备份），只记拒绝，由 updater
+                            // 因等不到 boot-ok 自动回滚。
+                            if !upgrade_id.is_empty() {
+                                crate::updater::log::append(
+                                    &data_dir,
+                                    crate::updater::log::events::UPGRADED_BOOT_REJECTED,
+                                    &format!(
+                                        "upgrade_id={upgrade_id} pending_upgrade_missing_or_unreadable（不记升级成功、不清理回滚备份；等待独立 updater 超时回滚）"
+                                    ),
+                                );
+                            } else {
+                                // legacy 兼容：0.8.17 旧版 updater 的直替链（新进程内读当前 exe）。
+                                let exe_ver = current
+                                    .as_deref()
+                                    .and_then(|p| crate::updater::swap::exe_version(p).ok())
+                                    .unwrap_or_default();
+                                let ver_ok = !ver.is_empty()
+                                    && crate::updater::swap::version_matches(&exe_ver, &ver);
+                                let exe_dir = current
+                                    .as_ref()
+                                    .and_then(|p| p.parent().map(std::path::Path::to_path_buf));
+                                if let Some(dir) = exe_dir {
+                                    if ver_ok {
+                                        crate::updater::log::append(
+                                            &data_dir,
+                                            crate::updater::log::events::UPGRADED_BOOT,
+                                            &format!(
+                                                "version={ver} actual={exe_ver} exe_dir={} mode=legacy-updater-compat",
+                                                dir.display()
+                                            ),
+                                        );
+                                        let log_fn = |e: &str, d: &str| {
+                                            crate::updater::log::append(&data_dir, e, d);
+                                        };
+                                        crate::updater::swap::cleanup_stale_old(&dir, &log_fn);
+                                    } else {
+                                        crate::updater::log::append(
+                                            &data_dir,
+                                            crate::updater::log::events::UPGRADED_BOOT_REJECTED,
+                                            &format!(
+                                                "expected={ver} actual={exe_ver} exe_dir={}（版本不符：不记升级成功、不清理回滚备份）",
+                                                dir.display()
+                                            ),
+                                        );
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -735,6 +820,14 @@ fn main() {
             let unlock_win = unlock_b.build()?;
                 commands::center_to_parent(&handle, &unlock_win);
                 commands::boot_log(&data_dir, "unlock_shown");
+                // 0.8.18：便携模式解锁窗已显示 = 新进程已正常启动并可交互（等待用户输入主密码，
+                // 主窗就绪会晚于健康窗口）。此处写 boot-ok 健康回执，避免独立 updater 在用户
+                // 输入密码期间误判超时回滚。
+                if let Some(upgrade_id) = crate::UPGRADE_ID.get() {
+                    if let Ok(exe) = std::env::current_exe() {
+                        let _ = crate::updater::state::record_boot_ack(&data_dir, upgrade_id, &exe);
+                    }
+                }
                 return Ok(());
             }
             // dpapi / ephemeral：core 同步初始化（splash 覆盖此段耗时）

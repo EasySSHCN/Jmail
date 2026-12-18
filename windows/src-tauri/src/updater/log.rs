@@ -100,6 +100,18 @@ pub mod events {
     pub const UPGRADED_BOOT: &str = "UPGRADED_BOOT";
     pub const UPGRADED_BOOT_REJECTED: &str = "UPGRADED_BOOT_REJECTED";
 
+    // ── 0.8.18 结构加固：独立 updater 进程（校验/替换/回滚/启动/健康确认）──
+    // 主进程派发后即退出；以下事件均由独立 updater / 新进程自检写入 update.log。
+    pub const UPDATER_START: &str = "UPDATER_START";
+    pub const UPDATER_DONE: &str = "UPDATER_DONE";
+    pub const HEALTH_WAIT: &str = "HEALTH_WAIT";
+    pub const HEALTH_OK: &str = "HEALTH_OK";
+    pub const HEALTH_FAIL: &str = "HEALTH_FAIL";
+    pub const ROLLBACK_STARTED: &str = "ROLLBACK_STARTED";
+    pub const LAUNCH_OK: &str = "LAUNCH_OK";
+    pub const BOOT_ACK: &str = "BOOT_ACK";
+    pub const BOOT_ACK_REJECTED: &str = "BOOT_ACK_REJECTED";
+
     // ── §2.2-M1-更新成功率：本地可统计口径（AGENTS 案例「死代码不得当已实现证据」
     // 的反向应用——事件已在时间线里，缺的只是聚合读取口）。
     // 定义：一次尝试 = 一条 CHECK_OK/CHECK_FORCED（有更新可比）；一次成功 = COMPLETE_OK

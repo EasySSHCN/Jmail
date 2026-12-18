@@ -836,6 +836,14 @@ pub async fn main_window_ready(app: AppHandle, state: State<'_, AppState>) -> Re
         let _ = w.show();
         let _ = w.set_focus();
     }
+    // 0.8.18 结构加固：独立 updater 流程的健康确认回执——本进程是 --upgrade-id 指定的升级实例时，
+    // 在主窗就绪后读当前 exe 的 SHA256（主判据）+ PE 版本（辅助）对照 pending-upgrade.json，
+    // 通过才写 data\updater\boot-ok.json；独立 updater 轮询该文件确认 boot-ok（超时自动回滚）。
+    if let Some(upgrade_id) = crate::UPGRADE_ID.get() {
+        if let Ok(exe) = std::env::current_exe() {
+            let _ = crate::updater::state::record_boot_ack(&state.data_dir, upgrade_id, &exe);
+        }
+    }
     Ok(())
 }
 

@@ -6,6 +6,7 @@
 pub mod download;
 pub mod guard;
 pub mod log;
+pub mod state;
 pub mod swap;
 pub mod verify;
 
@@ -264,52 +265,71 @@ pub async fn run_update(app: AppHandle, state: &crate::AppState, current: &str) 
         }
     }
 
-    // ⑥ rename-swap + 分离重启（本函数返回后 command 层让 app 退出交接）
-    emit_progress(&app, phases::SWAP, Some(99.0), "正在替换程序并重启…");
+    // ⑥ 0.8.18 结构加固：替换/校验/回滚/启动/健康确认统一下沉到独立 updater 进程。
+    //   主进程只做：写状态（data\updater\update-state.json）→ 派发独立进程 → 返回后退出。
+    //   禁止旧运行进程对自身路径做 PE 版本判定作为通过条件；SHA256 为主判据，且由独立
+    //   进程读取磁盘上的载荷与落位文件（swap.rs DEFER_TEMPLATE）。
+    emit_progress(&app, phases::SWAP, Some(99.0), "正在委派独立更新进程…");
     let paths = swap::plan_paths(&downloaded);
+    let upgrade_id = state::new_upgrade_id();
+    let health_timeout_ms = state::health_timeout_ms_from_env();
+    let st = state::UpdateState {
+        version: manifest.version.clone(),
+        sha256: manifest.sha256.clone(),
+        target: paths.target.display().to_string(),
+        old: paths.old_exe.display().to_string(),
+        new_exe: paths.new_exe.display().to_string(),
+        upgrade_id: upgrade_id.clone(),
+        pid: std::process::id(),
+        health_timeout_ms,
+        started_at: log::utc_iso8601_now(),
+        phase: "prepared".to_string(),
+    };
+    if let Err(e) = state::write_state(&data_dir, &st) {
+        let _ = std::fs::remove_file(&downloaded);
+        let msg = format!("升级状态写入失败: {e}");
+        log(log::events::SWAP_FAILED, &msg);
+        return Err(UpdateFailure { phase: phases::SWAP, message: msg, manual_fallback: false });
+    }
     let data_dir_for_log = data_dir.clone();
     let log_fn = move |event: &str, detail: &str| log::append(&data_dir_for_log, event, detail);
-    match swap::swap_and_relaunch(&paths, &manifest.version, Some(&manifest.sha256), &log_fn) {
-        Ok(deferred) => {
-            if deferred {
-                // 延迟脚本尚未执行：只记“已派发/待验证”，不计 COMPLETE_OK（成功统计口径
-                // 只认校验通过）。脚本真实结果落 defer-upgrade.log 的 result=ok|failed。
-                log(
-                    log::events::SWAP_DEFERRED,
-                    &format!(
-                        "version={} pending: 替换脚本已派发，结果以 defer-upgrade.log 的 result=ok|failed 为准",
+    match swap::spawn_updater(
+        &paths,
+        &manifest.version,
+        &manifest.sha256,
+        &data_dir,
+        &upgrade_id,
+        health_timeout_ms,
+        &log_fn,
+    ) {
+        Ok(()) => {
+            // 独立进程尚未执行完：只记“已派发/待验证”，主进程不计 COMPLETE_OK。
+            // 成功与否以独立进程写入 update.log 的 HEALTH_OK/COMPLETE_OK（或 HEALTH_FAIL/
+            // ROLLBACK_STARTED/SWAP_ROLLED_BACK/SWAP_FAILED）与 defer-upgrade.log 的 result= 为准。
+            log(
+                log::events::SWAP_DEFERRED,
+                &format!(
+                    "version={} upgrade_id={} pending: 独立 updater 已派发（主进程退出后由独立进程校验 SHA256+磁盘版本/替换/回滚/启动/健康确认 boot-ok）；结果以 update.log 的 COMPLETE_OK/HEALTH_OK 与 defer-upgrade.log 的 result=ok|failed 为准",
+                    manifest.version, upgrade_id
+                ),
+            );
+            let _ = app.emit(
+                "update-result",
+                UpdateResultEvent {
+                    ok: true,
+                    phase: phases::SWAP,
+                    message: format!(
+                        "新版 {} 的独立更新进程已派发，本程序退出后由独立进程完成校验/替换/启动/健康确认；结果见 data\\updater\\update.log 与安装目录 defer-upgrade.log",
                         manifest.version
                     ),
-                );
-                let _ = app.emit(
-                    "update-result",
-                    UpdateResultEvent {
-                        ok: true,
-                        phase: phases::SWAP,
-                        message: format!(
-                            "新版 {} 的替换脚本已派发，本程序退出后执行替换并校验目标版本；结果见安装目录 defer-upgrade.log",
-                            manifest.version
-                        ),
-                        manual_fallback: false,
-                    },
-                );
-            } else {
-                log(log::events::COMPLETE_OK, &format!("version={} verified", manifest.version));
-                emit_progress(&app, phases::DONE, Some(100.0), "升级完成，即将重启…");
-                let _ = app.emit(
-                    "update-result",
-                    UpdateResultEvent {
-                        ok: true,
-                        phase: phases::DONE,
-                        message: format!("新版本 {} 已校验就绪，即将重启", manifest.version),
-                        manual_fallback: false,
-                    },
-                );
-            }
+                    manual_fallback: false,
+                },
+            );
             Ok(())
         }
         Err(e) => {
             let _ = std::fs::remove_file(&downloaded);
+            let _ = std::fs::remove_file(state::state_path(&data_dir));
             log(log::events::SWAP_FAILED, &e);
             Err(UpdateFailure { phase: phases::SWAP, message: e, manual_fallback: false })
         }

@@ -1,34 +1,29 @@
-// W42 D-08 updater · swap.rs —— Windows 运行中自替换（rename-swap）与分离重启。
-// 契约：04 §6.2-7/8（D-08）+ updater-research.md §2.1/§2.2 成熟形态：
-//   ① 当前 exe → jmail.old.exe（重试；权限被拒立即放弃重试）
-//   ② 新 exe 顶替原路径（同卷 rename；跨卷 copy→同卷临时名→rename 原子落位）
-//   ③ 落位后校验目标 exe 的 PE 版本资源（+ SHA256）== 期望版本才记 SWAP_OK 并拉起新版；
-//      不符 → 删除坏目标、恢复 old→target、返回 Err（绝不拉起）
-//   ④ EBUSY/占用兜底：回滚 old→exe 后转延迟 ps1（等旧进程≤30s→taskkill 兜底→
-//      写权限探测/提权→删除残留→改名→移动→版本+SHA校验→拉起）
-//   ⑤ 启动自愈：--upgraded 启动参数回执（须当前 exe 版本 == 回执版本）+ jmail.old.exe 残留清理
-// 回滚纪律（EasyRDP OTA-LOOP 教训）：任何顶替失败必须把 old 还原到**原始路径**，
-// 杜绝「名新实旧」僵尸名。
+// W42 D-08 updater · swap.rs —— 0.8.18 结构加固：独立 updater 进程（校验/替换/回滚/启动/健康确认）。
 //
-// 2026-12-17 假成功修复（LB 实测 0.8.13→0.8.14）：
-//   旧 deferred 脚本 `$ErrorActionPreference='SilentlyContinue'` 且 Remove/Rename/Move 全带
-//   `-ErrorAction SilentlyContinue`，最后用 `if (Test-Path Jmail.exe)` 判 replaced ——
-//   任一步静默失败（改名目标已存在/文件被占用/目录不可写）都会被旧 exe 仍在原地骗过，
-//   日志写 "replaced, launching upgraded exe" 并拉起旧版 → 1-2 秒假成功。
-//   现脚本：Stop 语义 + 每步 try/catch 记真实错误并中止 + 回滚 + 版本/SHA 校验 +
-//   写失败先提权（RunAs）后明确提示 + 陈旧残留清理；Rust 直替路径同样补版本/SHA 校验。
-// 2026-12-18 自替换同路径读版本陈旧（LB 0.8.15→0.8.16 实测）：
-//   运行中的旧进程把自身 exe 改名为 jmail.old.exe、再把新版放到原路径后，在本进程内对
-//   原路径调用 GetFileVersionInfoW 仍会读到“当前已加载旧映像”的版本（实测 SHA 已是新版、
-//   独立进程/独立路径副本读数是新版）。故校验改为 SHA 优先，版本不符时再用同内容临时
-//   副本在独立路径复读 PE 版本，避免把成功顶替误判成版本不符并回滚。
+// 契约（LEAD 2026-12-18 19:41 裁定第 3 条；AGENTS.md 发布闸门判据红线）：
+//   · 主进程（旧运行进程）只做：下载 → 写状态（updater/state.rs）→ 派发独立 updater → 退出。
+//   · 独立 updater（本文件 DEFER_TEMPLATE 生成的 defer-upgrade.ps1，独立 PowerShell 进程）：
+//       ① 载荷 SHA256 复核（主判据；缺失/不符直接拒绝替换，fail-closed）
+//       ② 记录旧 exe SHA → 旧 exe→jmail.old.exe → 新 exe→原路径
+//       ③ 对“落位后的磁盘文件”计算 SHA256（主判据）+ 读 PE 版本（辅助）——在独立进程内，
+//          不存在旧进程同路径 GetFileVersionInfoW 读到已加载旧映像的问题
+//       ④ 不符 → 删/隔离坏目标 → old 还原 → 记录 SWAP_VERIFY_FAILED/SWAP_ROLLED_BACK，
+//          绝不拉起坏文件
+//       ⑤ 通过 → 写 updater/pending-upgrade.json → 启动新版 --upgraded <ver> --upgrade-id <id>
+//       ⑥ 等待新进程写 updater/boot-ok.json（新进程 main_window_ready 时 SHA 校验通过后写）：
+//          超时（默认 75s）/新进程未回执即退出 → 杀掉新进程 → old 还原 target → 启动旧版 →
+//          记录 HEALTH_FAIL/ROLLBACK_STARTED/SWAP_ROLLED_BACK/SWAP_FAILED
+//       ⑦ 健康确认成功 → COMPLETE_OK + OLD_CLEANED + 清理 old/new/update 临时文件
+//   · 旧运行进程的 swap_and_relaunch / 同路径 PE 判定路径已移除（不得作为通过条件）。
+//   · 旧版 0.8.17 updater 升级到 0.8.18 的兼容：那条链由 0.8.17 的旧逻辑替换/拉起，
+//     0.8.18 新进程 --upgraded 启动回执走 main.rs 的 legacy 分支（新进程内读当前 exe）。
+//   · 2026-12-17 假成功修复保持：脚本不吞错（无 SilentlyContinue，$ErrorActionPreference='Stop'，
+//     每步 try/catch 记真实错误）；2026-12-18 根因修复保持：SHA256 为主判据，PE 版本仅辅助。
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
 const OLD_NAME: &str = "jmail.old.exe";
-const RETRY_TIMES: usize = 6;
-const RETRY_GAP: Duration = Duration::from_millis(400);
 
 #[derive(Debug)]
 pub struct SwapPaths {
@@ -58,294 +53,60 @@ pub fn plan_paths(new_payload: &Path) -> SwapPaths {
     }
 }
 
-/// rename-swap 主链。Ok(false) = 已顶替、校验通过并拉起新版；Ok(true) = 转延迟脚本
-/// （结果由 defer-upgrade.log 的 result=ok|failed 给出，**不计**为成功）；
-/// Err = 硬失败（已回滚/无需回滚，编排层清理并上抛）。
-/// `version`：新版版本号（--upgraded 回执参数与日志）；`expected_sha256`：清单 SHA256（校验目标）。
-pub fn swap_and_relaunch(
-    paths: &SwapPaths,
-    version: &str,
-    expected_sha256: Option<&str>,
-    log: &dyn Fn(&str, &str),
-) -> Result<bool, String> {
-    // 0) 载荷预检：存在、是普通文件、非空（否则不碰当前 exe）
-    match std::fs::metadata(&paths.new_exe) {
-        Ok(m) if m.is_file() && m.len() > 0 => {}
-        Ok(_) => {
-            let msg = format!("新版本载荷异常（空文件或非普通文件）: {}", paths.new_exe.display());
-            log(super::log::events::SWAP_FAILED, &msg);
-            return Err(msg);
-        }
-        Err(e) => {
-            let msg = format!("新版本载荷不存在/不可读: {} ({e})", paths.new_exe.display());
-            log(super::log::events::SWAP_FAILED, &msg);
-            return Err(msg);
-        }
-    }
-
-    // 0b) 陈旧残留清理：上一轮遗留的 jmail.old.exe（删除失败即中止——不清掉它 rename 必败）
-    if paths.old_exe.exists() {
-        match std::fs::remove_file(&paths.old_exe) {
-            Ok(()) => log(
-                super::log::events::OLD_CLEANED,
-                &format!("陈旧残留 {} 已清理", paths.old_exe.display()),
-            ),
-            Err(e) => {
-                let msg = format!(
-                    "陈旧残留清理失败（文件被占用或无权限），中止替换，当前程序保持原样: {e}"
-                );
-                log(super::log::events::SWAP_FAILED, &msg);
-                return Err(msg);
-            }
-        }
-    }
-
-    // 1) 当前 exe → old（Windows 允许改名运行中文件；占用时重试）
-    let mut renamed = false;
-    let mut last_err = String::new();
-    for i in 0..RETRY_TIMES {
-        match std::fs::rename(&paths.target, &paths.old_exe) {
-            Ok(()) => {
-                renamed = true;
-                break;
-            }
-            Err(e) => {
-                last_err = format!("{e} (os error {})", e.raw_os_error().unwrap_or(0));
-                let permission_denied = e.kind() == std::io::ErrorKind::PermissionDenied
-                    || e.raw_os_error() == Some(5);
-                if i == 0 {
-                    log(
-                        super::log::events::SWAP_OLD_RENAME_RETRY,
-                        &format!("旧 exe 改名失败，重试中 err={last_err}"),
-                    );
-                }
-                if permission_denied {
-                    // 权限问题重试无意义（转延迟脚本，由脚本提权/明确报错）
-                    break;
-                }
-                std::thread::sleep(RETRY_GAP);
-            }
-        }
-    }
-
-    if renamed {
-        log(
-            super::log::events::SWAP_STEP,
-            &format!(
-                "step=rename status=ok from={} to={}",
-                paths.target.display(),
-                paths.old_exe.display()
-            ),
-        );
-        // 2) 新 exe 顶替原路径（同卷 rename 重试；跨卷/被锁 copy→临时名→rename 原子落位）
-        let mut placed = false;
-        let mut place_err = String::new();
-        for i in 0..RETRY_TIMES {
-            match std::fs::rename(&paths.new_exe, &paths.target) {
-                Ok(()) => {
-                    placed = true;
-                    break;
-                }
-                Err(e) => {
-                    place_err = format!("{e} (os error {})", e.raw_os_error().unwrap_or(0));
-                    if i == 0 {
-                        log(
-                            super::log::events::SWAP_OLD_RENAME_RETRY,
-                            "新 exe rename 被占用（杀软扫描期），重试中",
-                        );
-                    }
-                    std::thread::sleep(RETRY_GAP);
-                }
-            }
-        }
-        if !placed {
-            // 跨卷 / 源被共享读锁：copy → exe 目录同卷临时名 → rename 原子顶替
-            let tmp = paths.target.with_extension("exe.new");
-            for i in 0..RETRY_TIMES {
-                let copy_res = std::fs::copy(&paths.new_exe, &tmp);
-                let rename_res = match copy_res {
-                    Ok(_) => std::fs::rename(&tmp, &paths.target),
-                    Err(e) => Err(e),
-                };
-                match rename_res {
-                    Ok(()) => {
-                        placed = true;
-                        break;
-                    }
-                    Err(e) => {
-                        place_err = format!("{e} (os error {})", e.raw_os_error().unwrap_or(0));
-                        let _ = std::fs::remove_file(&tmp);
-                        std::thread::sleep(RETRY_GAP);
-                        if i == 0 {
-                            log(
-                                super::log::events::SWAP_OLD_RENAME_RETRY,
-                                "copy+rename 顶替重试中",
-                            );
-                        }
-                    }
-                }
-            }
-        }
-        if placed {
-            log(
-                super::log::events::SWAP_STEP,
-                &format!("step=move status=ok to={}", paths.target.display()),
-            );
-            // 3) 搬运后的目标校验：PE 版本资源（+清单 SHA256）必须 == 期望
-            match verify_target_exe(&paths.target, version, expected_sha256) {
-                Ok(actual) => {
-                    log(
-                        super::log::events::SWAP_VERIFY_OK,
-                        &format!(
-                            "target={} file_version={actual} expected_version={version}",
-                            paths.target.display()
-                        ),
-                    );
-                    // rename 成功时源已不在；copy 成功后清载荷（失败仅记录，不阻断）
-                    if paths.new_exe.exists() {
-                        match std::fs::remove_file(&paths.new_exe) {
-                            Ok(()) => log(
-                                super::log::events::SWAP_STEP,
-                                &format!("step=delete-new status=ok path={}", paths.new_exe.display()),
-                            ),
-                            Err(e) => log(
-                                super::log::events::SWAP_STEP,
-                                &format!("step=delete-new status=failed err={e}"),
-                            ),
-                        }
-                    }
-                    log(
-                        super::log::events::SWAP_OK,
-                        &format!("new version {version} 落位并校验通过 {}", paths.target.display()),
-                    );
-                    // 4) 分离进程重启新版（等本进程退出后接管）
-                    match spawn_detached(&paths.target, version) {
-                        Ok(()) => return Ok(false),
-                        Err(e) => {
-                            let msg = format!(
-                                "新版本 {version} 已校验落位 {}，但重启新进程失败: {e}。请手动启动；旧版保留在 {}",
-                                paths.target.display(),
-                                paths.old_exe.display()
-                            );
-                            log(super::log::events::SWAP_LAUNCH_FAILED, &msg);
-                            return Err(msg);
-                        }
-                    }
-                }
-                Err(why) => {
-                    // 顶替成功但校验不符：删坏目标 + 恢复 old→target，绝不拉起
-                    log(
-                        super::log::events::SWAP_VERIFY_FAILED,
-                        &format!("替换后校验失败: {why}；开始回滚"),
-                    );
-                    let rollback = rollback_after_verify_failure(paths, log);
-                    let msg = format!(
-                        "替换后校验失败（{why}）；回滚{}；未拉起任何进程",
-                        if rollback { "成功，已恢复旧版" } else { "失败" }
-                    );
-                    log(super::log::events::SWAP_FAILED, &msg);
-                    Err(msg)
-                }
-            }
-        } else {
-            // 顶替失败：回滚 old → 原始路径（防僵尸名），转延迟脚本兜底
-            let detail = format!("step=move status=failed err={place_err}；回滚 old->target");
-            match std::fs::rename(&paths.old_exe, &paths.target) {
-                Ok(()) => log(
-                    super::log::events::SWAP_ROLLED_BACK,
-                    &format!("{detail} status=ok"),
-                ),
-                Err(e) => log(
-                    super::log::events::SWAP_FAILED,
-                    &format!("{detail} status=failed err={e}；旧版仍在 {}", paths.old_exe.display()),
-                ),
-            }
-            log(super::log::events::SWAP_FAILED, "新 exe 顶替失败，转延迟替换");
-            deferred(paths, version, expected_sha256, log)
-        }
-    } else {
-        log(
-            super::log::events::SWAP_FAILED,
-            &format!("旧 exe 改名连续 {RETRY_TIMES} 次失败: {last_err}"),
-        );
-        deferred(paths, version, expected_sha256, log)
-    }
-}
-
-fn deferred(
-    paths: &SwapPaths,
-    version: &str,
-    expected_sha256: Option<&str>,
-    log: &dyn Fn(&str, &str),
-) -> Result<bool, String> {
-    // EBUSY/占用/权限兜底：本进程退出释放锁后由分离 ps1 完成 探测→清理→改名→顶替→校验→启动。
-    // 脚本为运行时生成物（UTF-8 BOM，含中文用户提示；红线 7 的 PS5.1 中文需 BOM 规则适用）。
-    let script = defer_script_path(&paths.target);
-    std::fs::write(
-        &script,
-        build_defer_ps1(&paths.target, &paths.old_exe, &paths.new_exe, version, expected_sha256),
-    )
-    .map_err(|e| format!("延迟替换脚本写入失败: {e}"))?;
-    spawn_deferred(&script)?;
-    log(super::log::events::SWAP_DEFERRED, "延迟替换任务已派发（本进程退出后接力）");
-    Ok(true)
-}
-
-/// 校验失败回滚：删除坏目标（失败则隔离为 *.failed）→ old 还原为 target。
-/// 返回是否成功恢复 target。
-fn rollback_after_verify_failure(paths: &SwapPaths, log: &dyn Fn(&str, &str)) -> bool {
-    let mut target_cleared = false;
-    match std::fs::remove_file(&paths.target) {
-        Ok(()) => target_cleared = true,
-        Err(e) => {
-            let quarantined = paths.target.with_extension("exe.failed");
-            match std::fs::rename(&paths.target, &quarantined) {
-                Ok(()) => {
-                    target_cleared = true;
-                    log(
-                        super::log::events::SWAP_STEP,
-                        &format!("step=quarantine status=ok path={}", quarantined.display()),
-                    );
-                }
-                Err(e2) => log(
-                    super::log::events::SWAP_ROLLED_BACK,
-                    &format!("step=rollback status=failed reason=remove_bad_target err={e}/{e2}"),
-                ),
-            }
-        }
-    }
-    if !target_cleared {
-        return false;
-    }
-    match std::fs::rename(&paths.old_exe, &paths.target) {
-        Ok(()) => {
-            log(
-                super::log::events::SWAP_ROLLED_BACK,
-                &format!("step=rollback status=ok restored={}", paths.target.display()),
-            );
-            true
-        }
-        Err(e) => {
-            log(
-                super::log::events::SWAP_ROLLED_BACK,
-                &format!(
-                    "step=rollback status=failed err={e}；旧版仍在 {}",
-                    paths.old_exe.display()
-                ),
-            );
-            false
-        }
-    }
-}
-
-fn defer_script_path(target: &Path) -> PathBuf {
+/// 独立 updater 脚本落点（运行时生成物：exe 旁 defer-upgrade.ps1，日志同目录 defer-upgrade.log）。
+pub fn updater_script_path(target: &Path) -> PathBuf {
     target
         .parent()
         .unwrap_or(Path::new("."))
         .join("defer-upgrade.ps1")
 }
 
+/// 派发独立 updater 进程。主进程写完状态后只调用本函数；从此校验/替换/回滚/启动/健康确认
+/// 全部由独立进程完成。返回 Ok 仅代表脚本已写盘并成功拉起（不代表团换成功）。
+pub fn spawn_updater(
+    paths: &SwapPaths,
+    version: &str,
+    expected_sha256: &str,
+    data_dir: &Path,
+    upgrade_id: &str,
+    health_timeout_ms: u64,
+    log: &dyn Fn(&str, &str),
+) -> Result<(), String> {
+    let sha = expected_sha256.trim().to_ascii_lowercase();
+    if sha.len() != 64 || !sha.bytes().all(|b| b.is_ascii_hexdigit()) {
+        let msg = format!("期望 SHA256 缺失或非法（{sha}）：拒绝派发替换，当前版本保持原样");
+        log(super::log::events::SWAP_VERIFY_FAILED, &msg);
+        log(super::log::events::SWAP_FAILED, &msg);
+        return Err(msg);
+    }
+    let script = updater_script_path(&paths.target);
+    let body = build_defer_ps1(
+        &paths.target,
+        &paths.old_exe,
+        &paths.new_exe,
+        version,
+        Some(&sha),
+        data_dir,
+        upgrade_id,
+        health_timeout_ms,
+    );
+    std::fs::write(&script, body).map_err(|e| {
+        let msg = format!("独立 updater 脚本写入失败（{}）: {e}", script.display());
+        log(super::log::events::SWAP_FAILED, &msg);
+        msg
+    })?;
+    spawn_updater_process(&script).map_err(|e| {
+        let _ = std::fs::remove_file(&script);
+        let msg = format!("独立 updater 进程拉取失败: {e}");
+        log(super::log::events::SWAP_FAILED, &msg);
+        msg
+    })?;
+    Ok(())
+}
+
 // ── PE 版本资源读取（version.dll；不执行目标、不依赖 powershell）────────────────
+// 注意：只允许由独立进程（新进程自检 / 外部校验）读取；不得由运行中的旧进程对自身
+// 原路径的 PE 读数作为升级通过条件（SHA256 才是主判据）。
 
 #[cfg(windows)]
 #[repr(C)]
@@ -454,128 +215,43 @@ pub fn version_matches(actual: &str, expected: &str) -> bool {
     }
 }
 
-#[cfg(windows)]
-static VERIFY_SNAPSHOT_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-
-/// 读取 PE 版本：同路径直读 + 独立路径临时副本复读。
-/// 运行中的旧进程替换自身 exe 后，同路径直读可能返回已加载旧映像的版本（Windows 行为），
-/// 因此直读不符或失败时，把目标复制到不同路径再读一次；临时副本始终清理。
-#[cfg(windows)]
-fn verify_version_with_fallback<F, G>(
-    target: &Path,
-    expected_version: &str,
-    direct: F,
-    snapshot: G,
-) -> Result<String, String>
-where
-    F: Fn(&Path) -> Result<String, String>,
-    G: Fn(&Path) -> Result<String, String>,
-{
-    match direct(target) {
-        Ok(actual) if version_matches(&actual, expected_version) => Ok(actual),
-        Ok(actual) => match snapshot(target) {
-            Ok(snap) if version_matches(&snap, expected_version) => Ok(snap),
-            Ok(snap) => Err(format!(
-                "版本不符: 期望 {expected_version} 实际 {actual}（独立副本 {snap}）（{}）",
-                target.display()
-            )),
-            Err(e) => Err(format!(
-                "版本不符: 期望 {expected_version} 实际 {actual}（独立副本读数失败: {e}）（{}）",
-                target.display()
-            )),
-        },
-        Err(direct_err) => match snapshot(target) {
-            Ok(snap) if version_matches(&snap, expected_version) => Ok(snap),
-            Ok(snap) => Err(format!(
-                "版本不符: 期望 {expected_version} 直读失败 {direct_err}（独立副本 {snap}）（{}）",
-                target.display()
-            )),
-            Err(copy_err) => Err(format!(
-                "版本读取失败: 直读 {direct_err}；独立副本 {copy_err}（{}）",
-                target.display()
-            )),
-        },
-    }
-}
-
-/// 目标 exe 校验：SHA256 匹配（若提供，先做）+ PE 固定文件版本匹配（Windows）。
-/// 返回目标实际版本串（失败给真实原因）。版本校验走“同路径直读 + 独立副本复读”，
-/// 避免运行中旧进程替换自身后同路径版本 API 返回旧映像版本（2026-12-18 实测）。
-pub fn verify_target_exe(
-    target: &Path,
-    expected_version: &str,
-    expected_sha256: Option<&str>,
-) -> Result<String, String> {
-    // SHA 是内容绑定，先做：内容不符直接失败；也避免版本 API 陈旧把错误原因盖住。
-    if let Some(want) = expected_sha256 {
-        let want = want.trim().to_ascii_lowercase();
-        if !want.is_empty() {
-            let got = super::verify::sha256_file(target)?;
-            if got != want {
-                return Err(format!(
-                    "SHA256 不符: 期望 {want} 实际 {got}（{}）",
-                    target.display()
-                ));
-            }
-        }
-    }
-    #[cfg(windows)]
-    {
-        verify_version_with_fallback(
-            target,
-            expected_version,
-            exe_version,
-            read_version_from_snapshot,
-        )
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = target;
-        Ok(format!("{expected_version}.0"))
-    }
-}
-
-/// 把目标复制到独立路径后读取 PE 版本，规避运行中旧进程对原路径的版本读陈旧。
-#[cfg(windows)]
-fn read_version_from_snapshot(target: &Path) -> Result<String, String> {
-    use std::sync::atomic::Ordering;
-    let seq = VERIFY_SNAPSHOT_SEQ.fetch_add(1, Ordering::Relaxed);
-    let tmp = std::env::temp_dir().join(format!(
-        "jmail-verify-snapshot-{}-{seq}.exe",
-        std::process::id()
-    ));
-    let copied = std::fs::copy(target, &tmp);
-    let version = match copied {
-        Ok(_) => exe_version(&tmp),
-        Err(e) => Err(format!("复制目标到独立路径失败: {e}")),
-    };
-    let _ = std::fs::remove_file(&tmp);
-    version
-}
-
-// ── 延迟替换脚本（运行时生成）────────────────────────────────────────────────
+// ── 独立 updater 脚本模板（运行时生成，UTF-8 BOM；PS 5.1 兼容）──────────────────
 
 fn ps_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "''"))
 }
 
-/// 延迟替换脚本模板（UTF-8 BOM；中文用户提示需 BOM 供 PS 5.1 正确解析）。
-/// 占位符替换而非 format!，避免 PS 花括号转义噪音。
+/// 脚本模板。占位符替换而非 format!，避免 PS 花括号转义噪音。
+/// 红线：不得出现全局/局部吞错语义；SHA256 为主判据；PE 版本仅辅助且由本独立进程在落位后读取。
 const DEFER_TEMPLATE: &str = r#"param(
     [int]$OldPid = 0,
     [switch]$Elevated,
     [switch]$NoUi,
-    [switch]$NoElevate
+    [switch]$NoElevate,
+    [int]$HealthTimeoutSec = 0
 )
+# Jmail independent updater (0.8.18 structural hardening).
+# This script IS the updater: verify SHA256 -> replace -> verify placed file -> launch ->
+# wait boot-ok health ack -> cleanup, or rollback to old exe and relaunch old on failure.
 $ErrorActionPreference = 'Stop'
 $Target = __TARGET__
 $Old = __OLD__
 $New = __NEW__
+$DataDir = __DATA_DIR__
 $ExpectedVersion = __VERSION__
 $ExpectedSha256 = '__SHA__'
+$UpgradeId = '__UPGRADE_ID__'
+$HealthTimeoutMsDefault = __HEALTH_TIMEOUT_MS__
 $InstallDir = Split-Path -Parent $Target
+$UpdaterDir = Join-Path $DataDir 'updater'
+$UpdateLog = Join-Path $UpdaterDir 'update.log'
+$StatePath = Join-Path $UpdaterDir 'update-state.json'
+$PendingPath = Join-Path $UpdaterDir 'pending-upgrade.json'
+$BootOkPath = Join-Path $UpdaterDir 'boot-ok.json'
 $LogPath = Join-Path $InstallDir 'defer-upgrade.log'
 $Utf8 = New-Object System.Text.UTF8Encoding($false)
+$Script:OldShaBefore = ''
+$Script:NewProcessId = 0
 
 function Write-Log([string]$m) {
     $line = '[' + (Get-Date -Format s) + '] ' + $m
@@ -585,7 +261,30 @@ function Write-Log([string]$m) {
         $fb = Join-Path $env:TEMP 'jmail-defer-upgrade.log'
         try { [System.IO.File]::AppendAllText($fb, $line + [Environment]::NewLine, $Utf8) } catch { }
     }
-    Write-Output $line
+    Write-Host $line
+}
+
+# Write the canonical updater timeline event into data\updater\update.log
+# (same format as Rust log.rs: [UTC ISO8601] [EVENT] detail).
+function Write-UpdateLog([string]$ev, [string]$detail) {
+    try {
+        if (-not [System.IO.Directory]::Exists($UpdaterDir)) {
+            [void][System.IO.Directory]::CreateDirectory($UpdaterDir)
+        }
+        if ([System.IO.File]::Exists($UpdateLog)) {
+            $fi = New-Object System.IO.FileInfo($UpdateLog)
+            if ($fi.Length -ge 204800) {
+                $rot = $UpdateLog + '.1'
+                if ([System.IO.File]::Exists($rot)) { [System.IO.File]::Delete($rot) }
+                [System.IO.File]::Move($UpdateLog, $rot)
+            }
+        }
+        $ts = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+        $clean = ($detail -replace "`r?`n", ' ')
+        [System.IO.File]::AppendAllText($UpdateLog, ('[' + $ts + '] [' + $ev + '] ' + $clean + [Environment]::NewLine), $Utf8)
+    } catch {
+        Write-Log ('step=update-log status=failed event=' + $ev + ' reason=' + ($_.Exception.Message -replace "`r?`n", ' '))
+    }
 }
 
 function Show-Notify([string]$msg) {
@@ -620,29 +319,156 @@ function Test-Writable {
     }
 }
 
-function Restore-Old([string]$step) {
-    Write-Log ('step=rollback start after=' + $step)
+# Roll back: remove/quarantine the bad target, restore jmail.old.exe -> Jmail.exe.
+# Verify restored file SHA256 equals the old exe SHA recorded before replacement.
+function Invoke-Rollback([string]$after) {
+    Write-Log ('step=rollback start after=' + $after)
+    Write-UpdateLog 'ROLLBACK_STARTED' ('after=' + $after + ' target=' + $Target + ' old=' + $Old + ' old_sha_before=' + $Script:OldShaBefore)
     if (-not [System.IO.File]::Exists($Old)) {
         Write-Log ('step=rollback status=failed reason=old_backup_missing path=' + $Old)
-        return $false
-    }
-    try {
-        Rename-Item -LiteralPath $Old -NewName (Split-Path -Leaf $Target) -ErrorAction Stop
-    } catch {
-        Write-Log ('step=rollback status=failed reason=' + ($_.Exception.Message -replace "`r?`n", ' '))
+        Write-UpdateLog 'SWAP_ROLLED_BACK' ('step=rollback status=failed reason=old_backup_missing after=' + $after)
         return $false
     }
     if ([System.IO.File]::Exists($Target)) {
-        Write-Log ('step=rollback status=ok restored=' + $Target)
-        return $true
+        try {
+            [System.IO.File]::Delete($Target)
+        } catch {
+            $bad = $Target + '.failed'
+            try {
+                if ([System.IO.File]::Exists($bad)) { [System.IO.File]::Delete($bad) }
+                [System.IO.File]::Move($Target, $bad)
+                Write-Log ('step=rollback quarantine=' + $bad)
+            } catch {
+                Write-Log ('step=rollback status=failed reason=cannot_clear_bad_target err=' + ($_.Exception.Message -replace "`r?`n", ' '))
+                Write-UpdateLog 'SWAP_ROLLED_BACK' ('step=rollback status=failed reason=cannot_clear_bad_target after=' + $after)
+                return $false
+            }
+        }
     }
-    Write-Log 'step=rollback status=failed reason=target_missing_after_rollback'
+    try {
+        [System.IO.File]::Move($Old, $Target)
+    } catch {
+        Write-Log ('step=rollback status=failed reason=' + ($_.Exception.Message -replace "`r?`n", ' '))
+        Write-UpdateLog 'SWAP_ROLLED_BACK' ('step=rollback status=failed reason=' + ($_.Exception.Message -replace "`r?`n", ' ') + ' after=' + $after)
+        return $false
+    }
+    if (-not [System.IO.File]::Exists($Target)) {
+        Write-Log 'step=rollback status=failed reason=target_missing_after_rollback'
+        Write-UpdateLog 'SWAP_ROLLED_BACK' ('step=rollback status=failed reason=target_missing_after_rollback after=' + $after)
+        return $false
+    }
+    if ($Script:OldShaBefore.Length -gt 0) {
+        $rbSha = ''
+        try {
+            $rbSha = (Get-FileHash -LiteralPath $Target -Algorithm SHA256 -ErrorAction Stop).Hash.ToLowerInvariant()
+        } catch {
+            Write-Log ('step=rollback status=failed reason=restored_sha_read_error: ' + ($_.Exception.Message -replace "`r?`n", ' '))
+            Write-UpdateLog 'SWAP_ROLLED_BACK' ('step=rollback status=failed reason=restored_sha_read_error after=' + $after)
+            return $false
+        }
+        if ($rbSha -ne $Script:OldShaBefore) {
+            Write-Log ('step=rollback status=failed reason=restored_sha_mismatch expected=' + $Script:OldShaBefore + ' actual=' + $rbSha)
+            Write-UpdateLog 'SWAP_ROLLED_BACK' ('step=rollback status=failed reason=restored_sha_mismatch expected=' + $Script:OldShaBefore + ' actual=' + $rbSha + ' after=' + $after)
+            return $false
+        }
+    }
+    Write-Log ('step=rollback status=ok restored=' + $Target + ' sha256=' + $Script:OldShaBefore)
+    Write-UpdateLog 'SWAP_ROLLED_BACK' ('step=rollback status=ok restored=' + $Target + ' sha256=' + $Script:OldShaBefore + ' after=' + $after)
+    return $true
+}
+
+function Start-OldApp([string]$after) {
+    try {
+        $p = Start-Process -FilePath $Target -PassThru -ErrorAction Stop
+        Write-Log ('step=rollback-launch status=ok pid=' + $p.Id + ' after=' + $after)
+        Write-UpdateLog 'SWAP_STEP' ('step=rollback-launch status=ok pid=' + $p.Id + ' after=' + $after)
+        return $true
+    } catch {
+        Write-Log ('step=rollback-launch status=failed reason=' + ($_.Exception.Message -replace "`r?`n", ' '))
+        Write-UpdateLog 'SWAP_STEP' ('step=rollback-launch status=failed reason=' + ($_.Exception.Message -replace "`r?`n", ' ') + ' after=' + $after)
+        return $false
+    }
+}
+
+# Stop the unhealthy new process before restoring the old exe.
+function Stop-NewProcess {
+    $pidToStop = $Script:NewProcessId
+    if ($pidToStop -le 0) { return }
+    try {
+        $null = Get-Process -Id $pidToStop -ErrorAction Stop
+    } catch {
+        Write-Log ('step=kill-new status=skipped reason=not_running pid=' + $pidToStop)
+        return
+    }
+    try {
+        & taskkill.exe /F /T /PID $pidToStop | Out-Null
+        Start-Sleep -Milliseconds 800
+    } catch {
+        Write-Log ('step=kill-new status=failed reason=' + ($_.Exception.Message -replace "`r?`n", ' '))
+    }
+    try {
+        $null = Get-Process -Id $pidToStop -ErrorAction Stop
+        try {
+            Stop-Process -Id $pidToStop -Force -ErrorAction Stop
+            Start-Sleep -Milliseconds 500
+        } catch {
+            Write-Log ('step=kill-new status=failed reason=' + ($_.Exception.Message -replace "`r?`n", ' '))
+        }
+    } catch {
+        Write-Log ('step=kill-new status=ok pid=' + $pidToStop)
+    }
+}
+
+# Cleanup temp files (payload, pending, boot-ok, state, *.part). Never touches logs or jmail.old.exe.
+function Remove-TempFiles {
+    foreach ($tmpPath in @($New, $PendingPath, $BootOkPath, $StatePath)) {
+        try {
+            if ([System.IO.File]::Exists($tmpPath)) { [System.IO.File]::Delete($tmpPath) }
+        } catch {
+            Write-Log ('step=cleanup-temp status=failed path=' + $tmpPath + ' reason=' + ($_.Exception.Message -replace "`r?`n", ' '))
+        }
+    }
+    try {
+        $updDir = Split-Path -Parent $New
+        if ([System.IO.Directory]::Exists($updDir)) {
+            $parts = Get-ChildItem -LiteralPath $updDir -Filter '*.part' -File -ErrorAction Stop
+            foreach ($part in $parts) {
+                Remove-Item -LiteralPath $part.FullName -Force -ErrorAction Stop
+            }
+        }
+        Write-Log 'step=cleanup-temp status=ok'
+    } catch {
+        Write-Log ('step=cleanup-temp status=failed reason=' + ($_.Exception.Message -replace "`r?`n", ' '))
+    }
+}
+
+# Read boot-ok.json and check it belongs to THIS upgrade (upgrade_id + sha256).
+function Test-BootAck {
+    if (-not [System.IO.File]::Exists($BootOkPath)) { return $false }
+    $ack = $null
+    try {
+        $ack = Get-Content -LiteralPath $BootOkPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    } catch {
+        return $false
+    }
+    if ($null -eq $ack) { return $false }
+    $ackId = '' + $ack.upgrade_id
+    $ackSha = ('' + $ack.sha256).ToLowerInvariant()
+    if (($ackId -eq $UpgradeId) -and ($ackSha -eq $ExpectedSha256)) { return $true }
     return $false
 }
 
-Write-Log ('defer-upgrade start ver=' + $ExpectedVersion + ' pid=' + $OldPid + ' elevated=' + $Elevated + ' script=' + $PSCommandPath)
+Write-Log ('defer-upgrade start ver=' + $ExpectedVersion + ' pid=' + $OldPid + ' elevated=' + $Elevated + ' script=' + $PSCommandPath + ' mode=independent-updater upgrade_id=' + $UpgradeId)
+Write-UpdateLog 'UPDATER_START' ('version=' + $ExpectedVersion + ' sha256=' + $ExpectedSha256 + ' upgrade_id=' + $UpgradeId + ' old_pid=' + $OldPid + ' target=' + $Target + ' exe_pid=' + $PID)
 
-# 0) 写权限探测（目录不可写 → 尝试提权一次；已提权/被禁则明确失败并提示用户）
+# 0) SHA256 主判据前置（fail-closed）：期望 SHA 缺失/非法 → 拒绝替换，当前版本保持原样
+if ($ExpectedSha256 -notmatch '^[0-9a-f]{64}$') {
+    Write-UpdateLog 'SWAP_VERIFY_FAILED' ('step=payload-verify status=failed reason=expected_sha_missing_or_invalid value=' + $ExpectedSha256)
+    Write-UpdateLog 'SWAP_FAILED' '期望 SHA256 缺失或非法，拒绝替换；当前版本保持原样'
+    Stop-Defer 'verify_payload' 'expected_sha_missing_or_invalid' (__MSG_VERIFY_FAILED__)
+}
+
+# 1) 写权限探测（目录不可写 → 尝试提权一次；已提权/被禁则明确失败并提示用户）
 if (-not (Test-Writable)) {
     Write-Log ('step=writecheck status=failed dir=' + $InstallDir)
     if ((-not $Elevated) -and (-not $NoElevate)) {
@@ -650,6 +476,7 @@ if (-not (Test-Writable)) {
         try {
             $argStr = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + $PSCommandPath + '" -OldPid ' + $OldPid + ' -Elevated'
             if ($NoUi) { $argStr = $argStr + ' -NoUi' }
+            if ($HealthTimeoutSec -gt 0) { $argStr = $argStr + ' -HealthTimeoutSec ' + $HealthTimeoutSec }
             $elev = Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList $argStr -PassThru -ErrorAction Stop
             Write-Log ('step=elevate status=started pid=' + $elev.Id)
             Write-Log 'defer-upgrade end result=handed_off_to_elevated step=elevate'
@@ -658,11 +485,12 @@ if (-not (Test-Writable)) {
             Write-Log ('step=elevate status=failed reason=' + ($_.Exception.Message -replace "`r?`n", ' '))
         }
     }
+    Write-UpdateLog 'SWAP_FAILED' ('step=writecheck status=failed reason=install_dir_not_writable dir=' + $InstallDir)
     Stop-Defer 'writecheck' 'install_dir_not_writable' (__MSG_NOT_WRITABLE__)
 }
 Write-Log 'step=writecheck status=ok'
 
-# 1) 等待旧进程退出；30 秒后 taskkill 兜底；仍存活则中止
+# 2) 等待旧进程退出；30 秒后 taskkill 兜底；仍存活则中止
 if ($OldPid -gt 0) {
     $deadline = (Get-Date).AddSeconds(30)
     $alive = $true
@@ -684,6 +512,7 @@ if ($OldPid -gt 0) {
         Start-Sleep -Milliseconds 800
         try { $null = Get-Process -Id $OldPid -ErrorAction Stop } catch { $alive = $false }
         if ($alive) {
+            Write-UpdateLog 'SWAP_FAILED' ('step=wait status=failed reason=old_process_still_alive pid=' + $OldPid)
             Stop-Defer 'wait' 'old_process_still_alive' (__MSG_STILL_RUNNING__)
         }
     }
@@ -692,55 +521,105 @@ if ($OldPid -gt 0) {
     Write-Log 'step=wait status=skipped reason=no_pid'
 }
 
-# 2) 陈旧残留清理（失败即中止，当前程序保持原样）
+# 3) 回滚基准：target 必须存在，记录旧 exe SHA256（回滚后比对用）
+if (-not [System.IO.File]::Exists($Target)) {
+    Write-UpdateLog 'SWAP_FAILED' ('step=check status=failed reason=target_missing_before_update target=' + $Target)
+    Stop-Defer 'check' 'target_missing_before_update' (__MSG_TARGET_MISSING__)
+}
+try {
+    $Script:OldShaBefore = (Get-FileHash -LiteralPath $Target -Algorithm SHA256 -ErrorAction Stop).Hash.ToLowerInvariant()
+} catch {
+    $err = $_.Exception.Message -replace "`r?`n", ' '
+    Write-UpdateLog 'SWAP_FAILED' ('step=check status=failed reason=old_sha_read_error: ' + $err)
+    Stop-Defer 'check' ('old_sha_read_error: ' + $err) (__MSG_VERIFY_FAILED__)
+}
+Write-Log ('step=check status=ok target_sha_before=' + $Script:OldShaBefore)
+
+# 4) 载荷存在性 + 载荷 SHA256（独立进程读取磁盘载荷；主判据；不符拒绝替换）
+if (-not [System.IO.File]::Exists($New)) {
+    Write-UpdateLog 'SWAP_FAILED' 'step=check status=failed reason=new_payload_missing'
+    Stop-Defer 'check' 'new_payload_missing' (__MSG_PAYLOAD_MISSING__)
+}
+try {
+    $payloadSha = (Get-FileHash -LiteralPath $New -Algorithm SHA256 -ErrorAction Stop).Hash.ToLowerInvariant()
+} catch {
+    $err = $_.Exception.Message -replace "`r?`n", ' '
+    Write-UpdateLog 'SHA_MISMATCH' ('step=payload-verify status=failed reason=payload_sha_read_error: ' + $err)
+    Write-UpdateLog 'SWAP_VERIFY_FAILED' ('step=payload-verify status=failed reason=payload_sha_read_error: ' + $err)
+    Write-UpdateLog 'SWAP_FAILED' '载荷 SHA256 读取失败，拒绝替换；当前版本保持原样'
+    Stop-Defer 'verify_payload' ('payload_sha_read_error: ' + $err) (__MSG_VERIFY_FAILED__)
+}
+if ($payloadSha -ne $ExpectedSha256) {
+    Write-UpdateLog 'SHA_MISMATCH' ('step=payload-verify expected=' + $ExpectedSha256 + ' actual=' + $payloadSha + ' path=' + $New)
+    Write-UpdateLog 'SWAP_VERIFY_FAILED' ('step=payload-verify status=failed reason=sha_mismatch expected_sha256=' + $ExpectedSha256 + ' actual_sha256=' + $payloadSha)
+    Write-UpdateLog 'SWAP_FAILED' '载荷 SHA256 与期望不符，拒绝替换；当前版本保持原样'
+    Stop-Defer 'verify_payload' ('payload_sha_mismatch expected=' + $ExpectedSha256 + ' actual=' + $payloadSha) (__MSG_VERIFY_FAILED__)
+}
+Write-Log ('step=payload-verify status=ok sha256=' + $payloadSha)
+
+# 5) 陈旧残留清理（失败即中止，当前程序保持原样）
 if ([System.IO.File]::Exists($Old)) {
     try {
         Remove-Item -LiteralPath $Old -Force -ErrorAction Stop
     } catch {
-        Stop-Defer 'delete' ('stale_old_delete_failed: ' + ($_.Exception.Message -replace "`r?`n", ' ')) (__MSG_DELETE_FAILED__)
+        $err = $_.Exception.Message -replace "`r?`n", ' '
+        Write-UpdateLog 'SWAP_FAILED' ('step=delete-old status=failed reason=stale_old_delete_failed: ' + $err)
+        Stop-Defer 'delete' ('stale_old_delete_failed: ' + $err) (__MSG_DELETE_FAILED__)
     }
     if ([System.IO.File]::Exists($Old)) {
+        Write-UpdateLog 'SWAP_FAILED' 'step=delete-old status=failed reason=stale_old_still_exists'
         Stop-Defer 'delete' 'stale_old_still_exists' (__MSG_DELETE_FAILED__)
     }
     Write-Log ('step=delete status=ok path=' + $Old)
+    Write-UpdateLog 'SWAP_STEP' ('step=delete-old status=ok path=' + $Old)
 } else {
     Write-Log 'step=delete status=skipped reason=absent'
 }
 
-# 3) 载荷存在性
-if (-not [System.IO.File]::Exists($New)) {
-    Stop-Defer 'check' 'new_payload_missing' (__MSG_PAYLOAD_MISSING__)
-}
-Write-Log ('step=check status=ok payload=' + $New)
-
-# 4) 旧 exe → jmail.old.exe
+# 6) 旧 exe → jmail.old.exe
 if (-not [System.IO.File]::Exists($Target)) {
+    Write-UpdateLog 'SWAP_FAILED' 'step=rename status=failed reason=target_missing_before_rename'
     Stop-Defer 'rename' 'target_missing_before_rename' (__MSG_RENAME_FAILED__)
 }
 try {
     Rename-Item -LiteralPath $Target -NewName (Split-Path -Leaf $Old) -ErrorAction Stop
 } catch {
-    Stop-Defer 'rename' ('rename_failed: ' + ($_.Exception.Message -replace "`r?`n", ' ')) (__MSG_RENAME_FAILED__)
+    $err = $_.Exception.Message -replace "`r?`n", ' '
+    Write-UpdateLog 'SWAP_STEP' ('step=rename status=failed err=' + $err)
+    Write-UpdateLog 'SWAP_FAILED' ('旧 exe 改名失败: ' + $err)
+    Stop-Defer 'rename' ('rename_failed: ' + $err) (__MSG_RENAME_FAILED__)
 }
 if ((-not [System.IO.File]::Exists($Old)) -or [System.IO.File]::Exists($Target)) {
-    Stop-Defer 'rename' 'rename_postcondition_failed' (__MSG_RENAME_FAILED__)
+    $rb = Invoke-Rollback 'rename-postcondition'
+    Write-UpdateLog 'SWAP_FAILED' ('step=rename status=failed reason=rename_postcondition_failed rollback=' + $rb)
+    Stop-Defer 'rename' ('rename_postcondition_failed rollback=' + $rb) (__MSG_RENAME_FAILED__)
 }
 Write-Log ('step=rename status=ok from=' + $Target + ' to=' + $Old)
+Write-UpdateLog 'SWAP_STEP' ('step=rename status=ok from=' + $Target + ' to=' + $Old)
 
-# 5) 新 exe → target（失败回滚）
-try {
-    Move-Item -LiteralPath $New -Destination $Target -Force -ErrorAction Stop
-} catch {
-    $rb = Restore-Old 'move'
-    Stop-Defer 'move' ('move_failed: ' + ($_.Exception.Message -replace "`r?`n", ' ') + ' rollback=' + $rb) (__MSG_MOVE_FAILED__)
+# 7) 新 exe → target（失败回滚 old→target，不拉起）
+$placed = $false
+$lastMoveErr = ''
+for ($i = 0; $i -lt 6; $i++) {
+    try {
+        Move-Item -LiteralPath $New -Destination $Target -Force -ErrorAction Stop
+        $placed = $true
+        break
+    } catch {
+        $lastMoveErr = $_.Exception.Message -replace "`r?`n", ' '
+        Start-Sleep -Milliseconds 400
+    }
 }
-if (-not [System.IO.File]::Exists($Target)) {
-    $rb = Restore-Old 'move'
-    Stop-Defer 'move' ('target_missing_after_move rollback=' + $rb) (__MSG_MOVE_FAILED__)
+if ((-not $placed) -or (-not [System.IO.File]::Exists($Target))) {
+    Write-UpdateLog 'SWAP_STEP' ('step=move status=failed err=' + $lastMoveErr)
+    $rb = Invoke-Rollback 'move'
+    Write-UpdateLog 'SWAP_FAILED' ('新 exe 顶替失败；回滚=' + $rb + '；err=' + $lastMoveErr)
+    Stop-Defer 'move' ('move_failed: ' + $lastMoveErr + ' rollback=' + $rb) (__MSG_MOVE_FAILED__)
 }
 Write-Log ('step=move status=ok from=' + $New + ' to=' + $Target)
+Write-UpdateLog 'SWAP_STEP' ('step=move status=ok to=' + $Target)
 
-# 6) 校验目标 exe 版本 + SHA256（任一不符 → 回滚、不拉起）
+# 8) 校验落位后的磁盘文件（独立进程读取）：SHA256 为主判据，PE 版本为辅助
 $actualVersion = ''
 $productVersion = ''
 $actualSha = ''
@@ -752,86 +631,173 @@ try {
     Write-Log ('step=verify status=failed reason=version_read_error: ' + ($_.Exception.Message -replace "`r?`n", ' '))
 }
 $versionOk = ($actualVersion -eq $ExpectedVersion) -or ($actualVersion -eq ($ExpectedVersion + '.0')) -or ($productVersion -eq $ExpectedVersion) -or ($productVersion -eq ($ExpectedVersion + '.0'))
-$shaOk = $true
-if ($ExpectedSha256.Length -gt 0) {
-    try {
-        $actualSha = (Get-FileHash -LiteralPath $Target -Algorithm SHA256 -ErrorAction Stop).Hash.ToLowerInvariant()
-        $shaOk = ($actualSha -eq $ExpectedSha256.ToLowerInvariant())
-    } catch {
-        $shaOk = $false
-        Write-Log ('step=verify status=failed reason=sha_read_error: ' + ($_.Exception.Message -replace "`r?`n", ' '))
-    }
+$shaOk = $false
+try {
+    $actualSha = (Get-FileHash -LiteralPath $Target -Algorithm SHA256 -ErrorAction Stop).Hash.ToLowerInvariant()
+    $shaOk = ($actualSha -eq $ExpectedSha256)
+} catch {
+    Write-Log ('step=verify status=failed reason=sha_read_error: ' + ($_.Exception.Message -replace "`r?`n", ' '))
 }
-if ((-not $versionOk) -or (-not $shaOk)) {
-    $why = 'verify_mismatch expected_version=' + $ExpectedVersion + ' actual_version=' + $actualVersion + ' expected_sha256=' + $ExpectedSha256 + ' actual_sha256=' + $actualSha
+if (-not $shaOk) {
+    $why = 'sha256_mismatch expected_sha256=' + $ExpectedSha256 + ' actual_sha256=' + $actualSha + ' actual_version=' + $actualVersion
     Write-Log ('step=verify status=failed ' + $why)
-    $badRemoved = $false
+    Write-UpdateLog 'SWAP_VERIFY_FAILED' ('target=' + $Target + ' ' + $why + ' result=sha_mismatch')
+    $rb = Invoke-Rollback 'verify'
+    $oldLaunch = $false
+    if ($rb) { $oldLaunch = Start-OldApp 'verify' }
+    Write-UpdateLog 'SWAP_FAILED' ('替换后 SHA256 校验失败；回滚=' + $rb + '；旧版启动=' + $oldLaunch + '；未拉起新版')
+    Stop-Defer 'verify' ($why + ' rollback=' + $rb + ' old_launched=' + $oldLaunch) (__MSG_VERIFY_FAILED__)
+}
+if (-not $versionOk) {
+    $why = 'version_mismatch expected_version=' + $ExpectedVersion + ' actual_version=' + $actualVersion + ' product_version=' + $productVersion + ' actual_sha256=' + $actualSha
+    Write-Log ('step=verify status=failed ' + $why)
+    Write-UpdateLog 'SWAP_VERIFY_FAILED' ('target=' + $Target + ' ' + $why + ' result=version_mismatch')
+    $rb = Invoke-Rollback 'verify'
+    $oldLaunch = $false
+    if ($rb) { $oldLaunch = Start-OldApp 'verify' }
+    Write-UpdateLog 'SWAP_FAILED' ('替换后版本校验失败；回滚=' + $rb + '；旧版启动=' + $oldLaunch + '；未拉起新版')
+    Stop-Defer 'verify' ($why + ' rollback=' + $rb + ' old_launched=' + $oldLaunch) (__MSG_VERIFY_FAILED__)
+}
+Write-Log ('step=verify status=ok version=' + $actualVersion + ' product_version=' + $productVersion + ' sha256=' + $actualSha)
+Write-Log ('replaced ver=' + $ExpectedVersion + ' fileversion=' + $actualVersion + ' sha256=' + $actualSha + ' mode=independent-updater')
+Write-UpdateLog 'SWAP_VERIFY_OK' ('target=' + $Target + ' sha256=' + $actualSha + ' file_version=' + $actualVersion + ' expected_version=' + $ExpectedVersion + ' mode=independent-updater process=' + $PID)
+Write-UpdateLog 'SWAP_OK' ('new version ' + $ExpectedVersion + ' 落位并校验通过（独立 updater 进程） ' + $Target)
+
+# 9) 写 pending-upgrade.json（新进程 --upgraded 回执 + boot-ok 的期望值），清理旧 boot-ok
+try {
+    if (-not [System.IO.Directory]::Exists($UpdaterDir)) {
+        [void][System.IO.Directory]::CreateDirectory($UpdaterDir)
+    }
+    if ([System.IO.File]::Exists($BootOkPath)) { [System.IO.File]::Delete($BootOkPath) }
+    $pendingObj = @{
+        upgrade_id = $UpgradeId
+        version = $ExpectedVersion
+        sha256 = $ExpectedSha256
+        target = $Target
+        pid = $PID
+        created_at = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+    }
+    $pendingJson = $pendingObj | ConvertTo-Json -Depth 10
+    [System.IO.File]::WriteAllText($PendingPath, $pendingJson, $Utf8)
+} catch {
+    $err = $_.Exception.Message -replace "`r?`n", ' '
+    Write-Log ('step=pending-write status=failed reason=' + $err)
+    Write-UpdateLog 'SWAP_LAUNCH_FAILED' ('pending_write_failed: ' + $err)
+    $rb = Invoke-Rollback 'pending-write'
+    $oldLaunch = $false
+    if ($rb) { $oldLaunch = Start-OldApp 'pending-write' }
+    Write-UpdateLog 'SWAP_FAILED' ('写 pending 回执失败；回滚=' + $rb + '；旧版启动=' + $oldLaunch)
+    Stop-Defer 'launch' ('pending_write_failed: ' + $err + ' rollback=' + $rb) (__MSG_LAUNCH_FAILED__)
+}
+Write-Log ('step=pending-write status=ok upgrade_id=' + $UpgradeId)
+
+# 10) 启动新版（--upgraded <ver> --upgrade-id <id>）；启动失败 → 回滚并启动旧版
+try {
+    $proc = Start-Process -FilePath $Target -ArgumentList '--upgraded', $ExpectedVersion, '--upgrade-id', $UpgradeId -PassThru -ErrorAction Stop
+    $Script:NewProcessId = $proc.Id
+} catch {
+    $err = $_.Exception.Message -replace "`r?`n", ' '
+    Write-Log ('step=launch status=failed reason=' + $err)
+    Write-UpdateLog 'SWAP_LAUNCH_FAILED' ('version=' + $ExpectedVersion + ' target=' + $Target + ' err=' + $err)
+    $rb = Invoke-Rollback 'launch'
+    $oldLaunch = $false
+    if ($rb) { $oldLaunch = Start-OldApp 'launch' }
+    Write-UpdateLog 'SWAP_FAILED' ('新版本启动失败；回滚=' + $rb + '；旧版启动=' + $oldLaunch + '；' + $err)
+    Stop-Defer 'launch' ('launch_failed: ' + $err + ' rollback=' + $rb + ' old_launched=' + $oldLaunch) (__MSG_LAUNCH_FAILED__)
+}
+Write-Log ('step=launch status=ok pid=' + $Script:NewProcessId)
+Write-UpdateLog 'LAUNCH_OK' ('version=' + $ExpectedVersion + ' pid=' + $Script:NewProcessId + ' upgrade_id=' + $UpgradeId)
+Write-UpdateLog 'SWAP_STEP' ('step=launch status=ok pid=' + $Script:NewProcessId)
+
+# 11) 健康确认：等新进程写 boot-ok.json（upgrade_id+sha256 匹配）；超时/新进程未回执即退出 → 回滚
+$timeoutMs = $HealthTimeoutMsDefault
+if ($HealthTimeoutSec -gt 0) { $timeoutMs = $HealthTimeoutSec * 1000 }
+$healthStart = Get-Date
+$healthDeadline = $healthStart.AddMilliseconds($timeoutMs)
+Write-UpdateLog 'HEALTH_WAIT' ('timeout_ms=' + $timeoutMs + ' upgrade_id=' + $UpgradeId + ' pid=' + $Script:NewProcessId + ' version=' + $ExpectedVersion)
+Write-Log ('step=health wait timeout_ms=' + $timeoutMs)
+$healthy = $false
+$healthReason = ''
+while ((Get-Date) -lt $healthDeadline) {
+    if (Test-BootAck) { $healthy = $true; break }
+    $aliveNow = $true
+    try { $null = Get-Process -Id $Script:NewProcessId -ErrorAction Stop } catch { $aliveNow = $false }
+    if (-not $aliveNow) {
+        $healthReason = 'new_process_exited_without_boot_ack'
+        break
+    }
+    Start-Sleep -Milliseconds 500
+}
+if ((-not $healthy) -and (Test-BootAck)) { $healthy = $true }
+if ((-not $healthy) -and ($healthReason.Length -eq 0)) { $healthReason = 'boot_ack_timeout' }
+
+if ($healthy) {
+    $elapsedMs = [int]((Get-Date) - $healthStart).TotalMilliseconds
+    Write-Log ('step=health status=ok upgrade_id=' + $UpgradeId + ' elapsed_ms=' + $elapsedMs)
+    Write-UpdateLog 'HEALTH_OK' ('version=' + $ExpectedVersion + ' sha256=' + $ExpectedSha256 + ' upgrade_id=' + $UpgradeId + ' pid=' + $Script:NewProcessId + ' elapsed_ms=' + $elapsedMs)
+    Write-UpdateLog 'COMPLETE_OK' ('version=' + $ExpectedVersion + ' verified sha256=' + $ExpectedSha256 + ' via=independent-updater health=ok')
     try {
-        Remove-Item -LiteralPath $Target -Force -ErrorAction Stop
-        $badRemoved = $true
+        Remove-Item -LiteralPath $Old -Force -ErrorAction Stop
+        Write-Log 'step=cleanup-old status=ok'
+        Write-UpdateLog 'OLD_CLEANED' ('path=' + $Old)
     } catch {
-        Write-Log ('step=verify status=failed reason=remove_bad_target_failed: ' + ($_.Exception.Message -replace "`r?`n", ' '))
+        $err = $_.Exception.Message -replace "`r?`n", ' '
+        Write-Log ('step=cleanup-old status=failed reason=' + $err)
+        Write-UpdateLog 'OLD_CLEAN_FAILED' ('path=' + $Old + ' reason=' + $err)
     }
-    if (-not $badRemoved) {
-        try {
-            Move-Item -LiteralPath $Target -Destination ($Target + '.failed') -Force -ErrorAction Stop
-            $badRemoved = $true
-            Write-Log ('step=verify quarantine=' + $Target + '.failed')
-        } catch {
-            Write-Log ('step=verify status=failed reason=quarantine_bad_target_failed: ' + ($_.Exception.Message -replace "`r?`n", ' '))
-        }
-    }
-    $rb = $false
-    if ($badRemoved) { $rb = Restore-Old 'verify' }
-    Stop-Defer 'verify' ($why + ' rollback=' + $rb) (__MSG_VERIFY_FAILED__)
-}
-Write-Log ('step=verify status=ok version=' + $actualVersion + ' sha256=' + $actualSha)
-
-# 7) 校验通过才记 replaced 并拉起新版
-Write-Log ('replaced ver=' + $ExpectedVersion + ' fileversion=' + $actualVersion + ' sha256=' + $actualSha)
-try {
-    $proc = Start-Process -FilePath $Target -ArgumentList '--upgraded', $ExpectedVersion -PassThru -ErrorAction Stop
-} catch {
-    Write-Log ('step=launch status=failed reason=' + ($_.Exception.Message -replace "`r?`n", ' '))
-    Write-Log 'defer-upgrade end result=failed step=launch'
-    Show-Notify (__MSG_LAUNCH_FAILED__)
-    exit 1
-}
-Write-Log ('step=launch status=ok pid=' + $proc.Id)
-
-# 8) 成功后清理回滚备份（失败仅记日志，启动自愈会再试）
-try {
-    Remove-Item -LiteralPath $Old -Force -ErrorAction Stop
-    Write-Log 'step=cleanup-old status=ok'
-} catch {
-    Write-Log ('step=cleanup-old status=failed reason=' + ($_.Exception.Message -replace "`r?`n", ' '))
+    Remove-TempFiles
+    Write-UpdateLog 'UPDATER_DONE' ('result=ok version=' + $ExpectedVersion + ' upgrade_id=' + $UpgradeId + ' health=ok')
+    Write-Log 'defer-upgrade end result=ok'
+    exit 0
 }
 
-Write-Log 'defer-upgrade end result=ok'
-exit 0
+# 健康确认失败：杀新进程 → 回滚 old→target → 启动旧版 → 记录真实原因
+Write-Log ('step=health status=failed reason=' + $healthReason)
+Write-UpdateLog 'HEALTH_FAIL' ('reason=' + $healthReason + ' version=' + $ExpectedVersion + ' upgrade_id=' + $UpgradeId + ' pid=' + $Script:NewProcessId + ' timeout_ms=' + $timeoutMs)
+Stop-NewProcess
+$rb = Invoke-Rollback 'health'
+$oldLaunch = $false
+if ($rb) { $oldLaunch = Start-OldApp 'health' }
+Remove-TempFiles
+Write-UpdateLog 'SWAP_FAILED' ('健康确认失败（' + $healthReason + '）；回滚=' + $rb + '；旧版启动=' + $oldLaunch + '；未确认新版本可用')
+Write-UpdateLog 'UPDATER_DONE' ('result=failed reason=' + $healthReason + ' rollback=' + $rb + ' old_launched=' + $oldLaunch)
+Stop-Defer 'health' ($healthReason + ' rollback=' + $rb + ' old_launched=' + $oldLaunch) (__MSG_HEALTH_FAILED__)
 "#;
 
-/// 延迟替换脚本（UTF-8 BOM 运行时生成；日志落 exe 旁 defer-upgrade.log，目录不可写时回退
-/// %TEMP%\jmail-defer-upgrade.log）：写权限探测/提权 → 等旧 PID ≤30s → taskkill 兜底 →
-/// 清残留 → 旧 exe→old → 新 exe→target → 版本+SHA 校验 → 拉起新版。
-fn build_defer_ps1(
+/// 独立 updater 脚本（UTF-8 BOM 运行时生成；日志落 exe 旁 defer-upgrade.log，事件同时写
+/// data\updater\update.log）：载荷 SHA256 复核 → 等旧 PID ≤30s → 旧 exe→old → 新 exe→target →
+/// 落位文件 SHA256（主判据）+ PE 版本（辅助）→ 启动新版 → 等 boot-ok（默认 75s）→
+/// 成功清理 / 失败回滚 old→target 并启动旧版。
+#[allow(clippy::too_many_arguments)]
+pub fn build_defer_ps1(
     target: &Path,
     old: &Path,
     new: &Path,
     version: &str,
     expected_sha256: Option<&str>,
+    data_dir: &Path,
+    upgrade_id: &str,
+    health_timeout_ms: u64,
 ) -> String {
     let q = |p: &Path| ps_quote(&p.to_string_lossy());
-    let version = version.replace(['\r', '\n'], "");
+    let version = version.replace(['\r', '\n', '\''], "");
     let sha = expected_sha256.unwrap_or("").trim().to_ascii_lowercase().replace(['\r', '\n'], "");
+    let upgrade_id = upgrade_id
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+        .collect::<String>();
+    let health = if health_timeout_ms == 0 { 1 } else { health_timeout_ms };
     let mut s = String::from("\u{feff}");
     s.push_str(
         &DEFER_TEMPLATE
             .replace("__TARGET__", &q(target))
             .replace("__OLD__", &q(old))
             .replace("__NEW__", &q(new))
+            .replace("__DATA_DIR__", &q(data_dir))
             .replace("__VERSION__", &ps_quote(&version))
             .replace("__SHA__", &sha)
+            .replace("__UPGRADE_ID__", &upgrade_id)
+            .replace("__HEALTH_TIMEOUT_MS__", &health.to_string())
             .replace(
                 "__MSG_NOT_WRITABLE__",
                 &ps_quote(
@@ -855,6 +821,10 @@ fn build_defer_ps1(
                 &ps_quote("Jmail 升级失败：未找到更新包文件，当前版本保持原样。请重新下载更新。"),
             )
             .replace(
+                "__MSG_TARGET_MISSING__",
+                &ps_quote("Jmail 升级失败：未找到当前程序文件，当前版本保持原样。请重新安装 Jmail。"),
+            )
+            .replace(
                 "__MSG_RENAME_FAILED__",
                 &ps_quote(
                     "Jmail 升级失败：无法改名当前程序文件（可能被占用或权限不足），当前版本保持原样。请退出 Jmail 后重试，或以管理员身份运行。",
@@ -869,47 +839,27 @@ fn build_defer_ps1(
             .replace(
                 "__MSG_VERIFY_FAILED__",
                 &ps_quote(
-                    "Jmail 升级失败：替换后的程序版本校验不符，已回滚到原来的版本，未启动新版。请重新下载更新包后重试。",
+                    "Jmail 升级失败：更新包或替换后的程序校验不符（SHA256/版本），已拒绝本次升级；程序文件未改动或已恢复为原来的版本，未启动新版。请重新下载更新包后重试。",
                 ),
             )
             .replace(
                 "__MSG_LAUNCH_FAILED__",
                 &ps_quote(
-                    "Jmail 升级已完成替换，但自动重启新版失败。请手动启动 Jmail；若仍不行，请重新下载更新包后重试。",
+                    "Jmail 升级失败：新版本无法启动，已回滚并重新启动原来的版本。请稍后重试升级。",
+                ),
+            )
+            .replace(
+                "__MSG_HEALTH_FAILED__",
+                &ps_quote(
+                    "Jmail 升级失败：新版本启动后未通过健康确认，已自动回滚并重新启动原来的版本。请稍后重试升级。",
                 ),
             ),
     );
     s
 }
 
-/// 分离启动新版（--upgraded <ver> 回执参数；DETACHED + 新进程组，随父退出不受影响）。
-fn spawn_detached(exe: &Path, version: &str) -> Result<(), String> {
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const DETACHED_PROCESS: u32 = 0x0000_0008;
-        const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
-        Command::new(exe)
-            .arg("--upgraded")
-            .arg(version)
-            .creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP)
-            .spawn()
-            .map(|_| ())
-            .map_err(|e| format!("{e}"))
-    }
-    #[cfg(not(windows))]
-    {
-        Command::new(exe)
-            .arg("--upgraded")
-            .arg(version)
-            .spawn()
-            .map(|_| ())
-            .map_err(|e| format!("{e}"))
-    }
-}
-
-/// 延迟脚本派发（powershell -File；隐藏窗口 -WindowStyle Hidden；-OldPid 显式绑定参数）。
-fn spawn_deferred(script: &Path) -> Result<(), String> {
+/// 独立 updater 进程派发（powershell -File；隐藏窗口；-OldPid 显式绑定参数）。
+fn spawn_updater_process(script: &Path) -> Result<(), String> {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -927,11 +877,13 @@ fn spawn_deferred(script: &Path) -> Result<(), String> {
     #[cfg(not(windows))]
     {
         let _ = script;
+        return Err("独立 updater 仅支持 Windows".to_string());
     }
     Ok(())
 }
 
-/// 启动自愈：检测并清理 jmail.old.exe 残留（新版已正常运行的证明成立时调用）。
+/// 启动自愈：检测并清理 jmail.old.exe 残留（新版已正常运行的证明成立时调用；
+/// 0.8.18 的独立 updater 在健康确认成功后自行清理，本函数只服务旧版 updater 升级链的兼容路径）。
 /// 删除失败（占用/权限）→ 记日志留待下次（绝不 MoveFileEx 强延迟，避免重启耗时）。
 pub fn cleanup_stale_old(target_dir: &Path, log: &dyn Fn(&str, &str)) {
     let old = target_dir.join(OLD_NAME);
@@ -954,40 +906,104 @@ mod tests {
         let p = plan_paths(payload);
         assert!(p.old_exe.file_name().unwrap() == "jmail.old.exe");
         assert!(p.new_exe == payload);
-        // target/current 同目录
         assert_eq!(p.target.parent(), p.current_exe.parent());
+        assert_eq!(updater_script_path(&p.target).file_name().unwrap(), "defer-upgrade.ps1");
+    }
+
+    fn fixture_ps1() -> String {
+        build_defer_ps1(
+            Path::new("C:\\app\\Jmail.exe"),
+            Path::new("C:\\app\\jmail.old.exe"),
+            Path::new("C:\\app\\data\\update\\jmail.new.exe"),
+            "9.9.9",
+            Some(&"abcdef0123456789".repeat(4)),
+            Path::new("C:\\app\\data"),
+            "up-abc123",
+            75000,
+        )
     }
 
     #[test]
     fn w42_defer_ps1_shape_and_no_silent_swallow() {
-        let s = build_defer_ps1(
-            Path::new("C:\\app\\Jmail.exe"),
-            Path::new("C:\\app\\jmail.old.exe"),
-            Path::new("C:\\d\\update\\jmail.new.exe"),
-            "9.9.9",
-            Some("ABCDEF0123"),
-        );
+        let s = fixture_ps1();
         assert!(s.starts_with('\u{feff}'), "运行时生成脚本带 UTF-8 BOM（PS5.1 中文提示）");
-        assert!(!s.contains("SilentlyContinue"), "不得全局吞错（原假成功根因）");
+        assert!(!s.contains("SilentlyContinue"), "不得吞错（假成功根因）");
         assert!(s.contains("$ErrorActionPreference = 'Stop'"));
         assert!(s.contains("Rename-Item -LiteralPath $Target"));
         assert!(s.contains("Move-Item -LiteralPath $New"));
         assert!(s.contains("Remove-Item -LiteralPath $Old"));
         assert!(s.contains("--upgraded"));
+        assert!(s.contains("--upgrade-id"));
         assert!(s.contains("-Verb RunAs"), "写失败提权");
-        assert!(s.contains("Get-FileHash"), "目标 SHA256 校验");
-        assert!(s.contains("VersionInfo") && s.contains(".FileVersion"), "目标 PE 版本校验");
+        assert!(s.contains("Get-FileHash"), "SHA256 为主判据");
+        assert!(s.contains("VersionInfo") && s.contains(".FileVersion"), "PE 版本辅助校验");
         assert!(s.contains("replaced ver="), "校验通过才记 replaced");
         assert!(s.contains("result=failed") && s.contains("result=ok"));
-        for step in ["step=writecheck", "step=delete", "step=rename", "step=move", "step=verify", "step=rollback", "step=launch"] {
+        for step in ["step=writecheck", "step=delete", "step=rename", "step=move", "step=verify", "step=rollback", "step=launch", "step=health", "step=payload-verify"] {
             assert!(s.contains(step), "缺日志步骤 {step}");
         }
         assert!(s.contains("'9.9.9'"));
-        assert!(s.contains("'abcdef0123'"), "SHA 小写落脚本");
-        // 占位符全部消费
-        for ph in ["__TARGET__", "__OLD__", "__NEW__", "__VERSION__", "__SHA__", "__MSG_"] {
+        assert!(s.contains("'abcdef0123"));
+        assert!(s.contains("$UpgradeId = 'up-abc123'"));
+        assert!(s.contains("$DataDir = 'C:\\app\\data'"));
+        assert!(s.contains("$HealthTimeoutMsDefault = 75000"));
+        for ph in ["__TARGET__", "__OLD__", "__NEW__", "__VERSION__", "__SHA__", "__MSG_", "__DATA_DIR__", "__UPGRADE_ID__", "__HEALTH_TIMEOUT_MS__"] {
             assert!(!s.contains(ph), "未替换占位符 {ph}");
         }
+    }
+
+    #[test]
+    fn w42_defer_ps1_is_independent_updater_with_health_and_rollback() {
+        let s = fixture_ps1();
+        // 校验在独立进程内对落位文件做 SHA（主判据）+ PE 版本（辅助）
+        assert!(s.contains("$actualSha = (Get-FileHash -LiteralPath $Target -Algorithm SHA256"), "落位文件 SHA256 校验");
+        assert!(s.contains("$script:OldShaBefore") || s.contains("$Script:OldShaBefore"), "记录旧 exe SHA 以验证回滚");
+        // 健康确认 boot-ok + 超时
+        assert!(s.contains("pending-upgrade.json"));
+        assert!(s.contains("boot-ok.json"));
+        assert!(s.contains("Test-BootAck"));
+        assert!(s.contains("HEALTH_WAIT"));
+        assert!(s.contains("HEALTH_OK"));
+        assert!(s.contains("HEALTH_FAIL"));
+        assert!(s.contains("boot_ack_timeout"));
+        assert!(s.contains("new_process_exited_without_boot_ack"));
+        // 失败自动回滚并启动旧版
+        assert!(s.contains("ROLLBACK_STARTED"));
+        assert!(s.contains("SWAP_ROLLED_BACK"));
+        assert!(s.contains("Start-OldApp"));
+        assert!(s.contains("step=rollback-launch"));
+        // 成功清理 old + 临时文件
+        assert!(s.contains("OLD_CLEANED"));
+        assert!(s.contains("COMPLETE_OK"));
+        assert!(s.contains("Remove-TempFiles"));
+        // 载荷 SHA 拒绝替换（fail-closed）
+        assert!(s.contains("payload_sha_mismatch"));
+        assert!(s.contains("expected_sha_missing_or_invalid"));
+        // 独立进程自身事件日志
+        assert!(s.contains("update.log"));
+        assert!(s.contains("UPDATER_START"));
+        assert!(s.contains("UPDATER_DONE"));
+        // Write-Log 不得把日志行写进函数返回值管道（否则 $rb = Invoke-Rollback 被日志污染）
+        assert!(s.contains("Write-Host $line"), "日志走 Host 流，避免污染函数返回值");
+        assert!(!s.contains("Write-Output $line"));
+        // 绝不出现旧进程同路径 PE 作为通过条件：脚本不含 swap_and_relaunch 等 Rust 路径
+        assert!(!s.contains("SWAP_OLD_RENAME_RETRY"));
+    }
+
+    #[test]
+    fn w42_defer_ps1_rejects_missing_sha_fail_closed() {
+        let s = build_defer_ps1(
+            Path::new("C:\\app\\Jmail.exe"),
+            Path::new("C:\\app\\jmail.old.exe"),
+            Path::new("C:\\app\\data\\update\\jmail.new.exe"),
+            "0.8.18",
+            None,
+            Path::new("C:\\app\\data"),
+            "up-1",
+            75000,
+        );
+        assert!(s.contains("$ExpectedSha256 = ''"));
+        assert!(s.contains("expected_sha_missing_or_invalid"), "空 SHA fail-closed 拒绝替换");
     }
 
     #[test]
@@ -998,107 +1014,50 @@ mod tests {
             Path::new("C:\\d\\jmail.new.exe"),
             "0.8.14",
             None,
+            Path::new("C:\\a'b\\data"),
+            "up-x",
+            75000,
         );
         assert!(s.contains("C:\\a''b\\Jmail.exe"));
-        assert!(s.contains("$ExpectedSha256 = ''"));
+        assert!(s.contains("C:\\a''b\\data"));
+    }
+
+    #[test]
+    fn w42_spawn_updater_refuses_bad_sha_without_spawning() {
+        let dir = std::env::temp_dir().join(format!("jmail-w42-spawn-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let paths = SwapPaths {
+            current_exe: dir.join("Jmail.exe"),
+            old_exe: dir.join("jmail.old.exe"),
+            new_exe: dir.join("data").join("update").join("jmail.new.exe"),
+            target: dir.join("Jmail.exe"),
+        };
+        let hits = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let h2 = hits.clone();
+        let log = move |_e: &str, _d: &str| {
+            h2.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        };
+        for bad in ["", "abc", &"z".repeat(64)] {
+            let err = spawn_updater(&paths, "0.8.18", bad, &dir.join("data"), "up-1", 75000, &log).unwrap_err();
+            assert!(err.contains("SHA256"), "{err}");
+        }
+        assert!(!updater_script_path(&paths.target).exists(), "SHA 非法时不写脚本/不派发");
+        assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 6, "3 个非法 SHA × (SWAP_VERIFY_FAILED+SWAP_FAILED)");
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
     fn w42_version_matches_semantics() {
-        assert!(version_matches("0.8.14.0", "0.8.14"));
+        assert!(version_matches("0.8.18.0", "0.8.18"));
         assert!(version_matches("0.8.14.0", "0.8.14.0"));
         assert!(version_matches("10.0.19041.1", "10.0.19041"));
         assert!(version_matches("10.0.19041.1", "10.0.19041.1"));
         assert!(version_matches("0.8.14.0", "v0.8.14"));
-        assert!(!version_matches("0.8.13.0", "0.8.14"));
+        assert!(!version_matches("0.8.17.0", "0.8.18"));
         assert!(!version_matches("0.8.140.0", "0.8.14"));
         assert!(!version_matches("10.0.19041.1", "10.0.19041.2"));
         assert!(!version_matches("", "0.8.14"));
         assert!(!version_matches("0.8.14.0", ""));
-    }
-
-    #[cfg(windows)]
-    #[test]
-    fn w42_verify_target_exe_version_and_sha() {
-        // 用系统 where.exe 副本做夹具（静态读版本资源 + SHA256；不执行产品）
-        let windir = std::env::var("WINDIR").unwrap_or_else(|_| "C:\\Windows".into());
-        let src = Path::new(&windir).join("System32").join("where.exe");
-        let dir = std::env::temp_dir().join(format!("jmail-w42-verify-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let fixture = dir.join("Jmail.exe");
-        std::fs::copy(&src, &fixture).unwrap();
-        let ver = exe_version(&fixture).unwrap();
-        let three: Vec<&str> = ver.split('.').collect();
-        let three_part = format!("{}.{}.{}", three[0], three[1], three[2]);
-        let sha = super::super::verify::sha256_file(&fixture).unwrap();
-        // 匹配（3 段期望、4 段期望、带 sha）
-        assert!(verify_target_exe(&fixture, &three_part, Some(&sha)).is_ok());
-        assert!(verify_target_exe(&fixture, &ver, Some(&sha.to_uppercase())).is_ok());
-        // 版本旧 → 失败
-        let old = verify_target_exe(&fixture, "0.0.1", Some(&sha)).unwrap_err();
-        assert!(old.contains("版本不符"), "{old}");
-        // 版本对但 sha 不符 → 失败（Move 成功仍是坏件）
-        let bad_sha = verify_target_exe(&fixture, &three_part, Some("0".repeat(64).as_str())).unwrap_err();
-        assert!(bad_sha.contains("SHA256 不符"), "{bad_sha}");
-        std::fs::remove_dir_all(&dir).ok();
-    }
-
-    #[cfg(windows)]
-    #[test]
-    fn w42_verify_version_uses_snapshot_when_own_path_read_is_stale() {
-        // 复现 2026-12-18 LB 0.8.15→0.8.16：运行中旧进程替换自身 exe 后，同路径直读
-        // 仍返回旧映像 0.8.15.0；独立路径副本读数是新版 0.8.16.0。修复前此用例失败。
-        let target = Path::new("P:\\Program Files (x86)\\Jmail\\Jmail.exe");
-        let got = verify_version_with_fallback(
-            target,
-            "0.8.16",
-            |_| Ok("0.8.15.0".to_string()),
-            |_| Ok("0.8.16.0".to_string()),
-        )
-        .expect("独立副本版本匹配时应通过");
-        assert_eq!(got, "0.8.16.0");
-    }
-
-    #[cfg(windows)]
-    #[test]
-    fn w42_verify_version_accepts_snapshot_when_direct_read_errors() {
-        let target = Path::new("P:\\Program Files (x86)\\Jmail\\Jmail.exe");
-        let got = verify_version_with_fallback(
-            target,
-            "0.8.16",
-            |_| Err("无版本资源".to_string()),
-            |_| Ok("0.8.16.0".to_string()),
-        )
-        .expect("直读失败但独立副本匹配时应通过");
-        assert_eq!(got, "0.8.16.0");
-    }
-
-    #[cfg(windows)]
-    #[test]
-    fn w42_verify_version_rejects_when_both_reads_mismatch() {
-        let target = Path::new("P:\\Program Files (x86)\\Jmail\\Jmail.exe");
-        let err = verify_version_with_fallback(
-            target,
-            "0.8.16",
-            |_| Ok("0.8.15.0".to_string()),
-            |_| Ok("0.8.15.0".to_string()),
-        )
-        .unwrap_err();
-        assert!(err.contains("版本不符"), "{err}");
-        assert!(err.contains("0.8.15.0"), "{err}");
-    }
-
-    #[cfg(windows)]
-    #[test]
-    fn w42_read_version_snapshot_matches_direct_on_real_pe() {
-        let windir = std::env::var("WINDIR").unwrap_or_else(|_| "C:\\Windows".into());
-        let src = Path::new(&windir).join("System32").join("where.exe");
-        let dir = std::env::temp_dir().join(format!("jmail-w42-snapshot-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let fixture = dir.join("Jmail.exe");
-        std::fs::copy(&src, &fixture).unwrap();
-        assert_eq!(read_version_from_snapshot(&fixture).unwrap(), exe_version(&fixture).unwrap());
-        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
@@ -1142,6 +1101,8 @@ mod tests {
             ("locked_target", ver.clone(), sha.clone()),
             ("move_fail", ver.clone(), sha.clone()),
             ("readonly", ver.clone(), sha.clone()),
+            ("health_crash", ver.clone(), sha.clone()),
+            ("health_timeout", ver.clone(), sha.clone()),
         ];
         for (case, v, s) in cases {
             let d = root.join(case);
@@ -1151,6 +1112,9 @@ mod tests {
                 &d.join("data").join("update").join("jmail.new.exe"),
                 &v,
                 Some(&s),
+                &d.join("data"),
+                &format!("sim-{case}"),
+                75000,
             );
             std::fs::write(out.join(format!("{case}.ps1")), script).unwrap();
         }
