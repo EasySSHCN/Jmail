@@ -40,7 +40,7 @@ $ProgressPreference = 'SilentlyContinue'
 # 占位状态下脚本拒绝执行任何修改（见 Get-ReleaseConfigError），避免误用。
 $TARGET_VERSION = '0.8.17'
 $TARGET_URL     = 'https://jmail.cn/downloads/Jmail-0.8.17.exe'
-$TARGET_SHA256  = '__JMAIL_0817_SHA256__'
+$TARGET_SHA256  = 'ed3092c4cbe54f14a30957161d0e4bc5af6a4ba1c6e73b836ad5a316bf55fa4d'
 
 $script:FixNonInteractive = ($env:JMAIL_FIX_NONINTERACTIVE -eq '1')
 

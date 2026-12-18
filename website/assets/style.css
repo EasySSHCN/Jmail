@@ -194,6 +194,72 @@ html.dark .btn-primary { color: #111827; }
    两列 grid（icon 占左列，其余内容右列）；≤720px 回落纵置（图上文下）。
    不带 .icon 的卡片保持纵置（:has 兜底，旧浏览器自动回落单列）。 */
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+
+/* 下载页三平台通栏行（LB/LEAD 2026-12-18 19:5x 定稿）：三列并排 → 三条全宽横向通栏行，
+   固定顺序 Windows → 鸿蒙 HarmonyOS → Android；每行三段：左=图标+名称+简述、
+   中=版本/日期/SHA（哈希窄屏 32+32 折行、任意宽度均不溢出）、右=下载按钮组（右对齐）；
+   行底通栏=镜像/备注；行间等距、三行等高（1fr 轨道拉伸）；窄屏纵排降级。
+   仅作用于 .dl-platform-rows/.dl-prow；§6 通用 .cards/.card 其他页面用法不受影响。 */
+.dl-platform-rows { display: grid; grid-template-rows: repeat(3, 1fr); gap: 18px; }
+.dl-prow {
+  display: flex; flex-direction: column; gap: 12px; min-width: 0;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 22px 24px;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+.dl-prow:hover {
+  border-color: rgba(239,83,80,.55);
+  box-shadow: 0 10px 30px rgba(198,40,40,.14), 0 0 0 1px rgba(239,83,80,.25);
+}
+.dl-prow-main {
+  flex: 1 1 auto; min-width: 0;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.84fr) minmax(292px, 1fr);
+  gap: 20px; align-items: center;
+}
+.dl-prow-id { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.dl-prow-id .icon { flex: 0 0 auto; font-size: 30px; line-height: 1.2; }
+.dl-prow-id h3 { margin: 0 0 4px; font-size: 18px; }
+.dl-prow-id p { margin: 0; font-size: 13px; line-height: 1.6; color: var(--text-secondary); overflow-wrap: anywhere; }
+.dl-prow-meta { min-width: 0; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.6; }
+.dl-prow-meta p { margin: 0; color: var(--text-secondary); overflow-wrap: anywhere; }
+.dl-prow-meta strong { color: var(--text); font-weight: 600; }
+.dl-prow-sub { font-size: 13px; }
+.dl-prow-sha { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; font-size: 13px; color: var(--text-secondary); }
+.dl-prow-label { white-space: nowrap; }
+.dl-prow-arch {
+  display: inline-block; margin-left: 4px; padding: 0 5px; vertical-align: 1px;
+  font-family: Consolas, "Courier New", monospace; font-size: 11px; line-height: 1.5;
+  color: var(--text-secondary); background: var(--surface-alt);
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+}
+.dl-prow-sha code.inline {
+  font-size: 12px; line-height: 1.6; padding: 1px 4px;
+  max-width: 100%; overflow-wrap: anywhere; word-break: break-all;
+}
+.dl-prow-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; min-width: 0; }
+.dl-prow-actions .btn {
+  width: 100%; text-align: center; padding: 9px 12px; font-size: 13px; line-height: 1.45;
+  white-space: normal; overflow-wrap: anywhere;
+}
+.dl-prow-extra {
+  display: flex; flex-direction: column; gap: 2px; min-width: 0;
+  padding-top: 10px; border-top: 1px dashed var(--border);
+}
+.dl-prow-extra p, .dl-prow-extra .form-note { margin: 0; font-size: 12px; line-height: 1.6; color: var(--text-secondary); overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  .dl-platform-rows { grid-template-rows: none; }
+  .dl-prow-main { grid-template-columns: 1fr; gap: 12px; align-items: start; }
+  .dl-prow-actions { flex-direction: row; flex-wrap: wrap; align-items: stretch; justify-content: flex-end; }
+  .dl-prow-actions .btn { width: auto; flex: 1 1 220px; }
+}
+@media (max-width: 480px) {
+  .dl-prow { padding: 18px 16px; }
+  .dl-prow-actions { flex-direction: column; align-items: stretch; }
+  .dl-prow-actions .btn { flex: 1 1 auto; width: 100%; }
+  .dl-prow-extra { margin-top: 2px; }
+  /* 窄屏哈希固定 32+32 两行（64 位 hex 各 32 位，整齐不零碎折行） */
+  .dl-prow-sha code.inline { box-sizing: content-box; max-width: 32ch; }
+}
 .card {
   background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--radius-lg); padding: 22px 24px;

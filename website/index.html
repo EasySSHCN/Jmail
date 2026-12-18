@@ -35,9 +35,9 @@
       "alternateName": "捷妹儿",
       "operatingSystem": "Windows 10/11 (x64); Android 10+ / HarmonyOS 4.2+",
       "applicationCategory": "CommunicationApplication",
-      "softwareVersion": "0.8.16",
+      "softwareVersion": "0.8.17",
       "fileSize": "20.1MB",
-      "datePublished": "2026-12-18",
+      "datePublished": "2026-12-19",
       "description": "Jmail（捷妹儿）是一款本地优先的多账户邮件客户端：单文件绿色免安装，SQLCipher 分级加密，FTS5 毫秒级本地全文搜索，OpenPGP 端到端，规则引擎、定时发送、代理全链（SOCKS5/HTTP/系统代理）；Android 版与 Windows 端同一核心。",
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CNY" },
       "url": "https://www.jmail.cn/",
@@ -102,7 +102,7 @@
     <h1 data-i18n="idx.h1">邮件，快如闪电</h1>
     <p class="sub" data-i18n="idx.sub">多账户聚合 · 本地优先 · 绿色免安装</p>
     <div class="cta">
-      <a class="btn btn-primary" href="download.html"><span data-i18n="idx.cta.download">免费下载</span> <span class="btn-ver" data-latest-ver>v0.8.16</span></a>
+      <a class="btn btn-primary" href="download.html"><span data-i18n="idx.cta.download">免费下载</span> <span class="btn-ver" data-latest-ver>v0.8.17</span></a>
       <a class="btn btn-ghost" href="docs.html" data-i18n="idx.cta.docs">使用文档</a>
     </div>
   </section></div>
@@ -134,7 +134,7 @@
   <!-- 核心特性网格（真特性 + 版本标注，参照 EasySSH features） -->
   <section class="section container">
     <h2 data-i18n="idx.features.h2">核心特性</h2>
-    <p class="lead" data-i18n="idx.features.lead">v0.8.16 正式版已包含的全部大特性——快、静、密，一个都不少。</p>
+    <p class="lead" data-i18n="idx.features.lead">v0.8.17 正式版已包含的全部大特性——快、静、密，一个都不少。</p>
     <div class="cards" style="margin-top:20px;">
       <div class="card">
         <div class="icon">📁</div>
@@ -182,8 +182,8 @@
       <h2 data-i18n="idx.platforms.h2">全平台覆盖</h2>
       <p class="lead" data-i18n="idx.platforms.lead">同一核心，三种形态，按你的设备选择。</p>
       <p style="margin-top:12px;">
-        <span class="platform-badge ready" data-i18n="idx.badge.win">🪟 Windows · v0.8.16 正式版已发布（单文件绿色 exe · 系统托盘）</span>
-        <span class="platform-badge ready" data-i18n="idx.badge.android">🤖 Android · v0.8.16 已发布（官网 APK 直下）</span>
+        <span class="platform-badge ready" data-i18n="idx.badge.win">🪟 Windows · v0.8.17 正式版已发布（单文件绿色 exe · 系统托盘）</span>
+        <span class="platform-badge ready" data-i18n="idx.badge.android">🤖 Android · v0.8.17 已发布（官网 APK 直下）</span>
         <span class="platform-badge" data-i18n="idx.badge.harmony">🌊 鸿蒙 · HarmonyOS NEXT 原生（上架筹备中）</span>
       </p>
       <p style="margin-top:20px;"><a class="btn btn-primary" href="download.html" data-i18n="idx.platforms.cta">前往下载</a></p>
@@ -196,7 +196,12 @@
     <p class="lead" data-i18n="idx.cl.lead">全部已发布版本全程可考，SHA-256 与 releases/ 归档一致；完整日志见升级公告。</p>
     <div class="cards" style="margin-top:20px;">
       <div class="card">
-        <h3>v0.8.16 <span class="cl-tag latest" data-i18n="an.tag.latest">最新</span> <span class="cl-tag stable" data-i18n="an.tag.stable">正式版</span></h3>
+        <h3>v0.8.17 <span class="cl-tag latest" data-i18n="an.tag.latest">最新</span> <span class="cl-tag stable" data-i18n="an.tag.stable">正式版</span></h3>
+        <p class="cl-meta">2026-12-19 · Windows / Android / 鸿蒙 三端对齐版（三端同版本号）</p>
+        <p data-i18n="an.v0817.note">热修（0.8.17）：① Windows 应用内升级替换后校验修复（R-20261218-005）——以 SHA-256 为主判据，版本校验读不到新版本时改用独立临时副本复读，修复旧进程读自身原路径返回旧版本号导致的误判回滚（0.8.15→0.8.16 即此缺陷）；② 旧版用户升级修复：官网下载页新增 #upgrade-fix「Jmail 升级修复助手」（Jmail-Upgrade-Fix.cmd：关闭 Jmail → 备份 → 下载/离线 0.8.17 → SHA-256+版本校验 → 替换 → 启动验证 → 失败自动回滚），也可手动下载 0.8.17 覆盖；③ 注意：0.8.15 / 0.8.16 内置的旧 updater 早于本修复，应用内升级到 0.8.17 仍会失败并回滚——请用救生包或手动覆盖完成这一次升级，之后恢复应用内自动升级（成功链从 0.8.17→0.8.18 起验）；④ 提示：部分用户可能遇到 360 等安全软件拦截（HEUR/QVM 误报，安装包尚未代码签名、正在申诉）——请选择允许/加入信任区或稍后再试。三端同版本 0.8.17（Android versionCode 80170，鸿蒙 versionCode 30）。</p>
+      </div>
+      <div class="card">
+        <h3>v0.8.16 <span class="cl-tag stable" data-i18n="an.tag.stable">正式版</span></h3>
         <p class="cl-meta">2026-12-18 · Windows / Android / 鸿蒙 三端对齐版（三端同版本号）</p>
         <p data-i18n="an.v0816.note">功能与修复批（0.8.16）：① Windows 关闭窗口行为三态（R-20261217-010）——点 X 弹「最小化到托盘 / 完全关闭（托盘也退出）」并记忆，设置项支持每次询问 / 最小化到托盘 / 完全退出，关闭退出缺口补齐（统一落盘 + 5s 兜底看门狗）；② Windows 新邮件通知（R-20261217-011）——按账号聚合「您收到 N 封新邮件」、轮内合并与控频、遵守智能通知开关、点击气泡聚焦收件箱，计数口径与气泡同源、同步进度窗完成后 1.5s 自动隐藏；③ Windows 单实例守卫 + 托盘唯一性（R-20261218-001）——关闭到托盘后再启动不再出现多托盘图标；④ QQ 文件夹树旧库修复（R-20261218-002）——旧库全路径 display_name 归一化 + 同名根虚拟组头去重。三端同版本 0.8.16（Android versionCode 80160，鸿蒙 versionCode 29）。</p>
       </div>
@@ -367,8 +372,8 @@
 
 
 
-<script src="assets/i18n.js?v=20261218a"></script>
-<script src="assets/dl-token.js?v=20261215"></script>
+<script src="assets/i18n.js?v=20261219c"></script>
+<script src="assets/dl-token.js?v=20261219c"></script>
 <script src="assets/site.js?v=20261219"></script>
 </body>
 </html>
