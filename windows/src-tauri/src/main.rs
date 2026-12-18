@@ -10,6 +10,9 @@
 
 mod close_behavior;
 mod commands;
+// R-20261219（0.8.18 升级链 FAIL）：升级拉起的新进程与旧进程共存窗口内
+// DB busy/locked 与日志共享锁的重试容忍（旧 0.8.17 spawn 后 1.2s 才退出）。
+mod io_retry;
 // R-20261218：主窗前台加固（新邮件通知点击/托盘前置；Windows 前台锁绕过）。
 mod foreground;
 // R-20261218：单实例守卫 + 托盘唯一性（可测纯逻辑；真实锁/消息通道由
@@ -583,16 +586,42 @@ fn main() {
     // W15 R-W4#2：凭据模式（ui-config.json credMode；默认 dpapi 安装模式）
     let cred_mode = read_cred_mode(&data_dir);
 
-    tauri::Builder::default()
+    // R-20261219（0.8.18 升级链 FAIL 根因修复）：升级拉起的新进程（argv 含
+    // `--upgraded` / `--upgrade-id`）启动时旧进程可能仍存活约 1.2s（0.8.17 旧
+    // updater 与 0.8.18 独立 updater 链都是 spawn 新进程后延迟退出）。插件注册
+    // 高于 app setup（含 argv 解析分支），若不调整，新进程会被最优先注册的
+    // single-instance 判为第二实例 → 唤醒旧进程 → exit(0)，永远进不到
+    // setup 的 UPGRADED_BOOT/legacy 分支。做法：
+    //   ① 升级拉起：先等旧实例释放单实例互斥量（旧进程退出即释放，同时保证
+    //      legacy 分支清理 jmail.old.exe 时旧映像已不是运行中文件）；
+    //   ② 旧实例已退出 → 仍按普通主实例注册 single-instance（本进程成为第一
+    //      实例并持有互斥量，之后用户再次双击仍走单实例唤醒）；
+    //   ③ 等待超时（旧实例迟迟不退）→ 跳过插件注册，优先保证升级进程存活。
+    let argv: Vec<String> = std::env::args().collect();
+    let upgrade_launch = single_instance::is_upgrade_launch_args(&argv);
+    let mut old_instance_gone = true;
+    if upgrade_launch {
+        old_instance_gone = single_instance::wait_until_instance_gone(
+            single_instance::INSTANCE_MUTEX_NAME,
+            single_instance::UPGRADE_PRIMARY_WAIT,
+        );
+    }
+    let register_single_instance =
+        single_instance::should_register_single_instance(upgrade_launch, old_instance_gone);
+
+    let mut builder = tauri::Builder::default();
+    if register_single_instance {
         // R-20261218 单实例守卫（必须最先注册：插件 setup 在 app setup 之前跑；
         // 第二实例在插件 setup 内把 argv 转发给第一实例回调 → 唤醒主窗 → exit(0)，
         // 不走到 splash / 主窗 / 托盘创建。隐藏态第一实例的 main 窗被 show 唤醒）。
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(st) = app.try_state::<AppState>() {
                 commands::boot_log(&st.data_dir, "second_instance_wake");
             }
             wake_primary_instance(app);
-        }))
+        }));
+    }
+    builder
         // W41 任务2：托盘失败气泡通知（tauri-plugin-notification——主窗隐藏态
         // 收取失败系统通知浮出，F8 错误浮出链增强；前端经 JS 插件 API 调用）
         .plugin(tauri_plugin_notification::init())
@@ -604,6 +633,17 @@ fn main() {
         })
         .setup(move |app| {
             let handle = app.handle().clone();
+            if upgrade_launch {
+                // 升级拉起实例的启动决策留痕（排障：是否等了旧实例 / 是否跳过单实例插件）。
+                commands::boot_log(
+                    &data_dir,
+                    if register_single_instance {
+                        "upgrade_launch_primary"
+                    } else {
+                        "upgrade_launch_bypass_single_instance"
+                    },
+                );
+            }
             // W42 D-08 + 0.8.18 结构加固：--upgraded 启动回执。
             //   · 独立 updater 流程（有 pending-upgrade.json 且 --upgrade-id 匹配）：
             //     由**新进程**读当前 exe 的 SHA256（主判据）+ PE 版本（辅助）对照 pending，
@@ -831,13 +871,31 @@ fn main() {
                 return Ok(());
             }
             // dpapi / ephemeral：core 同步初始化（splash 覆盖此段耗时）
+            // R-20261219：升级拉起的新进程启动时旧进程可能仍存活（~1.2s 延迟退出），
+            // 旧进程可能正持有 DB 写锁 → SQLite 报 `database is locked`。仅对 busy/lock
+            // 类错误重试等待旧进程退出（最多约 5.85s）；密钥错误/库损坏等真故障立即失败。
+            let log_dir = data_dir.clone();
             let core = if cred_mode == "ephemeral" {
                 jmail_api::JmailCore::new_ephemeral(data_dir.to_string_lossy().to_string())
             } else {
-                jmail_api::JmailCore::new(
-                    db_path.to_string_lossy().to_string(),
-                    data_dir.to_string_lossy().to_string(),
-                    None,
+                io_retry::retry_on_busy(
+                    io_retry::DB_OPEN_ATTEMPTS,
+                    io_retry::DB_OPEN_RETRY_DELAY,
+                    || {
+                        jmail_api::JmailCore::new(
+                            db_path.to_string_lossy().to_string(),
+                            data_dir.to_string_lossy().to_string(),
+                            None,
+                        )
+                    },
+                    |n, msg| {
+                        commands::boot_log(&log_dir, "db_open_busy_retry");
+                        updater::log::append(
+                            &log_dir,
+                            "DB_OPEN_BUSY_RETRY",
+                            &format!("attempt={n} err={msg}（升级共存窗口：等待旧进程退出后重试）"),
+                        );
+                    },
                 )
             };
             let core = match core {

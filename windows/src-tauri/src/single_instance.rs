@@ -15,6 +15,70 @@
 /// Tauri 托盘图标 id（build_tray 创建 / set_tray_menu 重建 / quit_app 移除共用同一 id）。
 pub const TRAY_ID: &str = "jmail-tray";
 
+/// 单实例命名互斥量名（与 tauri-plugin-single-instance 2.5.5 Windows 实现一致：
+/// identifier = com.jmail.app → `<identifier>-sim`；本 crate 未启用 semver feature）。
+pub const INSTANCE_MUTEX_NAME: &str = "com.jmail.app-sim";
+
+/// 升级拉起的新进程等待旧进程释放互斥量的上限。旧 0.8.17 spawn 新进程后
+/// sleep 1.2s 才 app.exit(0)；0.8.18 独立 updater 链同样是延迟退出，留足余量。
+pub const UPGRADE_PRIMARY_WAIT: std::time::Duration = std::time::Duration::from_secs(8);
+
+///  argv 是否为「升级拉起」：含 `--upgraded` 或 `--upgrade-id`（支持 `--flag` 与
+/// `--flag=value` 两种形态；args 含 argv[0]）。这类启动是升级链拉起的**新主进程**，
+/// 不得被 single-instance 判成「第二实例 → 唤醒旧进程 → exit(0)」。
+pub fn is_upgrade_launch_args(args: &[String]) -> bool {
+    args.iter().skip(1).any(|a| {
+        let a = a.as_str();
+        a == "--upgraded"
+            || a.starts_with("--upgraded=")
+            || a == "--upgrade-id"
+            || a.starts_with("--upgrade-id=")
+    })
+}
+
+/// 是否注册 single-instance 插件：
+/// - 普通启动（upgrade_launch=false）：始终注册 → 既有单实例唤醒行为不变。
+/// - 升级拉起：旧实例还在时先不注册（否则插件 setup 会判第二实例并 exit(0)，
+///   升级进程直接死掉）；等旧实例退出（互斥量消失）后再按普通主实例注册，使
+///   之后用户双击仍走单实例唤醒；等待超时仍不注册（优先保证升级进程存活）。
+pub fn should_register_single_instance(upgrade_launch: bool, old_instance_gone: bool) -> bool {
+    !upgrade_launch || old_instance_gone
+}
+
+/// 等待旧实例释放单实例互斥量（只查询不持有）：不存在/已消失 → true；
+/// 超时仍存在（或无法确认已消失）→ false。非 Windows 平台恒 true（测试宿主行为）。
+#[cfg(windows)]
+pub fn wait_until_instance_gone(mutex_name: &str, timeout: std::time::Duration) -> bool {
+    use windows::core::PCWSTR;
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Threading::{OpenMutexW, SYNCHRONIZATION_SYNCHRONIZE};
+    let wide: Vec<u16> = mutex_name.encode_utf16().chain(std::iter::once(0)).collect();
+    let deadline = std::time::Instant::now() + timeout;
+    loop {
+        // OpenMutexW 成功 = 旧实例仍持有互斥量（查询所得句柄需关闭，不改变持有者）。
+        match unsafe { OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, false, PCWSTR(wide.as_ptr())) } {
+            Ok(h) => {
+                let _ = unsafe { CloseHandle(h) };
+            }
+            Err(e) => {
+                // ERROR_FILE_NOT_FOUND（0x80070002）= 命名互斥量已不存在 → 旧进程已退出。
+                if e.code().0 == (0x8007_0002u32 as i32) {
+                    return true;
+                }
+            }
+        }
+        if std::time::Instant::now() >= deadline {
+            return false;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+}
+
+#[cfg(not(windows))]
+pub fn wait_until_instance_gone(_mutex_name: &str, _timeout: std::time::Duration) -> bool {
+    true
+}
+
 /// 第二实例到来时第一实例前置的目标窗口。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WakeTarget {
@@ -105,5 +169,55 @@ mod tests {
         // 不存在 → 允许建（第一实例）；已存在 → 拒绝再建（重复启动/重复调用不新增图标）。
         assert!(should_build_tray(false));
         assert!(!should_build_tray(true));
+    }
+
+    fn args(list: &[&str]) -> Vec<String> {
+        let mut v = vec!["Jmail.exe".to_string()];
+        v.extend(list.iter().map(|s| s.to_string()));
+        v
+    }
+
+    #[test]
+    fn upgrade_launch_args_detection() {
+        // 0.8.17 旧 updater：--upgraded <ver>
+        assert!(is_upgrade_launch_args(&args(&["--upgraded", "0.8.18"])));
+        // 0.8.18 独立 updater：--upgraded <ver> --upgrade-id <id>
+        assert!(is_upgrade_launch_args(&args(&[
+            "--upgraded",
+            "0.8.19",
+            "--upgrade-id",
+            "up-123"
+        ])));
+        // = 形态与只有 --upgrade-id 的形态
+        assert!(is_upgrade_launch_args(&args(&["--upgraded=0.8.18"])));
+        assert!(is_upgrade_launch_args(&args(&["--upgrade-id=up-123"])));
+        // 普通双击/普通参数 → 不是升级拉起
+        assert!(!is_upgrade_launch_args(&args(&[])));
+        assert!(!is_upgrade_launch_args(&args(&["--data-dir=C:/tmp"])));
+        // 近似串不得误判
+        assert!(!is_upgrade_launch_args(&args(&["--upgradedness", "1"])));
+        assert!(!is_upgrade_launch_args(&args(&["--upgrade-identifier"])));
+        // argv[0] 本身即使含该串也不算
+        assert!(!is_upgrade_launch_args(&["--upgraded".to_string()]));
+    }
+
+    #[test]
+    fn upgrade_launch_single_instance_registration_decision() {
+        // 普通启动：始终注册（单实例唤醒行为不变，不依赖旧实例状态）
+        assert!(should_register_single_instance(false, true));
+        assert!(should_register_single_instance(false, false));
+        // 升级拉起：旧实例仍在 → 不注册（不被判第二实例 exit）；旧实例已退出 → 注册
+        // 为主实例（之后用户双击仍走单实例唤醒）。
+        assert!(!should_register_single_instance(true, false));
+        assert!(should_register_single_instance(true, true));
+    }
+
+    #[test]
+    fn wait_returns_true_for_absent_mutex() {
+        let name = format!("jmail-test-absent-mutex-{}", std::process::id());
+        assert!(wait_until_instance_gone(
+            &name,
+            std::time::Duration::from_millis(100)
+        ));
     }
 }

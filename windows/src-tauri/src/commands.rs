@@ -2118,14 +2118,14 @@ pub fn boot_log(data_dir: &std::path::Path, stage: &str) {
         .map(|t| t.elapsed().as_millis() as u64)
         .unwrap_or(0);
     let line = format!("{elapsed},{stage}\n");
-    if let Ok(mut f) = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(data_dir.join("boot-log.csv"))
-    {
-        use std::io::Write as _;
-        let _ = f.write_all(line.as_bytes());
-    }
+    // R-20261219：升级拉起的新进程与旧进程共存期间 boot-log 可能短暂被占用；
+    // 共享追加 + 短重试（4 次 × 15ms），失败静默（日志永不阻断启动/升级主链）。
+    let _ = crate::io_retry::append_line_with_retry(
+        &data_dir.join("boot-log.csv"),
+        &line,
+        crate::io_retry::LOG_APPEND_ATTEMPTS,
+        std::time::Duration::from_millis(15),
+    );
 }
 
 /// 前端打点（splash 可见/主窗首帧等 UI 侧阶段；壳侧阶段直接调 boot_log）。
@@ -2249,9 +2249,34 @@ pub async fn unlock_app(
             pw,
         )
     };
-    let core = match build(Some(password.trim().to_string())) {
+    // R-20261219：升级后首次解锁可能与旧进程退出窗口重叠 → 仅对 SQLite busy/lock 重试。
+    let core = match crate::io_retry::retry_on_busy(
+        crate::io_retry::DB_OPEN_ATTEMPTS,
+        crate::io_retry::DB_OPEN_RETRY_DELAY,
+        || build(Some(password.trim().to_string())),
+        |n, msg| {
+            boot_log(&state.data_dir, "db_open_busy_retry");
+            crate::updater::log::append(
+                &state.data_dir,
+                "DB_OPEN_BUSY_RETRY",
+                &format!("attempt={n} err={msg}（解锁阶段：等待旧进程退出后重试）"),
+            );
+        },
+    ) {
         Ok(c) => Arc::new(c),
-        Err(portable_err) => match build(None) {
+        Err(portable_err) => match crate::io_retry::retry_on_busy(
+            crate::io_retry::DB_OPEN_ATTEMPTS,
+            crate::io_retry::DB_OPEN_RETRY_DELAY,
+            || build(None),
+            |n, msg| {
+                boot_log(&state.data_dir, "db_open_busy_retry");
+                crate::updater::log::append(
+                    &state.data_dir,
+                    "DB_OPEN_BUSY_RETRY",
+                    &format!("attempt={n} err={msg}（解锁回退阶段：等待旧进程退出后重试）"),
+                );
+            },
+        ) {
             Ok(c) => {
                 let _ = set_cred_mode(&state.data_dir, "dpapi");
                 Arc::new(c)

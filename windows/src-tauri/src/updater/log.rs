@@ -3,7 +3,6 @@
 // 兄弟子目录；应用数据目录随便携判定链，便携/回退两种形态都落此）。
 // 环形 200KB（EasySSH update_flow.rs:179-200 模式）：超限 rename → .1（覆盖旧 .1）。
 // 行格式：[UTC ISO8601] [EVENT] detail —— 事件常量见文件尾（全节点可追因）。
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -26,9 +25,15 @@ pub fn append(data_dir: &Path, event: &str, detail: &str) {
     let path = log_path(data_dir);
     rotate_if_oversized(&path);
     let line = format!("[{}] [{event}] {detail}\n", utc_iso8601_now());
-    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
-        let _ = f.write_all(line.as_bytes());
-    }
+    // R-20261219：升级拉起的新进程与旧进程/独立 updater 共存期间会并发追加
+    // update.log（旧进程写 SWAP_OK/COMPLETE_OK、新进程写 UPGRADED_BOOT/OLD_CLEANED）；
+    // append 共享打开 + 单行写入 + 短暂锁冲突重试（4 次 × 25ms），失败静默。
+    let _ = crate::io_retry::append_line_with_retry(
+        &path,
+        &line,
+        crate::io_retry::LOG_APPEND_ATTEMPTS,
+        crate::io_retry::LOG_APPEND_RETRY_DELAY,
+    );
 }
 
 fn rotate_if_oversized(path: &Path) {
