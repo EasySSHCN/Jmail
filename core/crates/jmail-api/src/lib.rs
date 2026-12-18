@@ -487,6 +487,16 @@ impl JmailCore {
         if css_cleaned > 0 {
             eprintln!("jmail: 存量 CSS 残留正文清洗完成 {css_cleaned} 封");
         }
+        // R-20261219（LB 0.8.17 现场）：存量裸 base64 正文离线自愈——修复只在
+        // full_sync 收尾触发，升级后仅打开应用阅读旧邮件永不执行；启动迁移链
+        // 直接做高置信本地解码（不依赖网络/不依赖用户点「收取」）。
+        let b64_healed = {
+            let store = &store;
+            store.migrate_legacy_base64_bodies().unwrap_or(0)
+        };
+        if b64_healed > 0 {
+            eprintln!("jmail: 存量 base64 正文离线修复 {b64_healed} 封");
+        }
         Ok(JmailCore {
             rt,
             db: Arc::new(Mutex::new(store)),

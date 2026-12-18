@@ -1859,6 +1859,39 @@ pub fn looks_like_base64_body_text(text: &str) -> bool {
     base64::engine::general_purpose::STANDARD.decode(&cleaned).is_ok()
 }
 
+/// R-20261219（LB 0.8.17 现场）：存量裸 base64 正文的**离线安全解码**。
+///
+/// 背景：`repair_legacy_base64_bodies` 只在 IMAP full_sync 收尾执行（且要等用户
+/// 点「收取」）；升级后仅打开应用阅读旧邮件时它永不触发，LB 0.8.17 现场两封旧
+/// 邮件（cto@6xm.net INBOX UID 626/627）仍是 base64 原文。
+///
+/// 本函数给启动迁移链用（不依赖网络/不依赖同步），只对**高置信**的候选解码：
+/// - 先过 [`looks_like_base64_body_text`]（严格字母表 + 去空白长度 %4==0 + 可解码）；
+/// - 解码字节必须是合法 UTF-8 文本，非空，且除 `\n\r\t` 外无控制字符；
+/// - 解码结果本身不得再是 base64 形状（双层编码不猜）。
+///
+/// 不满足以上任一条件（如 GBK 字节、二进制、双层编码）返回 `None`，保持原文，
+/// 留给下次 full_sync 的远端外层头 CTE 核验路径处理（不做无条件猜 base64）。
+pub fn decode_legacy_base64_body_text(text: &str) -> Option<String> {
+    if !looks_like_base64_body_text(text) {
+        return None;
+    }
+    let cleaned: Vec<u8> = text.trim().bytes().filter(|b| !b.is_ascii_whitespace()).collect();
+    use base64::Engine as _;
+    let bytes = base64::engine::general_purpose::STANDARD.decode(&cleaned).ok()?;
+    let decoded = String::from_utf8(bytes).ok()?;
+    if decoded.trim().is_empty() {
+        return None;
+    }
+    if decoded.chars().any(|c| c.is_control() && c != '\n' && c != '\r' && c != '\t') {
+        return None;
+    }
+    if looks_like_base64_body_text(&decoded) {
+        return None;
+    }
+    Some(decoded)
+}
+
 /// 存量数据读取兜底探测：TEXT 段原文（multipart 源文）误存为 body_text 的形态。
 /// W6 返工增强（R-20261203-006 实测回归：W5 首轮探测窗口过窄，preamble 开头
 /// 或「完整 RFC822 头形态」的存量源文漏检 → 阅读窗/snippet 仍显示源文）：
@@ -3828,6 +3861,43 @@ Content-Transfer-Encoding: base64\r\n\r\n{1}\r\n--b1--\r\n",
         assert!(!looks_like_base64_body_text("SGVsbG8="));
         // 带非 base64 字符（冒号/汉字）→ 不命中
         assert!(!looks_like_base64_body_text("Subject: SGVsbG8gd29ybGQgdGhpcyBpcyBhIHRlc3Q="));
+    }
+
+    /// R-20261219（LB 0.8.17 现场）：启动离线解码只收高置信 UTF-8 正文。
+    #[test]
+    fn legacy_base64_body_offline_decode_lb_shapes() {
+        use base64::Engine as _;
+        let b64 = |b: &[u8]| base64::engine::general_purpose::STANDARD.encode(b);
+        // LB 现场 ②（INBOX UID 627 自寄件，48 字符、单行）：`d29ya2VyNiBzZWxm...`
+        let selfsend = "d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk=";
+        assert_eq!(
+            decode_legacy_base64_body_text(selfsend).as_deref(),
+            Some("worker6 self-send verification body")
+        );
+        // LB 现场 ①（INBOX UID 626，长中文简报 base64，76 列 CRLF 折行，无 BOM/尾随）
+        let mut raw = String::new();
+        for i in 0..40 {
+            raw.push_str(&format!("【每日简报 {i}】会话数 51 个，计费口径合计 7,407 tokens。\n"));
+        }
+        let one = b64(raw.as_bytes());
+        let wrapped: String = one
+            .as_bytes()
+            .chunks(76)
+            .map(|c| std::str::from_utf8(c).unwrap())
+            .collect::<Vec<_>>()
+            .join("\r\n");
+        let got = decode_legacy_base64_body_text(&wrapped).expect("长中文 CRLF 折行 base64 必须可离线解码");
+        assert_eq!(got, raw);
+        // GBK 字节（非法 UTF-8）→ 不本地解码，留给远端 CTE 核验路径
+        let (gbk, _, _) = encoding_rs::GB18030.encode("这是一封GBK编码的旧邮件正文");
+        assert_eq!(decode_legacy_base64_body_text(&b64(gbk.as_ref())), None);
+        // 二进制（含控制字节）→ 不本地解码
+        assert_eq!(
+            decode_legacy_base64_body_text("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="),
+            None
+        );
+        // 普通正文 → None
+        assert_eq!(decode_legacy_base64_body_text("这不是 base64 正文"), None);
     }
 
     #[test]

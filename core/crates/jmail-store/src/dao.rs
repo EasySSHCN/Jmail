@@ -331,6 +331,46 @@ impl Store {
         Ok(migrated)
     }
 
+    /// R-20261219（LB 0.8.17 现场）：存量裸 base64 正文**启动离线自愈**。
+    ///
+    /// `repair_legacy_base64_bodies` 只在 IMAP full_sync 收尾（用户点「收取」且本轮
+    /// 走到收尾）执行；升级后仅打开应用查看旧邮件不会触发——LB 0.8.17 实测两封旧邮件
+    /// 仍显示 base64（cto@6xm.net INBOX UID 626/627；库内无 `legacy_base64_body_repair`
+    /// 令牌、account.last_sync_at 停在升级前）。本迁移在 core 打开时执行（与
+    /// `migrate_legacy_bodies`/`migrate_css_residue` 同链路），不依赖网络与同步。
+    ///
+    /// 只改写 `decode_legacy_base64_body_text` 高置信结果（合法 UTF-8 可读文本）；
+    /// 歧义/GBK 等保持原文，仍由远端 CTE 核验路径处理。meta 键
+    /// `legacy_base64_local_decode=v1` 幂等。
+    pub fn migrate_legacy_base64_bodies(&self) -> Result<usize, StoreError> {
+        if self.meta_get("legacy_base64_local_decode")?.as_deref() == Some("v1") {
+            return Ok(0);
+        }
+        let mut affected: Vec<(i64, String)> = Vec::new();
+        {
+            let mut stmt = self.conn.prepare(
+                "SELECT m.id, m.body_text FROM message m JOIN folder f ON f.id = m.folder_id \
+                 WHERE m.orphaned = 0 AND m.fetch_state = 'full' AND m.uid > 0 \
+                   AND length(m.body_text) >= 32",
+            )?;
+            let rows = stmt.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?;
+            for row in rows {
+                let (id, body) = row?;
+                if let Some(text) = jmail_mail::decode_legacy_base64_body_text(&body) {
+                    affected.push((id, text));
+                }
+            }
+        }
+        let mut migrated = 0usize;
+        for (id, text) in affected {
+            self.update_message_body(id, &text, "", jmail_model::FetchState::Full)?;
+            migrated += 1;
+        }
+        self.meta_set("legacy_base64_local_decode", "v1")?;
+        let _ = self.checkpoint_wal_truncate();
+        Ok(migrated)
+    }
+
     /// W14 R-048：本地文件夹迁移（转移；远端 COPY+DELETE 由门面先行）。
     pub fn move_message_to_folder(&self, message_id: i64, target_folder_id: i64) -> Result<(), StoreError> {
         self.conn.execute(

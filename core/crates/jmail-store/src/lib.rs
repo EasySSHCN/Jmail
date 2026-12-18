@@ -211,6 +211,100 @@ pub const WAL_CHECKPOINT_THRESHOLD: u64 = 32 * 1024 * 1024;
             _ => panic!("clean insert"),
         }
     }
+    /// R-20261219（LB 0.8.17 现场）：存量裸 base64 正文启动离线自愈。
+    /// 复现 LB 现场两封同款形态：长中文简报 base64（76 列 CRLF 折行、无 BOM/尾随）
+    /// + 自寄件 48 字符单行 base64。旧启动链路（migrate_legacy_bodies）0 行、正文
+    /// 仍 base64（FAIL）；新迁移后正文/snippet 正确（PASS）。GBK/二进制/普通正文不动。
+    #[test]
+    fn r20261219_migrate_legacy_base64_bodies_offline_lb_fixture() {
+        use crate::{NewAccountInput, NewMessage};
+        use base64::Engine as _;
+        use jmail_model::{AuthType, FetchState, Provider, Security};
+        let store = Store::open_memory(&generate_db_key_hex()).unwrap();
+        let acc = store
+            .insert_account(&NewAccountInput {
+                uuid: new_ulid(),
+                provider: Provider::Imap,
+                auth_type: AuthType::Password,
+                email: "cto@local.test".into(),
+                imap_host: Some("IMAP_HOST".into()),
+                imap_port: Some(993),
+                imap_security: Some(Security::None),
+                cred_ref: "cred:cto".into(),
+                sync_window_days: 90,
+                ..Default::default()
+            })
+            .expect("account");
+        let inbox = store
+            .upsert_folder(acc, "INBOX", "收件箱", Some(jmail_model::SpecialUse::Inbox), 0)
+            .unwrap();
+        // ① LB 现场形态：长中文正文 base64，76 列 CRLF 折行
+        let mut raw = String::new();
+        for i in 0..40 {
+            raw.push_str(&format!("【每日简报 {i}】会话数 51 个，计费口径合计 7,407 tokens。\n"));
+        }
+        let one = base64::engine::general_purpose::STANDARD.encode(raw.as_bytes());
+        let wrapped: String = one
+            .as_bytes()
+            .chunks(76)
+            .map(|c| std::str::from_utf8(c).unwrap())
+            .collect::<Vec<_>>()
+            .join("\r\n");
+        // ② LB 现场同款自寄件正文（48 字符单行）
+        let selfsend = "d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk=".to_string();
+        // ③ 普通正文
+        let clean = "这是一封普通中文邮件正文，绝不动它。".to_string();
+        // ④ GBK 字节 base64（非法 UTF-8 → 本地不解，留给远端 CTE 核验）
+        let gbk_bytes = [0xB2u8, 0xE2, 0xCA, 0xC7].repeat(12);
+        let gbk_b64 = base64::engine::general_purpose::STANDARD.encode(&gbk_bytes);
+        let mut ids = Vec::new();
+        for (i, body) in [wrapped.clone(), selfsend.clone(), clean.clone(), gbk_b64.clone()].iter().enumerate() {
+            let m = NewMessage {
+                uuid: new_ulid(),
+                account_id: acc,
+                folder_id: inbox,
+                uid: 626 + i as i64,
+                uidvalidity: 1,
+                message_id: format!("<b64-{i}@local.test>"),
+                subject: Some(format!("离线自愈夹具 {i}")),
+                from_text: "ad@local.test".into(),
+                body_text: body.clone(),
+                fetch_state: FetchState::Full,
+                ..Default::default()
+            };
+            match store.insert_message(&m).unwrap() {
+                crate::InsertOutcome::Inserted(id) => ids.push(id),
+                other => panic!("期望新插入，得到 {other:?}"),
+            }
+        }
+        // 旧启动迁移链（0.8.17 core 打开时只跑这两个）对裸 base64 行 0 行 → FAIL
+        assert_eq!(store.migrate_legacy_bodies().unwrap(), 0);
+        assert_eq!(store.migrate_css_residue().unwrap(), 0);
+        assert_eq!(
+            store.get_message(ids[0]).unwrap().unwrap().body_text, wrapped,
+            "旧链路后仍 base64 原文（LB 0.8.17 现场现象）"
+        );
+        // PASS：新离线迁移
+        let n = store.migrate_legacy_base64_bodies().unwrap();
+        assert_eq!(n, 2, "两封 LB 同款形态修复；GBK/普通正文不动");
+        let got = store.get_message(ids[0]).unwrap().unwrap();
+        assert_eq!(got.body_text, raw, "长中文简报恢复为解码正文");
+        assert!(got.snippet_text.contains("每日简报"), "snippet 重算: {}", got.snippet_text);
+        assert_eq!(got.fetch_state, FetchState::Full);
+        let got2 = store.get_message(ids[1]).unwrap().unwrap();
+        assert_eq!(got2.body_text, "worker6 self-send verification body");
+        assert!(got2.snippet_text.contains("worker6 self-send"));
+        assert_eq!(store.get_message(ids[2]).unwrap().unwrap().body_text, clean, "普通正文零变形");
+        assert_eq!(store.get_message(ids[3]).unwrap().unwrap().body_text, gbk_b64, "GBK 候选不本地猜");
+        // 旧远端核验候选查询：两封已修复行退出候选，仅剩 GBK 一行
+        let cand = store.list_legacy_base64_body_candidates(acc).unwrap();
+        assert_eq!(cand.len(), 1);
+        assert_eq!(cand[0].0, ids[3]);
+        // 幂等：meta legacy_base64_local_decode=v1
+        assert_eq!(store.migrate_legacy_base64_bodies().unwrap(), 0);
+        assert_eq!(store.meta_get("legacy_base64_local_decode").unwrap().as_deref(), Some("v1"));
+    }
+
     #[test]
     fn r006w6_list_threads_repairs_legacy_source_snippet() {
         use crate::{NewAccountInput, NewMessage};
