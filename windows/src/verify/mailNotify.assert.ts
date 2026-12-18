@@ -7,7 +7,11 @@
 //       点击定位回调+命令接线 / 频率控制（冷却+跨轮合并）。
 // 形状纪律：替身事件用 satisfies SyncDoneLike，与壳侧 SyncAllState 的
 // camelCase 字段（api/types.ts SyncAllStateDto）逐字段一致。
-import { MailNotifier, type SyncDoneLike } from "../src/mailNotify.js";
+import {
+  accountIdFromNotificationAction,
+  MailNotifier,
+  type SyncDoneLike,
+} from "../src/mailNotify.js";
 import { translate, type Lang } from "../src/i18n.js";
 
 declare const process: { cwd(): string; exitCode?: number };
@@ -44,14 +48,15 @@ function advance(ms: number): void {
 interface Shown {
   title: string;
   body: string;
-  onClick: () => void;
+  /** 通知 id = 账号 id（点击 actionPerformed 的映射键） */
+  accountId: number;
 }
 let shown: Shown[] = [];
-let activated: number[] = [];
+let snapshots: number[] = [];
 let enabled = true;
 let lang: Lang = "zh";
 
-function makeNotifier(cooldownMs?: number): MailNotifier {
+function makeNotifier(cooldownMs?: number, captureSnapshots = false): MailNotifier {
   return new MailNotifier({
     cooldownMs,
     now: () => now,
@@ -62,11 +67,11 @@ function makeNotifier(cooldownMs?: number): MailNotifier {
       title: email,
       body: translate(lang, "notify.newMail", { n: count }),
     }),
-    show: (title, body, onClick) => {
-      shown.push({ title, body, onClick });
+    show: (title, body, accountId) => {
+      shown.push({ title, body, accountId });
     },
-    activate: (accountId) => {
-      activated.push(accountId);
+    onChange: (snap) => {
+      if (captureSnapshots) snapshots.push(snap.total);
     },
   });
 }
@@ -167,27 +172,38 @@ const done = (accountId: number, email: string, pulledNew: number): SyncDoneLike
   lang = "zh";
 }
 
-// ── ⑤ 点击定位：通知点击回调 → activate(accountId) ───────────────
+// ── ⑤ 点击定位：通知 id=账号 id + 插件 actionPerformed 解析 ──────
+// 根因：window.Notification 被 tauri-plugin-notification 注入 shim 接管，onclick
+// 不入参永不触发；点击只经插件 actionPerformed（actionId=tap, notification.id）。
 {
   shown = [];
-  activated = [];
   enabled = true;
   const n = makeNotifier();
   n.beginRound();
   n.record(done(7, "info8@126.com", 2));
   n.finishRound();
-  shown[0]?.onClick();
-  check("⑤a 点击通知回调 → activate 收到该账号 id", activated.length === 1 && activated[0] === 7);
-  // 账号定位回调绑定的是各自账号（多账号两条不串）
-  activated = [];
+  check("⑤a 通知发出携带账号 id（通知 id = accountId）", shown[0]?.accountId === 7);
+  const ev = (id: unknown, actionId = "tap") => ({ actionId, notification: { id } });
+  check("⑤b tap + 正整数通知 id → 解析出账号 id", accountIdFromNotificationAction(ev(7)) === 7);
+  check(
+    "⑤c 非 tap / 非法 id → null（不误定位）",
+    accountIdFromNotificationAction(ev(7, "reply")) === null &&
+      accountIdFromNotificationAction(ev(0)) === null &&
+      accountIdFromNotificationAction(ev(-3)) === null &&
+      accountIdFromNotificationAction(ev(1.5)) === null &&
+      accountIdFromNotificationAction(ev("7")) === null &&
+      accountIdFromNotificationAction({ actionId: "tap", notification: null }) === null,
+  );
+  // 多账号：各通知带各自账号 id（不串）
   shown = [];
   n.beginRound();
   n.record(done(7, "a@example.com", 1));
   n.record(done(8, "b@example.com", 1));
   advance(60_000);
   n.finishRound();
-  shown.find((s) => s.title === "b@example.com")?.onClick();
-  check("⑤b 多账号点击各自定位到对应账号", activated.length === 1 && activated[0] === 8);
+  const a = shown.find((s) => s.title === "a@example.com");
+  const b = shown.find((s) => s.title === "b@example.com");
+  check("⑤d 多账号通知各带对应账号 id", a?.accountId === 7 && b?.accountId === 8);
 }
 
 // ── ⑥ 频率控制：冷却 + 跨轮合并（不轰炸） ────────────────────────
@@ -239,6 +255,82 @@ const done = (accountId: number, email: string, pulledNew: number): SyncDoneLike
   n.discardRound(); // 模拟本轮有失败（既有口径：有失败不触发新邮件通知）
   n.finishRound();
   check("⑦a 本轮失败丢弃 → 不弹", shown.length === 0);
+  check("⑦b 失败/取消后状态栏不计（快照 0）", n.snapshot().total === 0);
+}
+
+// ── ⑨ 三轮同值（CH-D 实测场景）：每轮 2 封、间隔 2min → 气泡与状态栏均每轮 2 ──
+// 旧痛：气泡 2/2/2，状态栏按 MessageFetched 跨轮累计 2/4/6。现统一口径后状态栏 2/2/2。
+{
+  shown = [];
+  timers = [];
+  now = 9_000_000;
+  enabled = true;
+  const n = makeNotifier();
+  const perRound: Array<{ body: string | undefined; total: number }> = [];
+  for (let i = 0; i < 3; i++) {
+    if (i > 0) advance(120_000);
+    n.beginRound();
+    n.record(done(1, "ad@6xm.net", 2));
+    n.finishRound();
+    perRound.push({ body: shown[shown.length - 1]?.body, total: n.snapshot().total });
+  }
+  check("⑨a 三轮气泡均为 2 封（每轮一条）", perRound.every((r) => r.body === "您收到 2 封新邮件。") && shown.length === 3);
+  check("⑨b 状态栏同源每轮 2（2/4/6 累计已消除）", perRound.every((r) => r.total === 2));
+  n.dispose();
+}
+
+// ── ⑩ 冷却窗口合并计数 + 状态栏与气泡同源一致 ────────────────────
+{
+  shown = [];
+  timers = [];
+  now = 10_000_000;
+  enabled = true;
+  snapshots = [];
+  const n = makeNotifier(undefined, true);
+  n.beginRound();
+  n.record(done(1, "info8@126.com", 2));
+  n.finishRound();
+  check("⑩a 首轮弹 2、快照 2", shown.length === 1 && shown[0].body === "您收到 2 封新邮件。" && n.snapshot().total === 2);
+  advance(20_000);
+  n.beginRound();
+  n.record(done(1, "info8@126.com", 2));
+  n.finishRound();
+  check("⑩b 冷却内新一轮 2：不弹、状态栏待发 2", shown.length === 1 && n.snapshot().total === 2);
+  advance(20_000);
+  n.beginRound();
+  n.record(done(1, "info8@126.com", 2));
+  n.finishRound();
+  check("⑩c 冷却内再一轮 2：合并待发 4、状态栏 4", shown.length === 1 && n.snapshot().total === 4);
+  advance(20_000); // 首轮后 60s → 冷却到期发出合并的 4
+  check(
+    "⑩d 冷却到期气泡=您收到 4 封新邮件。且与状态栏 4 一致",
+    shown.length === 2 && shown[1].body === "您收到 4 封新邮件。" && n.snapshot().total === 4,
+  );
+  n.beginRound();
+  n.finishRound(); // 无新增轮
+  check("⑩e 下一轮无新增：状态栏归零=已是最新", n.snapshot().total === 0);
+  check(
+    "⑩f onChange 快照序列含 0/2/4（状态栏接线可验）",
+    snapshots.includes(0) && snapshots.includes(2) && snapshots.includes(4),
+  );
+  n.dispose();
+}
+
+// ── ⑪ 通知关闭：不弹但状态栏仍显示本轮新增（应用内口径）；重开不补弹 ──
+{
+  shown = [];
+  timers = [];
+  now = 11_000_000;
+  enabled = false;
+  const n = makeNotifier();
+  n.beginRound();
+  n.record(done(1, "info8@126.com", 5));
+  n.finishRound();
+  check("⑪a notifyOn=false：不弹、状态栏本轮 5", shown.length === 0 && n.snapshot().total === 5);
+  enabled = true;
+  advance(120_000);
+  check("⑪b 重开后不补弹旧累积", shown.length === 0);
+  n.dispose();
 }
 
 // ── ⑧ 源码/命令接线断言（真实文件） ──────────────────────────────
@@ -251,6 +343,9 @@ async function testWiring(): Promise<void> {
   const client = read("src/api/client.ts");
   const commands = read("../src-tauri/src/commands.rs");
   const mainRs = read("../src-tauri/src/main.rs");
+  const foregroundRs = read("../src-tauri/src/foreground.rs");
+  const statusBar = read("src/components/StatusBar.tsx");
+  const progress = read("src-sync/progress.tsx");
   const i18n = read("src/i18n.ts");
 
   check("⑧a store 监听把 sync-all-state 送入 mailNotifier.record(st)", /mailNotifier\.record\(st\)/.test(store));
@@ -270,9 +365,10 @@ async function testWiring(): Promise<void> {
   check("⑧e 标题=账号邮箱（format title: email）", /format:\s*\(email,\s*count\)\s*=>\s*\(\{\s*title:\s*email/.test(store));
   check("⑧f client 暴露 focus_main_window 命令", /focusMainWindow:\s*\(\):\s*Promise<void>\s*=>\s*invoke\("focus_main_window"\)/.test(client));
   check(
-    "⑧g Rust focus_main_window 命令复用壳侧 show_main_window",
-    /pub fn focus_main_window\(app: AppHandle\)\s*\{\s*crate::show_main_window\(&app\);/.test(commands) &&
-      /commands::focus_main_window,/.test(mainRs),
+    "⑧g Rust focus_main_window 命令打点并复用壳侧 show_main_window",
+    /pub fn focus_main_window\(app: AppHandle, state: State<'_, AppState>\)\s*\{\s*boot_log\(&state\.data_dir, "focus_main_window"\);\s*crate::show_main_window\(&app\);/.test(
+      commands,
+    ) && /commands::focus_main_window,/.test(mainRs),
   );
   check("⑧h i18n 实际语言集为 zh/zh-TW/en", /export type Lang = "zh" \| "zh-TW" \| "en";/.test(i18n));
   check(
@@ -281,6 +377,51 @@ async function testWiring(): Promise<void> {
       i18n.includes('"notify.newMail": "您收到 {n} 封新郵件。"') &&
       i18n.includes('"notify.newMail": "You received {n} new message(s)."'),
   );
+  // 2026-12-18 点击链路修复接线
+  check(
+    "⑧j store 用插件 sendNotification 且通知 id=accountId",
+    /sendNotification\(\{\s*id:\s*accountId,\s*title,\s*body\s*\}\)/.test(store),
+  );
+  check(
+    "⑧k store 注册 onAction 并以 actionPerformed 的 notification.id 定位账号",
+    /await onAction\(\(ev\)\s*=>\s*\{/.test(store) &&
+      /accountIdFromNotificationAction\(ev\)/.test(store) &&
+      /if \(accountId != null\) activateAccountInbox\(accountId\)/.test(store) &&
+      /await bindNewMailNotificationActions\(\)/.test(store),
+  );
+  check("⑧l store 不再使用浏览器 Notification onclick（插件 shim 下永不触发）", !/note\.onclick/.test(store) && !/new Notification\(/.test(store));
+  // 2026-12-18 计数口径统一接线
+  check(
+    "⑧m status 栏计数改读 store.newMailCount（与气泡同源），不再按 MessageFetched 累计",
+    /const newMail = s\.newMailCount;/.test(statusBar) &&
+      !/syncEvents\.filter\(\(e\) => e\.kind === "MessageFetched"\)/.test(statusBar) &&
+      /sync\.doneNew", \{ n: newMail \}/.test(statusBar),
+  );
+  check(
+    "⑧n store 把 MailNotifier.onChange 快照写入 newMailCount",
+    /onChange:\s*\(snap\)\s*=>\s*\{\s*useStore\.setState\(\{ newMailCount: snap\.total \}\);/.test(store),
+  );
+  // 2026-12-18 focus 加固接线
+  check(
+    "⑧o Rust show_main_window 追加 Windows 前台加固",
+    /pub\(crate\) fn show_main_window\(app: &tauri::AppHandle\)[\s\S]*?foreground::force_main_window\(app, &w\);/.test(mainRs) &&
+      /mod foreground;/.test(mainRs),
+  );
+  check(
+    "⑧p foreground 加固含 AttachThreadInput/topmost 翻转/SetForegroundWindow + boot-log",
+    /AttachThreadInput/.test(foregroundRs) &&
+      /SetForegroundWindow/.test(foregroundRs) &&
+      /HWND_TOPMOST/.test(foregroundRs) &&
+      /focus_main_window_forced/.test(foregroundRs),
+  );
+  // 2026-12-18 观察项：进度窗完成自动隐藏 + 主窗托盘隐藏联动
+  check(
+    "⑧q progress.tsx 成功完成自动隐藏（失败保留）且 running 复位完成态",
+    /if \(!allDone \|\| failSummary\) return;/.test(progress) &&
+      /invoke\("hide_sync_window"\)/.test(progress) &&
+      /setAllDone\(false\);\s*\n\s*setFailSummary\(""\);/.test(progress),
+  );
+  check("⑧r Rust 主窗隐藏到托盘时一并隐藏进度窗", /hide_sync_window_if_any\(app\)/.test(mainRs) && /hide_sync_window_if_any\(win2\.app_handle\(\)\)/.test(mainRs));
 }
 
 await testWiring();

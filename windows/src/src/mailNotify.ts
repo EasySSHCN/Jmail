@@ -8,8 +8,11 @@
 //     冷却到期合并成一条再发，连续同步不退化成逐封/逐轮轰炸；
 //  4) 开关：finishRound/flush 都查 isEnabled()——「智能通知」关闭即丢弃本轮与
 //     待发累积，不弹；
-//  5) 点击：show 的 onClick 回调绑定 activate(accountId)（主窗聚焦 + 选中该账号
-//     收件箱由 store 注入）。
+//  5) 点击：系统通知只携带「通知 id = 账号 id」（show 第三个参数）；点击事件由
+//     tauri-plugin-notification 的 actionPerformed 取回（window.Notification 已被
+//     插件的注入脚本接管，其 onclick 不入参，不能再依赖浏览器回调）；
+//  6) 状态栏与气泡同源：snapshot()/onChange 输出与气泡同一套聚合结果（本轮每账号
+//     新增 + 冷却待发合并），StatusBar 直接消费 total。
 export interface SyncDoneLike {
   accountId: number;
   email: string;
@@ -23,6 +26,26 @@ export interface NewMailNotice {
   count: number;
 }
 
+export interface MailNotifySnapshot {
+  /** 与气泡同源的总计数（各账号当前口径计数之和） */
+  total: number;
+  accounts: NewMailNotice[];
+}
+
+/** 通知插件 actionPerformed 事件的最小形状（@tauri-apps/plugin-notification 的 ActionPerformed 结构兼容） */
+export interface NotifyActionLike {
+  actionId: string;
+  notification?: { id?: unknown } | null;
+}
+
+/** 2026-12-18：从通知插件 actionPerformed 事件解析账号 id。
+ * 仅当点击通知正文（actionId="tap"）且通知 id 为正整数（发通知时写入 id=accountId）时有效。 */
+export function accountIdFromNotificationAction(ev: NotifyActionLike): number | null {
+  if (ev.actionId !== "tap") return null;
+  const id = ev.notification?.id;
+  return typeof id === "number" && Number.isInteger(id) && id > 0 ? id : null;
+}
+
 export interface MailNotifyOptions {
   /** 同账号两次通知的最小间隔（毫秒）；默认 60000 */
   cooldownMs?: number;
@@ -33,10 +56,10 @@ export interface MailNotifyOptions {
   isEnabled: () => boolean;
   /** i18n 文案构造：返回 {title, body}（title=账号邮箱，body=计数文案） */
   format: (email: string, count: number) => { title: string; body: string };
-  /** 发射系统通知；onClick 必须绑定为通知点击回调 */
-  show: (title: string, body: string, onClick: () => void) => void;
-  /** 点击通知的定位动作：聚焦主窗 + 定位该账号收件箱 */
-  activate: (accountId: number) => void;
+  /** 发射系统通知：accountId 用作通知 id（点击 actionPerformed 据此回定位账号） */
+  show: (title: string, body: string, accountId: number) => void;
+  /** 计数快照变化（状态栏与气泡同源） */
+  onChange?: (snapshot: MailNotifySnapshot) => void;
 }
 
 const DEFAULT_COOLDOWN_MS = 60_000;
@@ -48,6 +71,8 @@ export class MailNotifier {
   private deferred = new Map<number, NewMailNotice>();
   /** 每账号最近一次真正发通知的时刻 */
   private lastFired = new Map<number, number>();
+  /** 状态栏口径：本轮合并后的每账号计数（含仍在冷却待发的累积） */
+  private summary = new Map<number, NewMailNotice>();
   private timerHandle: unknown = null;
   private timerDueAt = Number.POSITIVE_INFINITY;
 
@@ -86,9 +111,27 @@ export class MailNotifier {
     this.cancelTimer();
   }
 
-  /** 新一轮同步开始：清空本轮累积（不触碰待发冷却累积） */
+  /** 状态栏快照：与气泡同一套聚合口径 */
+  snapshot(): MailNotifySnapshot {
+    const accounts = [...this.summary.values()].map((n) => ({ ...n }));
+    return { total: accounts.reduce((acc, n) => acc + n.count, 0), accounts };
+  }
+
+  private emitChange(): void {
+    if (this.opts.onChange) this.opts.onChange(this.snapshot());
+  }
+
+  /** 状态栏口径重建：只保留仍在冷却待发的累积（无则归零 = 已是最新） */
+  private summaryFromDeferred(): void {
+    this.summary.clear();
+    for (const d of this.deferred.values()) this.summary.set(d.accountId, { ...d });
+  }
+
+  /** 新一轮同步开始：清空本轮累积（不触碰待发冷却累积）；状态栏口径同步清空 */
   beginRound(): void {
     this.round.clear();
+    this.summary.clear();
+    this.emitChange();
   }
 
   /** 消费一条 sync-all-state 事件：仅 done 且 pulledNew>0 计入本轮 */
@@ -109,27 +152,44 @@ export class MailNotifier {
   /** 本轮同步失败/取消：丢弃本轮累积（既有口径：有失败不触发新邮件通知） */
   discardRound(): void {
     this.round.clear();
+    this.summaryFromDeferred();
+    this.emitChange();
   }
 
   /** 一轮同步收尾：按账号合并后进入冷却闸门（每账号至多一条） */
   finishRound(): void {
     const entries = [...this.round.values()];
     this.round.clear();
-    if (entries.length === 0) return;
-    if (!this.opts.isEnabled()) {
-      this.clearDeferred();
+    if (entries.length === 0) {
+      // 本轮无新增：状态栏口径只看仍在冷却待发的累积（无则 0 = 已是最新）
+      this.summaryFromDeferred();
+      this.emitChange();
       return;
     }
+    if (!this.opts.isEnabled()) {
+      // 通知关：不弹并丢弃待发；状态栏（应用内）仍按本轮新增显示
+      this.clearDeferred();
+      this.summary.clear();
+      for (const e of entries) this.summary.set(e.accountId, { ...e });
+      this.emitChange();
+      return;
+    }
+    // 冷却窗口内合并计数：待发 + 本轮（同轮同账号已取 max 去重）
+    const merged = new Map<number, NewMailNotice>();
     for (const e of entries) {
       const prev = this.deferred.get(e.accountId);
-      if (prev) {
-        prev.count += e.count;
-        if (e.email) prev.email = e.email;
-      } else {
-        this.deferred.set(e.accountId, { accountId: e.accountId, email: e.email, count: e.count });
-      }
+      merged.set(e.accountId, {
+        accountId: e.accountId,
+        email: e.email,
+        count: (prev?.count ?? 0) + e.count,
+      });
     }
+    for (const [id, m] of merged) this.deferred.set(id, m);
+    // 状态栏口径 = 本轮合并后的每账号计数 ∪ 仍在待发的其他账号（与气泡同源）
+    this.summary.clear();
+    for (const [id, n] of this.deferred) this.summary.set(id, { ...n });
     this.flush();
+    this.emitChange();
   }
 
   private flush(): void {
@@ -149,9 +209,8 @@ export class MailNotifier {
       this.deferred.delete(id);
       this.lastFired.set(id, now);
       const { title, body } = this.opts.format(pending.email, pending.count);
-      this.opts.show(title, body, () => {
-        this.opts.activate(id);
-      });
+      // 通知 id = 账号 id：点击事件（插件 actionPerformed）据此切回该账号收件箱
+      this.opts.show(title, body, id);
     }
     if (nextAt === Number.POSITIVE_INFINITY) {
       this.cancelTimer();
@@ -170,5 +229,7 @@ export class MailNotifier {
     this.round.clear();
     this.clearDeferred();
     this.lastFired.clear();
+    this.summary.clear();
+    this.emitChange();
   }
 }

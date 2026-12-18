@@ -457,11 +457,14 @@ pub fn quit_from_close_dialog(app: AppHandle) {
     crate::quit_app(&app);
 }
 
-/// 2026-12-17 LB：新邮件通知点击聚焦主窗（show + unminimize + set_focus）。
+/// 2026-12-17 LB：新邮件通知点击聚焦主窗（show + unminimize + set_focus + 前台加固）。
 /// 前端 core:window:default 不含 allow-show/allow-unminimize/allow-set-focus，
 /// 与托盘「显示主窗口」共用 crate::show_main_window（壳侧唯一实现）。
+/// R-20261218：boot-log 打点 focus_main_window（CH-D 可据此判定命令是否真被调用；
+/// 加固闭包另落 focus_main_window_forced / _failed）。
 #[tauri::command]
-pub fn focus_main_window(app: AppHandle) {
+pub fn focus_main_window(app: AppHandle, state: State<'_, AppState>) {
+    boot_log(&state.data_dir, "focus_main_window");
     crate::show_main_window(&app);
 }
 

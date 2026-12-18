@@ -12,7 +12,9 @@ export function StatusBar() {
   const failed = s.outbox.filter((o) => o.state === "failed").length;
   const pending = s.outbox.filter((o) => o.state !== "sent").length;
   const h = s.syncHuman;
-  const pulledTotal = s.syncEvents.filter((e) => e.kind === "MessageFetched").length;
+  // 2026-12-18：新邮件计数与气泡同源（MailNotifier 快照写入 store.newMailCount）——
+  // 旧口径按 syncEvents.MessageFetched 跨轮累计（实测 2/4/6 与气泡 2 不一致），废弃。
+  const newMail = s.newMailCount;
   // 人话分层（R-030）
   let line = t("sync.idle");
   if (s.syncActive) {
@@ -28,8 +30,8 @@ export function StatusBar() {
     // 单账户 Err 已由 F8 写进 syncHuman.detail，此前只渲染通用文案，原文
     // （如「… (os error 10061)」）从未在主窗可见。点击重试语义保持不变。
     line = h.detail ? `${t("sync.failedRetry")}：${h.detail}` : t("sync.failedRetry");
-  } else if (h.kind === "done" || pulledTotal > 0) {
-    line = pulledTotal > 0 ? `${t("sync.doneNew", { n: pulledTotal })}` : t("sync.upToDate");
+  } else if (h.kind === "done" || newMail > 0) {
+    line = newMail > 0 ? `${t("sync.doneNew", { n: newMail })}` : t("sync.upToDate");
   }
   const detail = `pulled=${h.pulled} · ${s.syncStatus || "sync"}`;
   const retry = () => {

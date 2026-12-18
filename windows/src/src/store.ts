@@ -10,7 +10,7 @@ import {
   readCloseBehaviorFromConfig,
   type CloseBehavior,
 } from "./closeBehavior";
-import { MailNotifier } from "./mailNotify";
+import { accountIdFromNotificationAction, MailNotifier } from "./mailNotify";
 import type {
   AccountIndexEntry,
   AppInfo,
@@ -180,6 +180,8 @@ interface Store {
     detail: string;
     accountId: number | null;
   };
+  /** 2026-12-18：新邮件计数（与气泡同源：MailNotifier.snapshot().total；状态栏消费） */
+  newMailCount: number;
 
   outbox: OutboxUiItem[];
   composeOpen: boolean;
@@ -357,37 +359,49 @@ async function notifySyncFailure(msg: string): Promise<void> {
  * 队列化后补丁按调用顺序落盘，竞态根除。 */
 let uiPatchQueue: Promise<void> = Promise.resolve();
 
-/** 2026-12-17 LB：新邮件系统通知发射（前端 Notification API，沿用 W25 既有通道）。
- * 每账号一条：title=账号邮箱，body=translate("notify.newMail",{n})（仅账号+计数，
- * 不含发件人/主题/正文）。权限按需请求；点击回调由 MailNotifier 绑定到
- * activateAccountInbox（focus 主窗 + selectAccount 收件箱）。 */
-function showNewMailNotification(title: string, body: string, onClick: () => void): void {
+/** 2026-12-18：新邮件系统通知发射（tauri-plugin-notification）。
+ * 根因（0.8.16 CH-D 实测）：window.Notification 已被 tauri-plugin-notification 的注入
+ * shim 接管——shim 只把 title/body 转发给 plugin:notification|notify，构造参数里的
+ * onclick 不入参、不会被调用；点击事件只能经插件的 actionPerformed（onAction）取回。
+ * 故这里显式 sendNotification({ id: accountId, ... })，点击由
+ * bindNewMailNotificationActions 按通知 id 回定位账号。 */
+function showNewMailNotification(title: string, body: string, accountId: number): void {
   void (async () => {
     try {
-      if (!("Notification" in window)) return;
-      if (Notification.permission === "default") {
-        const p = await Notification.requestPermission();
-        if (p !== "granted") return;
-      }
-      if (Notification.permission !== "granted") return;
-      const note = new Notification(title, { body });
-      note.onclick = () => {
-        try {
-          onClick();
-        } catch {
-          /* 定位失败不影响通知关闭 */
-        }
-        note.close();
-      };
+      const { isPermissionGranted, requestPermission, sendNotification } =
+        await import("@tauri-apps/plugin-notification");
+      let granted = await isPermissionGranted();
+      if (!granted) granted = (await requestPermission()) === "granted";
+      if (!granted) return;
+      // 通知 id = 账号 id（ActionPerformed.notification.id 回传，点击定位的映射键）
+      sendNotification({ id: accountId, title, body });
     } catch {
-      /* 通知失败静默（不影响同步主流程） */
+      /* 通知不可用（非 Tauri 环境/权限拒绝）：静默——增强通道不打扰主链路 */
     }
   })();
 }
 
+/** 2026-12-18：系统通知点击 → 定位该账号收件箱。
+ * 必须先于任何通知注册：插件 show 时按 has_listeners() 决定是否跟踪点击响应，
+ * 无监听者时 Windows 不回报 actionPerformed（0.8.16 点击无反应的直接原因）。 */
+let notifyActionBound = false;
+async function bindNewMailNotificationActions(): Promise<void> {
+  if (notifyActionBound) return;
+  notifyActionBound = true;
+  try {
+    const { onAction } = await import("@tauri-apps/plugin-notification");
+    await onAction((ev) => {
+      const accountId = accountIdFromNotificationAction(ev);
+      if (accountId != null) activateAccountInbox(accountId);
+    });
+  } catch {
+    notifyActionBound = false; // 非 Tauri 环境/失败：允许下次 init 重试
+  }
+}
+
 /** 2026-12-17 LB：通知点击定位——聚焦主窗（壳侧 focus_main_window 命令：show +
- * unminimize + set_focus；core:window:default 不含这些权限，必须走壳命令）+
- * 切回邮件页 + selectAccount（既有能力：选中账号并锚定收件箱 INBOX）。 */
+ * unminimize + set_focus + Windows 前台加固；core:window:default 不含这些权限，
+ * 必须走壳命令）+ 切回邮件页 + selectAccount（既有能力：选中账号并锚定收件箱 INBOX）。 */
 function activateAccountInbox(accountId: number): void {
   const s = useStore.getState();
   s.setView("mail");
@@ -398,7 +412,8 @@ function activateAccountInbox(accountId: number): void {
 }
 
 /** 2026-12-17 LB：新邮件通知聚合器（按账号+同轮合并+冷却控频+智能通知开关）。
- * 事件源仍是壳侧 sync-all-state 的 done.pulledNew（权威值）；开关/语言实时读 store。 */
+ * 事件源仍是壳侧 sync-all-state 的 done.pulledNew（权威值）；开关/语言实时读 store。
+ * 2026-12-18：onChange 把同一套聚合快照写进 store.newMailCount → 状态栏与气泡同源。 */
 const mailNotifier = new MailNotifier({
   isEnabled: () => useStore.getState().notifyOn,
   format: (email, count) => ({
@@ -406,7 +421,9 @@ const mailNotifier = new MailNotifier({
     body: translate(useStore.getState().lang, "notify.newMail", { n: count }),
   }),
   show: showNewMailNotification,
-  activate: activateAccountInbox,
+  onChange: (snap) => {
+    useStore.setState({ newMailCount: snap.total });
+  },
 });
 
 export const useStore = create<Store>((set, get) => ({
@@ -472,6 +489,7 @@ export const useStore = create<Store>((set, get) => ({
   syncEvents: [],
   offlineHintSeen: false,
   syncHuman: { kind: "idle", folder: null, pulled: 0, detail: "", accountId: null },
+  newMailCount: 0,
 
   outbox: [],
   composeOpen: false,
@@ -524,6 +542,8 @@ export const useStore = create<Store>((set, get) => ({
       // VIP 账户上限：core 是唯一权威（-1 = 不限）；UI 的 overLimit 只做前置提示。
       // 必须在此拉一次，否则已激活 VIP 的用户重启后仍按免费档 5 拦人。
       void get().refreshVipState();
+      // 2026-12-18：通知点击监听必须先于任何通知注册（插件 actionPerformed 依赖监听者存在）
+      await bindNewMailNotificationActions();
       // R-010：工具栏配置载入（data\ui-config.json；null → 默认集）
       try {
         const raw = await api.uiConfigGet();

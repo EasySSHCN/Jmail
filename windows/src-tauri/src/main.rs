@@ -10,6 +10,8 @@
 
 mod close_behavior;
 mod commands;
+// R-20261218：主窗前台加固（新邮件通知点击/托盘前置；Windows 前台锁绕过）。
+mod foreground;
 // R-20261218：单实例守卫 + 托盘唯一性（可测纯逻辑；真实锁/消息通道由
 // tauri-plugin-single-instance 提供，见 main() 最优先注册的插件）。
 mod single_instance;
@@ -260,6 +262,8 @@ fn spawn_main_window(
                     crate::close_behavior::CloseAction::HideToTray => {
                         save_window_state(&win2, &cfg_path2);
                         let _ = win2.hide();
+                        // 2026-12-18：主窗藏到托盘后独立进度窗不再留在桌面
+                        hide_sync_window_if_any(win2.app_handle());
                     }
                     crate::close_behavior::CloseAction::Quit => {
                         // 窗口状态由 quit_app 统一落盘（与托盘退出同一路径，单一口径）。
@@ -311,7 +315,17 @@ pub(crate) fn minimize_main_to_tray(app: &tauri::AppHandle, data_dir: &Path) -> 
         .get_webview_window("main")
         .ok_or_else(|| "主窗口不存在".to_string())?;
     save_window_state(&win, &data_dir.join("ui-config.json"));
-    win.hide().map_err(|e| e.to_string())
+    let r = win.hide().map_err(|e| e.to_string());
+    // 2026-12-18：最小化到托盘时一并隐藏进度窗（后台编排继续，托盘/下次收取再 show）
+    hide_sync_window_if_any(app);
+    r
+}
+
+/// 2026-12-18：主窗隐藏到托盘时一并隐藏独立的收取进度窗（避免主窗藏了、进度窗还留桌面）。
+pub(crate) fn hide_sync_window_if_any(app: &tauri::AppHandle) {
+    if let Some(w) = app.get_webview_window("syncwin") {
+        let _ = w.hide();
+    }
 }
 
 /// 真退出唯一入口（托盘「退出」、X→quit 与关闭对话框「完全退出」共用：
@@ -359,13 +373,17 @@ const TRAY_ID_FETCH_NEW: &str = "fetch-new";
 const TRAY_ID_COMPOSE_NEW: &str = "compose-new";
 const TRAY_ID_QUIT: &str = "quit";
 
-/// 主窗前置（show + unminimize + set_focus；窗口缺失静默——解锁/便携分支首窗
-/// 尚未建立时菜单项无目标，属正常态）。
+/// 主窗前置（show + unminimize + set_focus + Windows 前台加固；窗口缺失静默——
+/// 解锁/便携分支首窗尚未建立时菜单项无目标，属正常态）。
+/// R-20261218：show/unminimize 经事件循环异步投递，紧随的 set_focus 可能读到旧
+/// window flags 而跳过；Windows 前台锁亦会拦住后台进程——故追加 foreground 模块
+/// 的主线程 Win32 加固（AttachThreadInput + topmost 翻转 + SetForegroundWindow）。
 pub(crate) fn show_main_window(app: &tauri::AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
         let _ = w.unminimize();
         let _ = w.set_focus();
+        foreground::force_main_window(app, &w);
     }
 }
 
@@ -407,6 +425,8 @@ fn toggle_main_window(app: &tauri::AppHandle) {
         let minimized = w.is_minimized().unwrap_or(false);
         if w.is_visible().unwrap_or(false) && !minimized {
             let _ = w.hide();
+            // 2026-12-18：托盘左键隐藏主窗时一并隐藏进度窗
+            hide_sync_window_if_any(app);
         } else {
             show_main_window(app);
         }

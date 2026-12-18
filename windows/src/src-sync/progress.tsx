@@ -88,6 +88,9 @@ function App() {
         setFolderLine("");
         setPulled(0);
         setCancelling(false);
+        // 2026-12-18：进度窗复用（ensure_sync_window 仅 show）——新一轮必须复位上一轮完成态
+        setAllDone(false);
+        setFailSummary("");
       }
       if (d.state === "cancelled") setCancelling(false);
     }).then((f) => (u1 = f));
@@ -116,6 +119,16 @@ function App() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [st?.accountId]);
+
+  // 2026-12-18：成功完成自动隐藏（进度窗不再留在桌面）；失败终态保留窗口供读错误明细。
+  // 主窗隐藏到托盘时壳侧也会隐藏本窗（见 main.rs show/hide 路径），此处管同步完成时机。
+  React.useEffect(() => {
+    if (!allDone || failSummary) return;
+    const t = window.setTimeout(() => {
+      void invoke("hide_sync_window").catch(() => {});
+    }, 1500);
+    return () => window.clearTimeout(t);
+  }, [allDone, failSummary]);
 
   const accent = theme === "dark" ? "#EF5350" : "#C62828";
   const bg = theme === "dark" ? "#1b1f27" : "#f7f8fa";
