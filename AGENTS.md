@@ -290,3 +290,24 @@ $g.Shell('uiautomator dump /sdcard/x.xml')
 | 1 | 鸿蒙 VIP 页加「从剪贴板读取」按钮 | 子级需求 → 落在父级客户端 | **待 LEAD 判定** |
 | 2 | 第 6 账户补验的判据（父级 UI 是否补常驻上限控件） | 子级验收需求 | **待 LEAD 判定** |
 | 3 | `vip.rs` 前缀从 `JMAILPRO1` → `JMAILVIP1` | 已在父级 core 落地（00:30） | 已发生，不追溯 |
+
+## 发布闸门必过项：跨版本应用内升级回归（LEAD 2026-12-18 19:41 裁定，永久硬规则；缺项不批发布）
+
+**规则**：每版发布前（含 hotfix），CH-D 必须用**上一版已发布 exe 安装态**（**N-1、N-2 两版**，均取对外发布的 exe，SHA256 与发布归档 / `latest.json` 对齐）跑**应用内升级回归**：应用内检查更新 → 下载 → 替换 → 校验 → 自动拉起新版 → 版本串正确 → 旧版清理；失败路径回滚也验。**缺此项、缺任一基线、或结果为 UNVERIFIED，LEAD 不批发布。**
+
+**每个基线的必跑链路**：
+1. **旧版安装态**：旧版已发布 exe 落位安装目录（`Jmail.exe`；SHA256 + FileVersion 双核 = 已发布件）+ 既有 `data\`；记录升级前版本串 / SHA。
+2. **清单**：真 `latest.json` 或**生产私钥签名的 mock 清单**指向待发布新版（version / sha256 / url 与实际下载件一致；URL 必须在应用白名单 `https://jmail.cn` / `https://jmail.vip` 内）。
+3. **应用内触发**：设置→检查更新 → 点击升级；等待 `CHECK_OK` → `VERIFY_MANIFEST_OK` → `DOWNLOAD_OK` → `SHA_OK` → 替换（旧 exe→`jmail.old.exe`、新 exe→原路径）→ `SWAP_VERIFY_OK` → 拉起新版。
+4. **升级后核验**：新版进程 PID≠旧 PID；UI（设置/关于）版本串 = 目标版本并留截图；**由独立进程/独立路径副本**读目标 exe（FileVersion + SHA256），磁盘 SHA256 = 清单 sha256；日志含 `COMPLETE_OK`（或 `SWAP_DEFERRED` + `defer-upgrade.log result=ok`）与 `UPGRADED_BOOT version=<目标> actual=<目标>`。
+5. **旧版清理**：`jmail.old.exe`、`jmail.new.exe`（含 `.part`）不存在；`update.log` 有 `OLD_CLEANED`；旧 `data\` 未被破坏（可读/账户在）。
+6. **失败回滚**：至少验一条失败路径（`SHA_MISMATCH`，或 `SWAP_VERIFY_FAILED` → `SWAP_ROLLED_BACK` → `SWAP_FAILED`）：目标 exe 恢复为旧版（SHA + 版本）、**不拉起新版**、旧进程仍可用、无 `UPGRADED_BOOT`/`COMPLETE_OK` 误记。
+7. **证据**：CH-D 窗口台账（开工/释放行）、`update.log`、`defer-upgrade.log`（如走 delayed）、截图（升级前后版本串/提示）、升级前后 SHA/版本串/UIA 文本、旧版清理与回滚回读；落 `Jmail/evidence/chd-<TargetVersion>-upgrade-regression-<yyyymmdd>/<OldVersion>/`，输出 PASS/FAIL/UNVERIFIED 明细。
+
+**判据红线**：**禁止把「旧进程对自身原路径做 PE 版本判定」作为通过条件**；**SHA256 为主判据**，PE 版本只作辅助且必须由独立进程或独立路径副本读取（新版自身 `--upgraded` 启动回执也必须是在新进程内读当前 exe，不得沿用旧进程的读数）。0.8.15→0.8.16 事故即旧进程 `GetFileVersionInfoW` 读自身原路径返回已加载旧映像 0.8.15.0（同路径 SHA 已是新版），误判回滚。
+
+**事故教训（0.8.14→0.8.16）**：0.8.13→0.8.14 假成功（deferred 脚本吞错 + `Test-Path` 即判 replaced）→ 0.8.15 修假成功但替换后仍以旧进程同路径 PE 版本为判据 → 0.8.15→0.8.16 校验误判回滚 → 0.8.16 仍不可自动升级。**只验当前版行为不够**；必须从已发布旧版安装态真升级。复盘：`docs/incident-0.8.14-0.8.16-upgrade-20261218.md`。
+
+**工具 / 检查单**：`scripts/verify-upgrade-regression.ps1`（CH-D 验证窗用；默认只做静态校验并输出计划，加 `-Execute` 才动设备）· `docs/08-engineering-release.md §7.3.1`。
+
+**已知债务基线**：内置 updater 早于修复的已发布版本（0.8.15 / 0.8.16）→ 0.8.17 的应用内自动升级**预期失败并回滚**（旧 updater 不会因新版本发布而改变）；这类基线用 `-ExpectLegacyRollback` 记录 `FAIL + 回滚 PASS`，**不得记为自动升级 PASS**；用户需手动覆盖 0.8.17 一次。真正的成功链从「含修复 updater 的已发布版」起算（0.8.17 安装态 → 0.8.18）。

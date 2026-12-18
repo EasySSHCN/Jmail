@@ -199,9 +199,42 @@ jobs:
 4. **合规自检（失败即停）**：① SDK 清单有变更 → 核对 App 备案是否需同步变更；② 隐私政策版本同步核对（有变更须先更新发布）；③ 软著号/备案号存在于产物元数据校验；④ D-22 SDK 白名单比对结果记录（写入发布日志）。任一项不过 → 停止发布，汇报等处理。
    **内测期豁免（YG 2026-12-04 授权，R-20261203-027）**：备案号/软著号审查项（上①③中涉及 App 备案/软著的部分）内测期（exe 直发测试，不上商店/官网正式分发）**跳过**；其余自检项（隐私政策版本同步、D-22 SDK 白名单比对）保留全量执行。**恢复条件：正式发布（应用商店上架 / 官网公开分发）前必须恢复全量合规自检并取得软著/ICP/App 备案**（manual-intervention-checklist A3/B1）。
 5. **构建**：`build-windows.ps1`（含测试），产物 + SHA256。
+5b. **跨版本应用内升级回归（发布闸门必过项，2026-12-18 起）**：CH-D 用 **N-1、N-2 两版已发布 exe 安装态**跑应用内升级（检查更新→下载→替换→校验→自动拉起→版本串→旧版清理）及失败回滚；缺项/UNVERIFIED 不进入第 6 步。判据、证据与判定见 §7.3.1。
 6. **发布**：`push-release.ps1` 推对象存储/Releases + 签名 latest.json 上线 → `notify-email.ps1` 发版本通知（版本号+需求清单）。
 7. **回写**：机器池条目 → `status=完成发布` + `releaseVersion`（statusHistory 追加留痕）→ 删除 release-request.json → 人读池同步改为"已实现/完成发布"+实施版本 → 手册修订记录追加一行。
    成功判据：产物存在且带 SHA256、池状态回写、标志文件已删、通知邮件发出（失败留日志并汇报，技能 Rule 9）。
+
+#### 7.3.1 发布闸门必过项：跨版本应用内升级回归（LEAD 2026-12-18 19:41 裁定）
+
+> **适用范围**：每版（含 hotfix）发布前、LEAD 批准前。**CH-D 用 N-1、N-2 两版已发布 exe 的安装态**跑应用内升级回归；缺项、缺基线或 UNVERIFIED ⇒ **不批发布**。
+> **基线取件**：`releases/v<oldver>/Jmail-<oldver>.exe`（或官网同 SHA 件）；SHA256 必须与发布归档 `SHA256SUMS` / 当版 `latest.json` 一致，**不得用验证件、未脱敏件或临时构建件**。
+> **事故来源**：`docs/incident-0.8.14-0.8.16-upgrade-20261218.md`（0.8.14 假成功 → 0.8.15 校验误判 → 0.8.16 仍不可自动升级；根因=闸门从未把「已发布旧版→新版应用内升级」列必过项）。
+
+**检查单（每个基线一份，逐项打勾；成功链 + 失败回滚各一轮）**
+
+- [ ] **B1 基线身份**：旧 exe SHA256、FileVersion = OldVersion，安装态落位 `Jmail.exe` + 既有 `data\`；记录升级前版本串 / SHA / 进程。
+- [ ] **B2 清单**：真 `latest.json` 或**生产私钥签名的 mock 清单**（`version=TargetVersion`、`sha256` = 实际下载件、`url` ∈ `https://jmail.cn`/`https://jmail.vip`、`min_version` 合法）；CH-D 可读到该 URL，`JMAIL_UPDATE_URL` 注入已记录。
+- [ ] **B3 检查更新**：应用内触发（设置→检查更新 / 自动检查）；`data\updater\update.log` 出现 `CHECK_OK version=TargetVersion`。
+- [ ] **B4 下载 / 校验**：`VERIFY_MANIFEST_OK` → `DOWNLOAD_OK` → `SHA_OK`；`data\update\jmail.new.exe` 落位且 SHA = 清单。
+- [ ] **B5 替换 / 校验 / 自动拉起**：`SWAP_VERIFY_OK` → `COMPLETE_OK`（或 `SWAP_DEFERRED` + `defer-upgrade.log result=ok`）；新进程 PID≠旧 PID、exe 为安装路径新件；`UPGRADED_BOOT version=Target actual=Target`。
+- [ ] **B6 版本串正确**：UI（设置/关于）显示 TargetVersion（截图 + UIA/文本记录）；**独立进程**读目标 exe 的 FileVersion = TargetVersion，且磁盘 SHA256 = 清单 sha256。**不接受旧进程同路径 PE 读数作为通过条件。**
+- [ ] **B7 旧版清理**：`jmail.old.exe`、`jmail.new.exe`（含 `.part`）不存在；`OLD_CLEANED` 在日志；旧 `data\` 可读（账户/库未被破坏）。
+- [ ] **B8 失败路径回滚**：另跑 `-FailureCase ShaMismatch` 或 `SwapVerifyMismatch`：`SHA_MISMATCH` 或 `SWAP_VERIFY_FAILED` → `SWAP_ROLLED_BACK` → `SWAP_FAILED`；目标 exe 恢复旧版（SHA + 版本），**不拉起新版**，旧进程仍可用，无 `UPGRADED_BOOT`/`COMPLETE_OK` 误记。
+- [ ] **B9 证据路径**：`Jmail/evidence/chd-<TargetVersion>-upgrade-regression-<yyyymmdd>/<OldVersion>/` 含 `result.json` / `result.txt`、`update.log`、`defer-upgrade.log`（如走 delayed）、截图、升级前后 SHA/版本串/UIA 文本、旧版清理与回滚回读；CH-D 窗口台账有开工/释放行与时间。
+- [ ] **B10 闸门汇总**：所有基线预期项 PASS（旧 updater 基线按下方 KNOWN-DEBT 口径记 `FAIL+回滚 PASS`，不得冒充自动升级 PASS）；任一 UNVERIFIED ⇒ 闸门 FAIL，不提交 LEAD 批准。
+
+**判定口径**
+
+| 结果 | 含义 | 发布闸门 |
+|---|---|---|
+| PASS | 成功链全项 PASS | 通过 |
+| KNOWN-DEBT（仅限内置 updater 早于修复的已发布基线，如 0.8.15/0.8.16 → 0.8.17） | 应用内自动升级失败 + 回滚完整证据 | 记录后可通过；**必须如实标注，不得写成"自动升级成功"** |
+| FAIL / UNVERIFIED | 任一项失败 / 未验证 | **不批发布** |
+
+- 已知债务说明：内置 updater 属于「旧版」自身，修复版发布后不会改变旧版行为；0.8.15/0.8.16 用户需手动覆盖 0.8.17 一次，之后自动升级链恢复。真正的成功链从「含修复 updater 的已发布版」起算（0.8.17 安装态 → 0.8.18）。
+- **判据红线**：**禁止旧进程对自身原路径做 PE 版本判定作为通过条件**；**SHA256 为主判据**，PE 版本仅作辅助且必须由独立进程 / 独立路径副本读取（新版自身 `--upgraded` 启动回执须是新进程读当前 exe）。
+- **工具**：`scripts/verify-upgrade-regression.ps1` —— 默认仅静态校验并输出计划（不启动/不修改设备）；CH-D 验证窗加 `-Execute`。参数：`-TargetVersion -OldVersion -OldExePath -NewExePath -PayloadExePath -MockManifestPath -UpdateUrl -InstallDir -DataDir -FailureCase -ExpectLegacyRollback -TriggerMode -TriggerScript -UiVersionTextFile -TimeoutSec -EvidenceDir`。脚本输出逐项 `CHECK name status=PASS|FAIL|UNVERIFIED` 与 `UPGRADE-REGRESSION RESULT=...`，退出码 0/1/2。
+- **与结构加固的关系**：独立进程 deferred updater（主进程下载→写状态→退出；独立进程校验 SHA+磁盘版本→替换→回滚→启动→boot-ok 健康确认；新版启动失败自动回滚）排 0.8.18；闸门加项不等待结构加固，先行生效。
 
 ## 8. Windows PowerShell 5.1 兼容注意（硬规则）
 
