@@ -5,6 +5,7 @@
 import React from "react";
 import { LangContext, useT, type Lang } from "./i18n";
 import { applyTokensToDom } from "./tokens";
+import { splitPair } from "./layoutSplit";
 import { api } from "./api/client";
 import { useStore } from "./store";
 import { useHotkeys } from "./hooks/useHotkeys";
@@ -39,17 +40,22 @@ function ReaderResizer({ bottom }: { bottom: boolean }) {
     const startY = e.clientY;
     const w0 = useStore.getState().readerWidth;
     const h0 = useStore.getState().readerHeight;
+    // 2026-12-19 LB 缺陷：只重分配分隔栏两侧两栏（列表 ↔ 阅读区），记录起点像素尺寸；
+    // 拖动中不触碰 sidebarWidth / 另一模式的高度，其它分隔栏位置保持不动。
+    const listEl = document.querySelector(".threadlist") as HTMLElement | null;
+    const listW = listEl ? listEl.getBoundingClientRect().width : Math.max(0, window.innerWidth - w0);
+    const listH = listEl ? listEl.getBoundingClientRect().height : Math.max(0, window.innerHeight - h0);
     const onMove = (ev: MouseEvent) => {
       if (Math.abs(ev.clientX - startX) + Math.abs(ev.clientY - startY) > 3) movedRef.current = true;
       if (!movedRef.current) return;
       if (bottom) {
-        // W14 R-071：调高下限 = 正文三行保底（head/actions/banner 外框 ≈168px
-        // + iframe 保底 72px → 总下限 240；同步 store.readerHeight 域 180→240）
-        const h = Math.min(720, Math.max(240, h0 - (ev.clientY - startY)));
-        useStore.setState({ readerHeight: h });
+        // W14 R-071：调高下限 = 正文三行保底 240；上限 720；列表（上栏）吸收增量。
+        const next = splitPair(listH, h0, ev.clientY - startY, { minA: 0, minB: 240, maxB: 720 });
+        useStore.setState({ readerHeight: next.b });
       } else {
-        const w = Math.min(900, Math.max(320, w0 - (ev.clientX - startX)));
-        useStore.setState({ readerWidth: w });
+        // 右缘模式：拖动向右 = 列表增、阅读区减；阅读区 320..900 clamp。
+        const next = splitPair(listW, w0, ev.clientX - startX, { minA: 0, minB: 320, maxB: 900 });
+        useStore.setState({ readerWidth: next.b });
       }
     };
     const onUp = () => {

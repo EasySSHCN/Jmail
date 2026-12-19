@@ -7,6 +7,7 @@
 //   * 账号锁：点击锁定账号先解锁（本地 hash 比对，软锁非安全边界）。
 import React from "react";
 import { useT } from "../i18n";
+import { splitPair } from "../layoutSplit";
 import { useStore } from "../store";
 import { api } from "../api/client";
 import type { FolderDto, SpecialUse } from "../api/types";
@@ -140,14 +141,24 @@ export function Sidebar() {
 
   const onHandleDown = (e: React.MouseEvent) => {
     e.preventDefault();
+    // 2026-12-19 LB 缺陷：只重分配侧栏 ↔ 列表两栏（侧栏 160..480 clamp，列表吸收增量）；
+    // 记录起点尺寸/位移，阅读区宽度与其它分隔栏不动。
+    const listEl = document.querySelector(".threadlist") as HTMLElement | null;
+    const listW = listEl
+      ? listEl.getBoundingClientRect().width
+      : Math.max(0, window.innerWidth - s.sidebarWidth);
     dragRef.current = { startX: e.clientX, startW: s.sidebarWidth, moved: false };
     const onMove = (ev: MouseEvent) => {
       const d = dragRef.current;
       if (!d) return;
       if (Math.abs(ev.clientX - d.startX) > 3) d.moved = true;
       if (d.moved) {
-        const w = Math.min(480, Math.max(160, d.startW + (ev.clientX - d.startX)));
-        useStore.setState({ sidebarWidth: w });
+        const next = splitPair(d.startW, listW, ev.clientX - d.startX, {
+          minA: 160,
+          minB: 0,
+          maxA: 480,
+        });
+        useStore.setState({ sidebarWidth: next.a });
       }
     };
     const onUp = () => {

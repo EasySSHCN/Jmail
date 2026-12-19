@@ -16,6 +16,13 @@ import { PagerBar } from "./PagerBar";
 import { toForwardInit, toReplyInit } from "./composeInit";
 import { openReaderWin } from "../readerWin";
 import { threadListEmptyHintKey } from "./threadListEmpty";
+import {
+  resizeThreadColumns,
+  setThreadColumnTarget,
+  threadDividerAnchors,
+  type ThreadBoundary,
+  type ThreadColWidths,
+} from "../layoutSplit";
 import type { ThreadSummaryDto } from "../api/types";
 
 export function relTime(epochMs: number): string {
@@ -76,7 +83,7 @@ export function highlight(snippet: string, query: string): React.ReactNode {
 }
 
 /** W14 R-057：grid 列模板（checkbox 列 multiMode 时注入；宽值来自 ui-config 记忆） */
-function colTemplate(multiMode: boolean, w: { from: number; time: number; size: number }): string {
+function colTemplate(multiMode: boolean, w: ThreadColWidths): string {
   const check = multiMode ? "22px" : "0px";
   // 窄窗降级：列宽最小值约束（minmax 下限），列表容器 overflow-x:auto 横向滚动
   return `${check} minmax(140px, ${w.from}px) minmax(240px, 1fr) ${w.time}px ${w.size}px`;
@@ -403,24 +410,23 @@ export function ThreadList() {
    * R-20261204-100②：**分隔线跟随鼠标**——旧实现「拖左减宽」映射把分隔线2/3
    * 推向反方向（背离光标逃逸）+ 分隔线1 有 maxCap 域 = LB「三条分隔线都无法
    * 往左拖」根因。新口径：宽度直接由鼠标位置反解（线恒在光标下），**无上限**
-   * （maxCap 钳制移除），仅保留最小可读宽度（140/72/56）防 0/负。 */
-  const dragBoundary = (col: "from" | "time" | "size") => (e: React.MouseEvent) => {
+   * （maxCap 钳制移除），仅保留最小可读宽度（140/72/56）防 0/负。
+   * 2026-12-19 LB 缺陷（拖一条分隔栏、旁边其它分隔栏跟着位移）修复：
+   * 不再逐帧按光标位置反解单独列宽（size 列变化时 time 列不变、主题 1fr 吸收 →
+   * 主题|时间分隔线随 size 联动；from/time 在主题列触底时也会推走下游线）。
+   * 改为记录拖动起点的列宽与容器像素宽，按像素 delta 只重分配该分隔栏两侧两列：
+   *   from 边界 = from ↔ subject；time 边界 = subject ↔ time；size 边界 = time ↔ size。
+   * 其它列 / 其它分隔线位置不动；clamp 最小可读宽；落盘仍是 threadColWidths 独立字段。 */
+  const dragBoundary = (col: ThreadBoundary) => (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
     const pane = (e.currentTarget as HTMLElement).closest(".threadlist") as HTMLElement | null;
-    const rect = pane ? pane.getBoundingClientRect() : null;
-    const paneL = rect ? rect.left : 0;
-    const paneR = rect ? rect.right : window.innerWidth;
-    const checkW = multiMode ? 22 : 0;
-    const min = col === "from" ? 140 : col === "time" ? 72 : 56;
+    const paneW = pane ? pane.getBoundingClientRect().width : window.innerWidth;
+    const startX = e.clientX;
+    const start = { ...useStore.getState().threadColWidths };
     const onMove = (ev: MouseEvent) => {
-      // 反解：分隔线中心恒 = 光标位置 → 由几何公式求列宽（无上限）
-      let v: number;
-      if (col === "from") v = ev.clientX - paneL - checkW - 15;
-      else if (col === "time") v = paneR - 15 - useStore.getState().threadColWidths.size - ev.clientX;
-      else v = paneR - 5 - ev.clientX;
-      v = Math.max(min, Math.round(v));
-      useStore.setState({ threadColWidths: { ...useStore.getState().threadColWidths, [col]: v } });
+      const next = resizeThreadColumns(paneW, multiMode, start, col, ev.clientX - startX);
+      useStore.setState({ threadColWidths: next });
     };
     const onUp = () => {
       window.removeEventListener("mousemove", onMove);
@@ -462,7 +468,10 @@ export function ThreadList() {
     }
     const min = col === "from" ? 140 : col === "time" ? 72 : 56;
     const v = Math.max(min, Math.ceil(max) + 30);
-    useStore.setState({ threadColWidths: { ...useStore.getState().threadColWidths, [col]: v } });
+    // 2026-12-19：双击适宽同样走「只重分配相邻两列」，避免 size 适宽时把主题|时间分隔线推走。
+    const paneW = document.querySelector(".threadlist")?.getBoundingClientRect().width ?? window.innerWidth;
+    const next = setThreadColumnTarget(paneW, multiMode, useStore.getState().threadColWidths, col, v);
+    useStore.setState({ threadColWidths: next });
     // W14 ⑨：双击适宽与拖拽同一防抖合并写点（120ms 沉降后单一落盘）
     window.setTimeout(() => {
       void useStore.getState().saveUiPatch({
@@ -470,7 +479,7 @@ export function ThreadList() {
       });
     }, 120);
   };
-  const handleDbl = (col: "from" | "time" | "size") => () => fitCol(col);
+  const handleDbl = (col: ThreadBoundary) => () => fitCol(col);
 
   const renderRow = (th: ThreadSummaryDto) => (
     <ThreadRowView
@@ -521,28 +530,32 @@ export function ThreadList() {
           ①发件人|主题（拖=调发件人）；②主题|时间（拖=调时间，主题 1fr 反向补偿）；
           ③时间|大小（拖=调大小）。位置随 multiMode 列与 fixed 列宽计算。 */}
       {s.threads.length > 0 && (
-        <>
-          <span
-            className="col-divider"
-            style={{
-              left: (multiMode ? 22 : 0) + 10 + widths.from + 5,
-            }}
-            onMouseDown={dragBoundary("from")}
-            onDoubleClick={handleDbl("from")}
-          />
-          <span
-            className="col-divider"
-            style={{ right: widths.size + 10 + widths.time + 5 }}
-            onMouseDown={dragBoundary("time")}
-            onDoubleClick={handleDbl("time")}
-          />
-          <span
-            className="col-divider"
-            style={{ right: widths.size + 5 }}
-            onMouseDown={dragBoundary("size")}
-            onDoubleClick={handleDbl("size")}
-          />
-        </>
+        (() => {
+          // 2026-12-19：锚点对齐真实列边界（补 16px 行内边距）；位置由列宽计算，拖动中只随被拖边界移动。
+          const anchors = threadDividerAnchors(multiMode, widths);
+          return (
+            <>
+              <span
+                className="col-divider"
+                style={{ left: anchors.fromLeft }}
+                onMouseDown={dragBoundary("from")}
+                onDoubleClick={handleDbl("from")}
+              />
+              <span
+                className="col-divider"
+                style={{ right: anchors.timeRight }}
+                onMouseDown={dragBoundary("time")}
+                onDoubleClick={handleDbl("time")}
+              />
+              <span
+                className="col-divider"
+                style={{ right: anchors.sizeRight }}
+                onMouseDown={dragBoundary("size")}
+                onDoubleClick={handleDbl("size")}
+              />
+            </>
+          );
+        })()
       )}
       {/* W14 R-057：真列式列头（同 grid 模板严格纵对齐）+ 列宽拖拽把手 + 重置 */}
       {s.threads.length > 0 && (
