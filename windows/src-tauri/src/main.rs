@@ -796,6 +796,36 @@ fn main() {
             };
             handle.manage(state);
             commands::boot_log(&data_dir, "shell_up");
+            // 0.8.18 old 清理“留待下次”路径：上次 OLD_CLEAN_FAILED 后，下一次普通启动
+            // 在壳就绪后延迟 1.5s 再清（带退避重试）。独立升级事务进行中（update-state.json /
+            // pending-upgrade.json 存在——old 可能是回滚备份）或本次是升级拉起时不碰 old，
+            // 由独立 updater / legacy 分支负责；线程醒来后再复核一次事务标记，避免误删。
+            let upgrade_tx_active = |dd: &std::path::Path| {
+                crate::updater::state::read_pending(dd).is_some()
+                    || crate::updater::state::state_path(dd).exists()
+            };
+            if !upgrade_launch && !upgrade_tx_active(&data_dir) {
+                if let Ok(cur) = std::env::current_exe() {
+                    if let Some(dir) = cur.parent().map(std::path::Path::to_path_buf) {
+                        let data_dir_cleanup = data_dir.clone();
+                        std::thread::spawn(move || {
+                            std::thread::sleep(std::time::Duration::from_millis(1500));
+                            if !dir.join("jmail.old.exe").exists() {
+                                return;
+                            }
+                            if crate::updater::state::read_pending(&data_dir_cleanup).is_some()
+                                || crate::updater::state::state_path(&data_dir_cleanup).exists()
+                            {
+                                return;
+                            }
+                            let log_fn = |e: &str, d: &str| {
+                                crate::updater::log::append(&data_dir_cleanup, e, d);
+                            };
+                            crate::updater::swap::cleanup_stale_old(&dir, &log_fn);
+                        });
+                    }
+                }
+            }
             // W40：系统托盘（放在凭据模式分支之前——portable 解锁期早退路径也要有托盘；
             // 构建失败即 setup 报错退出，绝不出现无托盘静默降级）
             // W41 任务1：首建用默认 zh——前端启动即调 set_tray_language 对齐实际语言。

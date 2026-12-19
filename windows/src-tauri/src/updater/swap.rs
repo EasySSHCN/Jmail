@@ -25,6 +25,71 @@ use std::time::Duration;
 
 const OLD_NAME: &str = "jmail.old.exe";
 
+/// 旧进程退出瞬间（互斥量消失 ≠ 旧进程所有句柄释放完）：清理前先短暂沉降。
+pub const OLD_CLEANUP_SETTLE_MS: u64 = 200;
+
+/// old 清理退避表（毫秒）：首试后 100/200/300/500/800 + 6×1000 ≈ 7.9s，共 12 次尝试。
+pub const OLD_CLEANUP_RETRY_DELAYS_MS: &[u64] = &[
+    100, 200, 300, 500, 800, 1000, 1000, 1000, 1000, 1000, 1000,
+];
+
+/// 仅对可重试的删除错误重试：Windows ERROR_ACCESS_DENIED(5) /
+/// ERROR_SHARING_VIOLATION(32) / ERROR_LOCK_VIOLATION(33)。其余错误立即失败。
+pub fn is_retryable_remove_error(e: &std::io::Error) -> bool {
+    matches!(e.raw_os_error(), Some(5) | Some(32) | Some(33))
+        || e.kind() == std::io::ErrorKind::PermissionDenied
+}
+
+/// 带退避重试的删除结果（纯函数可测，不依赖真实文件/真实睡眠）。
+#[derive(Debug)]
+pub enum RemoveOutcome {
+    Removed { attempts: u32 },
+    NotFound { attempts: u32 },
+    NonRetryable { attempts: u32, error: std::io::Error },
+    RetriesExhausted { attempts: u32, last_error: std::io::Error },
+}
+
+/// 删除一个文件：可重试错误按 delays_ms 退避直至成功或次数耗尽；
+/// 不可重试错误立即返回；NotFound 视为已不存在（成功）。
+/// remove/sleep 以闭包注入，单测可模拟“首次共享冲突、第二次成功”“持续失败”。
+pub fn remove_file_with_retry<F, S>(
+    path: &Path,
+    mut remove: F,
+    mut sleep: S,
+    delays_ms: &[u64],
+) -> RemoveOutcome
+where
+    F: FnMut(&Path) -> std::io::Result<()>,
+    S: FnMut(Duration),
+{
+    let mut attempt: u32 = 0;
+    loop {
+        attempt += 1;
+        match remove(path) {
+            Ok(()) => return RemoveOutcome::Removed { attempts: attempt },
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                return RemoveOutcome::NotFound { attempts: attempt };
+            }
+            Err(e) if !is_retryable_remove_error(&e) => {
+                return RemoveOutcome::NonRetryable {
+                    attempts: attempt,
+                    error: e,
+                };
+            }
+            Err(e) => {
+                let idx = (attempt - 1) as usize;
+                if idx >= delays_ms.len() {
+                    return RemoveOutcome::RetriesExhausted {
+                        attempts: attempt,
+                        last_error: e,
+                    };
+                }
+                sleep(Duration::from_millis(delays_ms[idx]));
+            }
+        }
+    }
+}
+
 #[derive(Debug)]
 pub struct SwapPaths {
     /// 当前运行中 exe 原始路径（std::env::current_exe()）。
@@ -96,7 +161,13 @@ pub fn spawn_updater(
         msg
     })?;
     spawn_updater_process(&script).map_err(|e| {
-        let _ = std::fs::remove_file(&script);
+        // 脚本临时文件清理同样带短退避（杀软扫描/瞬时占用）
+        let _ = remove_file_with_retry(
+            &script,
+            |p| std::fs::remove_file(p),
+            |d| std::thread::sleep(d),
+            &[50, 100, 200],
+        );
         let msg = format!("独立 updater 进程拉取失败: {e}");
         log(super::log::events::SWAP_FAILED, &msg);
         msg
@@ -252,6 +323,8 @@ $LogPath = Join-Path $InstallDir 'defer-upgrade.log'
 $Utf8 = New-Object System.Text.UTF8Encoding($false)
 $Script:OldShaBefore = ''
 $Script:NewProcessId = 0
+# 清理退避表（毫秒）：只对拒绝访问(5)/共享冲突(32)/锁冲突(33)重试，总时长约 8s
+$CleanupRetryDelaysMs = @(200, 300, 500, 800, 1000, 1000, 1000, 1000, 1000, 1000, 1000)
 
 function Write-Log([string]$m) {
     $line = '[' + (Get-Date -Format s) + '] ' + $m
@@ -285,6 +358,50 @@ function Write-UpdateLog([string]$ev, [string]$detail) {
     } catch {
         Write-Log ('step=update-log status=failed event=' + $ev + ' reason=' + ($_.Exception.Message -replace "`r?`n", ' '))
     }
+}
+
+# 仅对可重试的删除错误（拒绝访问 5 / 共享冲突 32 / 锁冲突 33）返回 true
+function Test-RetryableRemoveError($err) {
+    # [IO.File]::Delete 在 PowerShell 里抛 MethodInvocationException 包裹真实 IOException：
+    # 必须沿 InnerException 链逐层看 HResult（0x80070005/20/21 → 低 16 位 5/32/33）
+    $ex = $err.Exception
+    for ($depth = 0; ($depth -lt 4) -and ($null -ne $ex); $depth++) {
+        try { if ($ex -is [System.UnauthorizedAccessException]) { return $true } } catch { }
+        $hresult = 0
+        try { $hresult = [int64]$ex.HResult } catch { }
+        $win32 = $hresult -band 0xFFFF
+        if (($win32 -eq 5) -or ($win32 -eq 32) -or ($win32 -eq 33)) { return $true }
+        $ex = $ex.InnerException
+    }
+    return $false
+}
+
+# 带退避重试的文件删除：成功/已不存在 → true；不可重试或耗尽 → false（并写日志）
+function Remove-FileWithRetry([string]$path) {
+    if (-not [System.IO.File]::Exists($path)) { return $true }
+    for ($attempt = 0; $attempt -le $CleanupRetryDelaysMs.Count; $attempt++) {
+        try {
+            [System.IO.File]::Delete($path)
+            if (-not [System.IO.File]::Exists($path)) {
+                if ($attempt -gt 0) {
+                    Write-Log ('step=cleanup-retry status=ok path=' + $path + ' attempts=' + ($attempt + 1))
+                }
+                return $true
+            }
+        } catch {
+            $errNow = $_
+            if (-not (Test-RetryableRemoveError $errNow)) {
+                Write-Log ('step=cleanup-retry status=nonretryable path=' + $path + ' attempts=' + ($attempt + 1) + ' reason=' + ($errNow.Exception.Message -replace "`r?`n", ' '))
+                return $false
+            }
+            if ($attempt -ge $CleanupRetryDelaysMs.Count) {
+                Write-Log ('step=cleanup-retry status=exhausted path=' + $path + ' attempts=' + ($attempt + 1) + ' reason=' + ($errNow.Exception.Message -replace "`r?`n", ' '))
+                return $false
+            }
+        }
+        Start-Sleep -Milliseconds $CleanupRetryDelaysMs[$attempt]
+    }
+    return $false
 }
 
 function Show-Notify([string]$msg) {
@@ -422,10 +539,10 @@ function Stop-NewProcess {
 # Cleanup temp files (payload, pending, boot-ok, state, *.part). Never touches logs or jmail.old.exe.
 function Remove-TempFiles {
     foreach ($tmpPath in @($New, $PendingPath, $BootOkPath, $StatePath)) {
-        try {
-            if ([System.IO.File]::Exists($tmpPath)) { [System.IO.File]::Delete($tmpPath) }
-        } catch {
-            Write-Log ('step=cleanup-temp status=failed path=' + $tmpPath + ' reason=' + ($_.Exception.Message -replace "`r?`n", ' '))
+        if ([System.IO.File]::Exists($tmpPath)) {
+            if (-not (Remove-FileWithRetry $tmpPath)) {
+                Write-Log ('step=cleanup-temp status=failed path=' + $tmpPath)
+            }
         }
     }
     try {
@@ -433,7 +550,9 @@ function Remove-TempFiles {
         if ([System.IO.Directory]::Exists($updDir)) {
             $parts = Get-ChildItem -LiteralPath $updDir -Filter '*.part' -File -ErrorAction Stop
             foreach ($part in $parts) {
-                Remove-Item -LiteralPath $part.FullName -Force -ErrorAction Stop
+                if (-not (Remove-FileWithRetry $part.FullName)) {
+                    Write-Log ('step=cleanup-temp status=failed path=' + $part.FullName)
+                }
             }
         }
         Write-Log 'step=cleanup-temp status=ok'
@@ -557,18 +676,28 @@ if ($payloadSha -ne $ExpectedSha256) {
 }
 Write-Log ('step=payload-verify status=ok sha256=' + $payloadSha)
 
-# 5) 陈旧残留清理（失败即中止，当前程序保持原样）
+# 5) 陈旧残留清理（失败即中止，当前程序保持原样；仅对可重试错误退避重试）
 if ([System.IO.File]::Exists($Old)) {
-    try {
-        Remove-Item -LiteralPath $Old -Force -ErrorAction Stop
-    } catch {
-        $err = $_.Exception.Message -replace "`r?`n", ' '
-        Write-UpdateLog 'SWAP_FAILED' ('step=delete-old status=failed reason=stale_old_delete_failed: ' + $err)
-        Stop-Defer 'delete' ('stale_old_delete_failed: ' + $err) (__MSG_DELETE_FAILED__)
+    $oldGone = $false
+    $lastOldErr = ''
+    for ($i = 0; $i -le $CleanupRetryDelaysMs.Count; $i++) {
+        try {
+            Remove-Item -LiteralPath $Old -Force -ErrorAction Stop
+            $oldGone = $true
+            break
+        } catch {
+            $errNow = $_
+            $lastOldErr = $errNow.Exception.Message -replace "`r?`n", ' '
+            if (-not (Test-RetryableRemoveError $errNow)) { break }
+            if ($i -ge $CleanupRetryDelaysMs.Count) { break }
+            Start-Sleep -Milliseconds $CleanupRetryDelaysMs[$i]
+        }
     }
-    if ([System.IO.File]::Exists($Old)) {
-        Write-UpdateLog 'SWAP_FAILED' 'step=delete-old status=failed reason=stale_old_still_exists'
-        Stop-Defer 'delete' 'stale_old_still_exists' (__MSG_DELETE_FAILED__)
+    if (-not $oldGone -and (-not [System.IO.File]::Exists($Old))) { $oldGone = $true }
+    if (-not $oldGone) {
+        if ($lastOldErr.Length -eq 0) { $lastOldErr = 'stale_old_still_exists' }
+        Write-UpdateLog 'SWAP_FAILED' ('step=delete-old status=failed reason=stale_old_delete_failed: ' + $lastOldErr)
+        Stop-Defer 'delete' ('stale_old_delete_failed: ' + $lastOldErr) (__MSG_DELETE_FAILED__)
     }
     Write-Log ('step=delete status=ok path=' + $Old)
     Write-UpdateLog 'SWAP_STEP' ('step=delete-old status=ok path=' + $Old)
@@ -736,14 +865,13 @@ if ($healthy) {
     Write-Log ('step=health status=ok upgrade_id=' + $UpgradeId + ' elapsed_ms=' + $elapsedMs)
     Write-UpdateLog 'HEALTH_OK' ('version=' + $ExpectedVersion + ' sha256=' + $ExpectedSha256 + ' upgrade_id=' + $UpgradeId + ' pid=' + $Script:NewProcessId + ' elapsed_ms=' + $elapsedMs)
     Write-UpdateLog 'COMPLETE_OK' ('version=' + $ExpectedVersion + ' verified sha256=' + $ExpectedSha256 + ' via=independent-updater health=ok')
-    try {
-        Remove-Item -LiteralPath $Old -Force -ErrorAction Stop
+    if (Remove-FileWithRetry $Old) {
         Write-Log 'step=cleanup-old status=ok'
         Write-UpdateLog 'OLD_CLEANED' ('path=' + $Old)
-    } catch {
-        $err = $_.Exception.Message -replace "`r?`n", ' '
-        Write-Log ('step=cleanup-old status=failed reason=' + $err)
-        Write-UpdateLog 'OLD_CLEAN_FAILED' ('path=' + $Old + ' reason=' + $err)
+    } else {
+        Write-Log ('step=cleanup-old status=failed reason=old_delete_failed_or_timeout path=' + $Old)
+        Write-UpdateLog 'OLD_CLEAN_FAILED' ('path=' + $Old + ' reason=old_delete_failed_or_timeout（留待下次启动清理）')
+        Write-UpdateLog 'SWAP_STEP' ('step=cleanup-old status=deferred path=' + $Old)
     }
     Remove-TempFiles
     Write-UpdateLog 'UPDATER_DONE' ('result=ok version=' + $ExpectedVersion + ' upgrade_id=' + $UpgradeId + ' health=ok')
@@ -883,16 +1011,55 @@ fn spawn_updater_process(script: &Path) -> Result<(), String> {
 }
 
 /// 启动自愈：检测并清理 jmail.old.exe 残留（新版已正常运行的证明成立时调用；
-/// 0.8.18 的独立 updater 在健康确认成功后自行清理，本函数只服务旧版 updater 升级链的兼容路径）。
-/// 删除失败（占用/权限）→ 记日志留待下次（绝不 MoveFileEx 强延迟，避免重启耗时）。
+/// 0.8.18 的独立 updater 在健康确认成功后自行清理，本函数服务旧版 updater 升级链
+/// 兼容路径 + 下次启动的“留待下次”重试路径）。
+/// 互斥量消失 ≠ 旧进程所有句柄释放完：先短暂沉降，再对 5/32/33（拒绝访问/共享冲突/
+/// 锁冲突）按退避表重试至成功或耗尽（≈8s）。成功/已不存在 → OLD_CLEANED；
+/// 耗尽或不可重试 → OLD_CLEAN_FAILED（留待下次启动重试；下次升级的独立 updater
+/// 第 5 步也会带重试清理陈旧 old）。绝不 MoveFileEx 强延迟。
 pub fn cleanup_stale_old(target_dir: &Path, log: &dyn Fn(&str, &str)) {
     let old = target_dir.join(OLD_NAME);
     if !old.exists() {
         return;
     }
-    match std::fs::remove_file(&old) {
-        Ok(()) => log(super::log::events::OLD_CLEANED, &format!("残留 {} 已清理", old.display())),
-        Err(e) => log(super::log::events::OLD_CLEAN_FAILED, &format!("残留清理失败（留待下次）: {e}")),
+    // 不贴着旧进程退出瞬间删：等待旧进程句柄释放沉降窗口
+    std::thread::sleep(Duration::from_millis(OLD_CLEANUP_SETTLE_MS));
+    if !old.exists() {
+        return;
+    }
+    let outcome = remove_file_with_retry(
+        &old,
+        |p| std::fs::remove_file(p),
+        |d| std::thread::sleep(d),
+        OLD_CLEANUP_RETRY_DELAYS_MS,
+    );
+    match &outcome {
+        RemoveOutcome::Removed { attempts } => log(
+            super::log::events::OLD_CLEANED,
+            &format!("残留 {} 已清理 (attempts={attempts})", old.display()),
+        ),
+        RemoveOutcome::NotFound { attempts } => log(
+            super::log::events::OLD_CLEANED,
+            &format!(
+                "残留 {} 已不存在（视为已清理, attempts={attempts}）",
+                old.display()
+            ),
+        ),
+        RemoveOutcome::NonRetryable { attempts, error } => log(
+            super::log::events::OLD_CLEAN_FAILED,
+            &format!(
+                "残留清理失败（留待下次启动重试, nonretryable）: {error} (attempts={attempts})"
+            ),
+        ),
+        RemoveOutcome::RetriesExhausted {
+            attempts,
+            last_error,
+        } => log(
+            super::log::events::OLD_CLEAN_FAILED,
+            &format!(
+                "残留清理失败（留待下次启动重试, retries_exhausted）: {last_error} (attempts={attempts})"
+            ),
+        ),
     }
 }
 
@@ -1061,6 +1228,109 @@ mod tests {
     }
 
     #[test]
+    fn old_cleanup_retry_schedule_bounded_within_10s() {
+        let total: u64 = OLD_CLEANUP_RETRY_DELAYS_MS.iter().sum();
+        assert!(total >= 3_000, "退避总量至少数秒: {total}");
+        assert!(total <= 10_000, "退避总量不超过 ~10s: {total}");
+        assert!(OLD_CLEANUP_RETRY_DELAYS_MS[0] <= 200, "首次退避短（50~200ms 级）");
+    }
+
+    #[test]
+    fn remove_retry_retries_sharing_violation_then_succeeds() {
+        let mut calls = 0u32;
+        let mut slept: Vec<u64> = Vec::new();
+        let out = remove_file_with_retry(
+            Path::new("synthetic-old"),
+            |_| {
+                calls += 1;
+                if calls == 1 {
+                    Err(std::io::Error::from_raw_os_error(32)) // ERROR_SHARING_VIOLATION
+                } else {
+                    Ok(())
+                }
+            },
+            |d| slept.push(d.as_millis() as u64),
+            &[50, 100, 200],
+        );
+        match out {
+            RemoveOutcome::Removed { attempts } => assert_eq!(attempts, 2),
+            other => panic!("应重试后成功: {other:?}"),
+        }
+        assert_eq!(calls, 2);
+        assert_eq!(slept, vec![50], "只睡一次退避，第二次即成功");
+    }
+
+    #[test]
+    fn remove_retry_retries_access_denied_then_exhausts() {
+        let mut calls = 0u32;
+        let mut slept: Vec<u64> = Vec::new();
+        let out = remove_file_with_retry(
+            Path::new("synthetic-old"),
+            |_| {
+                calls += 1;
+                Err(std::io::Error::from_raw_os_error(5)) // ERROR_ACCESS_DENIED（verify3 现场错误）
+            },
+            |d| slept.push(d.as_millis() as u64),
+            &[10, 20, 30],
+        );
+        match out {
+            RemoveOutcome::RetriesExhausted { attempts, last_error } => {
+                assert_eq!(attempts, 4, "首试 + 3 次退避重试");
+                assert_eq!(last_error.raw_os_error(), Some(5));
+            }
+            other => panic!("应记耗尽失败: {other:?}"),
+        }
+        assert_eq!(calls, 4);
+        assert_eq!(slept, vec![10, 20, 30]);
+    }
+
+    #[test]
+    fn remove_retry_does_not_retry_non_retryable_or_missing() {
+        let mut calls = 0u32;
+        let mut slept: Vec<u64> = Vec::new();
+        let out = remove_file_with_retry(
+            Path::new("synthetic-old"),
+            |_| {
+                calls += 1;
+                Err(std::io::Error::from_raw_os_error(123)) // 非可重试错误
+            },
+            |d| slept.push(d.as_millis() as u64),
+            &[10, 20, 30],
+        );
+        match out {
+            RemoveOutcome::NonRetryable { attempts, error } => {
+                assert_eq!(attempts, 1);
+                assert_eq!(error.raw_os_error(), Some(123));
+            }
+            other => panic!("非可重试错误应立即失败: {other:?}"),
+        }
+        assert_eq!(calls, 1, "不重试");
+        assert!(slept.is_empty(), "不睡眠退避");
+
+        let out = remove_file_with_retry(
+            Path::new("synthetic-old"),
+            |_| Err(std::io::Error::from_raw_os_error(2)), // NotFound
+            |_| panic!("NotFound 不应睡眠"),
+            &[10, 20, 30],
+        );
+        assert!(matches!(out, RemoveOutcome::NotFound { attempts: 1 }));
+    }
+
+    #[test]
+    fn w42_defer_ps1_cleanup_has_retry_and_deferred_failure() {
+        let s = fixture_ps1();
+        assert!(s.contains("$CleanupRetryDelaysMs = @("), "模板含退避表");
+        assert!(s.contains("function Test-RetryableRemoveError"), "仅可重试错误重试");
+        assert!(s.contains("function Remove-FileWithRetry"), "通用带重试删除");
+        assert!(s.contains("$win32 -eq 5") && s.contains("$win32 -eq 32") && s.contains("$win32 -eq 33"));
+        assert!(s.contains("if (Remove-FileWithRetry $Old)"), "成功路径 old 清理带重试");
+        assert!(s.contains("OLD_CLEANED") && s.contains("OLD_CLEAN_FAILED"), "超时记失败");
+        assert!(s.contains("step=cleanup-old status=deferred"), "失败留待下次");
+        assert!(s.contains("Remove-FileWithRetry $tmpPath"), "临时文件清理带重试");
+        assert!(s.contains("Remove-FileWithRetry $part.FullName"), "*.part 清理带重试");
+    }
+
+    #[test]
     fn w42_cleanup_stale_is_safe_on_missing() {
         let dir = std::env::temp_dir().join(format!("jmail-w42-swap-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -1103,6 +1373,8 @@ mod tests {
             ("readonly", ver.clone(), sha.clone()),
             ("health_crash", ver.clone(), sha.clone()),
             ("health_timeout", ver.clone(), sha.clone()),
+            ("cleanup_retry", ver.clone(), sha.clone()),
+            ("cleanup_fail", ver.clone(), sha.clone()),
         ];
         for (case, v, s) in cases {
             let d = root.join(case);
