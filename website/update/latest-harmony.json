@@ -1,15 +1,15 @@
 {
     "product": "Jmail",
     "platform": "harmonyos",
-    "version": "0.8.17",
-    "versionCode": 30,
-    "file": "Jmail-0.8.17-harmony-signed.hap",
-    "url": "https://jmail.cn/downloads/Jmail-0.8.17-harmony-signed.hap",
-    "size": "21993030",
-    "sha256": "ed477946df7757f8bcd8ff60cd089dc4d805de60f90b715b5f499678bfb251e2",
-    "releasedAt": "2026-12-19T00:14:11+08:00",
-    "notes": "Jmail 0.8.17 (HarmonyOS)：三端对齐升级链路热修——Windows 应用内升级替换后校验修复（SHA256 优先 + 独立副本版本回退）/官网升级修复助手（救生包）；三端同版本 0.8.17，versionCode 30；L1/L2/L3 三层全 PASS，buildMode=release。0.8.15/0.8.16 用户需一次性救生包或手动覆盖到 0.8.17。",
+    "version": "0.8.18",
+    "versionCode": 31,
+    "file": "Jmail-0.8.18-harmony-signed.hap",
+    "url": "https://jmail.cn/downloads/Jmail-0.8.18-harmony-signed.hap",
+    "size": "21990639",
+    "sha256": "25469ed190116bbffeaf0bb4c69bbce076366e39f21a59afb1dd45626cea4f2e",
+    "releasedAt": "2026-12-19T09:59:24+08:00",
+    "notes": "Jmail 0.8.18 (HarmonyOS)：加固与修复批——存量 base64 正文启动离线迁移、独立进程 updater 结构加固、single-instance 升级时序修复、jmail.old.exe 清理退避重试；三端同版本 0.8.18，versionCode 31；L1/L2/L3 三层全 PASS，buildMode=release。0.8.17 用户可自动升级到 0.8.18（新独立 updater 链随 0.8.19 验证）；0.8.15/0.8.16 仍需救生包或手动到 0.8.17+。",
     "note": "本清单仅描述 HarmonyOS 端产物。Windows 自更新清单见 update/latest.json；Android 见 downloads 目录 APK。sha256/size 为发布实测值。",
-    "supersededSha256": "bf4a52b4f0723e030893885f31dd3979f94238d173c4472dce975cfb9fc0cfb1",
-    "supersededNote": "上一版 0.8.16 hap（versionCode 29，三端对齐版），被本版 ed477946df7757f8bcd8ff60cd089dc4d805de60f90b715b5f499678bfb251e2（0.8.17 / vc30）取代。"
+    "supersededSha256": "ed477946df7757f8bcd8ff60cd089dc4d805de60f90b715b5f499678bfb251e2",
+    "supersededNote": "上一版 0.8.17 hap（versionCode 30，三端对齐版），被本版 25469ed190116bbffeaf0bb4c69bbce076366e39f21a59afb1dd45626cea4f2e（0.8.18 / vc31）取代。"
 }
