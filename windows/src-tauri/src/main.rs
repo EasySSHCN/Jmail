@@ -336,20 +336,31 @@ pub(crate) fn hide_sync_window_if_any(app: &tauri::AppHandle) {
     }
 }
 
-/// 真退出唯一入口（托盘「退出」、X→quit 与关闭对话框「完全退出」共用：
-/// ① 落盘主窗状态（窗口记忆与托盘路径一致）→ ② app.exit(0) → 事件循环
-/// ExitWithCode(0) → 进程终止（Tauri App::run 结束后 std::process::exit）→
-/// 托盘图标/WebView2 子进程随宿主终止 → ③ 兜底看门狗：优雅退出 5s 后进程
-/// 仍在则强制退出（防事件循环被阻塞导致「点了退出进程还在」；正常退出时
-/// 该线程随进程终止，不产生任何副作用）。
+/// 真退出唯一入口（托盘「退出」、X→quit、关闭对话框「完全退出」与升级退出共用）：
+/// ① 落盘主窗状态（窗口记忆与托盘路径一致）→ ② 显式移除托盘图标：remove_tray_by_id
+/// 摘除资源 → handle 隐藏 → drop（最后一个 Rc 归零 → tray-icon Drop →
+/// Shell_NotifyIconW(NIM_DELETE) + DestroyWindow）→ 120ms settle 等 Explorer 消化 →
+/// ③ app.exit(0) → 事件循环 ExitWithCode(0) → 进程终止（WebView2 子进程随宿主退出）→
+/// ④ 兜底看门狗：优雅退出 5s 后进程仍在则强制退出（防事件循环被阻塞导致「点了退出
+/// 进程还在」；正常退出时该线程随进程终止，不产生任何副作用）。
 pub(crate) fn quit_app(app: &tauri::AppHandle) {
     if let Some(st) = app.try_state::<AppState>() {
         save_main_window_state(app, &st.data_dir);
     }
-    // R-20261218：显式移除托盘图标——不依赖 app.exit 后的事件循环清理顺序；
-    // 看门狗 process::exit 路径也必然先走到这里。remove_tray_by_id 从 manager
-    // 状态摘除并 close 原生图标，重复调用幂等（已摘除返回 None）。
-    let _ = app.remove_tray_by_id(single_instance::TRAY_ID);
+    // R-20261219（LB 0.8.18 ghost tray 反馈）：退出前显式清理托盘并等待 Explorer
+    // 消化删除消息。remove_tray_by_id 摘除 manager 中最后一份资源并返回 handle，
+    // 该 handle 的 Drop 使 tray-icon 的 Rc 归零 → platform_impl::TrayIcon::drop →
+    // Shell_NotifyIconW(NIM_DELETE) + DestroyWindow；随后 120ms settle 再请求退出。
+    // ⚠ 根因前提：build_tray 不得再 mem::forget 本地 handle（泄漏 Rc 会让
+    // platform Drop 永不执行 → NIM_DELETE 永不发出 → 进程退出后 ghost tray）。
+    crate::close_behavior::clear_tray_before_exit(
+        || app.remove_tray_by_id(single_instance::TRAY_ID),
+        |tray| {
+            // 先 NIM_MODIFY 隐藏（belt & braces），drop 时再 NIM_DELETE。
+            let _ = tray.set_visible(false);
+        },
+        std::thread::sleep,
+    );
     app.exit(0);
     arm_exit_fallback_watchdog(crate::close_behavior::EXIT_FALLBACK_TIMEOUT);
 }
@@ -565,9 +576,13 @@ fn build_tray(app: &tauri::AppHandle, lang: &str) -> tauri::Result<()> {
             }
         })
         .build(app)?;
-    // TrayIcon 已在 manager 注册常驻；forget 掉 handle 防 Drop 侧移除
-    //（tauri2 Drop 语义历史上曾连带移除托盘，此处显式保活）
-    std::mem::forget(tray);
+    // tauri 2 的 build_inner 已把 TrayIcon.clone() 存入资源表常驻；本地 handle 只是
+    // 额外一份引用（tray-icon 内部 Rc）。函数结束丢弃它即可，托盘仍由资源表保活。
+    // ⚠ R-20261219 根因：此处曾 std::mem::forget(tray) 泄漏这份 Rc → 退出时
+    // remove_tray_by_id 摘除资源后 Rc 仍不归零 → platform_impl::TrayIcon::drop
+    // 永不执行 → Shell_NotifyIconW(NIM_DELETE) 永不发出 → 进程已退但托盘图标
+    // 残留到鼠标划过（ghost tray）。禁止再 forget。
+    drop(tray);
     Ok(())
 }
 

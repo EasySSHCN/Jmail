@@ -26,6 +26,7 @@ import { fmtSize } from "./format";
 import { PagerBar } from "./PagerBar";
 import { RiskBanner } from "./RiskBanner";
 import { toForwardInit, toReplyInit } from "./composeInit";
+import { hasBlockedRemoteImages, shouldShowRemoteImageControls } from "../readerRemote";
 
 export { toForwardInit, toReplyInit };
 
@@ -385,7 +386,6 @@ export function ReaderPane() {
   // W12 R-20261204-009：附件批量选择/批量下载（组件态；切换邮件重置）
   const [attSel, setAttSel] = React.useState<Set<number>>(new Set());
   const [batchDl, setBatchDl] = React.useState<{ done: number; total: number } | null>(null);
-  const [imageNote, setImageNote] = React.useState(false);
   const [linkDlg, setLinkDlg] = React.useState<LinkItem | null>(null);
   const [htmlWarn, setHtmlWarn] = React.useState(false);
   const [linksOpen, setLinksOpen] = React.useState(false);
@@ -399,7 +399,6 @@ export function ReaderPane() {
 
   const mv = s.message;
   React.useEffect(() => {
-    setImageNote(false);
     setLinkDlg(null);
     setHtmlWarn(false);
     setLinksOpen(false);
@@ -462,20 +461,15 @@ export function ReaderPane() {
   // 一致性；mv 可空安全化，早 return 分支与有邮件分支 hooks 数相同）─────────
   const senderDomain = (extractAddress(mv?.record.fromText ?? "").split("@")[1] ?? "").toLowerCase();
   const safeHtmlCur = mv?.safeHtml ?? "";
-  const hasRemoteImg = safeHtmlCur !== "" && /data-jurl="/i.test(safeHtmlCur);
+  // LB 0.8.18 反馈：纯文本/无远程图片邮件不显示「显示图片」按钮与阻断提示条。
+  const hasRemoteImg = shouldShowRemoteImageControls(safeHtmlCur);
   const domainAllowed = !!senderDomain && s.senderDomainAllowed(senderDomain);
   // W25 R-052：追踪像素统计（hooks 前移区——条件 return 之前，React #310 纪律）
   const trackers = React.useMemo(() => countTrackers(safeHtmlCur), [safeHtmlCur]);
   const loadImages = React.useCallback(async () => {
     const cur = mv?.safeHtml ?? "";
-    if (cur === "") {
-      setImageNote(true);
-      return;
-    }
-    if (!/data-jurl="/i.test(cur)) {
-      setImageNote(true);
-      return;
-    }
+    // 无被阻断的远程图片（纯文本 / 无图 HTML）：直接返回，不渲染任何“无图片”说明。
+    if (!hasBlockedRemoteImages(cur)) return;
     setImgBusy(true);
     const html = await materializeRemoteImages(cur, async (u) => {
       try {
@@ -530,6 +524,10 @@ export function ReaderPane() {
   const htmlAllowed = !!s.htmlAllowedByMsg[m.id];
   // W23 P1-⑥：「始终以纯文本阅读」ON = 恒纯文本视图（HTML 确认/视图两态整体隐藏）
   const showHtml = htmlAllowed && mv.safeHtml != null && !s.plainTextRead;
+  // 远程图片条仅在邮件确有被阻断远程图片时渲染；纯文本/无远程图片邮件整体不渲染
+  //（HTML 版式槽仍按原逻辑保留，两者都无时连 .banner 容器也不占位）。
+  const showHtmlSlot = showHtml || (mv.safeHtml != null && !s.plainTextRead);
+  const showBanner = hasRemoteImg || showHtmlSlot;
 
   const openLink = async (url: string) => {
     // 07 §13：展示真实 URL → 用户确认 → 系统浏览器（壳侧仅放行 https）
@@ -660,39 +658,42 @@ export function ReaderPane() {
           {s.rawView ? t("reader.safeView") : t("reader.rawView")}
         </button>
       </div>
-      <div className="banner">
-        <span>🔒 {t("reader.imagesBlocked")}</span>
-        <button disabled={imgBusy} onClick={() => void loadImages()}>
-          {imgBusy ? <span className="spin spin-inline" /> : null}
-          {t("reader.showImages")}
-        </button>
-        {hasRemoteImg && senderDomain && !domainAllowed && (
-          <button onClick={() => void whitelistDomain()}>{t("reader.imgWhitelist")}</button>
-        )}
-        {domainAllowed && hasRemoteImg && (
-          <span className="muted">· {t("reader.imgAutoOn")}</span>
-        )}
-        {imageNote && <span>{t("reader.imagesNone")}</span>}
-        {/* R-20261204-103⑦：HTML 版式条行内右侧（此邮件含 HTML 版式 + 显示按钮；
-            已显示态 = 🛡 提示 + 返回纯文本；始终纯文本态/纯文本邮件 = 不渲染） */}
-        {(showHtml || (mv.safeHtml != null && !s.plainTextRead)) && (
-          <span className="banner-html-slot">
-            {showHtml ? (
-              <>
-                <span className="html-inline-note">🛡 {t("reader.htmlOnNote")}</span>
-                <button className="ghost" onClick={() => s.disallowHtml(m.id)}>
-                  {t("reader.backToPlain")}
-                </button>
-              </>
-            ) : (
-              <>
-                <span className="muted html-inline-text">{t("reader.htmlOffer")}</span>
-                <button onClick={() => setHtmlWarn(true)}>{t("reader.showHtml")}</button>
-              </>
-            )}
-          </span>
-        )}
-      </div>
+      {showBanner && (
+        <div className="banner">
+          {hasRemoteImg && (
+            <>
+              <span>🔒 {t("reader.imagesBlocked")}</span>
+              <button disabled={imgBusy} onClick={() => void loadImages()}>
+                {imgBusy ? <span className="spin spin-inline" /> : null}
+                {t("reader.showImages")}
+              </button>
+              {senderDomain && !domainAllowed && (
+                <button onClick={() => void whitelistDomain()}>{t("reader.imgWhitelist")}</button>
+              )}
+              {domainAllowed && <span className="muted">· {t("reader.imgAutoOn")}</span>}
+            </>
+          )}
+          {/* R-20261204-103⑦：HTML 版式条行内右侧（此邮件含 HTML 版式 + 显示按钮；
+              已显示态 = 🛡 提示 + 返回纯文本；始终纯文本态/纯文本邮件 = 不渲染） */}
+          {showHtmlSlot && (
+            <span className="banner-html-slot">
+              {showHtml ? (
+                <>
+                  <span className="html-inline-note">🛡 {t("reader.htmlOnNote")}</span>
+                  <button className="ghost" onClick={() => s.disallowHtml(m.id)}>
+                    {t("reader.backToPlain")}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <span className="muted html-inline-text">{t("reader.htmlOffer")}</span>
+                  <button onClick={() => setHtmlWarn(true)}>{t("reader.showHtml")}</button>
+                </>
+              )}
+            </span>
+          )}
+        </div>
+      )}
       {s.rawView ? (
         <pre className="rawpre">{m.bodyText}</pre>
       ) : pgpLocked ? (

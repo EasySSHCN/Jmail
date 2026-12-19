@@ -65,6 +65,34 @@ pub fn action_keeps_process(action: CloseAction) -> bool {
     matches!(action, CloseAction::HideToTray)
 }
 
+/// 显式移除托盘图标后、请求退出前的短暂等待：`Shell_NotifyIconW(NIM_DELETE)` 由
+/// tray-icon 0.27 的 `platform_impl::TrayIcon::drop` 发出（NIM_DELETE → DestroyWindow）。
+/// `remove_tray_by_id` 返回最后一个 `TrayIcon` handle，drop 它即触发删除；随后若
+/// 进程立刻终止，Explorer 可能尚未消化删除消息 → 旧图标残留到鼠标划过才消失。
+/// 120ms 处于 100–300ms 经验窗，正常退出路径仍远小于 5s 看门狗。
+pub const TRAY_REMOVE_SETTLE: std::time::Duration = std::time::Duration::from_millis(120);
+
+/// 退出前托盘清理（依赖注入便于单测锁定调用顺序）：
+/// remove（从 Tauri manager 摘除并取得最后一个 handle）→ hide（NIM_MODIFY 隐藏）→
+/// drop（最后一个 Rc 归零 → tray-icon Drop → Shell_NotifyIconW(NIM_DELETE) +
+/// DestroyWindow）→ settle（等待 Explorer 处理删除）。
+/// 返回 remove 是否命中托盘；未命中仍执行 settle（无副作用）。
+pub fn clear_tray_before_exit<T, R, H, S>(remove: R, hide: H, settle: S) -> bool
+where
+    R: FnOnce() -> Option<T>,
+    H: FnOnce(&T),
+    S: FnOnce(std::time::Duration),
+{
+    let tray = remove();
+    let removed = tray.is_some();
+    if let Some(tray) = tray {
+        hide(&tray);
+        drop(tray); // 必须在 settle 之前：Drop 发出 NIM_DELETE
+    }
+    settle(TRAY_REMOVE_SETTLE);
+    removed
+}
+
 /// 读取偏好：文件不存在 / JSON 损坏 / 无字段 / 非法值一律回退 `Ask`
 /// （旧版 ui-config.json 没有 closeBehavior ⇒ 迁移默认 = 每次询问）。
 pub fn read_close_behavior(data_dir: &Path) -> CloseBehavior {
@@ -192,5 +220,58 @@ mod tests {
     fn exit_fallback_timeout_is_bounded() {
         assert!(EXIT_FALLBACK_TIMEOUT >= std::time::Duration::from_secs(2));
         assert!(EXIT_FALLBACK_TIMEOUT <= std::time::Duration::from_secs(15));
+    }
+
+    /// 退出前托盘清理调用顺序：remove → hide → drop(NIM_DELETE) → settle，
+    /// 且 settle 必须发生在 drop 之后（否则 Explorer 可能收不到删除消息 → ghost tray）。
+    #[test]
+    fn exit_clears_tray_before_settle() {
+        use std::cell::RefCell;
+        use std::rc::Rc;
+
+        struct FakeTray {
+            log: Rc<RefCell<Vec<&'static str>>>,
+        }
+        impl Drop for FakeTray {
+            fn drop(&mut self) {
+                self.log.borrow_mut().push("drop");
+            }
+        }
+
+        let log = Rc::new(RefCell::new(Vec::<&'static str>::new()));
+        let log_remove = log.clone();
+        let log_hide = log.clone();
+        let log_settle = log.clone();
+        let removed = clear_tray_before_exit(
+            move || {
+                log_remove.borrow_mut().push("remove");
+                Some(FakeTray { log: log_remove.clone() })
+            },
+            move |_tray| log_hide.borrow_mut().push("hide"),
+            move |d| {
+                assert_eq!(d, TRAY_REMOVE_SETTLE);
+                log_settle.borrow_mut().push("settle");
+            },
+        );
+        assert!(removed);
+        assert_eq!(
+            *log.borrow(),
+            vec!["remove", "hide", "drop", "settle"],
+            "托盘清理必须在退出等待前完成 hide/drop（NIM_DELETE）"
+        );
+        assert!(TRAY_REMOVE_SETTLE >= std::time::Duration::from_millis(100));
+        assert!(TRAY_REMOVE_SETTLE <= std::time::Duration::from_millis(300));
+        assert!(TRAY_REMOVE_SETTLE < EXIT_FALLBACK_TIMEOUT);
+
+        // 未命中托盘（异常/已移除）也要走 settle，且不得 panic。
+        let log2 = Rc::new(RefCell::new(Vec::<&'static str>::new()));
+        let log2_settle = log2.clone();
+        let removed2 = clear_tray_before_exit::<FakeTray, _, _, _>(
+            || None,
+            |_| unreachable!("无托盘时不应调用 hide"),
+            move |_| log2_settle.borrow_mut().push("settle"),
+        );
+        assert!(!removed2);
+        assert_eq!(*log2.borrow(), vec!["settle"]);
     }
 }

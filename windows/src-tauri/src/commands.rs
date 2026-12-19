@@ -1330,7 +1330,9 @@ pub async fn perform_update(app: AppHandle, state: State<'_, AppState>) -> Resul
             let a = app_for_result.clone();
             std::thread::spawn(move || {
                 std::thread::sleep(std::time::Duration::from_millis(1200));
-                a.exit(0);
+                // R-20261219：升级退出也走唯一退出入口 quit_app（先移除托盘并等待
+                // Explorer 处理 NIM_DELETE 再 app.exit），避免升级后残留 ghost tray。
+                crate::quit_app(&a);
             });
             Ok(())
         }

@@ -14,6 +14,7 @@ import { MsgFlags, type LinkItem, type MessageView } from "../api/types";
 import { fmtSize, decodeImapUtf7 } from "./format";
 import { saveReaderWinRect } from "../readerWin";
 import { RiskBanner } from "./RiskBanner";
+import { shouldShowRemoteImageControls } from "../readerRemote";
 import {
   HtmlWarnDialog,
   LinkConfirmDialog,
@@ -208,7 +209,7 @@ function ReaderWindowInner() {
   const starred = m ? (m.flags & 4) !== 0 : false;
   const showHtml = htmlAllowed && !!mv?.safeHtml;
   const safeHtmlCur = mv?.safeHtml ?? "";
-  const hasRemoteImg = safeHtmlCur !== "" && /data-jurl="/i.test(safeHtmlCur);
+  const hasRemoteImg = shouldShowRemoteImageControls(safeHtmlCur);
 
   return (
     <div className="rwin">
@@ -313,7 +314,8 @@ function ReaderWindowInner() {
                 </div>
               )}
               {showHtml && hasRemoteImg && (
-                <div style={{ padding: "var(--sp-sm) 0" }}>
+                <div style={{ padding: "var(--sp-sm) 0", display: "flex", alignItems: "center", gap: "var(--sp-sm)" }}>
+                  <span>🔒 {t("reader.imagesBlocked")}</span>
                   <button disabled={imgBusy} onClick={() => void showImages()}>
                     {imgBusy ? <span className="spin spin-inline" /> : null}
                     {t("reader.showImages")}
