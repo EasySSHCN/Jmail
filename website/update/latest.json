@@ -1,10 +1,10 @@
 {
-    "$comment": "v0.8.18 由 scripts/sign-latest-0818.py 按唯一签名路径生成（minisign -S -l → python json.dumps(ensure_ascii=False) → minisign -V）；version/pub_date/url/sha256 均为本次实测值，sha256 取自 Jmail-0.8.18.exe（21,269,504 B，脱敏后）。signature 由 minisign Ed25519 legacy 签名。契约见 docs/09 §4.1 与 docs/04 §6.1。",
-    "version": "0.8.18",
+    "$comment": "v0.8.19 由 scripts/sign-latest-0819.py 按唯一签名路径生成（minisign -S -l → python json.dumps(ensure_ascii=False) → minisign -V）；version/pub_date/url/sha256 均为本次实测值，sha256 取自 Jmail-0.8.19.exe（21,270,016 B，脱敏后）。signature 由 minisign Ed25519 legacy 签名。契约见 docs/09 §4.1 与 docs/04 §6.1。",
+    "version": "0.8.19",
     "pub_date": "2026-12-19",
-    "notes": "v0.8.18（加固与修复）：① 存量 base64 正文启动离线迁移（R-20261219-002）——升级后首次打开即在本地修复旧邮件 base64 正文乱码，不依赖网络、不点收取也生效，幂等且重算摘要/FTS；② 独立进程 updater 结构加固（R-20261219-003 记录）——下载/替换/校验/回滚下沉独立进程 deferred updater，SHA-256 为主判据+磁盘版本校验+boot-ok 健康确认，新版启动失败自动回滚，旧进程不再对自身路径做 PE 版本判定；③ 升级链 single-instance 时序修复（R-20261219-004）——升级拉起的新进程不再被误判为第二实例，等旧进程互斥量释放后注册，数据库 busy/日志锁短暂重试；④ jmail.old.exe 清理竞态修复（R-20261219-006）——清理失败按退避重试，仍失败留待下次启动继续清理。升级须知：0.8.17 用户可自动升级到 0.8.18（本次经 legacy updater 兼容链，已实测通过；全新的独立进程 updater 链将随 0.8.19 验证）；0.8.15/0.8.16 仍需一次性救生包或手动覆盖到 0.8.17+；部分用户可能遇 360 拦截（待签名/申诉）。三端同版本 0.8.18（Android versionCode 80180，鸿蒙 versionCode 31）。",
+    "notes": "v0.8.19（分隔栏拖动与三条反馈修复）：① 分隔栏拖动只重分配相邻两栏（R-20261219-005）——列表列分隔线拖动时只重分配相邻两列、其余列宽保持不变，主三栏/底部预览分隔线同样只动相邻两栏；各分隔线独立持久化（ui-config：sidebarWidth / readerWidth / readerHeight / threadColWidths），重启、切账号、窗口缩放后保持；② 纯文本邮件不再显示「显示图片」按钮或无用说明（R-20261219-008）；③ 远程内容隐私阻断文案改为通俗提示「为保护隐私，已阻止加载邮件中的网络图片」并移除条款编号（R-20261219-009）；④ 修复退出后托盘图标残留（ghost tray，R-20261219-010）；⑤ CSP 允许 http://jmail-img.localhost，点击「显示图片」后远程图片可经本地代理加载。升级须知：0.8.18 用户可自动升级到 0.8.19（0.8.18→0.8.19 新独立进程 updater 链首验 PASS：UPDATER_START→SWAP_VERIFY_OK→SWAP_OK→LAUNCH_OK→UPGRADED_BOOT→BOOT_ACK→HEALTH_OK→COMPLETE_OK→OLD_CLEANED→UPDATER_DONE）；0.8.17 用户可先自动升级到 0.8.18（legacy 兼容链已验）再升级到 0.8.19；0.8.15/0.8.16 仍需一次性救生包或手动覆盖到 0.8.17+；部分用户可能遇 360 拦截（待签名/申诉）。三端同版本 0.8.19（Android versionCode 80190，鸿蒙 versionCode 32）。",
     "min_version": "0.1.0",
-    "url": "https://jmail.cn/downloads/Jmail-0.8.18.exe",
-    "sha256": "aa3ef12d06aebb5a50e02128d7a99633acf2fbc3628a8c2e70f7777ef8b79011",
-    "signature": "untrusted comment: signature from minisign secret key\nRWTCTlXOlD7J1hWeTMmJhWS/p5h5UsuT20+aNgJQKzKaF1MWg2+pCxyfGrX4DzVlIYEPawMA4t3k8Q2rXZsgVrbzSGkDYHX3SQc=\ntrusted comment: timestamp:1797645564\tfile:canon0818.txt\nur24brkd4d8jB8RcvWutX/Evyy4A2rmbXgdbgpQ11QoBnjRU7G3vK4yB2rHIAevHEdFaqxcua/JxXq6JOKllAw=="
+    "url": "https://jmail.cn/downloads/Jmail-0.8.19.exe",
+    "sha256": "dd807de0f70e8d8731c1c8acbd8daf7bbbb585b8baa117dc97d1f168f64dbe69",
+    "signature": "untrusted comment: signature from minisign secret key\nRWTCTlXOlD7J1sWdmqpimFvWyE4OPOqVp7HVI6y9Kl0/B6VAjIxYXFoDIQbRpU4HPww9YB5BVRWTdspJwPqWChdbrSYXM4SMFwo=\ntrusted comment: timestamp:1797686257\tfile:canon0819.txt\nSQpHTl2s56eGS1vY/gJpDMSVlaaLJcWefZJ9kShhetZCOIW9yladoloGrHPxFejY0SoNMWdA2C8aV+fNdGSFCg=="
 }

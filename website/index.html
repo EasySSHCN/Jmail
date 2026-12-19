@@ -35,7 +35,7 @@
       "alternateName": "捷妹儿",
       "operatingSystem": "Windows 10/11 (x64); Android 10+ / HarmonyOS 4.2+",
       "applicationCategory": "CommunicationApplication",
-      "softwareVersion": "0.8.18",
+      "softwareVersion": "0.8.19",
       "fileSize": "20.1MB",
       "datePublished": "2026-12-19",
       "description": "Jmail（捷妹儿）是一款本地优先的多账户邮件客户端：单文件绿色免安装，SQLCipher 分级加密，FTS5 毫秒级本地全文搜索，OpenPGP 端到端，规则引擎、定时发送、代理全链（SOCKS5/HTTP/系统代理）；Android 版与 Windows 端同一核心。",
@@ -102,7 +102,7 @@
     <h1 data-i18n="idx.h1">邮件，快如闪电</h1>
     <p class="sub" data-i18n="idx.sub">多账户聚合 · 本地优先 · 绿色免安装</p>
     <div class="cta">
-      <a class="btn btn-primary" href="download.html"><span data-i18n="idx.cta.download">免费下载</span> <span class="btn-ver" data-latest-ver>v0.8.18</span></a>
+      <a class="btn btn-primary" href="download.html"><span data-i18n="idx.cta.download">免费下载</span> <span class="btn-ver" data-latest-ver>v0.8.19</span></a>
       <a class="btn btn-ghost" href="docs.html" data-i18n="idx.cta.docs">使用文档</a>
     </div>
   </section></div>
@@ -147,7 +147,7 @@ window.JM_APPLY_HERO_THEME=apply;})();</script>
   <!-- 核心特性网格（真特性 + 版本标注，参照 EasySSH features） -->
   <section class="section container">
     <h2 data-i18n="idx.features.h2">核心特性</h2>
-    <p class="lead" data-i18n="idx.features.lead">v0.8.18 正式版已包含的全部大特性——快、静、密，一个都不少。</p>
+    <p class="lead" data-i18n="idx.features.lead">v0.8.19 正式版已包含的全部大特性——快、静、密，一个都不少。</p>
     <div class="cards" style="margin-top:20px;">
       <div class="card">
         <div class="icon">📁</div>
@@ -195,8 +195,8 @@ window.JM_APPLY_HERO_THEME=apply;})();</script>
       <h2 data-i18n="idx.platforms.h2">全平台覆盖</h2>
       <p class="lead" data-i18n="idx.platforms.lead">同一核心，三种形态，按你的设备选择。</p>
       <p style="margin-top:12px;">
-        <span class="platform-badge ready" data-i18n="idx.badge.win">🪟 Windows · v0.8.18 正式版已发布（单文件绿色 exe · 系统托盘）</span>
-        <span class="platform-badge ready" data-i18n="idx.badge.android">🤖 Android · v0.8.18 已发布（官网 APK 直下）</span>
+        <span class="platform-badge ready" data-i18n="idx.badge.win">🪟 Windows · v0.8.19 正式版已发布（单文件绿色 exe · 系统托盘）</span>
+        <span class="platform-badge ready" data-i18n="idx.badge.android">🤖 Android · v0.8.19 已发布（官网 APK 直下）</span>
         <span class="platform-badge" data-i18n="idx.badge.harmony">🌊 鸿蒙 · HarmonyOS NEXT 原生（上架筹备中）</span>
       </p>
       <p style="margin-top:20px;"><a class="btn btn-primary" href="download.html" data-i18n="idx.platforms.cta">前往下载</a></p>
@@ -209,7 +209,12 @@ window.JM_APPLY_HERO_THEME=apply;})();</script>
     <p class="lead" data-i18n="idx.cl.lead">全部已发布版本全程可考，SHA-256 与 releases/ 归档一致；完整日志见升级公告。</p>
     <div class="cards" style="margin-top:20px;">
       <div class="card">
-        <h3>v0.8.18 <span class="cl-tag latest" data-i18n="an.tag.latest">最新</span> <span class="cl-tag stable" data-i18n="an.tag.stable">正式版</span></h3>
+        <h3>v0.8.19 <span class="cl-tag latest" data-i18n="an.tag.latest">最新</span> <span class="cl-tag stable" data-i18n="an.tag.stable">正式版</span></h3>
+        <p class="cl-meta">2026-12-19 · Windows / Android / 鸿蒙 三端对齐版（三端同版本号）</p>
+        <p data-i18n="an.v0819.note">分隔栏拖动与三条反馈修复（0.8.19）：① 列表列分隔线只重分配相邻两栏（R-20261219-005）——拖动 from/time/size 分隔线时只重分配相邻两列，其余列宽保持不变；主三栏（sidebar↔list、list↔reader）与底部预览分隔线同样只动相邻两栏；各分隔线独立持久化（ui-config：sidebarWidth / readerWidth / readerHeight / threadColWidths），重启、切账号、窗口缩放后保持；② 纯文本邮件不再显示「显示图片」按钮，也不弹出无用说明（R-20261219-008；仅含远程图片的 HTML 邮件显示图片控件）；③ 远程内容隐私阻断文案改为通俗提示「为保护隐私，已阻止加载邮件中的网络图片」，移除条款编号，三语同步（R-20261219-009）；④ 修复退出后托盘图标残留（ghost tray，R-20261219-010）：退出时移除托盘图标并等待其消失，清理路径统一走完整退出流程；⑤ CSP 允许 http://jmail-img.localhost，点击「显示图片」后远程图片可经本地代理正常加载。升级须知：0.8.17 用户可自动升级到 0.8.18（legacy 兼容链已实测通过）；0.8.18→0.8.19 走全新独立进程 updater 链（本次发布首验）；0.8.15/0.8.16 仍需一次性救生包或手动覆盖到 0.8.17+；部分用户可能遇 360 拦截（待签名/申诉）。三端同版本 0.8.19（Android versionCode 80190，鸿蒙 versionCode 32）。</p>
+      </div>
+      <div class="card">
+        <h3>v0.8.18 <span class="cl-tag stable" data-i18n="an.tag.stable">正式版</span></h3>
         <p class="cl-meta">2026-12-19 · Windows / Android / 鸿蒙 三端对齐版（三端同版本号）</p>
         <p data-i18n="an.v0818.note">加固与修复（0.8.18）：① 存量 base64 正文启动离线迁移（R-20261219-002）——升级后首次打开即在本地修复旧邮件 base64 正文乱码，不依赖网络、不点收取也生效，幂等且重算摘要/FTS；② 独立进程 updater 结构加固（R-20261219-003 记录）——下载/替换/校验/回滚下沉独立进程 deferred updater，SHA-256 为主判据+磁盘版本校验+boot-ok 健康确认，新版启动失败自动回滚，旧进程不再对自身路径做 PE 版本判定；③ 升级链 single-instance 时序修复（R-20261219-004）——升级拉起的新进程不再被误判为第二实例，等旧进程互斥量释放后注册，数据库 busy/日志锁短暂重试；④ jmail.old.exe 清理竞态修复（R-20261219-006）——清理失败按退避重试，仍失败留待下次启动继续清理。升级须知：0.8.17 用户可自动升级到 0.8.18（本次经 legacy updater 兼容链，已实测通过；全新的独立进程 updater 链将随 0.8.19 验证）；0.8.15/0.8.16 仍需一次性救生包或手动覆盖到 0.8.17+；部分用户可能遇 360 拦截（待签名/申诉）。三端同版本 0.8.18（Android versionCode 80180，鸿蒙 versionCode 31）。</p>
       </div>
@@ -390,7 +395,7 @@ window.JM_APPLY_HERO_THEME=apply;})();</script>
 
 
 
-<script src="assets/i18n.js?v=20261219f"></script>
+<script src="assets/i18n.js?v=20261219h"></script>
 <script src="assets/dl-token.js?v=20261219c"></script>
 <script src="assets/site.js?v=20261219"></script>
 </body>

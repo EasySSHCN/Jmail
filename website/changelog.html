@@ -3,24 +3,24 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title data-i18n-doc="cl.title">版本更新记录 · Jmail（v0.1.1 → v0.8.18 全量日志）</title>
+<title data-i18n-doc="cl.title">版本更新记录 · Jmail（v0.1.1 → v0.8.19 全量日志）</title>
 <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<meta name="description" content="Jmail 版本更新记录：v0.1.1 → v0.8.18 全部已发布版本的完整日志，新增 / 修复 / 工程三类逐条陈列，每版公示 SHA-256（取自 releases/ 归档实发值）。当前版本：Windows / Android / 鸿蒙 v0.8.18 正式版（Stable，三端对齐，2026-12-19 发布）。">
+<meta name="description" content="Jmail 版本更新记录：v0.1.1 → v0.8.19 全部已发布版本的完整日志，新增 / 修复 / 工程三类逐条陈列，每版公示 SHA-256（取自 releases/ 归档实发值）。当前版本：Windows / Android / 鸿蒙 v0.8.19 正式版（Stable，三端对齐，2026-12-19 发布）。">
 <meta name="keywords" content="Jmail版本更新记录,Jmail changelog,版本历史,SHA256公示,正式版更新">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Jmail">
 <meta property="og:title" content="Jmail 版本更新记录">
-<meta property="og:description" content="v0.1.1 → v0.8.18 全量日志：新增 / 修复 / 工程逐条陈列，SHA-256 逐版公示。">
+<meta property="og:description" content="v0.1.1 → v0.8.19 全量日志：新增 / 修复 / 工程逐条陈列，SHA-256 逐版公示。">
 <meta property="og:url" content="https://www.jmail.cn/changelog.html">
 <meta property="og:image" content="https://jmail.cn/assets/og-brand.png">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Jmail 版本更新记录">
-<meta name="twitter:description" content="v0.1.1 → v0.8.18 全量日志：新增 / 修复 / 工程逐条陈列，SHA-256 逐版公示。">
+<meta name="twitter:description" content="v0.1.1 → v0.8.19 全量日志：新增 / 修复 / 工程逐条陈列，SHA-256 逐版公示。">
 <meta name="twitter:image" content="https://jmail.cn/assets/og-brand.png">
 <link rel="canonical" href="https://www.jmail.cn/changelog.html">
 <script type="application/ld+json">
@@ -35,11 +35,11 @@
       "isPartOf": { "@type": "WebSite", "name": "Jmail", "url": "https://www.jmail.cn/" }
     },    {
       "@type": "SoftwareRelease",
-      "name": "Jmail v0.8.18（Stable，三端对齐）",
-      "softwareVersion": "0.8.18",
+      "name": "Jmail v0.8.19（Stable，三端对齐）",
+      "softwareVersion": "0.8.19",
       "datePublished": "2026-12-19",
       "operatingSystem": "Windows 10/11 (x64); Android 10+ / HarmonyOS 4.2+",
-      "releaseNotes": "加固与修复（0.8.18）：① 存量 base64 正文启动离线迁移（R-20261219-002）——升级后首次打开即在本地修复旧邮件 base64 正文乱码，不依赖网络、不点收取也生效，幂等且重算摘要/FTS；② 独立进程 updater 结构加固（R-20261219-003 记录）——下载/替换/校验/回滚下沉独立进程 deferred updater，SHA-256 为主判据+磁盘版本校验+boot-ok 健康确认，新版启动失败自动回滚，旧进程不再对自身路径做 PE 版本判定；③ 升级链 single-instance 时序修复（R-20261219-004）——升级拉起的新进程不再被误判为第二实例，等旧进程互斥量释放后注册，数据库 busy/日志锁短暂重试；④ jmail.old.exe 清理竞态修复（R-20261219-006）——清理失败按退避重试，仍失败留待下次启动继续清理。升级须知：0.8.17 用户可自动升级到 0.8.18（本次经 legacy updater 兼容链，已实测通过；全新的独立进程 updater 链将随 0.8.19 验证）；0.8.15/0.8.16 仍需一次性救生包或手动覆盖到 0.8.17+；部分用户可能遇 360 拦截（待签名/申诉）。三端同版本 0.8.18（Android versionCode 80180，鸿蒙 versionCode 31）。",
+      "releaseNotes": "分隔栏拖动与三条反馈修复（0.8.19）：① 列表列分隔线只重分配相邻两栏（R-20261219-005）——拖动 from/time/size 分隔线时只重分配相邻两列，其余列宽保持不变；主三栏（sidebar↔list、list↔reader）与底部预览分隔线同样只动相邻两栏；各分隔线独立持久化（ui-config：sidebarWidth / readerWidth / readerHeight / threadColWidths），重启、切账号、窗口缩放后保持；② 纯文本邮件不再显示「显示图片」按钮，也不弹出无用说明（R-20261219-008；仅含远程图片的 HTML 邮件显示图片控件）；③ 远程内容隐私阻断文案改为通俗提示「为保护隐私，已阻止加载邮件中的网络图片」，移除条款编号，三语同步（R-20261219-009）；④ 修复退出后托盘图标残留（ghost tray，R-20261219-010）：退出时移除托盘图标并等待其消失，清理路径统一走完整退出流程；⑤ CSP 允许 http://jmail-img.localhost，点击「显示图片」后远程图片可经本地代理正常加载。升级须知：0.8.17 用户可自动升级到 0.8.18（legacy 兼容链已实测通过）；0.8.18→0.8.19 走全新独立进程 updater 链（本次发布首验）；0.8.15/0.8.16 仍需一次性救生包或手动覆盖到 0.8.17+；部分用户可能遇 360 拦截（待签名/申诉）。三端同版本 0.8.19（Android versionCode 80190，鸿蒙 versionCode 32）。",
       "softwareRequirements": "Windows 10/11（WebView2 运行时）；Android 10+ / 鸿蒙 4.2+"
     },
 
@@ -88,18 +88,48 @@
 <main>
   <section class="hero container" style="padding-bottom:36px;">
     <h1 data-i18n="cl.h1">版本更新记录</h1>
-<p class="sub" data-i18n="cl.sub">v0.1.1 → v0.8.18 全量日志 · 新增 / 修复 / 工程逐条陈列</p>
-    <p><span class="status-badge ok" data-i18n="cl.badge">📌 当前版本：v0.8.18 正式版（Stable，三端对齐）· 2026-12-19 发布 · Windows / Android / 鸿蒙 同版本</span></p>
+<p class="sub" data-i18n="cl.sub">v0.1.1 → v0.8.19 全量日志 · 新增 / 修复 / 工程逐条陈列</p>
+    <p><span class="status-badge ok" data-i18n="cl.badge">📌 当前版本：v0.8.19 正式版（Stable，三端对齐）· 2026-12-19 发布 · Windows / Android / 鸿蒙 同版本</span></p>
     <p class="muted" style="max-width:820px;margin:0 auto;" data-i18n-html="cl.note.html">本页为完整更新记录；已安装用户由客户端自动升级（见<a href="download.html">自动更新说明</a>）。所有 SHA-256 一律取自 <code class="inline">releases/</code> 归档实发值（SHA256SUMS）；与波次报告口径不一致时以归档为准。</p>
   </section>
 
   <section class="section container" style="padding-top:0;max-width:880px;">
+    <!-- ============ v0.8.19 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.8.19</span>
+        <span class="cl-tag stable">正式版</span>
+        <span class="cl-tag latest">最新</span>
+        <span class="cl-meta">2026-12-19 · Windows / Android / 鸿蒙 三端对齐版（三端同版本号）</span>
+      </div>
+      <h4>🛠 修复（分隔栏拖动 · 三条反馈 · CSP · 0.8.19）</h4>
+      <ul>
+        <li><strong>分隔栏拖动只重分配相邻两栏（R-20261219-005）</strong>：列表列分隔线（from/time/size）拖动时只重分配相邻两列、其余列宽保持不变；主三栏（sidebar↔list、list↔reader）与底部预览分隔线同样只动相邻两栏。</li>
+        <li><strong>各分隔线独立持久化</strong>：ui-config 持久化 sidebarWidth / readerWidth / readerHeight / threadColWidths，重启、切账号、窗口缩放后保持；侧栏收起/展开正常。</li>
+        <li><strong>纯文本邮件不显示「显示图片」按钮（R-20261219-008）</strong>：仅含远程图片的 HTML 邮件显示图片控件；纯文本邮件不再弹出无用说明，点击阅读区无额外提示。</li>
+        <li><strong>隐私阻断文案改人话（R-20261219-009）</strong>：改为「为保护隐私，已阻止加载邮件中的网络图片」，不再显示内部条款编号；简体 / 繁体 / 英文三语同步。</li>
+        <li><strong>退出 ghost tray 修复（R-20261219-010）</strong>：退出时正确移除托盘图标并等待其消失，清理路径统一走完整退出流程（含更新器拉起退出）；退出后托盘不留残留图标。</li>
+        <li><strong>CSP 允许代理图加载</strong>：img-src 增加 http://jmail-img.localhost，点击「显示图片」后远程图片经本地 jmail-img 代理在 WebView2 正常显示。</li>
+      </ul>
+      <h4>⚠ 升级须知</h4>
+      <ul>
+        <li><strong>0.8.18 用户</strong>：0.8.18→0.8.19 走全新独立进程 updater 链（本次发布首验）。</li>
+        <li><strong>0.8.17 用户</strong>：0.8.17→0.8.18 升级链已验（legacy updater 兼容链已实测通过），可先升级到 0.8.18 再升级到 0.8.19。</li>
+        <li><strong>0.8.15 / 0.8.16 用户</strong>：仍需一次性救生包或手动覆盖到 0.8.17 及以上；升级后恢复应用内自动升级。</li>
+        <li><strong>360 等安全软件提示</strong>：部分用户可能遇到拦截（HEUR/QVM 误报；安装包暂未代码签名，正在申诉）——请选择允许/加入信任区或稍后再试；升级只替换 Jmail.exe，不影响 data 目录与邮件数据。</li>
+      </ul>
+      <h4>📌 版本口径</h4>
+      <ul>
+        <li><strong>三端同版本号对齐发布</strong>：Windows exe / Android APK / 鸿蒙 HAP 同为 0.8.19（四处版本源一致，Android versionCode 80190，鸿蒙 versionCode 32）</li>
+        <li>发布产物 SHA-256：Windows exe dd807de0f70e8d8731c1c8acbd8daf7bbbb585b8baa117dc97d1f168f64dbe69（21,270,016 B）；Android arm64 89d67f5fa034912b4c656073d8bf5d13d75f465ac43c4e4afa7c408245f24a11（26,044,891 B）；Android armv7 521b81772016fc7623c257ab66ee67d71044c404b201fd5edb4a504886471463（20,625,065 B）；鸿蒙 HAP c86fa5a6dce545722d6a23e7a0c0b5775bb18da65cac01b6696a59cdd9d1fe06（21,990,632 B）</li>
+      </ul>
+    </div>
+
     <!-- ============ v0.8.18 ============ -->
     <div class="cl-entry">
       <div class="cl-head">
         <span class="cl-ver">v0.8.18</span>
         <span class="cl-tag stable">正式版</span>
-        <span class="cl-tag latest">最新</span>
         <span class="cl-meta">2026-12-19 · Windows / Android / 鸿蒙 三端对齐版（三端同版本号）</span>
       </div>
       <h4>🛠 修复与加固（0.8.18）</h4>
@@ -774,7 +804,7 @@
 
 
 <noscript><div class="container"><p class="form-note">⚠ 当前浏览器未启用 JavaScript：本站下载链接已改为「点击时签发下载令牌」，无 JS 环境暂不可直接下载——请启用 JavaScript 后重试，或前往 <a href="https://gitee.com/easyssh/Jmail/releases">Gitee Release</a> 页下载镜像附件。</p></div></noscript>
-<script src="assets/i18n.js?v=20261219f"></script>
+<script src="assets/i18n.js?v=20261219h"></script>
 <script src="assets/dl-token.js?v=20261219c"></script>
 <script src="assets/site.js?v=20261219"></script>
 <script>
