@@ -1,0 +1,1900 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Jmail main module"
+    },
+    {
+      "name": "ability_desc",
+      "value": "Jmail main screen"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "Jmail"
+    },
+    {
+      "name": "tagline",
+      "value": "Local-first multi-account mail client"
+    },
+    {
+      "name": "perm_netinfo",
+      "value": "Used to detect network connectivity for the offline indicator"
+    },
+    {
+      "name": "perm_internet",
+      "value": "Used to connect to your own mail servers to send and receive email"
+    },
+    {
+      "name": "perm_bgrun",
+      "value": "Used to keep fetching new mail in the background"
+    },
+    {
+      "name": "perm_biometric",
+      "value": "Used to detect enrolled face, fingerprint or lock-screen PIN for the app lock"
+    },
+    {
+      "name": "applock_gate_hint",
+      "value": "App is locked. Verify your identity to continue."
+    },
+    {
+      "name": "applock_gate_retry_hint",
+      "value": "Verification failed. Retry or use another method"
+    },
+    {
+      "name": "applock_gate_unlock",
+      "value": "Unlock"
+    },
+    {
+      "name": "brand_word_mail",
+      "value": "mail"
+    },
+    {
+      "name": "tab_mail",
+      "value": "Mail"
+    },
+    {
+      "name": "tab_search",
+      "value": "Search"
+    },
+    {
+      "name": "tab_settings",
+      "value": "Settings"
+    },
+    {
+      "name": "top_bar_title_inbox",
+      "value": "All Inboxes"
+    },
+    {
+      "name": "sync_chip_idle",
+      "value": "Synced"
+    },
+    {
+      "name": "fab_compose",
+      "value": "Compose"
+    },
+    {
+      "name": "compose_note",
+      "value": "Compose page skeleton (full-screen push real page lands in M3-W3+: identity, chip input, draft buffer)"
+    },
+    {
+      "name": "drawer_aggregate",
+      "value": "All Inboxes"
+    },
+    {
+      "name": "drawer_accounts",
+      "value": "Accounts"
+    },
+    {
+      "name": "drawer_folder_inbox",
+      "value": "Inbox"
+    },
+    {
+      "name": "drawer_folder_sent",
+      "value": "Sent"
+    },
+    {
+      "name": "drawer_folder_drafts",
+      "value": "Drafts"
+    },
+    {
+      "name": "drawer_folder_trash",
+      "value": "Trash"
+    },
+    {
+      "name": "drawer_settings",
+      "value": "Settings"
+    },
+    {
+      "name": "empty_list",
+      "value": "No mail yet"
+    },
+    {
+      "name": "empty_list_note",
+      "value": "New mail will appear here"
+    },
+    {
+      "name": "search_title",
+      "value": "Search"
+    },
+    {
+      "name": "search_placeholder",
+      "value": "Search all mail"
+    },
+    {
+      "name": "search_note",
+      "value": "Search page skeleton (FTS full-text lands in M3-W3+)"
+    },
+    {
+      "name": "settings_title",
+      "value": "Settings"
+    },
+    {
+      "name": "settings_group_general",
+      "value": "General"
+    },
+    {
+      "name": "settings_group_account",
+      "value": "Account"
+    },
+    {
+      "name": "settings_group_data",
+      "value": "Data"
+    },
+    {
+      "name": "settings_group_update_security",
+      "value": "Update & Security"
+    },
+    {
+      "name": "settings_group_about",
+      "value": "About"
+    },
+    {
+      "name": "settings_row_account",
+      "value": "Accounts"
+    },
+    {
+      "name": "settings_row_appearance",
+      "value": "Appearance"
+    },
+    {
+      "name": "settings_row_outbox",
+      "value": "Outbox"
+    },
+    {
+      "name": "settings_row_about",
+      "value": "About"
+    },
+    {
+      "name": "settings_note",
+      "value": "Settings center skeleton (real groups land in M3-W5+)"
+    },
+    {
+      "name": "read_thread_bar",
+      "value": "Thread"
+    },
+    {
+      "name": "read_body_placeholder",
+      "value": "Body rendering placeholder (allowlist sanitized, JS disabled)"
+    },
+    {
+      "name": "read_pane_empty",
+      "value": "Select a mail to read"
+    },
+    {
+      "name": "read_action_reply",
+      "value": "Reply"
+    },
+    {
+      "name": "read_action_reply_all",
+      "value": "Reply All"
+    },
+    {
+      "name": "read_action_forward",
+      "value": "Forward"
+    },
+    {
+      "name": "read_action_archive",
+      "value": "Archive"
+    },
+    {
+      "name": "read_action_delete",
+      "value": "Delete"
+    },
+    {
+      "name": "sync_chip_syncing",
+      "value": "Syncing…"
+    },
+    {
+      "name": "drawer_folders",
+      "value": "Folders"
+    },
+    {
+      "name": "drawer_add_account",
+      "value": "Add account"
+    },
+    {
+      "name": "read_risk_banner",
+      "value": "This message has suspicious traits — be careful with links"
+    },
+    {
+      "name": "read_attachments_prefix",
+      "value": "Attachments"
+    },
+    {
+      "name": "wizard_title",
+      "value": "Add account"
+    },
+    {
+      "name": "wizard_note",
+      "value": "QQ/163 require an app-specific password generated in your mailbox settings; credentials are stored encrypted on device"
+    },
+    {
+      "name": "wizard_test",
+      "value": "Test connection"
+    },
+    {
+      "name": "wizard_add_sync",
+      "value": "Add account and sync"
+    },
+    {
+      "name": "compose_to",
+      "value": "To (comma-separated)"
+    },
+    {
+      "name": "compose_subject",
+      "value": "Subject"
+    },
+    {
+      "name": "compose_body",
+      "value": "Body"
+    },
+    {
+      "name": "compose_send",
+      "value": "Send"
+    },
+    {
+      "name": "compose_sent_ok",
+      "value": "Added to outbox"
+    },
+    {
+      "name": "search_empty",
+      "value": "Search all messages (supports from:/to:/subject:/has:attachment)"
+    },
+    {
+      "name": "settings_row_language",
+      "value": "Language"
+    },
+    {
+      "name": "language_dialog_title",
+      "value": "Select language"
+    },
+    {
+      "name": "language_system",
+      "value": "System default"
+    },
+    {
+      "name": "language_zh_hans",
+      "value": "简体中文"
+    },
+    {
+      "name": "language_zh_hant",
+      "value": "繁體中文"
+    },
+    {
+      "name": "language_en",
+      "value": "English"
+    },
+    {
+      "name": "language_ko",
+      "value": "한국어"
+    },
+    {
+      "name": "read_no_subject",
+      "value": "(no subject)"
+    },
+    {
+      "name": "wizard_email",
+      "value": "Email address"
+    },
+    {
+      "name": "wizard_secret",
+      "value": "App password / password"
+    },
+    {
+      "name": "wizard_imap",
+      "value": "IMAP server"
+    },
+    {
+      "name": "wizard_smtp",
+      "value": "SMTP server"
+    },
+    {
+      "name": "wizard_imap_port",
+      "value": "IMAP port"
+    },
+    {
+      "name": "wizard_smtp_port",
+      "value": "SMTP port"
+    },
+    {
+      "name": "wizard_secret_hint",
+      "value": "App-specific password"
+    },
+    {
+      "name": "wizard_preset_qq",
+      "value": "QQ Mail"
+    },
+    {
+      "name": "wizard_preset_163",
+      "value": "163 Mail"
+    },
+    {
+      "name": "wizard_preset_other",
+      "value": "Other IMAP"
+    },
+    {
+      "name": "wizard_sync_progress",
+      "value": "Initial sync…"
+    },
+    {
+      "name": "wizard_sync_done",
+      "value": "Done: %1$s new, %2$s flags updated"
+    },
+    {
+      "name": "wizard_stage_connecting",
+      "value": "Connecting to server…"
+    },
+    {
+      "name": "wizard_stage_syncing_n",
+      "value": "Syncing: %1$s messages fetched"
+    },
+    {
+      "name": "wizard_stage_cancelled",
+      "value": "Cancelled — fetched messages are kept, you can retry later"
+    },
+    {
+      "name": "wizard_cancel_sync",
+      "value": "Cancel sync"
+    },
+    {
+      "name": "wizard_test_imap_ok",
+      "value": "IMAP connected"
+    },
+    {
+      "name": "wizard_test_imap_fail",
+      "value": "IMAP connection failed"
+    },
+    {
+      "name": "wizard_test_smtp_ok",
+      "value": "SMTP connected"
+    },
+    {
+      "name": "wizard_test_smtp_fail",
+      "value": "SMTP connection failed"
+    },
+    {
+      "name": "common_loading",
+      "value": "Loading…"
+    },
+    {
+      "name": "common_retry",
+      "value": "Retry"
+    },
+    {
+      "name": "common_cancel",
+      "value": "Cancel"
+    },
+    {
+      "name": "common_confirm",
+      "value": "OK"
+    },
+    {
+      "name": "common_delete",
+      "value": "Delete"
+    },
+    {
+      "name": "common_move",
+      "value": "Move"
+    },
+    {
+      "name": "common_close",
+      "value": "Close"
+    },
+    {
+      "name": "action_failed_fmt",
+      "value": "Action failed: %1$s"
+    },
+    {
+      "name": "undo_action",
+      "value": "Undo"
+    },
+    {
+      "name": "undo_hint_fmt",
+      "value": "%1$s"
+    },
+    {
+      "name": "accounts_empty",
+      "value": "No accounts yet"
+    },
+    {
+      "name": "accounts_empty_note",
+      "value": "Add a mail account to start sending and receiving"
+    },
+    {
+      "name": "accounts_delete_failed_fmt",
+      "value": "Delete failed: %1$s"
+    },
+    {
+      "name": "accounts_delete_confirm_fmt",
+      "value": "Delete account \"%1$s\"? Local account settings and index are removed; mail data is kept and recoverable (re-adding the account restores access)"
+    },
+    {
+      "name": "accounts_deleted",
+      "value": "Account deleted; mail data kept and recoverable"
+    },
+    {
+      "name": "appearance_theme_group",
+      "value": "Theme"
+    },
+    {
+      "name": "appearance_theme_system",
+      "value": "Follow system"
+    },
+    {
+      "name": "appearance_theme_light",
+      "value": "Light"
+    },
+    {
+      "name": "appearance_theme_dark",
+      "value": "Dark"
+    },
+    {
+      "name": "appearance_font_group",
+      "value": "Text size"
+    },
+    {
+      "name": "appearance_font_standard",
+      "value": "Standard"
+    },
+    {
+      "name": "appearance_font_large",
+      "value": "Large"
+    },
+    {
+      "name": "appearance_density_group",
+      "value": "List density"
+    },
+    {
+      "name": "appearance_density_comfortable",
+      "value": "Comfortable"
+    },
+    {
+      "name": "appearance_density_compact",
+      "value": "Compact"
+    },
+    {
+      "name": "appearance_note",
+      "value": "Appearance settings apply immediately and affect this device only"
+    },
+    {
+      "name": "outbox_empty",
+      "value": "No messages in this folder"
+    },
+    {
+      "name": "outbox_unavailable",
+      "value": "Not available"
+    },
+    {
+      "name": "outbox_failed_group",
+      "value": "Failed send queue"
+    },
+    {
+      "name": "outbox_failed_note",
+      "value": "The core has not exported the failed queue API yet; retry arrives with a core update"
+    },
+    {
+      "name": "outbox_no_account",
+      "value": "Add an account first"
+    },
+    {
+      "name": "outbox_no_folder_fmt",
+      "value": "Folder \"%1$s\" not found"
+    },
+    {
+      "name": "about_version",
+      "value": "Version"
+    },
+    {
+      "name": "about_build",
+      "value": "Build"
+    },
+    {
+      "name": "about_license",
+      "value": "License"
+    },
+    {
+      "name": "about_license_value",
+      "value": "MIT License"
+    },
+    {
+      "name": "about_website",
+      "value": "Website"
+    },
+    {
+      "name": "about_copyright",
+      "value": "© 2026 Jmail"
+    },
+    {
+      "name": "read_action_done_archive",
+      "value": "Archived"
+    },
+    {
+      "name": "read_action_done_delete",
+      "value": "Deleted"
+    },
+    {
+      "name": "menu_mark_read",
+      "value": "Mark as read"
+    },
+    {
+      "name": "menu_mark_unread",
+      "value": "Mark as unread"
+    },
+    {
+      "name": "menu_move",
+      "value": "Move to…"
+    },
+    {
+      "name": "menu_star",
+      "value": "Add star"
+    },
+    {
+      "name": "menu_unstar",
+      "value": "Remove star"
+    },
+    {
+      "name": "menu_more",
+      "value": "More actions"
+    },
+    {
+      "name": "move_to_title",
+      "value": "Move to folder"
+    },
+    {
+      "name": "batch_selected_fmt",
+      "value": "%1$s selected"
+    },
+    {
+      "name": "batch_select_page",
+      "value": "Select page"
+    },
+    {
+      "name": "batch_read",
+      "value": "Read"
+    },
+    {
+      "name": "batch_unread",
+      "value": "Unread"
+    },
+    {
+      "name": "batch_star",
+      "value": "Star"
+    },
+    {
+      "name": "empty_no_account",
+      "value": "No accounts yet — add one to start receiving mail"
+    },
+    {
+      "name": "empty_offline",
+      "value": "Offline — showing cached messages only"
+    },
+    {
+      "name": "empty_folder",
+      "value": "No messages in this folder"
+    },
+    {
+      "name": "empty_search",
+      "value": "No matching messages"
+    },
+    {
+      "name": "offline_chip",
+      "value": "Offline · cached mail readable"
+    },
+    {
+      "name": "offline_blocked",
+      "value": "Offline · will sync when the network returns"
+    },
+    {
+      "name": "boot_error_title",
+      "value": "Startup failed"
+    },
+    {
+      "name": "boot_error_retry",
+      "value": "Retry startup"
+    },
+    {
+      "name": "list_more_loading",
+      "value": "Loading more…"
+    },
+    {
+      "name": "list_end",
+      "value": "End of list"
+    },
+    {
+      "name": "read_thread_count_fmt",
+      "value": "%1$s messages"
+    },
+    {
+      "name": "compose_reply_prefix",
+      "value": "Re: "
+    },
+    {
+      "name": "compose_forward_prefix",
+      "value": "Fwd: "
+    },
+    {
+      "name": "compose_quote_header_fmt",
+      "value": "—— Original message (%1$s) ——"
+    },
+    {
+      "name": "error_no_folder_fmt",
+      "value": "Target folder not found: %1$s"
+    },
+    {
+      "name": "error_no_archive",
+      "value": "Archive folder not found"
+    },
+    {
+      "name": "error_no_trash",
+      "value": "Trash folder not found"
+    },
+    {
+      "name": "wizard_discard_title",
+      "value": "Discard what you filled in?"
+    },
+    {
+      "name": "wizard_discard_keep",
+      "value": "Keep editing"
+    },
+    {
+      "name": "wizard_discard_leave",
+      "value": "Discard and go back"
+    },
+    {
+      "name": "appearance_gesture_group",
+      "value": "List gestures"
+    },
+    {
+      "name": "appearance_gesture_note",
+      "value": "When off, rows ignore swipe; archive and delete stay available from the long-press menu"
+    },
+    {
+      "name": "settings_row_notify",
+      "value": "Notifications"
+    },
+    {
+      "name": "notify_group_new",
+      "value": "New mail alerts"
+    },
+    {
+      "name": "notify_new_mail",
+      "value": "New mail notification"
+    },
+    {
+      "name": "notify_new_mail_title_fmt",
+      "value": "%1$s new messages"
+    },
+    {
+      "name": "notify_new_mail_hidden",
+      "value": "New mail"
+    },
+    {
+      "name": "notify_lock_group",
+      "value": "Privacy"
+    },
+    {
+      "name": "notify_lock_hide",
+      "value": "Hide content on lock screen"
+    },
+    {
+      "name": "notify_lock_hide_note",
+      "value": "Lock screen and notification shade show only the words New mail, without subject or account"
+    },
+    {
+      "name": "notify_dnd_group",
+      "value": "Do not disturb"
+    },
+    {
+      "name": "notify_dnd_enabled",
+      "value": "Quiet hours"
+    },
+    {
+      "name": "notify_dnd_start",
+      "value": "Start"
+    },
+    {
+      "name": "notify_dnd_end",
+      "value": "End"
+    },
+    {
+      "name": "notify_dnd_note",
+      "value": "No new-mail alerts during quiet hours (e.g. 22:00-08:00, midnight crossing supported)"
+    },
+    {
+      "name": "notify_time_hint",
+      "value": "HH:mm"
+    },
+    {
+      "name": "notify_mute_group",
+      "value": "Mute by account"
+    },
+    {
+      "name": "notify_mute_note",
+      "value": "Muted accounts still sync, they just do not notify"
+    },
+    {
+      "name": "notify_realtime_group",
+      "value": "Background mail"
+    },
+    {
+      "name": "notify_realtime",
+      "value": "Realtime receiving"
+    },
+    {
+      "name": "notify_realtime_note",
+      "value": "Keeps running in the background during sync; the system shows a persistent notification"
+    },
+    {
+      "name": "notify_interval_group",
+      "value": "Periodic check interval"
+    },
+    {
+      "name": "notify_interval_fmt",
+      "value": "%1$s minutes"
+    },
+    {
+      "name": "notify_interval_note",
+      "value": "The system floors repeat tasks at 20 minutes, so the 15-minute option runs every 20 minutes"
+    },
+    {
+      "name": "notify_mode_idle",
+      "value": "Currently in IDLE realtime mode"
+    },
+    {
+      "name": "notify_mode_polling",
+      "value": "Currently in periodic mode"
+    },
+    {
+      "name": "notify_perm_group",
+      "value": "System permission"
+    },
+    {
+      "name": "notify_perm_enable",
+      "value": "Enable notification permission"
+    },
+    {
+      "name": "notify_perm_ok",
+      "value": "Notification permission is on"
+    },
+    {
+      "name": "notify_perm_denied_fmt",
+      "value": "Notification permission is off: %1$s"
+    },
+    {
+      "name": "notify_send_failed_title",
+      "value": "Send failed"
+    },
+    {
+      "name": "notify_sync_failed_title",
+      "value": "Sync failed"
+    },
+    {
+      "name": "workability_desc",
+      "value": "Background periodic mail sync extension"
+    },
+    {
+      "name": "workability_label",
+      "value": "Jmail periodic sync"
+    },
+    {
+      "name": "common_add",
+      "value": "Add"
+    },
+    {
+      "name": "read_more",
+      "value": "More"
+    },
+    {
+      "name": "read_body_loading",
+      "value": "Fetching message body…"
+    },
+    {
+      "name": "read_body_failed",
+      "value": "Failed to fetch the body"
+    },
+    {
+      "name": "read_show_images",
+      "value": "Show images"
+    },
+    {
+      "name": "read_hide_images",
+      "value": "Hide images"
+    },
+    {
+      "name": "read_images_loading",
+      "value": "Loading images through the core proxy…"
+    },
+    {
+      "name": "read_images_partial",
+      "value": "images failed to load"
+    },
+    {
+      "name": "read_label",
+      "value": "Labels"
+    },
+    {
+      "name": "read_snooze",
+      "value": "Snooze"
+    },
+    {
+      "name": "snooze_1h",
+      "value": "In 1 hour"
+    },
+    {
+      "name": "snooze_tomorrow",
+      "value": "Tomorrow 09:00"
+    },
+    {
+      "name": "snooze_week",
+      "value": "Next week"
+    },
+    {
+      "name": "snooze_done_fmt",
+      "value": "Snoozed until %1$s"
+    },
+    {
+      "name": "conflict_card_title_fmt",
+      "value": "%1$s sync conflicts need a decision"
+    },
+    {
+      "name": "conflict_expand",
+      "value": "Expand"
+    },
+    {
+      "name": "conflict_collapse",
+      "value": "Collapse"
+    },
+    {
+      "name": "conflict_attempts_fmt",
+      "value": "%1$s retries"
+    },
+    {
+      "name": "conflict_keep_local",
+      "value": "Keep local"
+    },
+    {
+      "name": "conflict_keep_remote",
+      "value": "Use remote"
+    },
+    {
+      "name": "conflict_resolved",
+      "value": "Conflict resolved"
+    },
+    {
+      "name": "attachment_unavailable_fmt",
+      "value": "Attachment %1$s (%2$s): the core has not exported an attachment bytes API yet, so only metadata is shown"
+    },
+    {
+      "name": "compose_attach",
+      "value": "Attachments"
+    },
+    {
+      "name": "compose_attach_too_large_fmt",
+      "value": "Attachment %1$s exceeds the per-file limit %2$s"
+    },
+    {
+      "name": "compose_attach_total_fmt",
+      "value": "Attachments exceed the total limit %1$s"
+    },
+    {
+      "name": "compose_attach_read_fmt",
+      "value": "Failed to read %1$s: %2$s"
+    },
+    {
+      "name": "compose_schedule_1h",
+      "value": "Send in 1 hour"
+    },
+    {
+      "name": "compose_schedule_tomorrow",
+      "value": "Send tomorrow 09:00"
+    },
+    {
+      "name": "compose_scheduled_fmt",
+      "value": "Scheduled to send at %1$s"
+    },
+    {
+      "name": "compose_save_draft",
+      "value": "Save draft"
+    },
+    {
+      "name": "compose_draft_saved",
+      "value": "Draft saved"
+    },
+    {
+      "name": "compose_draft_delete",
+      "value": "Delete draft"
+    },
+    {
+      "name": "compose_draft_deleted",
+      "value": "Draft deleted"
+    },
+    {
+      "name": "labels_title",
+      "value": "Labels"
+    },
+    {
+      "name": "label_new_hint",
+      "value": "New label name"
+    },
+    {
+      "name": "labels_empty",
+      "value": "No labels yet"
+    },
+    {
+      "name": "backup_title",
+      "value": "Data and backup"
+    },
+    {
+      "name": "backup_group_backup",
+      "value": "Backup"
+    },
+    {
+      "name": "backup_do",
+      "value": "Back up now"
+    },
+    {
+      "name": "backup_hint",
+      "value": "The archive is written to the chosen folder; the path and size appear below"
+    },
+    {
+      "name": "backup_done_fmt",
+      "value": "Backup finished: %1$s (%2$s)"
+    },
+    {
+      "name": "restore_group",
+      "value": "Restore"
+    },
+    {
+      "name": "restore_do",
+      "value": "Restore from archive"
+    },
+    {
+      "name": "restore_hint",
+      "value": "Only archives created by this app are supported; a confirmation is required"
+    },
+    {
+      "name": "restore_confirm_fmt",
+      "value": "Restore from %1$s? Current data will be overwritten"
+    },
+    {
+      "name": "restore_done_fmt",
+      "value": "Restore finished: %1$s messages, %2$s attachment files"
+    },
+    {
+      "name": "restore_rolled_back",
+      "value": "Restore failed and was rolled back to the previous state"
+    },
+    {
+      "name": "export_group",
+      "value": "Export"
+    },
+    {
+      "name": "export_mbox",
+      "value": "Export current folder as MBOX"
+    },
+    {
+      "name": "export_eml",
+      "value": "Export current conversation as EML"
+    },
+    {
+      "name": "export_need_folder",
+      "value": "Select a folder first"
+    },
+    {
+      "name": "export_need_thread",
+      "value": "Open a conversation first"
+    },
+    {
+      "name": "export_mbox_done_fmt",
+      "value": "Exported %2$s messages to %1$s"
+    },
+    {
+      "name": "export_eml_done_fmt",
+      "value": "Exported %1$s EML files to %2$s"
+    },
+    {
+      "name": "outbox_segment_scheduled",
+      "value": "Scheduled"
+    },
+    {
+      "name": "scheduled_empty",
+      "value": "Nothing scheduled"
+    },
+    {
+      "name": "scheduled_at_fmt",
+      "value": "Sends at %1$s"
+    },
+    {
+      "name": "scheduled_cancel",
+      "value": "Cancel"
+    },
+    {
+      "name": "scheduled_cancelled",
+      "value": "Scheduled send cancelled"
+    },
+    {
+      "name": "rules_title",
+      "value": "Rules"
+    },
+    {
+      "name": "rules_empty",
+      "value": "No rules yet"
+    },
+    {
+      "name": "rule_new",
+      "value": "New rule"
+    },
+    {
+      "name": "rule_edit",
+      "value": "Edit"
+    },
+    {
+      "name": "rule_save",
+      "value": "Save"
+    },
+    {
+      "name": "rule_saved",
+      "value": "Rule saved"
+    },
+    {
+      "name": "rule_deleted",
+      "value": "Rule deleted"
+    },
+    {
+      "name": "rule_delete_confirm_fmt",
+      "value": "Delete rule %1$s?"
+    },
+    {
+      "name": "rule_name",
+      "value": "Name"
+    },
+    {
+      "name": "rule_name_hint",
+      "value": "e.g. Auto-file invoices"
+    },
+    {
+      "name": "rule_priority",
+      "value": "Priority (lower runs first)"
+    },
+    {
+      "name": "rule_trigger",
+      "value": "Trigger"
+    },
+    {
+      "name": "rule_trigger_incoming",
+      "value": "On incoming"
+    },
+    {
+      "name": "rule_trigger_manual",
+      "value": "Manual"
+    },
+    {
+      "name": "rule_trigger_both",
+      "value": "Both"
+    },
+    {
+      "name": "rule_condition",
+      "value": "Condition"
+    },
+    {
+      "name": "rule_field_subject",
+      "value": "Subject"
+    },
+    {
+      "name": "rule_field_from",
+      "value": "From"
+    },
+    {
+      "name": "rule_field_to",
+      "value": "To"
+    },
+    {
+      "name": "rule_field_attach",
+      "value": "Has attachment"
+    },
+    {
+      "name": "rule_op_contains",
+      "value": "contains"
+    },
+    {
+      "name": "rule_op_equals",
+      "value": "equals"
+    },
+    {
+      "name": "rule_op_starts",
+      "value": "starts with"
+    },
+    {
+      "name": "rule_op_is_set",
+      "value": "is set"
+    },
+    {
+      "name": "rule_value_hint",
+      "value": "Match value"
+    },
+    {
+      "name": "rule_action",
+      "value": "Action"
+    },
+    {
+      "name": "rule_kind_move",
+      "value": "Move to folder"
+    },
+    {
+      "name": "rule_kind_mark_read",
+      "value": "Mark as read"
+    },
+    {
+      "name": "rule_kind_mark_starred",
+      "value": "Add star"
+    },
+    {
+      "name": "rule_kind_label",
+      "value": "Add label"
+    },
+    {
+      "name": "rule_kind_delete",
+      "value": "Delete locally"
+    },
+    {
+      "name": "rule_kind_notify",
+      "value": "Notify"
+    },
+    {
+      "name": "rule_param_hint",
+      "value": "Target id (folder rowid / label id)"
+    },
+    {
+      "name": "rule_stop",
+      "value": "Stop after this rule matches"
+    },
+    {
+      "name": "rule_error_name",
+      "value": "Enter a rule name"
+    },
+    {
+      "name": "rule_error_param",
+      "value": "This action needs a target id"
+    },
+    {
+      "name": "rule_toggle_unavailable",
+      "value": "Enabling/disabling needs the core setRuleEnabled API (current enabled=%1$s); other fields can still be edited and saved"
+    },
+    {
+      "name": "rule_summary_fmt",
+      "value": "%1$s conditions · %2$s actions · %3$s"
+    },
+    {
+      "name": "attachment_saved_fmt",
+      "value": "%1$s (%2$s) saved"
+    },
+    {
+      "name": "attachment_save_failed_fmt",
+      "value": "Failed to save attachment: %1$s"
+    },
+    {
+      "name": "export_eml_dest_note",
+      "value": "the chosen folder"
+    },
+    {
+      "name": "about_keystore",
+      "value": "Keystore kind"
+    },
+    {
+      "name": "read_risk_level_high",
+      "value": "Danger"
+    },
+    {
+      "name": "read_risk_level_medium",
+      "value": "Suspicious"
+    },
+    {
+      "name": "read_risk_level_low",
+      "value": "Notice"
+    },
+    {
+      "name": "read_risk_item_display",
+      "value": "Sender display name does not match the real domain (possible spoofing)"
+    },
+    {
+      "name": "read_risk_item_replyto",
+      "value": "Reply-To domain differs from the From domain"
+    },
+    {
+      "name": "read_risk_item_auth",
+      "value": "Sender authentication failed (SPF/DKIM/DMARC)"
+    },
+    {
+      "name": "read_risk_item_link",
+      "value": "Link text does not match its real target"
+    },
+    {
+      "name": "read_risk_item_attach",
+      "value": "Contains a dangerous attachment type"
+    },
+    {
+      "name": "read_risk_item_other",
+      "value": "Other risk notice bit"
+    },
+    {
+      "name": "attachment_open_failed_fmt",
+      "value": "Saved, but opening it with a system app failed: %1$s"
+    },
+    {
+      "name": "settings_row_aggregate",
+      "value": "Email thread aggregation"
+    },
+    {
+      "name": "settings_aggregate_summary_on",
+      "value": "Aggregate inbox (merged across accounts)"
+    },
+    {
+      "name": "settings_aggregate_summary_off",
+      "value": "Separate views (per account)"
+    },
+    {
+      "name": "settings_row_thread_group",
+      "value": "Conversation grouping"
+    },
+    {
+      "name": "settings_thread_group_summary_on",
+      "value": "On: related messages with the same subject are grouped into a conversation"
+    },
+    {
+      "name": "settings_thread_group_summary_off",
+      "value": "Off: each message is a separate row (default)"
+    },
+    {
+      "name": "settings_row_stats",
+      "value": "Anonymous usage stats"
+    },
+    {
+      "name": "settings_stats_summary_on",
+      "value": "On (anonymously aggregated device info; turning off clears the queue and stops sending)"
+    },
+    {
+      "name": "settings_stats_summary_off",
+      "value": "Off (nothing collected, nothing sent)"
+    },
+    {
+      "name": "settings_row_applock",
+      "value": "App lock"
+    },
+    {
+      "name": "settings_row_applock_summary",
+      "value": "Off (tap to enable; requires Face/Fingerprint/lock-screen PIN enrolled)"
+    },
+    {
+      "name": "applock_suspended_note",
+      "value": "App lock (PIN/biometrics) is not available in this release: the feature is explicitly suspended rather than shown as a dead switch. Until it ships, avoid keeping sensitive mail on shared devices; this note will be updated when it opens."
+    },
+    {
+      "name": "common_ok",
+      "value": "OK"
+    },
+    {
+      "name": "diag_title",
+      "value": "Diagnostics"
+    },
+    {
+      "name": "diag_bundle",
+      "value": "Bundle"
+    },
+    {
+      "name": "diag_version",
+      "value": "Version"
+    },
+    {
+      "name": "diag_keystore",
+      "value": "Keystore kind"
+    },
+    {
+      "name": "diag_credential",
+      "value": "Credential source"
+    },
+    {
+      "name": "diag_credential_note",
+      "value": "Credential note"
+    },
+    {
+      "name": "diag_device",
+      "value": "Device"
+    },
+    {
+      "name": "diag_accounts",
+      "value": "Accounts"
+    },
+    {
+      "name": "diag_threads_fmt",
+      "value": "messages %1$s"
+    },
+    {
+      "name": "diag_boot_error",
+      "value": "Last boot error"
+    },
+    {
+      "name": "diag_sync_state",
+      "value": "Last sync state"
+    },
+    {
+      "name": "diag_account_list",
+      "value": "Accounts (emails masked)"
+    },
+    {
+      "name": "diag_privacy_note",
+      "value": "The diagnostics bundle contains only version, device, counters and masked emails - no password, passphrase or full email address."
+    },
+    {
+      "name": "diag_export",
+      "value": "Export diagnostics"
+    },
+    {
+      "name": "diag_export_done_fmt",
+      "value": "Exported: %1$s"
+    },
+    {
+      "name": "diag_export_failed_fmt",
+      "value": "Export failed: %1$s"
+    },
+    {
+      "name": "privacy_gate_title",
+      "value": "Privacy and data"
+    },
+    {
+      "name": "privacy_gate_body",
+      "value": "Jmail is a local-first mail client: your mail, attachments and account settings stay on this device and are never uploaded to any server."
+    },
+    {
+      "name": "privacy_gate_item_1",
+      "value": "· Account credentials are stored in the system keystore (Asset Store); if unavailable, it falls back to local encrypted preferences and the actual source is shown in Settings - Diagnostics."
+    },
+    {
+      "name": "privacy_gate_item_2",
+      "value": "· Network access is used only for sending/receiving mail, optional image loading and update checks; no usage analytics are collected or uploaded."
+    },
+    {
+      "name": "privacy_gate_item_3",
+      "value": "· You can export/restore your data or delete accounts and local mail at any time in Settings - Data and backup."
+    },
+    {
+      "name": "privacy_gate_agree",
+      "value": "Agree and continue"
+    },
+    {
+      "name": "privacy_gate_note",
+      "value": "Tapping \"Agree and continue\" confirms that you have read and agree to the above. The consent record stays on this device."
+    },
+    {
+      "name": "wizard_auth_type",
+      "value": "Authentication"
+    },
+    {
+      "name": "wizard_imap_security",
+      "value": "IMAP encryption"
+    },
+    {
+      "name": "wizard_smtp_security",
+      "value": "SMTP encryption"
+    },
+    {
+      "name": "wizard_sec_tls",
+      "value": "SSL/TLS"
+    },
+    {
+      "name": "wizard_sec_none",
+      "value": "None (plaintext)"
+    },
+    {
+      "name": "wizard_auth_app_password",
+      "value": "App-specific password"
+    },
+    {
+      "name": "wizard_auth_oauth2",
+      "value": "OAuth2"
+    },
+    {
+      "name": "wizard_oauth2_hint",
+      "value": "OAuth2 needs browser consent; without CLIENT_ID configured, core rejects the save"
+    },
+    {
+      "name": "compose_attach_provider_fmt",
+      "value": "Attachment %1$s exceeds the %2$s limit of %3$s"
+    },
+    {
+      "name": "compose_attach_total_provider_fmt",
+      "value": "Attachments exceed the %1$s limit of %2$s"
+    },
+    {
+      "name": "compose_quota_note_fmt",
+      "value": "%1$s allows %2$s per message; the app caps %3$s per file and %4$s in total (the lower applies)"
+    },
+    {
+      "name": "applock_summary_on",
+      "value": "On (identity required on start and return)"
+    },
+    {
+      "name": "applock_turned_on",
+      "value": "App lock on"
+    },
+    {
+      "name": "applock_turned_off",
+      "value": "App lock off"
+    },
+    {
+      "name": "vip_title",
+      "value": "VIP membership"
+    },
+    {
+      "name": "vip_state_none",
+      "value": "Not activated"
+    },
+    {
+      "name": "vip_state_active",
+      "value": "Activated"
+    },
+    {
+      "name": "vip_state_expired",
+      "value": "Expired"
+    },
+    {
+      "name": "vip_state_revoked",
+      "value": "Revoked"
+    },
+    {
+      "name": "vip_state_loading",
+      "value": "Loading…"
+    },
+    {
+      "name": "vip_email_fmt",
+      "value": "Licensed email: %1$s"
+    },
+    {
+      "name": "vip_expiry_fmt",
+      "value": "Expires: %1$s"
+    },
+    {
+      "name": "vip_expiry_permanent",
+      "value": "Lifetime"
+    },
+    {
+      "name": "vip_limit_label",
+      "value": "Account limit"
+    },
+    {
+      "name": "vip_limit_unlimited",
+      "value": "Unlimited"
+    },
+    {
+      "name": "vip_limit_fmt",
+      "value": "Up to %1$s"
+    },
+    {
+      "name": "vip_summary_active_fmt",
+      "value": "Activated · %1$s"
+    },
+    {
+      "name": "vip_input_placeholder",
+      "value": "Paste your license code (JMAILVIP1.…)"
+    },
+    {
+      "name": "vip_paste",
+      "value": "Paste"
+    },
+    {
+      "name": "vip_activate",
+      "value": "Activate"
+    },
+    {
+      "name": "vip_deactivate",
+      "value": "Deactivate"
+    },
+    {
+      "name": "vip_deactivate_confirm",
+      "value": "This device returns to the free tier. Existing accounts and mail keep working; you just cannot add new accounts for now. Deactivate?"
+    },
+    {
+      "name": "vip_deactivate_yes",
+      "value": "Deactivate"
+    },
+    {
+      "name": "vip_cancel",
+      "value": "Cancel"
+    },
+    {
+      "name": "vip_renew",
+      "value": "Renew"
+    },
+    {
+      "name": "vip_note",
+      "value": "VIP benefit: unlimited accounts. After expiry your existing accounts keep working; you just cannot add new ones, and renewing restores it immediately."
+    },
+    {
+      "name": "vip_paste_empty",
+      "value": "The clipboard has no text; long-press the field to paste"
+    },
+    {
+      "name": "vip_paste_failed_fmt",
+      "value": "Failed to read the clipboard: %1$s"
+    },
+    {
+      "name": "vip_renew_failed_fmt",
+      "value": "Failed to open the renewal page: %1$s"
+    },
+    {
+      "name": "accounts_limit_reached_fmt",
+      "value": "Free tier limit reached (%1$s accounts); activate VIP to remove it (Settings → VIP)"
+    },
+    {
+      "name": "settings_row_update",
+      "value": "Check for updates"
+    },
+    {
+      "name": "ota_title",
+      "value": "Check for updates"
+    },
+    {
+      "name": "ota_version_group",
+      "value": "Version"
+    },
+    {
+      "name": "ota_current_version",
+      "value": "Current version"
+    },
+    {
+      "name": "ota_latest_version",
+      "value": "Latest version"
+    },
+    {
+      "name": "ota_status_idle",
+      "value": "Not checked yet"
+    },
+    {
+      "name": "ota_checking",
+      "value": "Checking for updates…"
+    },
+    {
+      "name": "ota_status_available_fmt",
+      "value": "New version %1$s is available"
+    },
+    {
+      "name": "ota_status_manual_fmt",
+      "value": "Update to %1$s is required to continue"
+    },
+    {
+      "name": "ota_status_short_manual",
+      "value": "Update required"
+    },
+    {
+      "name": "ota_status_deferred",
+      "value": "No update available yet (staged rollout, please try again later)"
+    },
+    {
+      "name": "ota_status_up_to_date",
+      "value": "You're on the latest version"
+    },
+    {
+      "name": "ota_status_error_fmt",
+      "value": "Check failed: %1$s"
+    },
+    {
+      "name": "ota_check_button",
+      "value": "Check now"
+    },
+    {
+      "name": "ota_open_download",
+      "value": "Download from website"
+    },
+    {
+      "name": "ota_ignore_version",
+      "value": "Ignore this version"
+    },
+    {
+      "name": "ota_notes_title",
+      "value": "What's new"
+    },
+    {
+      "name": "ota_auto_check_title",
+      "value": "Automatic update checks"
+    },
+    {
+      "name": "ota_auto_launch",
+      "value": "Every launch"
+    },
+    {
+      "name": "ota_auto_daily",
+      "value": "Daily"
+    },
+    {
+      "name": "ota_auto_weekly",
+      "value": "Weekly"
+    },
+    {
+      "name": "ota_auto_off",
+      "value": "Off"
+    },
+    {
+      "name": "ota_beta_title",
+      "value": "Beta channel"
+    },
+    {
+      "name": "ota_beta_note",
+      "value": "Check the beta update manifest when enabled; the stable channel is used by default."
+    },
+    {
+      "name": "ota_stage_a_note",
+      "value": "You can download and verify the update in the app and save it to a folder you choose, then confirm installation manually in the system Files app or installer. The app cannot install it for you."
+    },
+    {
+      "name": "ota_stage_b_note",
+      "value": "In-store updates (updateManager) will be enabled after listing."
+    },
+    {
+      "name": "ota_new_version_title",
+      "value": "New version available"
+    },
+    {
+      "name": "ota_available_message_fmt",
+      "value": "Current version %1$s, latest version %2$s"
+    },
+    {
+      "name": "ota_forced_title",
+      "value": "Update required"
+    },
+    {
+      "name": "ota_forced_message_fmt",
+      "value": "Your current version %1$s is below the minimum required %2$s. Download the update in the app and confirm installation in the system UI."
+    },
+    {
+      "name": "ota_later",
+      "value": "Later"
+    },
+    {
+      "name": "ota_err_network",
+      "value": "Network unavailable. Check your connection and try again."
+    },
+    {
+      "name": "ota_err_http",
+      "value": "The update server returned an error."
+    },
+    {
+      "name": "ota_err_signature",
+      "value": "Manifest signature verification failed; check aborted."
+    },
+    {
+      "name": "ota_err_signature_unavailable",
+      "value": "This build lacks OTA signature verification. Download the update from the website."
+    },
+    {
+      "name": "ota_err_manifest",
+      "value": "The update manifest is invalid."
+    },
+    {
+      "name": "ota_err_domain",
+      "value": "The manifest is not a mobile OTA manifest."
+    },
+    {
+      "name": "ota_err_app_id",
+      "value": "The update manifest does not match this app."
+    },
+    {
+      "name": "ota_err_url",
+      "value": "The download URL in the manifest is not trusted."
+    },
+    {
+      "name": "ota_err_privacy",
+      "value": "Privacy notice not accepted; cannot check for updates."
+    },
+    {
+      "name": "ota_err_internal",
+      "value": "Update check failed."
+    },
+    {
+      "name": "ota_open_failed_fmt",
+      "value": "Failed to open the browser: %1$s"
+    },
+    {
+      "name": "ota_ignored_toast_fmt",
+      "value": "Ignored version %1$s"
+    },
+    {
+      "name": "ota_download_start",
+      "value": "Download in app"
+    },
+    {
+      "name": "ota_download_pause",
+      "value": "Pause"
+    },
+    {
+      "name": "ota_download_resume",
+      "value": "Resume"
+    },
+    {
+      "name": "ota_download_cancel",
+      "value": "Cancel"
+    },
+    {
+      "name": "ota_retry",
+      "value": "Retry"
+    },
+    {
+      "name": "ota_downloading",
+      "value": "Downloading package…"
+    },
+    {
+      "name": "ota_download_progress_fmt",
+      "value": "Downloaded %1$s MB / %2$s MB (%3$s%%)"
+    },
+    {
+      "name": "ota_download_paused",
+      "value": "Paused"
+    },
+    {
+      "name": "ota_download_cancelled",
+      "value": "Download cancelled"
+    },
+    {
+      "name": "ota_verifying",
+      "value": "Verifying package…"
+    },
+    {
+      "name": "ota_verify_ok",
+      "value": "Package verified"
+    },
+    {
+      "name": "ota_ready",
+      "value": "Package verified; ready to save"
+    },
+    {
+      "name": "ota_save_package",
+      "value": "Save package"
+    },
+    {
+      "name": "ota_delivering",
+      "value": "Saving package…"
+    },
+    {
+      "name": "ota_save_ok",
+      "value": "Package saved"
+    },
+    {
+      "name": "ota_saved_path_fmt",
+      "value": "Saved to: %1$s"
+    },
+    {
+      "name": "ota_save_failed_fmt",
+      "value": "Save failed: %1$s"
+    },
+    {
+      "name": "ota_open_install",
+      "value": "Install"
+    },
+    {
+      "name": "ota_open_ok",
+      "value": "Attempted to open the installer; confirm in the system UI"
+    },
+    {
+      "name": "ota_open_failed",
+      "value": "Could not open the installer directly"
+    },
+    {
+      "name": "ota_awaiting_confirm",
+      "value": "Saved. Confirm installation in the system UI."
+    },
+    {
+      "name": "ota_guide_title",
+      "value": "How to install"
+    },
+    {
+      "name": "ota_guide_saved_fmt",
+      "value": "The HAP was saved to %1$s. Open Files, find the package and tap it to install; the system will ask you to confirm. Apps cannot install packages directly."
+    },
+    {
+      "name": "ota_guide_step1",
+      "value": "Open the system Files app"
+    },
+    {
+      "name": "ota_guide_step2",
+      "value": "Go to Downloads or the folder you chose"
+    },
+    {
+      "name": "ota_guide_step3",
+      "value": "Find and tap the saved HAP file (its name ends with .hap)"
+    },
+    {
+      "name": "ota_guide_step4",
+      "value": "Confirm installation when prompted; the system may ask you to verify your identity or allow installs from unknown sources"
+    },
+    {
+      "name": "ota_guide_step5",
+      "value": "If the system says the source is not trusted or installation is not allowed, use the app market version or download from the official website"
+    },
+    {
+      "name": "ota_file_manager",
+      "value": "Files"
+    },
+    {
+      "name": "ota_system_confirm",
+      "value": "The system will ask you to confirm installation"
+    },
+    {
+      "name": "ota_cannot_install_directly",
+      "value": "Apps cannot install packages directly; confirm manually in the system UI"
+    },
+    {
+      "name": "ota_install_trust_hint",
+      "value": "If the system says the source is not trusted or installation is not allowed, use the app market version or download from the official website"
+    },
+    {
+      "name": "ota_download_failed_fmt",
+      "value": "Download failed: %1$s"
+    },
+    {
+      "name": "ota_verify_failed_fmt",
+      "value": "Verification failed: %1$s"
+    },
+    {
+      "name": "ota_err_download",
+      "value": "Download failed. Check your connection and try again."
+    },
+    {
+      "name": "ota_err_storage",
+      "value": "Not enough storage space"
+    },
+    {
+      "name": "ota_err_size",
+      "value": "Package size does not match the manifest"
+    },
+    {
+      "name": "ota_err_sha",
+      "value": "Package SHA-256 verification failed"
+    },
+    {
+      "name": "ota_err_zip",
+      "value": "Package extraction check failed"
+    },
+    {
+      "name": "ota_err_meta",
+      "value": "Package metadata check failed"
+    },
+    {
+      "name": "ota_err_package",
+      "value": "Package name does not match this app"
+    },
+    {
+      "name": "ota_err_version",
+      "value": "Package version does not match the manifest"
+    },
+    {
+      "name": "ota_err_build_mode",
+      "value": "Package is not a release build"
+    },
+    {
+      "name": "ota_err_save",
+      "value": "Failed to save the package"
+    },
+    {
+      "name": "ota_err_open",
+      "value": "Could not open the installer"
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+# OpenHarmony NDK 链接配置（验证④）
+# 工具链来源：DEVECO_SDK_HOME=C:\Program Files\Huawei\DevEco Studio\sdk
+#   → default/openharmony/native/llvm/bin/clang.exe + native/sysroot
+# 与官方 wrapper（aarch64-unknown-linux-ohos-clang）参数一致：
+#   clang --target=aarch64-linux-ohos --sysroot=<sysroot> -D__MUSL__
+[target.aarch64-unknown-linux-ohos]
+linker = "C:/Program Files/Huawei/DevEco Studio/sdk/default/openharmony/native/llvm/bin/clang.exe"
+rustflags = [
+    "-C", "link-arg=--target=aarch64-linux-ohos",
+    "-C", "link-arg=--sysroot=C:/Program Files/Huawei/DevEco Studio/sdk/default/openharmony/native/sysroot",
+    "-C", "link-arg=-D__MUSL__",
+]
+
+[target.x86_64-unknown-linux-ohos]
+linker = "C:/Program Files/Huawei/DevEco Studio/sdk/default/openharmony/native/llvm/bin/clang.exe"
+rustflags = [
+    "-C", "link-arg=--target=x86_64-linux-ohos",
+    "-C", "link-arg=--sysroot=C:/Program Files/Huawei/DevEco Studio/sdk/default/openharmony/native/sysroot",
+    "-C", "link-arg=-D__MUSL__",
+]
+
+# ★ Android NDK 目标脱敏重映射（2026-12-14，APK L3 门禁判 FAIL 后补）
+#   问题同 ohos：Rust panic Location 把 file!() 绝对路径烧进 .rodata，
+#   release APK 已签名 ⇒ 只能编译期重映射。
+#   注意：这里【不设 linker】——cargo-ndk 4.x 自动注入 CARGO_TARGET_<triple>_LINKER，
+#   手设会被覆盖或造成反斜杠被 MSYS sh 吃掉（docs/m2w-v080-release-report §9.1 坑 3）。
+#   顺序规则：last-match-wins ⇒ 宽 → 窄，最具体放最后；正/反斜杠两种写法都保留。
+#   remap 目标：<BUILD_ROOT>\.cargo（cargo home，404 处最多）、工作区绝对路径（含用户名）。
+#   映射名避开扫描黑名单词（不用用户名/工作区名作占位）。
+[target.aarch64-linux-android]
+rustflags = [
+    "--remap-path-prefix=<BUILD_ROOT>=RUSTBUILD",
+    "--remap-path-prefix=<BUILD_ROOT>=RUSTBUILD",
+    "--remap-path-prefix=<BUILD_ROOT>/.cargo=RUSTCARGO",
+    "--remap-path-prefix=<BUILD_ROOT>\\.cargo=RUSTCARGO",
+    "--remap-path-prefix=<USERPROFILE>/<USER>=RUSTHOME",
+    "--remap-path-prefix=<USERPROFILE>/<USER>=RUSTHOME",
+    "--remap-path-prefix=<USERPROFILE>/<USER>/Documents/<WORKSPACE_ROOT>/<WORKSPACE>=RUSTWS",
+    "--remap-path-prefix=<USERPROFILE>/<USER>\\Documents\\<WORKSPACE_ROOT>\\<WORKSPACE>=RUSTWS",
+    "--remap-path-prefix=<USERPROFILE>/<USER>/Documents/<WORKSPACE_ROOT>/<WORKSPACE>/Jmail=RUSTJMAIL",
+    "--remap-path-prefix=<USERPROFILE>/<USER>\\Documents\\<WORKSPACE_ROOT>\\<WORKSPACE>\\Jmail=RUSTJMAIL",
+]
+
+[target.armv7-linux-androideabi]
+rustflags = [
+    "--remap-path-prefix=<BUILD_ROOT>=RUSTBUILD",
+    "--remap-path-prefix=<BUILD_ROOT>=RUSTBUILD",
+    "--remap-path-prefix=<BUILD_ROOT>/.cargo=RUSTCARGO",
+    "--remap-path-prefix=<BUILD_ROOT>\\.cargo=RUSTCARGO",
+    "--remap-path-prefix=<USERPROFILE>/<USER>=RUSTHOME",
+    "--remap-path-prefix=<USERPROFILE>/<USER>=RUSTHOME",
+    "--remap-path-prefix=<USERPROFILE>/<USER>/Documents/<WORKSPACE_ROOT>/<WORKSPACE>=RUSTWS",
+    "--remap-path-prefix=<USERPROFILE>/<USER>\\Documents\\<WORKSPACE_ROOT>\\<WORKSPACE>=RUSTWS",
+    "--remap-path-prefix=<USERPROFILE>/<USER>/Documents/<WORKSPACE_ROOT>/<WORKSPACE>/Jmail=RUSTJMAIL",
+    "--remap-path-prefix=<USERPROFILE>/<USER>\\Documents\\<WORKSPACE_ROOT>\\<WORKSPACE>\\Jmail=RUSTJMAIL",
+]

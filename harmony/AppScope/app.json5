@@ -1,0 +1,33 @@
+{
+  "app": {
+    "bundleName": "com.jmail.app",
+    "vendor": "jmail",
+    // R-20261216-002 hotfix（harmony 单端特例）：versionName 0.8.11 → 0.8.12。
+    // versionCode 依据（<维护手册>「三端 versionCode 体系不同」）：
+    // versionCode 各端自成体系、只对齐 versionName ⇒ 鸿蒙沿用自身序列递增 20 → 21
+    // （不取 Android 的 80112 口径；Windows/Android 版本源本次不动）。
+    // 二次修复（13:2x 回调链接线）vc 21 → 22：vc21（c16e6fb5…）已装过真机并被 bm dump
+    // 取证绑定，递增 vc 以区分"首次修复件"与"二次修复件"，设备侧可识别覆盖安装。
+    // 三次修复（13:5x）vc 22 → 23：区分三修件。
+    // 四次修复（14:1x widget 输入面失焦）vc 23 → 24：区分四修件（发起延迟 300ms）。
+    // 五次修复（17:3x 应用锁根因修复）vc 24 → 25：区分五修件——官方 UserAuthResultCode
+    // SUCCESS=12500000（不是 0）、GENERAL_ERROR=12500002；旧代码把 12500000 误判为 general，
+    // 导致真成功被判失败并触发降级重试；本版按 SDK d.ts 完整枚举重映射并以 12500000 判解锁。
+    // 0.8.13 三端统一（R-20261216-004 + R-20261216-003）：0.8.12 鸿蒙单端特例归零；
+    // versionName 0.8.12 → 0.8.13，鸿蒙 versionCode 沿用自身序列 25 → 26。
+    // 0.8.14（R-20261217-003 base64 正文修复批）：versionName 0.8.13 → 0.8.14，
+    // 鸿蒙 versionCode 沿用自身序列 26 → 27（不取 Android 80140 口径）。
+    // 0.8.15（updater 自动检查/进度条 + 存量 base64 + 升级假成功批）：versionName 0.8.14 → 0.8.15，
+    // 鸿蒙 versionCode 沿用自身序列 27 → 28（不取 Android 80150 口径）。
+    // 0.8.20（移动端 OTA M1+M2+M3）：versionName 0.8.19 → 0.8.20，
+    // 鸿蒙 versionCode 沿用自身序列 32 → 33（不取 Android 80200 口径）。
+    // 0.8.21（P0 hotfix）：versionName 0.8.20 → 0.8.21，
+    // 鸿蒙 versionCode 沿用自身序列 33 → 34（不取 Android 80201 口径）。
+    // 0.8.22（发布批）：versionName 0.8.21 → 0.8.22，
+    // 鸿蒙 versionCode 沿用自身序列 34 → 35（不取 Android 80202 口径）。
+    "versionCode": 36,
+    "versionName": "0.8.23",
+    "icon": "$media:app_icon",
+    "label": "$string:app_name"
+  }
+}

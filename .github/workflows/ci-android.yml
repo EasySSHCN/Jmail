@@ -1,0 +1,172 @@
+# Jmail ci-android：Android 构建流水线（docs/08 §4.1、docs/05）
+# 链路：UniFFI 绑定漂移硬校验 → gradle cn/global 双 flavor assembleRelease（per-ABI splits）
+#       → per-ABI 体积门禁（≤30MB/ABI）→ APK 归档
+name: ci-android
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'core/**'
+      - 'android/**'
+      - '.github/workflows/ci-android.yml'
+  pull_request:
+    paths:
+      - 'core/**'
+      - 'android/**'
+
+env:
+  # 绑定物 SHA-256 指纹清单（D-09/D-11 防漂移，docs/08 §1）。
+  # 生成物提交仓库（core/bindings/android/uniffi/**）变更时，本清单必须同步更新：
+  # (1) 重新生成绑定 → (2) sha256sum 取新值 → (3) 更新本清单 → (4) 同一提交内入库。
+  # 名实相符的「漂移」定义：仓库绑定物与清单不一致，或与 jmail-api 重新生成物不一致。
+  BINDINGS_JMAIL_API_SHA256: '594c16ea749284896c05068139c1d7f48de46fb433f2ae1010b99865af6dd6c3'
+  BINDINGS_JMAIL_MODEL_SHA256: '2d9ef58f0671e5dcc89afd08c371aa7f6f45296726736fe09fb45380fa7c01f1'
+  # 双签清单（签 B）：绑定生成物的**输入摘要**（jmail-api/jmail-model 的 src/*.rs + 两个 Cargo.toml，
+  # 先做 CR 归一化再摘要，故 Windows CRLF 工作树与 ubuntu LF checkout 等价）。
+  # 语义：输入变 ⇒ 必须重新生成绑定（签 A 变）并在**同一提交**内同步三值。
+  # 重算一行命令（仓库根，bash）：
+  #   { for f in $(find core/crates/jmail-api/src core/crates/jmail-model/src -type f -name '*.rs' | sort) \
+  #       core/crates/jmail-api/Cargo.toml core/crates/jmail-model/Cargo.toml; do \
+  #       printf '%s  %s\n' "$(tr -d '\r' < "$f" | sha256sum | awk '{print $1}')" "$f"; done; } | sha256sum | awk '{print $1}'
+  # ⚠ 2026-12-11 R-034（HTML 撰写）：ComposeInput 新增 `body_html`、DraftRecord 新增
+  #   `body_html`、draft 表 v10 迁移（`body_html_ref`）→ jmail-api/src/{records,lib}.rs 变更，
+  #   三值（API / MODEL / SOURCE）已按当时工作树重算（API=9c8611f0…、SOURCE=5d2f4092…，
+  #   MODEL 未变）。后续接口再变时按上面的命令重算并同步本清单。
+  BINDINGS_SOURCE_DIGEST: '105ca1f1b1cb3ee36a4ed2ed7596d492a1a393aa009b72de5fde1d7b5a2d05df'
+
+jobs:
+  bindings-check:
+    name: 绑定漂移硬校验（D-09/D-11，docs/08 §1）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: 绑定物指纹清单校验（快速门禁）
+        # 真实校验：仓库内两份生成物必须与清单逐字节一致；下一步再用「输入摘要」把
+        # 生成物与它的源码输入绑成双签（输入变 ⇒ 绑定必须重生成并在同一提交内同步清单）。
+        run: |
+          set -euo pipefail
+          api="core/bindings/android/uniffi/jmail_api/jmail_api.kt"
+          model="core/bindings/android/uniffi/jmail_model/jmail_model.kt"
+          for f in "$api" "$model"; do
+            if [ ! -f "$f" ]; then
+              echo "::error::缺少绑定文件 $f"
+              exit 1
+            fi
+          done
+          api_actual=$(sha256sum "$api" | awk '{print $1}')
+          model_actual=$(sha256sum "$model" | awk '{print $1}')
+          echo "jmail_api.kt   = $api_actual"
+          echo "jmail_model.kt = $model_actual"
+          status=0
+          if [ "$api_actual" != "$BINDINGS_JMAIL_API_SHA256" ]; then
+            echo "::error file=$api::绑定指纹与清单不一致（期望 $BINDINGS_JMAIL_API_SHA256）。若为有意的接口变更，请重新生成绑定并在本 workflow 的 env 清单中同步新指纹。"
+            status=1
+          fi
+          if [ "$model_actual" != "$BINDINGS_JMAIL_MODEL_SHA256" ]; then
+            echo "::error file=$model::绑定指纹与清单不一致（期望 $BINDINGS_JMAIL_MODEL_SHA256）。同上：重新生成 + 同步清单。"
+            status=1
+          fi
+          exit $status
+
+      - name: 绑定双签清单校验（源码摘要 ↔ 生成物指纹，fail-closed）
+        # 2026-12-11 门禁真实化：原「真再生成并 diff」步骤是 `continue-on-error: true`（看着绿、其实不拦人，
+        # 审计判为假绿）。宿主 cdylib 重建成本高（openssl + SQLCipher 系统依赖、构建耗时波动），
+        # 因此改为**离线双签**（brief 允许的替代形态），但必须 fail-closed：
+        #   签 A：绑定生成物自身 SHA-256（上一步已比对）
+        #   签 B：生成物输入摘要 BINDINGS_SOURCE_DIGEST（jmail-api/jmail-model 源码 + Cargo.toml，CR 归一化）
+        # 语义：签 B 变 ⇒ 必须重新生成绑定（签 A 变）并在同一提交内同步三值；任一不匹配 = 失败。
+        # 不保留「尽力而为 warning」分支：warning 型门禁就是假绿。
+        run: |
+          set -euo pipefail
+          src_digest=$(
+            {
+              for f in $(find core/crates/jmail-api/src core/crates/jmail-model/src -type f -name '*.rs' | sort) \
+                       core/crates/jmail-api/Cargo.toml core/crates/jmail-model/Cargo.toml; do
+                printf '%s  %s\n' "$(tr -d '\r' < "$f" | sha256sum | awk '{print $1}')" "$f"
+              done
+            } | sha256sum | awk '{print $1}'
+          )
+          echo "签 B 绑定输入摘要 = $src_digest"
+          echo "签 B 清单登记值   = $BINDINGS_SOURCE_DIGEST"
+          if [ "$src_digest" != "$BINDINGS_SOURCE_DIGEST" ]; then
+            echo "::error::绑定输入（jmail-api/jmail-model 的 src/*.rs 或 Cargo.toml）已变更，但双签清单未同步。请：① 重新生成 UniFFI 绑定并入库；② 同一提交内更新本 workflow env 的 BINDINGS_JMAIL_API_SHA256 / BINDINGS_JMAIL_MODEL_SHA256 / BINDINGS_SOURCE_DIGEST（重算命令见 env 注释）。"
+            exit 1
+          fi
+          echo "双签成对登记 ✅（签 A 指纹 + 签 B 输入摘要）"
+
+  build:
+    name: gradle cn + global assembleRelease（per-ABI）
+    runs-on: ubuntu-latest
+    needs: bindings-check
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: gradlew 可执行
+        run: chmod +x android/gradlew
+
+      - name: 双 flavor 构建（cn / global，docs/05）
+        working-directory: android
+        run: ./gradlew :app:assembleCnRelease :app:assembleGlobalRelease
+
+      - name: per-ABI 产物结构断言（splits abi 真实生效）
+        # 05 §7.1：release 出 arm64-v8a + armeabi-v7a 两个 per-ABI APK，x86_64 仅 debug，
+        # isUniversalApk=false → 出现 universal APK 或缺少任一 ABI 即失败。
+        run: |
+          set -euo pipefail
+          root=android/app/build/outputs/apk
+          mapfile -t apks < <(find "$root" -type f -name '*.apk' -path '*release*' | sort)
+          if [ "${#apks[@]}" -eq 0 ]; then
+            echo "::error::未产出 release APK（检查 flavor 名称与 assemble 任务）"
+            exit 1
+          fi
+          printf '%s\n' "${apks[@]}"
+          if printf '%s\n' "${apks[@]}" | grep -qi 'universal'; then
+            echo "::error::检测到 universal APK：splits.abi 的 isUniversalApk 必须为 false（05 §7.1）"
+            exit 1
+          fi
+          for abi in arm64-v8a armeabi-v7a; do
+            if ! printf '%s\n' "${apks[@]}" | grep -q "$abi"; then
+              echo "::error::缺少 $abi 的 per-ABI release APK（05 §7.1 要求 arm64-v8a + armeabi-v7a）"
+              exit 1
+            fi
+          done
+          if printf '%s\n' "${apks[@]}" | grep -q 'x86_64'; then
+            echo "::error::release 不应包含 x86_64 APK（x86_64 仅 debug 与模拟器）"
+            exit 1
+          fi
+          echo "per-ABI 结构断言通过 ✅"
+
+      - name: per-ABI 体积门禁（≤30MB/ABI，05 §7.1 / §0-5）
+        run: |
+          set -euo pipefail
+          limit=$((30*1024*1024))
+          status=0
+          while IFS= read -r apk; do
+            size=$(stat -c%s "$apk")
+            mb=$(awk -v s="$size" 'BEGIN{printf "%.2f", s/1048576}')
+            echo "$apk → ${size} bytes (${mb} MB)"
+            if [ "$size" -gt "$limit" ]; then
+              echo "::error file=$apk::$apk 体积 ${mb}MB 超过 30MB/ABI 门禁（05 §7.1）"
+              status=1
+            fi
+          done < <(find android/app/build/outputs/apk -type f -name '*.apk' -path '*release*' | sort)
+          exit $status
+
+      - name: per-ABI APK 归档（splits abi 由工程侧声明，docs/05 §7.1）
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apks
+          path: android/app/build/outputs/apk/**/release/*.apk
+          retention-days: 90
+          if-no-files-found: error
+        # Play 上架走 AAB（assembleCnBundle/assembleGlobalBundle + Play App Signing 托管，docs/08 §4.3）

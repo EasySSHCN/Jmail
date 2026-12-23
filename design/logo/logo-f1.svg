@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Jmail logo F1">
+  <!--
+    Jmail LOGO 方案 F1 —— 圆角白底板 + 红渐变 J（A 的对调姊妹版）
+    定位：浅色 UI / 官网浅色页场景的图标候选（A = 红底白 J 深浅通用，
+    F1 = 白底红 J 浅色场景特化）；旧第三轮环色版已移 .tools/archive/logo-f1-rings.svg。
+
+    底板：与 logo-a 完全同源 —— rect 32,32,448,448 rx96 + hairline #E8E8EC。
+    白底色值决策：纯白 #FFFFFF（= tokens color.light.surface；暖白 #FDFDFB
+    属 tokens 外新值且与 UI 面板产生色差，弃用）。
+    hairline #E8E8EC（stroke 2，中心贴板缘）：白底在纯白页面保边界；
+    比 tokens.border #d1d5db 轻，浅灰页面不显重。
+
+    J：**与 logo-a 定稿 J 同源**（大小位置完全一致，光学居中坐标直接沿用）：
+    path M340,122 L340,292 A84,84 0 0 1 172,292 L172,254（stroke 64 round，
+    包围盒 x140..372 / y90..408，在 A 底板上已居中校准，F1 底板同源同尺寸）。
+    填充：F 红渐变 #EF5350 -> #C62828，135° 对角（x1=0,y1=0 -> x2=1,y2=1）
+    —— 与 A 底板渐变方向呼应，姊妹版光照语言统一。
+    16px：白底红 J 主构造直接缩放（红笔 2px 清晰）；hairline 0.06px 消失，
+    16px 白底在纯白网页上需 UI 容器提供边界（README 在案）。
+    深浅双背景：白底在浅 bg 依赖 hairline、深 bg 高对比；深色场景请用 A。
+  -->
+  <title>Jmail</title>
+  <defs>
+    <linearGradient id="jF1-j" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#EF5350"/>
+      <stop offset="1" stop-color="#C62828"/>
+    </linearGradient>
+  </defs>
+  <!-- 白底板 + hairline 描边（与 logo-a 同尺寸同圆角） -->
+  <rect x="32" y="32" width="448" height="448" rx="96" ry="96"
+        fill="#FFFFFF" stroke="#E8E8EC" stroke-width="2"/>
+  <!-- 红渐变 J（与 logo-a 定稿 J 同源同位，填充改红渐变） -->
+  <path d="M 340 122 L 340 292 A 84 84 0 0 1 172 292 L 172 254"
+        fill="none" stroke="url(#jF1-j)" stroke-width="64" stroke-linecap="round"/>
+</svg>

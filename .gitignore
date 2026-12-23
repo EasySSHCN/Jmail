@@ -1,0 +1,191 @@
+# Jmail 项目构建产物与机密隔离
+
+# 机密目录：需求池（Jmail/AGENTS.md §3-3 红线：禁外泄、禁入库）
+reqpool/
+
+# 构建产物
+target/
+dist/
+node_modules/
+build/
+.gradle/
+.hvigor/
+oh_modules/
+
+# 发布归档（Release 资产走 GitHub/Gitee attachment，不入库）
+releases/
+
+# 本地取证产物（R-20261216：项目协调 批准补规则；只忽略不删文件）
+/evidence/
+
+# 内部部署文档（含服务器路径与 CI 细节，W18 教训：不公开上传）
+website/DEPLOY-UPDATE.md
+
+# 本地测试工具树（Strawberry Perl 便携树数百 MB；自研 mjs 工具保留）
+core/.tools/perl/
+core/.tools/strawberry-perl-portable.zip
+core/.tools/openssl-build/
+
+# 真实库快照 fixture（含真实用户邮件数据——隐私红线，永不公开入库）
+core/tests/fixtures/real-snapshot-*/
+
+# Android/鸿蒙原生库构建产物（W14b 配方可重建）
+android/app/src/main/jniLibs/*/libjmail_api.so
+
+# 环境与密钥（AGENTS.md §3-6：占位符纪律）
+.env
+*.pem
+*.key
+*.keystore
+*.p12
+minisign.key
+# 反馈 API 真实凭据（只存在于服务器 jmail.cn:<WEBROOT>/api/feedback/keys.php）
+website/api/feedback/keys.php
+
+# 日志与系统文件
+*.log
+.DS_Store
+Thumbs.db
+
+# graft's local graph cache — regenerable, not committed (run `graft build`).
+/graft/
+
+
+## M2 产物与测试取证（不入库）
+android/app/src/main/jniLibs-bak-*/
+android/itest/
+harmony/rust/*.bak*
+harmony/entry/libs/*.bak*
+
+# 真机工单附件（测试产物，不入库）
+harmony/itest-x64/
+
+# 本地产物/临时（构建中间态、绑定临时副本、构建日志，不入库）
+.tmp/
+
+# ── VIP 签名私钥与本地库（方案 §7.1：私钥绝不入仓 / 泄漏面收口）── # JMAIL_VIP_KEYS_MARK
+*.pk8
+*.pk8.enc
+*.age
+jmail-keys/
+*.db-wal
+*.db-shm
+
+# VIP 专项密钥目录：只放指纹与纪律，私钥本体一律不进仓
+VIP/keys/*
+!VIP/keys/README.md
+!VIP/keys/FINGERPRINT.txt
+# VIP_KEYS_DIR_MARK
+
+# ── 2026-12-13 项目协调 评审结论：父仓全量开源，VIP 闭源业务目录整体不入父仓 ──
+# VIP/ 属子级（Jmail.VIP）业务代码与取证，父级仓库不得收录；历史已由 filter-branch 剔除。
+# 子级若需版本管理，须迁入其独立仓（迁出清单由子级给出，经 项目协调 中转）。
+# VIP_PARENT_SPLIT_MARK
+/VIP/
+# 2026-12-13 项目协调 评审结论 B：VIP 站点实现迁入子级仓，本仓 HEAD 不再收录（历史已公开部分不再重写）
+/website-vip/
+
+# VIP 站点运行期数据目录（config.php 的 VIP_DATA_DIR：jmail_vip.db + admin.token.ini 等）
+# 线上位于 webroot 之外；本地跑 php -S 时会被就地创建——库与后台口令都不得入库
+jmail_vip_data/
+
+# 2026-12-13 开源前补：签名密钥与加密私钥扩展名（jmail-release.jks 现由 android/.gitignore 的 keystore/ 兜住，此处防遗漏）
+*.jks
+*.pfx
+
+# ── 鸿蒙预编译 native 库：仓库只允许这一份 ── # OHOS_SO_ONLY_ONE_MARK
+# 入库的仅 harmony/entry/libs/arm64-v8a/libjmail_core_ohos.so（22,163,664B，由 harmony/rust/build-ohos.ps1 产出）。
+# 该 .so 必须随仓库分发，否则 clone 后无 DevEco NDK/perl 工具链者构建不出鸿蒙包（项目协调 2026-12-13 评审结论：不剔除）。
+# 以下规则防止日后构建再堆新副本进库（其他 ABI / probe / 备份 / 时间戳版本一律不入库）。
+harmony/entry/libs/x86_64/
+harmony/entry/libs/*/libjmail_probe.so
+harmony/entry/libs/*/libmini_napi.so
+harmony/entry/libs/*/*.bak*
+harmony/entry/libs/*/*-*[0-9]*.so
+harmony/rust/*.so
+harmony/rust/*.so.bak*
+
+# ── 会话协同台账（非源码，不入库）── # COORD_LEDGER_MARK
+# 该目录由维护会话在项目目录内就地维护，
+# 属**工作区级协同产物**，不是 Jmail 源码，禁止随发布入库（项目协调 2026-12-13 评审结论）。
+/coord/
+
+# ── 子级 VIP 专属工具：父仓不入库（2026-12-13 边界）── # VIP_TOOLING_OUT_MARK
+/scripts/verify-vip-gate.ps1
+/scripts/verify-revoke-single-source.ps1
+/scripts/verify-key-presence.ps1
+/tools/jmail-vip-signer/
+
+
+# 发布二进制不入库（发布物在 releases/v0.8.x 与服务器 /downloads/；本地镜像仅供预览）── # MIRROR_BIN_OUT_MARK
+/website/downloads/Jmail-0.8.5*
+
+# 待归属区：归属不明的东西既不入库也不销毁（项目协调 2026-12-13 判据第 4 支）── # PENDING_ATTR_MARK
+/release-backup/
+
+# Python 字节码缓存：不入库（曾把内网 IP 编进 .pyc 随仓发布，2026-12-13 事故）── # PYCACHE_OUT_MARK
+__pycache__/
+*.pyc
+*.pyo
+
+# Python 常规忽略补充（2026-12-13）── # PY_EXTRA_MARK
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+*.pyo
+
+# 发布二进制一律不入库（含历史版本；发布物在 releases/v<ver>/ 与服务器 /downloads/）── # RELEASE_BIN_OUT_MARK
+/website/downloads/Jmail-*
+# 例外：Jmail 升级修复助手（文本脚本 .cmd，非二进制；旧用户一次性救生包，随仓入库以便发布/审计）
+!/website/downloads/Jmail-Upgrade-Fix*.cmd
+
+# 行为验证脚本运行时生成的 store 副本（脚本自清理，勿入库）── # VERIFY_STAGE_MARK
+windows/src/src/_store.verify.ts
+
+# third_party：跨项目复用的三方静态库（10.4MB 二进制不入库，只留来源说明）
+third_party/**/*.a
+third_party/**/*.so
+# 头文件体量大且属三方资产，不入库（SOURCE.md 记录来源）
+third_party/openssl-ohos-arm64/include/
+third_party/openssl-ohos-arm64/lib/verification/harmony-0.8.7-build1-remap-half/build1.hap
+verification/harmony-0.8.7-build1-remap-half/*.hap
+verification/harmony-0.8.7-build1-remap-half/*.so
+
+# OpenSSL install 的空占位目录（engines-3/ossl-modules/pkgconfig）
+third_party/openssl-ohos-arm64/lib/
+
+
+# ── 2026-12-23 脱敏门禁补排除（只忽略、不删除；已跟踪文件不受影响）──
+/secrets/
+/HarmonyCerts/
+/phone-sessions/
+/probe/
+/tmp/
+/core/.tools/minisign/
+/android/app/src/main/jniLibs/
+*.bak*
+/docs/rollback-*/
+docs/pool-upd-*.json
+docs/evidence-*.json
+docs/build-windows-*.log.err
+harmony/**/*.TMP
+verification/r001-cha-20261214/
+verification/update-apply-fix-20261217/
+verification/updater-0818-20261219/
+verification/swap-verify-rc-20261218/_build/
+verification/swap-verify-rc-20261218/run*/
+verification/swap-verify-rc-20261218/*.ready
+verification/swap-verify-rc-20261218/*.go
+verification/swap-verify-rc-20261218/sim-console.txt
+windows/src/verify/out/
+website/**/*.bak*
+website/dltoken-bak-*/
+
+# 内部治理与取证文件不入公开树
+/.trail/
+/coord/
+/docs/AGENTS-*
+/docs/*人工介入清单-*
+/docs/evidence/
+/harmony/.sign/

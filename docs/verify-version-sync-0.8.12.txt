@@ -1,0 +1,11 @@
+# verify-version-sync 0.8.12 留证（harmony 单端 hotfix · 预期 FAIL 特例）
+# 执行：2026-12-16 18:02:34 +08（UTC 10:02:34Z）
+# 命令：powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify-version-sync.ps1
+# 仓库：<USERPROFILE>/<USER>\Documents\<WORKSPACE_ROOT>\<WORKSPACE>\Jmail
+# EXIT=1
+[2026-12-16T10:02:34Z] verify-version-sync 仓库根：<USERPROFILE>/<USER>\Documents\<WORKSPACE_ROOT>\<WORKSPACE>\Jmail
+[失败] 版本不一致，待同步清单（唯一来源：windows/src-tauri/tauri.conf.json）：
+  - harmony\AppScope\app.json5：期望 0.8.11，实际 0.8.12
+处置：先同步再构建（docs/08 §0-2、AGENTS.md 红线 5）。
+# 口径：唯一来源（Windows tauri.conf.json）与 core/Android 保持 0.8.11；
+#       鸿蒙因 0.8.12 hotfix bump（versionCode 25）→ 三端不一致属预期特例，非漂移。

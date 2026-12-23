@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-i18n-doc="pv.title">隐私政策 · Jmail（v1.1）</title>
+<link rel="icon" type="image/png" href="favicon-16.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+  <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<meta name="description" content="Jmail 隐私政策 v1.1：邮件数据仅存本机、凭据系统级加密、无广告无追踪、崩溃上报 opt-in 默认关、诊断数据不传第三方。本地优先的 PIPL 合规承诺。">
+<meta name="keywords" content="Jmail隐私政策,本地优先邮件客户端隐私,PIPL,无广告不卖数据,邮件数据本机存储">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Jmail">
+<meta property="og:title" content="Jmail 隐私政策 v1.1">
+<meta property="og:description" content="邮件数据仅存本机；凭据系统级加密；无广告无追踪；崩溃上报 opt-in 默认关。">
+<meta property="og:url" content="https://www.jmail.cn/privacy.html">
+<meta property="og:image" content="https://jmail.cn/assets/og-brand.png">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Jmail · 邮件，快如闪电">
+<meta name="twitter:description" content="本地优先 · 多账户聚合 · 绿色免安装 · 毫秒级本地搜索 · 永不广告不卖数据。">
+<meta name="twitter:image" content="https://jmail.cn/assets/og-brand.png"><link rel="canonical" href="https://www.jmail.cn/privacy.html">
+<link rel="stylesheet" href="assets/style.css?v=20261219b">
+<script>(function(){try{var q=location.search,t=localStorage.getItem("jmail-theme");if(q.indexOf("theme=dark")>=0)t="dark";else if(q.indexOf("theme=light")>=0)t="light";if(t==="dark"||(!t&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}})();</script>
+</head>
+<body data-page="privacy">
+
+<header class="site-header">
+  <script>(function(){try{var p=location.pathname.split("/").pop()||"index.html";var r="";try{if(document.referrer)r=document.referrer;}catch(e){}new Image().src="/api/visit/track.php?p="+encodeURIComponent(p)+"&r="+encodeURIComponent(r)+"&t="+Date.now();}catch(e){}})();</script>
+  <div class="header-inner">
+    <a class="brand" href="index.html"><img class="logo-img logo-img-light" src="assets/logo-light.png?v=20261208" alt="" width="26" height="26"><img class="logo-img logo-img-dark" src="assets/logo-dark.png?v=20261208" alt="" width="26" height="26"><span class="bw-j">J</span><span class="bw-mail">mail</span></a>
+    <nav class="site-nav" aria-label="主导航">
+      <a href="index.html" data-nav="index" data-i18n="nav.home">首页</a>
+      <a href="download.html" data-nav="download" data-i18n="nav.download">下载</a>
+      <a href="features.html" data-nav="features" data-i18n="nav.features">特性</a>
+      <a href="changelog.html" data-nav="announcement" data-i18n="nav.announcement">版本更新记录</a>
+      <a href="docs.html" data-nav="docs" data-i18n="nav.docs">文档</a>
+      <a href="https://jmail.vip/" target="_blank" rel="noopener" data-i18n="nav.vip">VIP</a>
+
+      <a href="feedback.html" data-nav="feedback" data-i18n="nav.feedback">反馈</a>
+    </nav>
+    <button id="lang-toggle" class="theme-btn" type="button" aria-label="切换语言">繁</button>
+    <button id="theme-toggle" class="theme-btn" type="button" aria-label="切换深浅主题">🌙 深色</button>
+  </div>
+</header>
+
+
+
+
+<main>
+  <section class="section container">
+    <h1 style="font-size:32px;" data-i18n="pv.h1">隐私政策</h1>
+    <p class="muted" data-i18n-html="pv.meta.html">版本：v1.2（2026-12-21 新增「匿名使用统计」一行数据清单，与 0.8.22 客户端实现同步） · 生效日期：2026-12-21 · 历史版本永久存档于 <a href="privacy/v1.0/"><code class="inline">/privacy/v1.0/</code></a> · <a href="privacy/v1.0/">历史版本 v1.0</a></p>
+    <p class="lead" data-i18n-html="pv.lead.html">Jmail 以「本地优先」为产品底线。本政策说明我们对每一类数据的处理方式；核心承诺一句话——<strong>邮件是你的，只存在你的设备里。</strong></p>
+  </section>
+
+  <section class="section alt">
+    <div class="container">
+      <h2 data-i18n="pv.pledge.h2">一、四条基本承诺</h2>
+      <div class="trustbar" style="justify-content:flex-start;">
+        <span data-i18n="pv.pledge1">无广告</span>
+        <span data-i18n="pv.pledge2">不出售邮件数据</span>
+        <span data-i18n="pv.pledge3">邮件不经 Jmail 服务器中转</span>
+        <span data-i18n="pv.pledge4">无行为遥测</span>
+      </div>
+      <p class="muted" data-i18n="pv.pledge.note">除你自己的邮件服务商（收发同步）外，客户端唯一常规出站是 jmail.cn 的更新检查；该请求不携带任何设备标识与 cookie。</p>
+    </div>
+  </section>
+
+  <section class="section container">
+    <h2 data-i18n="pv.inventory.h2">二、数据清单（逐类说明）</h2>
+    <div class="table-wrap">
+      <table class="compare">
+        <thead>
+          <tr><th data-i18n="pv.th1">数据类别</th><th data-i18n="pv.th2">存放位置</th><th data-i18n="pv.th3">保护方式</th><th data-i18n="pv.th4">是否出站</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td data-i18n="pv.r1c1">邮件正文 / 附件 / 索引</td>
+            <td data-i18n-html="pv.r1c2.html">仅存本机（<code class="inline">jmail.db</code> + 附件目录）</td>
+            <td data-i18n="pv.r1c3">数据库加密 + 附件逐文件加密落盘</td>
+            <td data-i18n="pv.r1c4">仅同步收发，目的地为你自己的邮件服务商</td>
+          </tr>
+          <tr>
+            <td data-i18n="pv.r2c1">账户凭据 / 授权码</td>
+            <td data-i18n-html="pv.r2c2.html">本机 <code class="inline">secrets.enc</code></td>
+            <td data-i18n-html="pv.r2c3.html"><strong>系统级加密</strong>：Windows DPAPI / Android Keystore / 鸿蒙 Asset Store；便携模式主密码</td>
+            <td data-i18n="pv.r2c4">零出站</td>
+          </tr>
+          <tr>
+            <td data-i18n="pv.r3c1">OAuth 访问/刷新令牌</td>
+            <td data-i18n="pv.r3c2">本机密钥库</td>
+            <td data-i18n="pv.r3c3">同上系统级加密</td>
+            <td data-i18n="pv.r3c4">仅令牌交换（Google / Microsoft）</td>
+          </tr>
+          <tr>
+            <td data-i18n="pv.r4c1">运行日志</td>
+            <td data-i18n="pv.r4c2">本机日志目录</td>
+            <td data-i18n="pv.r4c3">分文件保存，邮箱地址 / IP 自动脱敏</td>
+            <td data-i18n="pv.r4c4">零出站</td>
+          </tr>
+          <tr>
+            <td data-i18n="pv.r5c1">更新检查</td>
+            <td data-i18n="pv.r5c2">内存</td>
+            <td data-i18n="pv.r5c3">无设备标识、无 cookie</td>
+            <td data-i18n="pv.r5c4">GET 更新清单 → jmail.cn</td>
+          </tr>
+          <tr>
+            <td data-i18n="pv.r6c1">推送（移动端可选）</td>
+            <td>—</td>
+            <td data-i18n-html="pv.r6c3.html"><strong>opt-in 默认关</strong>；中继零邮件内容，仅「账户 X 有变化」唤醒信号</td>
+            <td data-i18n="pv.r6c4">仅在用户主动开启后</td>
+          </tr>
+          <tr>
+            <td data-i18n="pv.r7c1">崩溃统计</td>
+            <td>—</td>
+            <td data-i18n-html="pv.r7c3.html"><strong>opt-in 默认关</strong>，无同意不上传一字节；匿名安装 ID，地址脱敏</td>
+            <td data-i18n="pv.r7c4">仅在用户主动开启后 → jmail.cn 自建接收端</td>
+          </tr>
+          <tr>
+            <td data-i18n="pv.r11c1">匿名使用统计</td>
+            <td data-i18n="pv.r11c2">仅本机随机 ID（stats.json）</td>
+            <td data-i18n-html="pv.r11c3.html"><strong>匿名聚合，可一键关闭</strong>：仅上报 端类型/版本/系统架构/系统语言/启动次数 等计数，禁含邮件内容/账户地址/服务器配置；随机 ID 本地生成，与账户零关联</td>
+            <td data-i18n="pv.r11c4">加密信封 → jmail.cn 自建接收端（开关关闭 = 零外发）</td>
+          </tr>
+          <tr>
+            <td data-i18n="pv.r9c1">应用锁 / 生物识别（移动端可选）</td>
+            <td data-i18n="pv.r9c2">仅本机系统生物识别服务（Android Keystore / 系统指纹面容）</td>
+            <td data-i18n="pv.r9c3">校验在本机完成，应用只拿到「通过/未通过」，不接触、不存储生物特征</td>
+            <td data-i18n="pv.r9c4">零出站</td>
+          </tr>
+          <tr>
+            <td data-i18n="pv.r10c1">本机备份包（手动导出）</td>
+            <td data-i18n="pv.r10c2">你选择的保存位置</td>
+            <td data-i18n="pv.r10c3">由本机密钥加密；跨设备恢复需口令方案（待上线），当前仅同设备可恢复</td>
+            <td data-i18n="pv.r10c4">零出站（仅存你指定位置）</td>
+          </tr>
+          <tr>
+            <td data-i18n="pv.r8c1">行为遥测 / 广告数据</td>
+            <td><strong data-i18n="pv.r8c2">不存在</strong></td>
+            <td data-i18n="pv.r8c3">本承诺写入隐私政策</td>
+            <td>—</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted" style="margin-top:14px;" data-i18n="pv.inventory.note">以上清单口径与客户端实际实现一致（协议与安全规范之隐私数据清单）。</p>
+  </section>
+
+  <section class="section alt">
+    <div class="container">
+      <h2 data-i18n="pv.third.h2">三、第三方共享</h2>
+      <p data-i18n="pv.third.p">默认无第三方数据共享。仅在以下情形涉及第三方，且不涉及你的邮件内容：</p>
+      <p>
+        <span class="platform-badge" data-i18n="pv.third.b1">厂商推送 SDK（国内移动端，opt-in）</span>
+        <span class="platform-badge" data-i18n="pv.third.b2">Google FCM（Play 版，opt-in）</span>
+        <span class="platform-badge" data-i18n="pv.third.b3">华为 Push Kit（鸿蒙，opt-in）</span>
+        <span class="platform-badge" data-i18n="pv.third.b4">WebView2 运行时（Windows 本机渲染组件）</span>
+      </p>
+      <p class="muted" data-i18n="pv.third.note">增值服务（如未来上线）的数据边界将以正式公告与本政策更新为准。</p>
+    </div>
+  </section>
+
+  <section class="section container">
+    <h2 data-i18n="pv.diag.h2">四、诊断数据不传第三方</h2>
+    <p data-i18n-html="pv.diag.p.html">诊断包由你从客户端「导出诊断包」主动生成并自行附上（反馈表单不自动采集）；崩溃数据仅送往 Jmail 自建接收端，<strong>不传输、不共享给任何第三方</strong>，保留期不超过 90 天，并可在客户端「清除全部崩溃数据」联动服务端删除。</p>
+  </section>
+
+  <section class="section alt">
+    <div class="container">
+      <h2 data-i18n="pv.rights.h2">五、你的权利</h2>
+      <p data-i18n="pv.rights.p">✅ 一键导出全部邮件为 EML / MBOX　✅ 删除本地全部数据（卸载即净）　✅ 随时关闭崩溃上报与推送</p>
+    </div>
+  </section>
+
+  <section class="section container">
+    <h2 data-i18n="pv.change.h2">六、政策变更</h2>
+    <p data-i18n="pv.change.p">重大变更经法务复核后版本号 +1 并在此公示，历史版本永久存档可回溯；应用内将在下次启动时提示重大变更。</p>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-grid">
+    <div>
+      <h4><span class="bw-j" style="color:var(--brand-red);">J</span><span class="bw-mail">mail</span> · <span data-i18n="idx.sub" style="font-weight:400;">多账户聚合 · 本地优先 · 绿色免安装</span></h4>
+      <p data-i18n="footer.brand.desc">Jmail（捷妹儿）——多账户聚合、本地优先的邮件客户端。单文件绿色免安装，邮件只存在你自己的设备里。</p>
+    </div>
+    <div>
+      <h4 data-i18n="footer.col.product">产品</h4>
+      <ul>
+        <li><a href="download.html" data-i18n="footer.download">下载</a></li>
+        <li><a href="features.html" data-i18n="footer.col.features">核心特性</a></li>
+        <li><a href="changelog.html" data-i18n="footer.announcement">升级公告</a></li>
+        <li><a href="feedback.html" data-i18n="footer.feedback">反馈与建议</a></li>
+        <li><a href="https://jmail.vip/" target="_blank" rel="noopener" data-i18n="footer.vip">会员中心</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4 data-i18n="footer.col.resources">资源</h4>
+      <ul>
+        <li><a href="docs.html" data-i18n="footer.col.docs">文档中心</a></li>
+        <li><a href="index.html#faq" data-i18n="footer.col.faq">常见问题</a></li>
+        <li><a href="changelog.html" data-i18n="footer.changelog">版本更新记录</a></li>
+        <li><a href="manual.html" data-i18n="footer.manual">操作手册</a></li>
+        <li><a href="migration.html" data-i18n="footer.migration">迁移指南</a></li>
+        <li><a href="compare.html" data-i18n="footer.compare">产品对比</a></li>
+        <li><a href="privacy.html" data-i18n="footer.privacy">隐私政策</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4 data-i18n="footer.col.community">社区</h4>
+      <ul>
+        <li><a href="https://github.com/EasySSHCN/Jmail" target="_blank" rel="noopener" data-i18n="footer.col.github">GitHub 仓库</a></li>
+        <li><a href="https://gitee.com/easyssh/Jmail" target="_blank" rel="noopener" data-i18n="footer.col.gitee">Gitee 仓库</a></li>
+        <li><a href="contributing.html" data-i18n="footer.contributing">参与贡献</a></li>
+        <li><a href="code-of-conduct.html" data-i18n="footer.coc">行为准则</a></li>
+        <li><a href="security.html" data-i18n="footer.security">安全策略</a></li>
+        <li><a href="agreement.html" data-i18n="footer.agreement">用户协议</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="friend-links"><span data-i18n="footer.friends">友情链接</span>：<a href="https://easyssh.cn/" target="_blank" rel="noopener">EasySSH官网</a> · <a href="https://easyrdp.cn/" target="_blank" rel="noopener">EasyRDP官网</a> · <a href="https://xdownload.cn/" target="_blank" rel="noopener">XDownload官网</a></div>
+  <div class="footer-bottom">
+    <span data-i18n="footer.copyright">© 2026 Jmail · 本页与 update/latest.json 清单同源发布</span>
+    <span id="icp-slot"><!-- ICP备案号占位：待备案后替换；运行时可配置（/api/site/config.php ← jmail-data/site-config.json，site.js initIcpSlot；无 JS/接口异常保持占位） --><span data-i18n="footer.icp">ICP 备案号占位</span></span>
+    <button type="button" class="theme-btn lang-cycle" aria-label="切换语言">🌐 中文繁体</button>
+  </div>
+</footer>
+
+
+
+
+<script src="assets/i18n.js?v=20261223b"></script>
+<script src="assets/site.js?v=20261219"></script>
+</body>
+</html>

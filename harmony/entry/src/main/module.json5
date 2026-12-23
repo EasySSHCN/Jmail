@@ -1,0 +1,90 @@
+{
+  "module": {
+    "name": "entry",
+    "type": "entry",
+    "description": "$string:module_desc",
+    "mainElement": "EntryAbility",
+    // API 26 schema 合法值：default/phone/tablet/tv/wearable/car/2in1；
+    // 06 §2.2 示例中的 "foldable" 不在 API 26 schema 内——折叠屏布局由窗口断点 sm/md/lg 覆盖（06 §3.1）。
+    "deviceTypes": ["phone", "tablet", "2in1"],
+    "deliveryWithInstall": true,
+    "installationFree": false,
+    "pages": "$profile:main_pages",
+    "requestPermissions": [
+      {
+        // 权限最小化红线（06 §2.2）：仅 INTERNET + KEEP_BACKGROUND_RUNNING；不申请通讯录/存储全量权限
+        "name": "ohos.permission.INTERNET",
+        "reason": "$string:perm_internet",
+        "usedScene": {
+          "abilities": ["EntryAbility"],
+          "when": "always"
+        }
+      },
+      {
+        // TODO(M3 §5)：长时任务 DATA_TRANSFER 跑 IDLE 时启用（后台收信三层，D-12）
+        "name": "ohos.permission.KEEP_BACKGROUND_RUNNING",
+        "reason": "$string:perm_bgrun",
+        "usedScene": {
+          "abilities": ["EntryAbility"],
+          "when": "always"
+        }
+      },
+      {
+        // 离线态判定（M3-W3，docs/10 §5.7 用例2）：@kit.NetworkKit connection 订阅默认网络变化
+        // （netAvailable/netLost + getDefaultNetSync）需 GET_NETWORK_INFO（normal 级，无弹窗）。
+        // 仅读取网络连通性，不采集任何网络内容。
+        "name": "ohos.permission.GET_NETWORK_INFO",
+        "reason": "$string:perm_netinfo",
+        "usedScene": {
+          "abilities": ["EntryAbility"],
+          "when": "always"
+        }
+      },
+      {
+        // R-20261216-002 hotfix：userAuth.getEnrolledState（API 12+）需要 ACCESS_BIOMETRIC
+        // （normal 级，install 时静默授予，无弹窗）。缺此权限时调用抛 BusinessError 201，
+        // probeEnrolled 三类全 false → 已录人脸/指纹仍误报"未录入"。
+        // 仅探测本机已录入凭证数（credentialCount），不采集任何生物特征内容。
+        "name": "ohos.permission.ACCESS_BIOMETRIC",
+        "reason": "$string:perm_biometric",
+        "usedScene": {
+          "abilities": ["EntryAbility"],
+          "when": "always"
+        }
+      }
+    ],
+    "abilities": [
+      {
+        "name": "EntryAbility",
+        "srcEntry": "./ets/entryability/EntryAbility.ets",
+        "description": "$string:ability_desc",
+        "icon": "$media:icon",
+        "label": "$string:EntryAbility_label",
+        "startWindowIcon": "$media:icon",
+        "startWindowBackground": "$color:start_window_background",
+        "exported": true,
+        // 长时任务（docs/06 §5.2）：同步期间 DATA_TRANSFER 连续任务，系统常驻通知「正在收取邮件」。
+        // 需与 ohos.permission.KEEP_BACKGROUND_RUNNING 同时具备，缺一不可。
+        "backgroundModes": ["dataTransfer"],
+        "skills": [
+          {
+            "entities": ["entity.system.home"],
+            "actions": ["action.system.home"]
+          }
+        ]
+      }
+    ],
+    "extensionAbilities": [
+      {
+        // 周期兜底收信（docs/06 §5.1 三层调度第 ② 层）：workScheduler 到点拉起本扩展跑一次增量同步。
+        // 非导出（仅系统调度拉起），不影响应用商店可见性。
+        "name": "SyncWorkAbility",
+        "srcEntry": "./ets/workability/SyncWorkAbility.ets",
+        "description": "$string:workability_desc",
+        "label": "$string:workability_label",
+        "type": "workScheduler",
+        "exported": false
+      }
+    ]
+  }
+}

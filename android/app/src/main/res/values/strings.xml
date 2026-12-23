@@ -1,0 +1,637 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 默认资源 = 简体中文（05 §2 i18n：交付简中/繁中/英/韩四语（2026-12-10 四语波）） -->
+<resources>
+    <string name="app_name">Jmail 捷妹儿</string>
+    <string name="tagline">本地优先的多账户邮件客户端</string>
+
+    <!-- 底部导航三 Tab（docs/10 §2.1） -->
+    <string name="tab_mailbox">邮箱</string>
+    <string name="tab_search">搜索</string>
+    <string name="tab_settings">设置</string>
+
+    <!-- 邮箱 Tab：顶栏 / 同步芯片 -->
+    <string name="mailbox_title">聚合收件箱</string>
+    <string name="sync_in_progress">同步中</string>
+
+    <!-- 抽屉（docs/10 §2.2） -->
+    <string name="drawer_inbox">聚合收件箱</string>
+    <string name="drawer_account_a">账户 A</string>
+    <string name="drawer_folder_inbox">收件箱</string>
+    <string name="drawer_folder_sent">已发送</string>
+    <string name="drawer_settings">设置</string>
+
+    <!-- 搜索 Tab 占位 -->
+    <string name="search_query_hint">搜索邮件</string>
+    <string name="search_empty">输入关键词搜索全部邮件（核心 FTS5 全库检索）</string>
+
+    <!-- 设置 Tab 占位（分组列表形态，docs/10 §4 #13） -->
+    <string name="settings_group_common">常用</string>
+    <string name="settings_group_account">账户</string>
+    <string name="settings_group_about">关于</string>
+    <string name="settings_row_notifications">通知</string>
+    <string name="settings_row_appearance">外观</string>
+    <string name="settings_row_language">语言</string>
+    <string name="settings_row_gestures">列表手势</string>
+    <string name="settings_accounts_limit_reached">已达免费版账户上限（%1$d 个），开通 VIP 可添加更多</string>
+    <!-- R-20261214-001：账户管理（删除/重新授权） -->
+    <string name="accounts_delete">删除账户</string>
+    <string name="accounts_reauth">重新授权</string>
+    <string name="accounts_delete_title">删除账户</string>
+    <string name="accounts_delete_body">将删除本机的「%1$s」账户配置与本地索引；邮件数据保留，可恢复（重新添加该账户即可恢复访问）。</string>
+    <string name="accounts_delete_ok">账户已删除：%1$s</string>
+    <string name="accounts_delete_fail">删除账户失败：%1$s</string>
+    <string name="accounts_reauth_title">重新授权：%1$s</string>
+    <string name="accounts_reauth_secret_label">新授权码 / 密码</string>
+    <string name="accounts_reauth_hint">输入新凭据后，会先验证服务器连通性，成功后覆盖本机保存的旧凭据。</string>
+    <string name="accounts_reauth_ok">重新授权成功：%1$s</string>
+    <string name="accounts_reauth_fail">重新授权失败：%1$s（请检查新凭据与网络）</string>
+    <string name="accounts_auth_password">密码登录</string>
+    <string name="accounts_auth_app_password">授权码</string>
+    <string name="accounts_auth_oauth2">OAuth2</string>
+    <string name="settings_row_accounts">账户管理</string>
+    <string name="settings_row_outbox">发件箱</string>
+    <string name="settings_row_about">关于</string>
+    <string name="settings_row_diagnostics">诊断导出</string>
+
+    <!-- 语言选择（设置语言行 + 对话框；语言名四文件同值自名，不翻译） -->
+    <string name="language_dialog_title">选择语言</string>
+    <string name="language_system">跟随系统</string>
+    <string name="language_zh_hans">简体中文</string>
+    <string name="language_zh_hant">繁體中文</string>
+    <string name="language_en">English</string>
+    <string name="language_ko">한국어</string>
+
+    <!-- 阅读页占位（docs/10 §5.3 骨架） -->
+    <string name="read_thread_placeholder">会话线程 · 占位</string>
+    <string name="read_body_placeholder">阅读区占位：正文经核心净化渲染，禁 JS（05 §4.1）</string>
+    <string name="read_pane_empty">选择一封邮件阅读</string>
+
+    <!-- ===== M2 W3-W4 数据接线（四页真数据 + 账户向导）===== -->
+    <!-- 错误分型（CoreError 六型映射，标题三语 / detail 原文直出） -->
+    <string name="err_store">存储错误</string>
+    <string name="err_crypto">加解密错误</string>
+    <string name="err_protocol">协议/网络错误</string>
+    <string name="err_config">配置错误</string>
+    <string name="err_not_found">未找到</string>
+    <string name="err_locked">已锁定（需主密码）</string>
+    <string name="err_core_init">核心初始化失败</string>
+    <string name="err_generic">操作失败</string>
+    <string name="err_no_special_folder">未找到归档/垃圾文件夹</string>
+
+    <!-- 邮箱页：core 降级错误卡 / 空态 / 顶栏 ⋯ 菜单 / toast -->
+    <string name="core_error_card_title">核心初始化失败</string>
+    <string name="core_error_card_retry">重试</string>
+    <string name="empty_no_account_title">还没有账户</string>
+    <string name="empty_no_account_body">添加一个邮箱账户开始收发邮件（QQ/163 等使用授权码）</string>
+    <string name="empty_no_account_add">添加账户</string>
+    <string name="empty_folder">此文件夹暂无邮件</string>
+    <string name="list_loading">加载中…</string>
+    <string name="menu_sync_now">立即同步</string>
+    <string name="menu_mark_all_read">全部已读</string>
+    <string name="sync_failed_chip">同步失败 · 点击重试</string>
+    <string name="sync_done_toast">同步完成 · 新邮件 %1$s 封</string>
+    <string name="mark_read_done_toast">已标记 %1$s 封为已读</string>
+
+    <!-- 账户向导（docs/10 §5.8 内测口径：手动 IMAP/SMTP + 授权码） -->
+    <string name="wizard_title">添加账户</string>
+    <string name="wizard_display_name">显示名（可选）</string>
+    <string name="wizard_email">邮箱地址</string>
+    <string name="wizard_pop3">POP3 服务器</string>
+    <string name="wizard_imap">IMAP 服务器</string>
+    <string name="wizard_smtp">SMTP 服务器</string>
+    <string name="wizard_ssl">SSL 加密</string>
+    <string name="wizard_secret">授权码 / 密码</string>
+    <string name="wizard_test">测试连接</string>
+    <string name="wizard_add_sync">添加并同步</string>
+    <string name="wizard_adding">添加中…</string>
+    <string name="wizard_field_required">此项不能为空</string>
+    <string name="wizard_field_email">邮箱格式不正确</string>
+    <string name="wizard_field_port">端口需为 1–65535</string>
+    <string name="wizard_test_imap_ok">IMAP 连接成功</string>
+    <string name="wizard_test_imap_fail">IMAP 连接失败</string>
+    <string name="wizard_test_smtp_ok">SMTP 连接成功</string>
+    <string name="wizard_test_smtp_fail">SMTP 连接失败</string>
+
+    <!-- 撰写页（docs/10 §5.5 全屏推栈；附件选择器后置 W6+） -->
+    <string name="compose_title">撰写</string>
+    <string name="compose_to">收件人（逗号分隔）</string>
+    <string name="compose_subject">主题</string>
+    <string name="compose_body_hint">正文…</string>
+    <string name="compose_format_plain">纯文本</string>
+    <string name="compose_format_html">HTML 源码（发送为 HTML 邮件）</string>
+    <string name="compose_format_html_hint">HTML 模式：正文按 HTML 源码邮寄，纯文本客户端看到去标签版本</string>
+    <string name="compose_send">发送</string>
+    <string name="compose_sending">发送中…</string>
+    <string name="compose_sent_toast">已加入发件箱</string>
+    <string name="compose_field_to">收件人格式不正确</string>
+    <string name="compose_quote_header">在 %1$s 写道：</string>
+
+    <!-- 阅读页（真数据 + 动作） -->
+    <string name="read_loading">加载中…</string>
+    <string name="read_no_messages">会话为空</string>
+    <string name="read_no_subject">（无主题）</string>
+    <string name="read_confirm_delete_title">删除邮件</string>
+    <string name="read_confirm_delete_body">将移入垃圾箱（已删除标记随同步上推服务端）</string>
+    <string name="dialog_cancel">取消</string>
+    <string name="dialog_confirm">确定</string>
+    <string name="archive_done_toast">已归档</string>
+    <string name="read_menu_delete">删除</string>
+    <string name="read_menu_unread">标为未读</string>
+    <string name="read_menu_star">星标切换</string>
+
+    <!-- 搜索页（docs/10 §5.4：300ms 防抖 + 语法 chips 与核心语法对齐 docs/07） -->
+    <string name="search_no_results">没有找到匹配的邮件</string>
+    <string name="search_chip_from">from:</string>
+    <string name="search_chip_to">to:</string>
+    <string name="search_chip_subject">subject:</string>
+    <string name="search_chip_attach">has:attachment</string>
+
+    <!-- 无障碍语义（contentDescription） -->
+    <string name="cd_open_drawer">打开抽屉</string>
+    <string name="cd_search">搜索</string>
+    <string name="cd_more">更多</string>
+    <string name="cd_back">返回</string>
+    <string name="cd_compose">撰写</string>
+    <string name="cd_close">关闭</string>
+    <string name="cd_send">发送</string>
+    <string name="action_reply">回复</string>
+    <string name="action_reply_all">回复全部</string>
+    <string name="action_forward">转发</string>
+    <string name="action_archive">归档</string>
+    <string name="action_more">更多</string>
+
+    <!-- ===== M2 W5-W6 交互波：手势/批量/撤销（docs/10 §5.1/§5.2/§5.6）===== -->
+    <!-- 撤销提示条（core 无专用 undo，撤销 = 反向 moveMessage 回原夹，报告注明） -->
+    <string name="undo_archived">已归档 %1$d 项</string>
+    <string name="undo_deleted">已删除 %1$d 项</string>
+    <string name="undo_moved">已移动 %1$d 项</string>
+    <string name="undo_junk">已标记垃圾邮件 %1$d 项</string>
+    <string name="undo_action">撤销</string>
+
+    <!-- 批量操作条 -->
+    <string name="batch_selected_count">已选 %1$d</string>
+    <string name="batch_select_all_page">全选本页</string>
+    <string name="batch_junk">垃圾邮件</string>
+    <string name="batch_toggle_read">已读/未读</string>
+    <string name="batch_star">星标</string>
+    <string name="batch_archive">归档</string>
+    <string name="batch_delete">删除</string>
+    <string name="batch_move">移动</string>
+    <string name="batch_more">更多</string>
+    <string name="cd_batch_select_all">全选本页</string>
+    <string name="cd_batch_toggle_read">切换所选已读/未读</string>
+    <string name="cd_batch_star">星标所选</string>
+    <string name="cd_batch_archive">归档所选</string>
+    <string name="cd_batch_delete">删除所选</string>
+    <string name="cd_batch_move">移动所选</string>
+    <string name="cd_batch_more">更多批量动作</string>
+    <string name="move_sheet_title">移动到文件夹</string>
+
+    <!-- 行长按菜单（手势等价项，§5.1 无障碍冗余） -->
+    <string name="row_menu_multiselect">多选</string>
+
+    <!-- 离线态（§5.7） -->
+    <string name="offline_banner">离线 · 邮件缓存可读</string>
+
+    <!-- 空态体系（用例4） -->
+    <string name="empty_no_network_title">暂无网络连接</string>
+    <string name="empty_no_network_body">检查网络后重试；已缓存邮件仍可读可搜</string>
+    <string name="empty_no_network_retry">重试</string>
+
+    <!-- ===== 阅读页 用例3 单封动作 / 用例5 上下封 ===== -->
+    <string name="msg_menu_reply">回复此封</string>
+    <string name="msg_menu_forward">转发此封</string>
+    <string name="msg_menu_star">星标</string>
+    <string name="msg_menu_unread">标未读</string>
+    <string name="msg_menu_delete">删除此封</string>
+    <string name="msg_menu_raw">查看原始</string>
+    <string name="raw_dialog_title">原始邮件</string>
+    <string name="raw_dialog_from">发件人：%1$s</string>
+    <string name="raw_dialog_to">收件人：%1$s</string>
+    <string name="read_prev">上一封</string>
+    <string name="read_next">下一封</string>
+    <string name="cd_read_prev">上一封会话</string>
+    <string name="cd_read_next">下一封会话</string>
+
+    <!-- ===== 命令面板 / 快捷键（desktop-eq，M4 候选顺延线 R-20261209-001/002）===== -->
+    <string name="palette_search_hint">输入命令…</string>
+    <string name="palette_compose">撰写新邮件</string>
+    <string name="palette_sync">立即同步</string>
+    <string name="palette_switch_account">切换账户：%1$s</string>
+    <string name="palette_toggle_theme">切换主题（浅色/深色）</string>
+    <string name="palette_open_settings">打开设置</string>
+    <string name="palette_search_mail">搜索邮件</string>
+    <string name="palette_empty">无匹配命令</string>
+    <string name="settings_gestures_summary">滑动归档/删除 · 长按多选</string>
+
+    <!-- ===== 设置中心子页 / 后台收信 / 通知 / 应用锁 / 附件 / 反钓鱼（W43 波新增）===== -->
+    <!-- 设置中心：摘要与分组 -->
+    <string name="settings_summary_on">已开启</string>
+    <string name="settings_summary_off">已关闭</string>
+    <string name="settings_group_background">后台与安全</string>
+    <string name="settings_row_realtime">实时收信</string>
+    <string name="settings_realtime_summary">前台服务保持连接；系统额度用尽后自动切周期同步</string>
+    <string name="settings_row_sync_interval">后台同步周期</string>
+    <string name="settings_sync_interval_value">%1$d 分钟</string>
+    <string name="settings_row_applock">应用锁</string>
+    <string name="settings_applock_summary">启动与回前台需指纹或锁屏密码</string>
+    <string name="settings_row_stats">匿名使用统计</string>
+    <!-- R-20261221-003 会话聚合开关（默认关=逐封平铺） -->
+    <string name="settings_row_thread_group">会话聚合</string>
+    <string name="settings_thread_group_summary">开启后同主题往来邮件归并为一个会话条目；关闭后每封邮件独立一行显示（默认）</string>
+    <string name="settings_stats_summary">匿名聚合设备信息（版本、系统、语言、启动次数），不含邮件内容与账户信息；关闭后立即停止上报</string>
+    <string name="settings_row_secure_screen">防截屏</string>
+    <string name="settings_secure_screen_summary">应用锁开启时禁止截屏与最近任务预览</string>
+
+    <!-- 外观设置 -->
+    <string name="appearance_title">外观</string>
+    <string name="appearance_group_theme">主题</string>
+    <string name="appearance_group_font">字号</string>
+    <string name="appearance_group_density">列表密度</string>
+    <string name="theme_system">跟随系统</string>
+    <string name="theme_light">浅色</string>
+    <string name="theme_dark">深色</string>
+    <string name="font_small">小</string>
+    <string name="font_normal">标准</string>
+    <string name="font_large">大</string>
+    <string name="density_comfortable">宽松</string>
+    <string name="density_compact">紧凑</string>
+    <string name="appearance_hint">主题、字号与密度即时生效并保存在本机。</string>
+
+    <!-- 通知设置 -->
+    <string name="notify_title">通知</string>
+    <string name="notify_group_mail">新邮件通知</string>
+    <string name="notify_new_mail">接收新邮件通知</string>
+    <string name="notify_new_mail_summary">按会话折叠，点击直达该会话</string>
+    <string name="notify_group_account_mute">按账户静音</string>
+    <string name="notify_account_mute_summary">该账户新邮件不打扰</string>
+    <string name="notify_no_account">尚未添加账户</string>
+    <string name="notify_group_dnd">免打扰</string>
+    <string name="notify_dnd_enable">启用免打扰时段</string>
+    <string name="notify_dnd_summary">时段内不弹新邮件通知（可跨零点）</string>
+    <string name="notify_dnd_start">开始时间</string>
+    <string name="notify_dnd_end">结束时间</string>
+    <string name="notify_group_privacy">隐私</string>
+    <string name="notify_lock_preview">锁屏显示内容预览</string>
+    <string name="notify_lock_preview_summary">关闭时锁屏只显示「新邮件 N 封」</string>
+    <string name="notify_pro_title">智能通知</string>
+    <string name="notify_pro_switch">智能通知（Pro）</string>
+    <string name="notify_pro_summary">按发件人白名单与规则筛选重要邮件</string>
+    <string name="notify_pro_soon">Pro 功能筹备中，敬请期待</string>
+    <string name="notify_perm_rationale">通知权限未授予：点此重新申请（拒绝后仅应用内红点提醒）</string>
+    <string name="notify_channel_mail_new">新邮件</string>
+    <string name="notify_channel_mail_new_desc">新到达的邮件通知（按会话折叠）</string>
+    <string name="notify_channel_send_failed">发送失败</string>
+    <string name="notify_channel_send_failed_desc">发件箱重试耗尽的提醒</string>
+    <string name="notify_channel_sync_status">同步状态</string>
+    <string name="notify_channel_sync_status_desc">实时收信前台服务的常驻提示</string>
+    <string name="notify_channel_security">安全提醒</string>
+    <string name="notify_channel_security_desc">证书变更与可疑邮件告警</string>
+    <string name="notify_new_mail_title">新邮件</string>
+    <string name="notify_new_mail_body">%1$d 封新邮件</string>
+    <string name="notify_new_mail_group_title">新邮件汇总</string>
+    <string name="notify_send_failed_title">%1$d 封邮件发送失败</string>
+    <string name="notify_sync_running">Jmail 正在后台收信</string>
+    <string name="notify_sync_realtime_detail">实时模式运行中</string>
+    <string name="sync_degraded_title">实时模式额度已用完</string>
+    <string name="sync_degraded_body">已自动切换到周期同步，次日自动恢复实时模式。</string>
+
+    <!-- 应用锁 / 隐私同意 -->
+    <string name="lock_title">Jmail 已锁定</string>
+    <string name="lock_body">解锁后查看邮件内容</string>
+    <string name="lock_unlock">解锁</string>
+    <string name="lock_unavailable">此设备未设置指纹或锁屏密码，无法使用应用锁</string>
+    <string name="lock_unavailable_body">请先在系统设置中录入指纹或锁屏密码，再回来使用应用锁</string>
+    <string name="lock_go_settings">去系统设置录入</string>
+    <string name="lock_settings_fallback">若未自动跳转，请手动前往「设置 → 安全 → 生物识别和密码 / 屏幕锁定」</string>    <string name="lock_prompt_title">解锁 Jmail</string>
+    <string name="lock_prompt_subtitle">使用指纹或锁屏密码验证</string>
+    <string name="lock_debug_skip">跳过（仅调试构建）</string>
+    <string name="privacy_title">隐私与权限说明</string>
+    <string name="privacy_body">Jmail 本地优先：邮件、账户与凭据保存在本机（凭据以系统密钥库加密）。同意后才申请通知权限；不接入任何第三方统计 SDK。详见官网隐私政策。</string>
+    <string name="privacy_agree">同意并继续</string>
+    <string name="privacy_later">稍后</string>
+
+    <!-- 阅读页：图片策略 / 反钓鱼 / 附件 -->
+    <string name="read_show_images">显示图片</string>
+    <string name="read_images_blocked_hint">远程图片已拦截（防追踪像素）</string>
+    <string name="risk_banner_title">可疑邮件</string>
+    <string name="risk_banner_title_high">高风险邮件</string>
+    <string name="risk_banner_expand">展开明细</string>
+    <string name="risk_banner_collapse">收起明细</string>
+    <string name="risk_flag_spoofed">发件人显示名或域名疑似仿冒</string>
+    <string name="risk_flag_replyto">回复地址与发件域名不一致</string>
+    <string name="risk_flag_auth">发信域认证失败（SPF/DKIM/DMARC）</string>
+    <string name="risk_flag_link">链接文字与实际地址不一致</string>
+    <string name="risk_flag_attachment">包含高风险附件类型</string>
+    <string name="risk_flag_unknown">风险标记 0x%1$s</string>
+    <string name="read_attachments_title">附件 · %1$d</string>
+    <string name="read_attachment_open">下载并打开</string>
+    <string name="read_attachment_save">另存为</string>
+    <string name="read_attachment_failed">附件读取失败：%1$s</string>
+    <string name="read_attachment_no_app">没有可打开该类型附件的应用，请先「另存为」</string>
+
+    <!-- 撰写页：发件身份 / 附件 -->
+    <string name="compose_identity">发件身份</string>
+    <string name="compose_identity_none">未选择账户</string>
+    <string name="compose_identity_switch">切换</string>
+    <string name="compose_attachment_add">添加附件</string>
+    <string name="compose_attachment_remove">移除附件</string>
+    <string name="compose_attachments_count">附件 %1$d</string>
+    <string name="compose_attachment_too_large">%1$s 超过单封 10MB 上限</string>
+    <string name="compose_attachment_total_too_large">附件合计超过 20MB 上限</string>
+    <string name="compose_attachment_read_failed">无法读取所选文件：%1$s</string>
+
+    <!-- 向导：添加即同步 / 首同步窗口 -->
+    <string name="wizard_added_ok">账户已添加并完成首次同步</string>
+    <string name="wizard_syncing">同步中…</string>
+    <string name="wizard_retry_sync">重试同步</string>
+    <string name="wizard_sync_progress_fmt">正在同步：已收 %1$d 封</string>
+    <string name="wizard_stage_connecting">连接服务器…</string>
+    <string name="wizard_cancel_sync">取消同步</string>
+    <string name="wizard_cancelling">正在取消…</string>
+    <string name="wizard_finish_later">稍后同步</string>
+    <string name="wizard_window_title">首次同步范围</string>
+    <string name="wizard_window_30">近 30 天</string>
+    <string name="wizard_window_90">近 90 天</string>
+    <string name="wizard_window_all">全量</string>
+    <string name="wizard_account_settings">账户设置</string>
+    <string name="wizard_account_window_hint">首同步范围：点按切换 30 天 / 90 天 / 全量（对新账户生效）</string>
+
+    <!-- 发件箱 / 草稿箱 -->
+    <string name="outbox_title">发件箱</string>
+    <string name="outbox_section_queue">发件队列</string>
+    <string name="outbox_section_drafts">草稿箱</string>
+    <string name="outbox_process_now">立即处理队列</string>
+    <string name="outbox_empty_queue">发件队列为空</string>
+    <string name="outbox_empty_drafts">暂无草稿</string>
+    <string name="outbox_state_queued">排队中</string>
+    <string name="outbox_state_retrying">重试中</string>
+    <string name="outbox_state_failed">已失败</string>
+    <string name="outbox_state_sent">已发送</string>
+    <string name="outbox_attempts">已尝试 %1$d 次</string>
+    <string name="outbox_retry">重试</string>
+    <string name="outbox_cancel">撤回</string>
+    <string name="outbox_refresh">刷新</string>
+    <string name="outbox_draft_open">继续写</string>
+    <string name="outbox_draft_hint">草稿与排队邮件会显示在这里</string>
+    <string name="outbox_sent_toast">已投递 %1$s 封</string>
+    <string name="outbox_cancelled_toast">已撤回该封邮件</string>
+
+    <!-- 关于 -->
+    <string name="about_title">关于</string>
+    <string name="about_group_version">版本信息</string>
+    <string name="about_app_line">Jmail 捷妹儿 %1$s</string>
+    <string name="about_build_line">构建类型 %1$s · 渠道 %2$s</string>
+    <string name="about_device_line">%1$s · Android %2$s (API %3$s)</string>
+    <string name="about_version_code">版本号 %1$s</string>
+    <string name="about_group_links">链接与更新</string>
+    <string name="about_check_update">检查更新</string>
+    <string name="about_update_checking">检查中…</string>
+    <string name="about_update_available">发现新版本 %1$s，请到官网下载</string>
+    <string name="about_update_latest">已是最新版本</string>
+    <string name="about_update_failed">检查更新失败：%1$s</string>
+    <string name="about_website">官方网站</string>
+    <string name="about_feedback">反馈与建议</string>
+    <string name="about_group_license">开源许可</string>
+    <string name="about_license_title">MIT License</string>
+    <string name="about_license_note">本应用基于 MIT 许可发布，完整条款见仓库根 LICENSE 文件。</string>
+
+    <!-- 诊断导出 -->
+    <string name="diag_title">诊断导出</string>
+    <string name="diag_summary_desc">生成版本、设备、账户数量与近期事件摘要（邮箱地址已打码，不含任何凭据与邮件正文）。</string>
+    <string name="diag_building">正在生成…</string>
+    <string name="diag_export">导出诊断包</string>
+    <string name="diag_export_failed">生成或保存失败：%1$s</string>
+    <string name="diag_preview_title">内容预览</string>
+
+    <!-- ===== W44：身份/标签/稍后/定时/冲突/备份（core 新导出能力接入）===== -->
+    <string name="compose_account">发件账户</string>
+    <string name="compose_identity_fallback">账户默认身份</string>
+    <string name="compose_identity_default_badge">默认</string>
+
+    <string name="labels_title">标签</string>
+    <string name="labels_group_all">全部标签</string>
+    <string name="labels_new">新建标签</string>
+    <string name="labels_new_hint">标签名称</string>
+    <string name="labels_empty">还没有标签</string>
+    <string name="labels_delete">删除标签</string>
+    <string name="labels_account">归属账户</string>
+    <string name="labels_create_failed">新建标签失败</string>
+    <string name="labels_menu">标签</string>
+    <string name="labels_pick_title">选择标签</string>
+    <string name="labels_pick_empty">该账户还没有标签，请先在「设置 → 标签」新建</string>
+    <string name="labels_messages_title">标签「%1$s」的邮件</string>
+    <string name="labels_messages_empty">该标签下暂无邮件</string>
+
+    <string name="snooze_menu">稍后处理</string>
+    <string name="snooze_title">稍后处理</string>
+    <string name="snooze_1h">1 小时后</string>
+    <string name="snooze_tomorrow">明天 9:00</string>
+    <string name="snooze_week">下周同一时间</string>
+    <string name="snooze_failed">稍后处理失败</string>
+    <string name="snooze_list_title">稍后处理</string>
+    <string name="snooze_empty">没有稍后处理的会话</string>
+    <string name="snooze_until">%1$s 回归</string>
+    <string name="snooze_cancel">取消稍后</string>
+
+    <string name="scheduled_pick">定时发送</string>
+    <string name="scheduled_done">已定时：%1$s</string>
+    <string name="scheduled_in_past">定时时间必须晚于当前时间</string>
+    <string name="scheduled_section">定时发送</string>
+    <string name="scheduled_empty">没有待发送的定时邮件</string>
+    <string name="scheduled_at">%1$s 发送</string>
+    <string name="scheduled_cancel">取消定时</string>
+
+    <string name="conflicts_banner">%1$d 项同步冲突待处理</string>
+    <string name="conflicts_title">同步冲突</string>
+    <string name="conflicts_op">操作 %1$s</string>
+    <string name="conflicts_keep_local">保本地</string>
+    <string name="conflicts_keep_remote">保远端</string>
+
+    <string name="backup_title">数据与备份</string>
+    <string name="backup_group">备份与恢复</string>
+    <string name="backup_group_export">导出</string>
+    <string name="backup_now">备份到文件夹</string>
+    <string name="backup_restore">从备份恢复</string>
+    <string name="backup_export_mbox">导出文件夹为 mbox</string>
+    <string name="backup_export_eml">导出文件夹为 .eml</string>
+    <string name="backup_done">备份已保存：%1$s</string>
+    <string name="backup_failed">操作失败：%1$s</string>
+    <string name="backup_err_saf_permission">所选存储位置不可写（授权未生效或目录受限），请重新选择目录，或改存到「下载/Jmail」目录</string>
+    <string name="backup_err_storage">本地读写失败，请重试或更换存储位置</string>
+    <string name="backup_err_generic">操作失败：%1$s</string>
+    <string name="backup_err_partial_downloads">所选目录部分文件写入被拒，其余已存到「下载/Jmail」目录</string>
+    <string name="backup_err_restore_read">读取所选备份文件失败</string>
+    <string name="backup_restore_confirm_title">确认恢复备份</string>
+    <string name="backup_restore_confirm_body">恢复会用备份内容覆盖当前库（core 内事务执行，失败自动回滚）。建议先做一次备份。</string>
+    <string name="backup_restored">恢复完成：%1$s 封邮件，%2$s 个附件文件（core %3$s）</string>
+    <string name="backup_restore_rolled_back">恢复失败已回滚到恢复前状态</string>
+    <string name="backup_export_done">已导出 %1$s（%2$s 字节）</string>
+    <string name="backup_export_eml_done">已导出 %1$d/%2$d 封 .eml</string>
+    <string name="backup_export_empty">该文件夹没有可导出的邮件</string>
+    <string name="backup_pick_folder">选择要导出的文件夹</string>
+    <string name="backup_no_folder">还没有同步到任何文件夹</string>
+
+    <string name="settings_group_data">数据</string>
+    <string name="settings_row_labels">标签</string>
+    <string name="settings_row_snooze">稍后处理</string>
+    <string name="settings_row_backup">数据与备份</string>
+    <string name="settings_backup_summary">备份 / 恢复 / 导出</string>
+    <string name="search_chip_unread">is:unread</string>
+    <string name="err_secure_store">安全存储不可用</string>
+    <string name="err_secure_store_hint">请勿卸载应用；可尝试重启设备后重试</string>
+
+    <string name="privacy_required_toast">请先同意隐私条款后再联网</string>
+    <string name="privacy_accepted_toast">已同意隐私条款，开始后台收信</string>
+    <string name="outbox_draft_delete">删除草稿</string>
+    <string name="outbox_drafts_binding_pending">草稿去重能力待 core 绑定再生后启用（当前不显示草稿列表，避免重复行）</string>
+    <string name="settings_row_rules">收信规则</string>
+    <string name="settings_rules_summary">自动移动 / 标记 / 通知</string>
+    <string name="rules_title">收信规则</string>
+    <string name="rules_scope_global">全局</string>
+    <string name="rules_section">规则列表</string>
+    <string name="rules_add">新建规则</string>
+    <string name="rules_empty">还没有规则。规则可以按发件人/主题自动移动、标记或提醒。</string>
+    <string name="rules_priority">优先级 %1$d</string>
+    <string name="rules_delete">删除规则</string>
+    <string name="rules_no_condition">无条件</string>
+    <string name="rules_no_action">无动作</string>
+    <string name="rules_field_name">规则名称</string>
+    <string name="rules_field_priority">优先级（小者先执行）</string>
+    <string name="rules_field_trigger">触发时机</string>
+    <string name="rules_field_when">条件字段</string>
+    <string name="rules_field_op">条件运算</string>
+    <string name="rules_field_value">条件值</string>
+    <string name="rules_field_action">动作</string>
+    <string name="rules_field_param">动作参数</string>
+    <string name="rules_pick_folder">选择文件夹</string>
+    <string name="rules_pick_label">选择标签</string>
+    <string name="rules_stop_processing">命中后停止后续规则</string>
+    <string name="rules_global_note">全局规则对所有账户生效。</string>
+    <string name="rules_action_move">移动到 %1$s</string>
+    <string name="rules_action_label">加标签 %1$s</string>
+    <string name="settings_row_identities">发件身份</string>
+    <string name="settings_identities_summary">显示名 / 签名 / 默认身份</string>
+    <string name="identity_title">发件身份</string>
+    <string name="identity_no_account">还没有账户，请先在账户向导添加。</string>
+    <string name="identity_section">身份列表</string>
+    <string name="identity_add">新建身份</string>
+    <string name="identity_edit">编辑身份</string>
+    <string name="identity_delete">删除身份</string>
+    <string name="identity_empty">该账户只有 core 默认身份，可新建一个带签名的身份。</string>
+    <string name="identity_no_signature">无签名</string>
+    <string name="identity_field_email">发件邮箱</string>
+    <string name="identity_field_display_name">显示名（From 友好名）</string>
+    <string name="identity_field_signature_text">纯文本签名</string>
+    <string name="identity_field_signature_html">HTML 签名（可选）</string>
+    <string name="identity_field_default">设为该账户默认身份</string>
+    <string name="identity_signature_note">发送时由 core 自动把签名拼到正文尾部（优先纯文本，只有 HTML 时自动转纯文本）。</string>
+    <string name="compose_signature_auto">所选身份带签名（%1$d 行），发送时自动附加在正文末尾</string>
+    <string name="compose_signature_prepend">所选身份带签名（%1$d 行），保存时将拼接到正文末尾</string>
+    <string name="compose_attachment_large_hint">预计投递体积 %1$s，超大附件可能投递失败（服务器限制），可减小后重试</string>
+    <string name="wizard_provider_title">服务类型与认证方式</string>
+    <string name="wizard_preset_imap">IMAP</string>
+    <string name="wizard_preset_imap_hint">IMAP + 应用专用密码（QQ/163/126 等授权码账户）。</string>
+    <string name="wizard_preset_pop3">POP3</string>
+    <string name="wizard_preset_pop3_hint">POP3 + 密码：只收信（发信仍走下方 SMTP），服务器端口通常 995。</string>
+    <string name="wizard_preset_oauth2">OAuth2</string>
+    <string name="wizard_preset_oauth2_hint">OAuth2（Gmail / Outlook）：需要浏览器授权与 CLIENT_ID；客户端未接入前 core 会拒绝，错误原文在此直出。</string>
+    <string name="wizard_secret_app">应用专用密码 / 授权码</string>
+    <string name="notify_action_mark_read">标记已读</string>
+    <string name="notify_action_archive">归档</string>
+    <string name="notify_security_risk_title">疑似仿冒邮件</string>
+    <string name="notify_security_risk_body">「%1$s」未通过发件域验证或存在仿冒特征，请谨慎点击链接与附件。</string>
+    <string name="notify_security_tls_title">「%1$s」证书校验异常</string>
+    <!-- ===== VIP 会员（VIP 方案 §9.4 Android 项 / §3.6 到期软降级 / §5.2 异常文案）===== -->
+    <string name="settings_row_vip">VIP 会员</string>
+    <string name="vip_title">VIP 会员</string>
+    <string name="vip_state_inactive">未激活</string>
+    <string name="vip_state_active">已激活</string>
+    <string name="vip_state_expired">已过期</string>
+    <string name="vip_state_revoked">已被吊销</string>
+    <string name="vip_reading">读取中…</string>
+    <string name="vip_account_label">授权账户</string>
+    <string name="vip_expiry_label">到期</string>
+    <string name="vip_expiry_permanent">永久</string>
+    <string name="vip_code_label">激活码</string>
+    <string name="vip_code_placeholder">JMAILVIP1.…</string>
+    <string name="vip_activate">激活</string>
+    <string name="vip_activating">正在激活…</string>
+    <string name="vip_deactivate">解除激活</string>
+    <string name="vip_deactivate_confirm_title">解除激活？</string>
+    <string name="vip_deactivate_confirm_body">解除后账户上限回到免费档（5 个）；已有账户不会被删除，也不会停止收发。</string>
+    <string name="vip_deactivate_confirm_ok">解除</string>
+    <string name="vip_renew">续费</string>
+    <string name="vip_expired_hint">VIP 已于 %1$s 到期。已有账户继续正常使用，但暂时无法新增账户；续费后立即恢复不限。</string>
+    <string name="vip_active_hint">VIP 有效期内不限制账户数量。</string>
+    <string name="vip_inactive_hint">激活码为离线签名许可，本机校验，无需联网。</string>
+    <string name="vip_limit_label">账户上限</string>
+    <string name="vip_limit_unlimited">不限</string>
+    <string name="vip_paste_empty">剪贴板没有可用文本</string>
+    <string name="vip_open_link_failed">无法打开链接，请手动访问</string>
+    <string name="vip_wall_add_locked">已达上限 · 开通 VIP</string>
+    <string name="vip_wall_toast">已达免费版账户上限，开通 VIP 后不限账户数量</string>
+    <string name="cd_vip_paste">粘贴激活码</string>
+    <string name="cd_vip_renew">续费 VIP</string>
+    <string name="cd_vip_deactivate">解除 VIP 激活</string>
+    <!-- 0.8.20 OTA M2：应用内更新 -->
+    <string name="ota_group_title">更新设置</string>
+    <string name="ota_auto_check_title">自动检查更新</string>
+    <string name="ota_auto_check_dialog_title">自动检查更新</string>
+    <string name="ota_auto_check_launch">每次启动</string>
+    <string name="ota_auto_check_daily">每天一次</string>
+    <string name="ota_auto_check_weekly">每周一次</string>
+    <string name="ota_auto_check_off">关闭</string>
+    <string name="ota_beta_title">接收测试版（Beta）</string>
+    <string name="ota_beta_summary">开启后优先获取 Beta 渠道版本</string>
+    <string name="ota_check_summary_available">有新版本 %1$s</string>
+    <string name="ota_downloading">正在下载…</string>
+    <string name="ota_verifying">正在校验安装包…</string>
+    <string name="ota_waiting_short">等待安装</string>
+    <string name="ota_check_failed_short">检查失败</string>
+    <string name="ota_update_failed_short">更新失败</string>
+    <string name="ota_state_up_to_date">已是最新版本</string>
+    <string name="ota_current_version">当前版本 %1$s (%2$d)</string>
+    <string name="ota_latest_version">最新版本 %1$s (%2$d)</string>
+    <string name="ota_update_notes">更新说明</string>
+    <string name="ota_update_now">立即更新</string>
+    <string name="ota_update_later">稍后</string>
+    <string name="ota_update_ignore">忽略此版本</string>
+    <string name="ota_update_retry">重试</string>
+    <string name="ota_update_official">官网下载</string>
+    <string name="ota_update_available_title">发现新版本 %1$s</string>
+    <string name="ota_update_forced_title">需要更新</string>
+    <string name="ota_update_forced_body">当前版本过旧，请更新后继续使用。</string>
+    <string name="ota_download_progress">正在下载… %1$d%%（%2$s / %3$s）</string>
+    <string name="ota_waiting_permission_title">需要允许安装未知应用</string>
+    <string name="ota_waiting_permission_body">请在系统设置中为 Jmail 开启「安装未知应用」，返回后会自动继续。</string>
+    <string name="ota_open_permission_settings">去授权</string>
+    <string name="ota_waiting_install_title">请在系统安装界面确认安装</string>
+    <string name="ota_waiting_install_body">安装完成后应用会自动重启；若安装界面已关闭，可重新打开。</string>
+    <string name="ota_open_installer">重新打开安装器</string>
+    <string name="ota_open_link_failed">未能打开链接，请手动访问 jmail.cn/download.html</string>
+    <string name="ota_failure_title">更新失败：%1$s</string>
+    <string name="ota_err_network">网络不可用或连接失败</string>
+    <string name="ota_err_http">服务器返回错误</string>
+    <string name="ota_err_signature">更新清单签名校验失败</string>
+    <string name="ota_err_verify_unavailable">当前版本缺少 OTA 验签能力，请到官网下载更新</string>
+    <string name="ota_err_manifest">更新清单格式错误或与当前应用不匹配</string>
+    <string name="ota_err_domain">更新清单不是移动端 OTA 清单</string>
+    <string name="ota_err_app_id">更新清单的包名与当前应用不一致</string>
+    <string name="ota_err_url">更新下载地址不受信任</string>
+    <string name="ota_err_download">下载失败</string>
+    <string name="ota_err_size">安装包大小与清单不一致</string>
+    <string name="ota_err_sha">安装包 SHA-256 校验失败</string>
+    <string name="ota_err_apk">安装包无法解析</string>
+    <string name="ota_err_apk_package">安装包包名与当前应用不一致</string>
+    <string name="ota_err_apk_version">安装包版本号与清单不一致</string>
+    <string name="ota_err_apk_cert">安装包签名与当前应用不一致，请到官网下载</string>
+    <string name="ota_err_permission">未获得安装未知应用权限</string>
+    <string name="ota_err_installer">系统安装器不可用</string>
+    <string name="ota_err_privacy">请先同意隐私政策后使用在线更新</string>
+    <string name="ota_err_unknown">未知错误</string>
+    <string name="ota_manual_short">需手动下载更新</string>
+    <string name="ota_deferred_short">暂无可用更新</string>
+    <string name="ota_manual_body">当前版本低于允许直接升级的最低版本，请前往官网下载并安装新版本。</string>
+    <string name="ota_deferred_body">新版本正在分批推送，本设备暂未开放，请稍后再试。</string>
+</resources>

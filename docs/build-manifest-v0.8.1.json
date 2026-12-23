@@ -1,0 +1,80 @@
+{
+  "version": "0.8.1",
+  "commit": "8006e56",
+  "commitNote": "80xx series: 70c1d1f=core/so fixes, 8006e56=manifest commit; exe 04:04:30 built after the commands.rs pop3 fix which is in 8006e56 tree",
+  "scope": "three-platform same version (Android + Windows + HarmonyOS), all built from this commit",
+  "harmony": {
+    "hap": {
+      "path": "harmony/entry/build/default/outputs/default/entry-default-signed.hap",
+      "sha256": "2e8c32c399ec9153f4f010821b27beae656cc319b3380cad5e3470047db0362f",
+      "bytes": 23938573,
+      "mtime": "2026-12-12 03:41:23"
+    },
+    "nativeSoBeforeStrip": {
+      "sha256": "65742a205f8bf86e001d6e61d8607088462004d2d92ec58c9a6b60dd17ce130b",
+      "bytes": 22021736,
+      "mtime": "2026-12-12 03:39:08",
+      "buildEnv": "lto=thin + 8.3 short-path sysroot + prebuilt .tools/openssl-install (see R-036)"
+    },
+    "nativeSoInsideHap": {
+      "entryPath": "libs/arm64-v8a/libjmail_core_ohos.so",
+      "sha256": "ba3488409a6e3b4ac60acabb6cd9a1e4787c8f56fc6abfcd85f9c363164838de",
+      "bytes": 22021496,
+      "mtime": "2026-12-12 03:41:03"
+    },
+    "sameOriginProof": {
+      "claim": "The .so inside the HAP is the hvigor pre-package strip product, not a different source.",
+      "evidence": [
+        "hvigor task chain contains ':entry:default@DoNativeStrip'; stripped output path harmony/entry/build/default/intermediates/stripped_native_libs/default/arm64-v8a/",
+        "HAP inner .so is byte-identical to the stripped_native_libs copy (verified True via System.IO.Compression extraction)",
+        "byte delta: 22,021,736 -> 22,021,496 (-240 B), consistent with symbol table removal",
+        "time order strictly increasing: records.rs 2026-12-11 21:51:08 -> pre-strip .so 03:39:08 -> stripped 03:41:03 -> HAP 03:41:23"
+      ],
+      "reproduce": "Extract the .so from the HAP and compare sha256 with stripped_native_libs; then verify stripped mtime > pre-strip .so mtime > records.rs mtime."
+    },
+    "sizeNote": "HAP dropped from 43.7MB to 23.9MB because the stale x86_64 libs (18.67MB, phone-irrelevant) were removed from harmony/entry/libs/.",
+    "deviceColdStart": {
+      "result": "PASS",
+      "device": "鸿蒙真机 <LAN_HOST_B>:35457",
+      "verifiedBuild": "2e8c32c3 (this release HAP)",
+      "judgement": "hilog -x | grep -iE 'panic|undefined symbol|checksum' => 0 hits",
+      "verifiedAt": "2026-12-12 04:43-04:49 (鸿蒙真机 <LAN_HOST_B>:35457)", "evidence": ["<内部证据> (0 lines = zero hits)", "<内部证据> (152KB, 1260x2720)"], "note": "Installed THIS release HAP 2e8c32c3, cold start succeeded, process alive, hilog grep zero hits. Previously only de6e9244 had been verified; now the released build is covered."
+    }
+  },
+  "android": {
+    "arm64": {
+      "path": "android/app/build/outputs/apk/cn/release/app-cn-arm64-v8a-release.apk",
+      "sha256": "4628fb526dae6b703cab9d363f7a29e22c681f75a900d44725982c568f2760ac",
+      "bytes": 25722102,
+      "mtime": "2026-12-12 03:40:40"
+    },
+    "armv7": {
+      "path": "android/app/build/outputs/apk/cn/release/app-cn-armeabi-v7a-release.apk",
+      "sha256": "cf2f6a6e7a8e54bf3bc278569432be5153797f291b2c433fc719adf2df0c855f",
+      "bytes": 20367812,
+      "mtime": "2026-12-12 03:40:40"
+    },
+    "abiNote": "Only two APKs (arm64-v8a, armeabi-v7a). A x86_64 APK appears only if clean+assemble are run together (build.gradle.kts splits branch); it contains no jmail .so and must not be published.",
+    "soConsistency": {
+      "arm64": "APK inner lib/arm64-v8a/libjmail_api.so == jniLibs/arm64-v8a (byte-identical, prefix ac0e72cc0a5478eb)",
+      "armv7": "APK inner lib/armeabi-v7a/libjmail_api.so == jniLibs/armeabi-v7a (byte-identical, prefix 9c73e7d2c25ab233)"
+    }
+  },
+  "windows": {
+    "exe": {
+      "path": "dist/windows/Jmail.exe",
+      "sha256": "f25339b409f0a98e56293eb6e90a6fc2806f1d73ccacc5371c83cee11c746626",
+      "bytes": 20878848,
+      "mtime": "2026-12-12 04:04:32"
+    },
+    "buildOutputSha256": "5476b12be63c0938b3165bd03effadda6fc516c85f80a654dc862782ed237b54",
+    "desensitizeNote": "dist 副本经 scripts/desensitize-exe.ps1 等长脱敏（抹平 vendored OpenSSL OPENSSLDIR/ENGINESDIR 与 Rust panic location 的构建机绝对路径），故与构建产物同大小不同 sha；**发布与线上校验一律用本文件的 sha256（脱敏后）**",
+    "fixNote": "Rebuilt after adding pop3_host/pop3_port/pop3_security to AccountConfigDto in windows/src-tauri/src/commands.rs (same core FFI change that already required Android/Harmony adaptation)."
+  },
+  "pendingEvidence": [
+    "Harmony F-37 (language sheet opens twice) / F-38 (notification toggles as oval switches): code-level only",
+    "Android accessibility fix: VERIFIED 04:46-04:58 Android 真机 (desc=\"设置\" bounds=[784,2136][1152,2256], tap 968 2196 entered settings; evidence <内部证据>)",
+    "Harmony cold start on THIS build (2e8c32c3): VERIFIED 04:43-04:49 鸿蒙真机 (see harmony.deviceColdStart.evidence)",
+    "Windows exe: 发行副本 f25339b4… (脱敏后) / 构建产物 5476b12b…，均 20,878,848B"
+  ]
+}

@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Jmail Android Manifest（05 §5 后台收信三级体系所需权限；05 §2 安全基线；05 §6 通知/应用锁） -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 收发邮件（用户自己的 IMAP/SMTP 服务器） -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- W5-W6 离线态（docs/10 §5.7）：ConnectivityManager 网络状态监听 -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Android 13+ 运行时通知权限（05 §6：隐私同意后弹一次） -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 0.8.20 OTA：应用内更新调起系统安装器（Android 8+；仍需用户在系统界面确认，不可静默安装） -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- 实时模式前台服务（05 §5.2）：Android 9+ 基础权限 + Android 14+ dataSync 类型权限 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- 应用锁（05 §6）：BiometricPrompt（弱生物识别 / 设备凭据），不用硬件强生物识别 -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <uses-permission android:name="android.permission.USE_FINGERPRINT" />
+    <!-- TODO(M2 §5.2)：REQUEST_IGNORE_BATTERY_OPTIMIZATIONS 仅在用户点击"开启实时收信"时定向弹一次，届时按 05 §5.2 声明 -->
+
+    <!-- W9 R-20261204-001 LOGO 应用：mipmap-* 五密度 LOGO1 占位已放置
+         （48/72/96/144/192，源 design/logo/logo-z12.svg）——骨架阶段占位，
+         正式工程化（自适应图标 ic_launcher_foreground/background + 商店图）待 M2 -->
+    <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Jmail">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- 2026-12-12 OAuth2 授权回调：jmail://oauth2/callback?code=...&state=... -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="jmail" android:host="oauth2" android:path="/callback" />
+            </intent-filter>
+        </activity>
+
+        <!-- 第 2 级收信：IMAP 实时（dataSync 前台服务，05 §5.2；Android 15 onTimeout 降级） -->
+        <service
+            android:name=".service.IdleForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!-- 通知内联动作（R-20261111-011 ①）：系统通知栏「标记已读 / 归档」→ 显式广播
+             只接受本应用发出的显式 Intent（exported=false），不做隐式 action 匹配 -->
+        <receiver
+            android:name=".notify.NotifyActionReceiver"
+            android:exported="false" />
+
+        <!-- 附件「用系统应用打开」：cacheDir/attachments 经 content:// 授权只读 -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+    </application>
+</manifest>

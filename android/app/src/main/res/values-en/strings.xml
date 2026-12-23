@@ -1,0 +1,621 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- English (05 §2 i18n)；translated from Simplified Chinese baseline -->
+<resources>
+    <string name="app_name">Jmail</string>
+    <string name="tagline">Local-first multi-account mail client</string>
+
+    <!-- Bottom navigation tabs (docs/10 §2.1) -->
+    <string name="tab_mailbox">Mail</string>
+    <string name="tab_search">Search</string>
+    <string name="tab_settings">Settings</string>
+
+    <!-- Mail tab: top bar / sync chip -->
+    <string name="mailbox_title">Unified Inbox</string>
+    <string name="sync_in_progress">Syncing</string>
+
+    <!-- Navigation drawer (docs/10 §2.2) -->
+    <string name="drawer_inbox">Unified Inbox</string>
+    <string name="drawer_account_a">Account A</string>
+    <string name="drawer_folder_inbox">Inbox</string>
+    <string name="drawer_folder_sent">Sent</string>
+    <string name="drawer_settings">Settings</string>
+
+    <!-- Search tab placeholder -->
+    <string name="search_query_hint">Search mail</string>
+    <string name="search_empty">Type keywords to search all mail (core FTS5 full-text)</string>
+
+    <!-- Settings tab placeholder (grouped list, docs/10 §4 #13) -->
+    <string name="settings_group_common">General</string>
+    <string name="settings_group_account">Account</string>
+    <string name="settings_group_about">About</string>
+    <string name="settings_row_notifications">Notifications</string>
+    <string name="settings_row_appearance">Appearance</string>
+    <string name="settings_row_language">Language</string>
+    <string name="settings_row_gestures">List gestures</string>
+    <string name="settings_accounts_limit_reached">Free tier account limit reached (%1$d). Get VIP to add more.</string>
+    <!-- R-20261214-001: Account management (delete / re-authorize) -->
+    <string name="accounts_delete">Delete account</string>
+    <string name="accounts_reauth">Re-authorize</string>
+    <string name="accounts_delete_title">Delete account</string>
+    <string name="accounts_delete_body">This removes the "%1$s" account configuration and local index from this device. Mail data is kept and recoverable (re-adding the account restores access).</string>
+    <string name="accounts_delete_ok">Account deleted: %1$s</string>
+    <string name="accounts_delete_fail">Failed to delete account: %1$s</string>
+    <string name="accounts_reauth_title">Re-authorize: %1$s</string>
+    <string name="accounts_reauth_secret_label">New authorization code / password</string>
+    <string name="accounts_reauth_hint">The new credential is verified against the server first; on success it replaces the stored credential on this device.</string>
+    <string name="accounts_reauth_ok">Re-authorization succeeded: %1$s</string>
+    <string name="accounts_reauth_fail">Re-authorization failed: %1$s (check the new credential and network)</string>
+    <string name="accounts_auth_password">Password</string>
+    <string name="accounts_auth_app_password">App password</string>
+    <string name="accounts_auth_oauth2">OAuth2</string>
+    <string name="settings_row_accounts">Account management</string>
+    <string name="settings_row_outbox">Outbox</string>
+    <string name="settings_row_about">About</string>
+    <string name="settings_row_diagnostics">Diagnostics export</string>
+
+    <!-- Language selection (settings language row + dialog; language names are self-named, never translated) -->
+    <string name="language_dialog_title">Select language</string>
+    <string name="language_system">System default</string>
+    <string name="language_zh_hans">简体中文</string>
+    <string name="language_zh_hant">繁體中文</string>
+    <string name="language_en">English</string>
+    <string name="language_ko">한국어</string>
+
+    <!-- Read screen placeholder (docs/10 §5.3 skeleton) -->
+    <string name="read_thread_placeholder">Thread · placeholder</string>
+    <string name="read_body_placeholder">Reading pane placeholder: body is sanitized by the core and rendered with JS disabled (05 §4.1)</string>
+    <string name="read_pane_empty">Select a message to read</string>
+
+    <!-- M2 W3-W4 data wiring -->
+    <string name="err_store">Storage error</string>
+    <string name="err_crypto">Crypto error</string>
+    <string name="err_protocol">Protocol/network error</string>
+    <string name="err_config">Configuration error</string>
+    <string name="err_not_found">Not found</string>
+    <string name="err_locked">Locked (master password required)</string>
+    <string name="err_core_init">Core initialization failed</string>
+    <string name="err_generic">Operation failed</string>
+    <string name="err_no_special_folder">Archive/trash folder not found</string>
+
+    <string name="core_error_card_title">Core initialization failed</string>
+    <string name="core_error_card_retry">Retry</string>
+    <string name="empty_no_account_title">No account yet</string>
+    <string name="empty_no_account_body">Add a mail account to start sending and receiving (QQ/163 use app passwords)</string>
+    <string name="empty_no_account_add">Add account</string>
+    <string name="empty_folder">No mail in this folder</string>
+    <string name="list_loading">Loading…</string>
+    <string name="menu_sync_now">Sync now</string>
+    <string name="menu_mark_all_read">Mark all read</string>
+    <string name="sync_failed_chip">Sync failed · tap to retry</string>
+    <string name="sync_done_toast">Sync finished · %1$s new messages</string>
+    <string name="mark_read_done_toast">Marked %1$s as read</string>
+
+    <string name="wizard_title">Add account</string>
+    <string name="wizard_display_name">Display name (optional)</string>
+    <string name="wizard_email">Email address</string>
+    <string name="wizard_pop3">POP3 server</string>
+    <string name="wizard_imap">IMAP server</string>
+    <string name="wizard_smtp">SMTP server</string>
+    <string name="wizard_ssl">SSL encryption</string>
+    <string name="wizard_secret">App password / password</string>
+    <string name="wizard_test">Test connection</string>
+    <string name="wizard_add_sync">Add and sync</string>
+    <string name="wizard_adding">Adding…</string>
+    <string name="wizard_field_required">This field is required</string>
+    <string name="wizard_field_email">Invalid email format</string>
+    <string name="wizard_field_port">Port must be 1–65535</string>
+    <string name="wizard_test_imap_ok">IMAP connected</string>
+    <string name="wizard_test_imap_fail">IMAP connection failed</string>
+    <string name="wizard_test_smtp_ok">SMTP connected</string>
+    <string name="wizard_test_smtp_fail">SMTP connection failed</string>
+
+    <string name="compose_title">Compose</string>
+    <string name="compose_to">To (comma separated)</string>
+    <string name="compose_subject">Subject</string>
+    <string name="compose_body_hint">Body…</string>
+    <string name="compose_format_plain">Plain text</string>
+    <string name="compose_format_html">HTML source (sent as HTML mail)</string>
+    <string name="compose_format_html_hint">HTML mode: body is sent as HTML; plain-text clients get a tag-stripped fallback</string>
+    <string name="compose_send">Send</string>
+    <string name="compose_sending">Sending…</string>
+    <string name="compose_sent_toast">Added to outbox</string>
+    <string name="compose_field_to">Invalid recipient format</string>
+    <string name="compose_quote_header">On %1$s wrote:</string>
+
+    <string name="read_loading">Loading…</string>
+    <string name="read_no_messages">Empty thread</string>
+    <string name="read_no_subject">(no subject)</string>
+    <string name="read_confirm_delete_title">Delete message</string>
+    <string name="read_confirm_delete_body">Moves to trash (deleted flag is replayed to the server on sync)</string>
+    <string name="dialog_cancel">Cancel</string>
+    <string name="dialog_confirm">OK</string>
+    <string name="archive_done_toast">Archived</string>
+    <string name="read_menu_delete">Delete</string>
+    <string name="read_menu_unread">Mark unread</string>
+    <string name="read_menu_star">Toggle star</string>
+
+    <string name="search_no_results">No matching messages</string>
+    <string name="search_chip_from">from:</string>
+    <string name="search_chip_to">to:</string>
+    <string name="search_chip_subject">subject:</string>
+    <string name="search_chip_attach">has:attachment</string>
+
+    <!-- Accessibility semantics (contentDescription) -->
+    <string name="cd_open_drawer">Open drawer</string>
+    <string name="cd_search">Search</string>
+    <string name="cd_more">More</string>
+    <string name="cd_back">Back</string>
+    <string name="cd_compose">Compose</string>
+    <string name="cd_close">Close</string>
+    <string name="cd_send">Send</string>
+    <string name="action_reply">Reply</string>
+    <string name="action_reply_all">Reply all</string>
+    <string name="action_forward">Forward</string>
+    <string name="action_archive">Archive</string>
+    <string name="action_more">More</string>
+
+    <!-- ===== M2 W5-W6 interaction wave: gestures/batch/undo (docs/10 §5.1/§5.2/§5.6) ===== -->
+    <!-- Undo bar (core has no dedicated undo; undo = reverse moveMessage back to origin folder) -->
+    <string name="undo_archived">Archived %1$d item(s)</string>
+    <string name="undo_deleted">Deleted %1$d item(s)</string>
+    <string name="undo_moved">Moved %1$d item(s)</string>
+    <string name="undo_junk">Marked junk %1$d item(s)</string>
+    <string name="undo_action">Undo</string>
+
+    <!-- Batch bar -->
+    <string name="batch_selected_count">%1$d selected</string>
+    <string name="batch_select_all_page">Select page</string>
+    <string name="batch_junk">Junk</string>
+    <string name="batch_toggle_read">Read/Unread</string>
+    <string name="batch_star">Star</string>
+    <string name="batch_archive">Archive</string>
+    <string name="batch_delete">Delete</string>
+    <string name="batch_move">Move</string>
+    <string name="batch_more">More</string>
+    <string name="cd_batch_select_all">Select all on page</string>
+    <string name="cd_batch_toggle_read">Toggle read/unread for selection</string>
+    <string name="cd_batch_star">Star selection</string>
+    <string name="cd_batch_archive">Archive selection</string>
+    <string name="cd_batch_delete">Delete selection</string>
+    <string name="cd_batch_move">Move selection</string>
+    <string name="cd_batch_more">More batch actions</string>
+    <string name="move_sheet_title">Move to folder</string>
+
+    <!-- Row long-press menu (gesture equivalents) -->
+    <string name="row_menu_multiselect">Multi-select</string>
+
+    <!-- Offline state (§5.7) -->
+    <string name="offline_banner">Offline · cached mail readable</string>
+
+    <!-- Empty states (用例4) -->
+    <string name="empty_no_network_title">No network connection</string>
+    <string name="empty_no_network_body">Check your network and retry; cached mail stays readable and searchable</string>
+    <string name="empty_no_network_retry">Retry</string>
+
+    <!-- ===== Read page 用例3 per-message actions / 用例5 prev-next ===== -->
+    <string name="msg_menu_reply">Reply to this message</string>
+    <string name="msg_menu_forward">Forward this message</string>
+    <string name="msg_menu_star">Star</string>
+    <string name="msg_menu_unread">Mark unread</string>
+    <string name="msg_menu_delete">Delete this message</string>
+    <string name="msg_menu_raw">View raw</string>
+    <string name="raw_dialog_title">Raw message</string>
+    <string name="raw_dialog_from">From: %1$s</string>
+    <string name="raw_dialog_to">To: %1$s</string>
+    <string name="read_prev">Newer</string>
+    <string name="read_next">Older</string>
+    <string name="cd_read_prev">Previous thread</string>
+    <string name="cd_read_next">Next thread</string>
+
+    <!-- ===== Command palette / shortcuts (desktop-eq) ===== -->
+    <string name="palette_search_hint">Type a command…</string>
+    <string name="palette_compose">Compose new mail</string>
+    <string name="palette_sync">Sync now</string>
+    <string name="palette_switch_account">Switch account: %1$s</string>
+    <string name="palette_toggle_theme">Toggle theme (light/dark)</string>
+    <string name="palette_open_settings">Open settings</string>
+    <string name="palette_search_mail">Search mail</string>
+    <string name="palette_empty">No matching commands</string>
+    <string name="settings_gestures_summary">Swipe archive/delete · long-press multi-select</string>
+
+    <!-- ===== Settings sub-pages / background sync / notifications / app lock / attachments / anti-phishing (W43) ===== -->
+    <string name="settings_summary_on">On</string>
+    <string name="settings_summary_off">Off</string>
+    <string name="settings_group_background">Background &amp; security</string>
+    <string name="settings_row_realtime">Realtime sync</string>
+    <string name="settings_realtime_summary">Keep the IMAP connection alive in a foreground service; falls back to periodic sync when the system quota runs out</string>
+    <string name="settings_row_sync_interval">Background sync interval</string>
+    <string name="settings_sync_interval_value">%1$d min</string>
+    <string name="settings_row_applock">App lock</string>
+    <string name="settings_applock_summary">Require fingerprint or device PIN on launch and when returning</string>
+    <string name="settings_row_stats">Anonymous usage stats</string>
+    <!-- R-20261221-003 conversation grouping toggle (default off = flat list) -->
+    <string name="settings_row_thread_group">Conversation grouping</string>
+    <string name="settings_thread_group_summary">When on, related messages with the same subject are grouped into a conversation; when off (default), each message is a separate row</string>
+    <string name="settings_stats_summary">Anonymously aggregated device info (version, system, language, launch count); no mail content or account data. Turning off stops reporting immediately</string>
+    <string name="settings_row_secure_screen">Block screenshots</string>
+    <string name="settings_secure_screen_summary">Disable screenshots and recents preview while app lock is on</string>
+
+    <string name="appearance_title">Appearance</string>
+    <string name="appearance_group_theme">Theme</string>
+    <string name="appearance_group_font">Text size</string>
+    <string name="appearance_group_density">List density</string>
+    <string name="theme_system">Follow system</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="font_small">Small</string>
+    <string name="font_normal">Standard</string>
+    <string name="font_large">Large</string>
+    <string name="density_comfortable">Comfortable</string>
+    <string name="density_compact">Compact</string>
+    <string name="appearance_hint">Theme, text size and density apply instantly and are stored on this device.</string>
+
+    <string name="notify_title">Notifications</string>
+    <string name="notify_group_mail">New mail</string>
+    <string name="notify_new_mail">Notify for new mail</string>
+    <string name="notify_new_mail_summary">Grouped by conversation; tap to open it</string>
+    <string name="notify_group_account_mute">Mute per account</string>
+    <string name="notify_account_mute_summary">Stay quiet for this account</string>
+    <string name="notify_no_account">No account yet</string>
+    <string name="notify_group_dnd">Do not disturb</string>
+    <string name="notify_dnd_enable">Enable quiet hours</string>
+    <string name="notify_dnd_summary">Suppress new-mail alerts in the window (crosses midnight)</string>
+    <string name="notify_dnd_start">Start time</string>
+    <string name="notify_dnd_end">End time</string>
+    <string name="notify_group_privacy">Privacy</string>
+    <string name="notify_lock_preview">Show preview on lock screen</string>
+    <string name="notify_lock_preview_summary">When off, only "N new messages" is shown</string>
+    <string name="notify_pro_title">Smart notifications</string>
+    <string name="notify_pro_switch">Smart notifications (Pro)</string>
+    <string name="notify_pro_summary">Highlight important mail by sender allow-list and rules</string>
+    <string name="notify_pro_soon">Pro feature in preparation</string>
+    <string name="notify_perm_rationale">Notification permission not granted: tap to request again (in-app badges only until then)</string>
+    <string name="notify_channel_mail_new">New mail</string>
+    <string name="notify_channel_mail_new_desc">Alerts for newly arrived mail, grouped by conversation</string>
+    <string name="notify_channel_send_failed">Send failure</string>
+    <string name="notify_channel_send_failed_desc">Outbox retries exhausted</string>
+    <string name="notify_channel_sync_status">Sync status</string>
+    <string name="notify_channel_sync_status_desc">Persistent notice of the realtime foreground service</string>
+    <string name="notify_channel_security">Security alerts</string>
+    <string name="notify_channel_security_desc">Certificate changes and suspicious mail warnings</string>
+    <string name="notify_new_mail_title">New mail</string>
+    <string name="notify_new_mail_body">%1$d new messages</string>
+    <string name="notify_new_mail_group_title">New mail summary</string>
+    <string name="notify_send_failed_title">%1$d messages failed to send</string>
+    <string name="notify_sync_running">Jmail is receiving mail in the background</string>
+    <string name="notify_sync_realtime_detail">Realtime mode running</string>
+    <string name="sync_degraded_title">Realtime quota used up</string>
+    <string name="sync_degraded_body">Switched to periodic sync automatically; realtime resumes tomorrow.</string>
+
+    <string name="lock_title">Jmail is locked</string>
+    <string name="lock_body">Unlock to view your mail</string>
+    <string name="lock_unlock">Unlock</string>
+    <string name="lock_unavailable">No fingerprint or device PIN is set on this device, so app lock cannot be used</string>
+    <string name="lock_unavailable_body">Set up a fingerprint or screen lock in system settings first, then come back to use app lock</string>
+    <string name="lock_go_settings">Open system settings</string>
+    <string name="lock_settings_fallback">If it did not open, go to Settings → Security → Biometrics and password / Screen lock</string>    <string name="lock_prompt_title">Unlock Jmail</string>
+    <string name="lock_prompt_subtitle">Verify with fingerprint or device PIN</string>
+    <string name="lock_debug_skip">Skip (debug builds only)</string>
+    <string name="privacy_title">Privacy and permissions</string>
+    <string name="privacy_body">Jmail is local-first: mail, accounts and credentials stay on this device (credentials are encrypted with the system keystore). Notification permission is requested only after you agree. No third-party analytics SDK is bundled. See the website privacy policy for details.</string>
+    <string name="privacy_agree">Agree and continue</string>
+    <string name="privacy_later">Later</string>
+
+    <string name="read_show_images">Show images</string>
+    <string name="read_images_blocked_hint">Remote images blocked (tracking pixels)</string>
+    <string name="risk_banner_title">Suspicious mail</string>
+    <string name="risk_banner_title_high">High-risk mail</string>
+    <string name="risk_banner_expand">Show details</string>
+    <string name="risk_banner_collapse">Hide details</string>
+    <string name="risk_flag_spoofed">Sender display name or domain looks spoofed</string>
+    <string name="risk_flag_replyto">Reply-To domain differs from the sender domain</string>
+    <string name="risk_flag_auth">Sender authentication failed (SPF/DKIM/DMARC)</string>
+    <string name="risk_flag_link">Link text differs from the actual address</string>
+    <string name="risk_flag_attachment">Contains a high-risk attachment type</string>
+    <string name="risk_flag_unknown">Risk flags 0x%1$s</string>
+    <string name="read_attachments_title">Attachments · %1$d</string>
+    <string name="read_attachment_open">Download and open</string>
+    <string name="read_attachment_save">Save as</string>
+    <string name="read_attachment_failed">Failed to read attachment: %1$s</string>
+    <string name="read_attachment_no_app">No app can open this attachment type; use "Save as" first</string>
+
+    <string name="compose_identity">From identity</string>
+    <string name="compose_identity_none">No account selected</string>
+    <string name="compose_identity_switch">Switch</string>
+    <string name="compose_attachment_add">Add attachment</string>
+    <string name="compose_attachment_remove">Remove attachment</string>
+    <string name="compose_attachments_count">Attachments %1$d</string>
+    <string name="compose_attachment_too_large">%1$s exceeds the 10MB per-message limit</string>
+    <string name="compose_attachment_total_too_large">Attachments exceed the 20MB total limit</string>
+    <string name="compose_attachment_read_failed">Cannot read the selected file: %1$s</string>
+
+    <string name="wizard_added_ok">Account added and first sync completed</string>
+    <string name="wizard_syncing">Syncing…</string>
+    <string name="wizard_retry_sync">Retry sync</string>
+    <string name="wizard_sync_progress_fmt">Syncing: %1$d messages fetched</string>
+    <string name="wizard_stage_connecting">Connecting to server…</string>
+    <string name="wizard_cancel_sync">Cancel sync</string>
+    <string name="wizard_cancelling">Cancelling…</string>
+    <string name="wizard_finish_later">Sync later</string>
+    <string name="wizard_window_title">Initial sync range</string>
+    <string name="wizard_window_30">Last 30 days</string>
+    <string name="wizard_window_90">Last 90 days</string>
+    <string name="wizard_window_all">Everything</string>
+    <string name="wizard_account_settings">Account settings</string>
+    <string name="wizard_account_window_hint">Initial sync range: tap to cycle 30 days / 90 days / everything (applies to new accounts)</string>
+
+    <string name="outbox_title">Outbox</string>
+    <string name="outbox_section_queue">Send queue</string>
+    <string name="outbox_section_drafts">Drafts</string>
+    <string name="outbox_process_now">Process queue now</string>
+    <string name="outbox_empty_queue">Send queue is empty</string>
+    <string name="outbox_empty_drafts">No drafts</string>
+    <string name="outbox_state_queued">Queued</string>
+    <string name="outbox_state_retrying">Retrying</string>
+    <string name="outbox_state_failed">Failed</string>
+    <string name="outbox_state_sent">Sent</string>
+    <string name="outbox_attempts">%1$d attempts</string>
+    <string name="outbox_retry">Retry</string>
+    <string name="outbox_cancel">Withdraw</string>
+    <string name="outbox_refresh">Refresh</string>
+    <string name="outbox_draft_open">Continue</string>
+    <string name="outbox_draft_hint">Drafts and queued messages appear here</string>
+    <string name="outbox_sent_toast">Delivered %1$s messages</string>
+    <string name="outbox_cancelled_toast">Message withdrawn</string>
+
+    <string name="about_title">About</string>
+    <string name="about_group_version">Version</string>
+    <string name="about_app_line">Jmail %1$s</string>
+    <string name="about_build_line">Build %1$s · channel %2$s</string>
+    <string name="about_device_line">%1$s · Android %2$s (API %3$s)</string>
+    <string name="about_version_code">Version code %1$s</string>
+    <string name="about_group_links">Links and updates</string>
+    <string name="about_check_update">Check for updates</string>
+    <string name="about_update_checking">Checking…</string>
+    <string name="about_update_available">Version %1$s is available; download it from the website</string>
+    <string name="about_update_latest">You are on the latest version</string>
+    <string name="about_update_failed">Update check failed: %1$s</string>
+    <string name="about_website">Official website</string>
+    <string name="about_feedback">Feedback</string>
+    <string name="about_group_license">Open-source license</string>
+    <string name="about_license_title">MIT License</string>
+    <string name="about_license_note">This app is released under the MIT License; the full text is in the LICENSE file at the repository root.</string>
+
+    <string name="diag_title">Diagnostics export</string>
+    <string name="diag_summary_desc">Generates a summary of version, device, account counts and recent events (emails are masked; no credentials or message bodies included).</string>
+    <string name="diag_building">Generating…</string>
+    <string name="diag_export">Export diagnostics</string>
+    <string name="diag_export_failed">Generation or save failed: %1$s</string>
+    <string name="diag_preview_title">Preview</string>
+
+    <!-- ===== W44: identities / labels / snooze / scheduled / conflicts / backup ===== -->
+    <string name="compose_account">Sending account</string>
+    <string name="compose_identity_fallback">Account default identity</string>
+    <string name="compose_identity_default_badge">default</string>
+
+    <string name="labels_title">Labels</string>
+    <string name="labels_group_all">All labels</string>
+    <string name="labels_new">New label</string>
+    <string name="labels_new_hint">Label name</string>
+    <string name="labels_empty">No labels yet</string>
+    <string name="labels_delete">Delete label</string>
+    <string name="labels_account">Account</string>
+    <string name="labels_create_failed">Failed to create label</string>
+    <string name="labels_menu">Labels</string>
+    <string name="labels_pick_title">Choose labels</string>
+    <string name="labels_pick_empty">This account has no labels; create one under Settings → Labels</string>
+    <string name="labels_messages_title">Mail with label %1$s</string>
+    <string name="labels_messages_empty">No mail with this label</string>
+
+    <string name="snooze_menu">Snooze</string>
+    <string name="snooze_title">Snooze</string>
+    <string name="snooze_1h">In 1 hour</string>
+    <string name="snooze_tomorrow">Tomorrow 9:00</string>
+    <string name="snooze_week">Next week</string>
+    <string name="snooze_failed">Snooze failed</string>
+    <string name="snooze_list_title">Snoozed</string>
+    <string name="snooze_empty">Nothing is snoozed</string>
+    <string name="snooze_until">Returns %1$s</string>
+    <string name="snooze_cancel">Unsnooze</string>
+
+    <string name="scheduled_pick">Schedule send</string>
+    <string name="scheduled_done">Scheduled: %1$s</string>
+    <string name="scheduled_in_past">Pick a time in the future</string>
+    <string name="scheduled_section">Scheduled</string>
+    <string name="scheduled_empty">No scheduled mail</string>
+    <string name="scheduled_at">Sends %1$s</string>
+    <string name="scheduled_cancel">Cancel schedule</string>
+
+    <string name="conflicts_banner">%1$d sync conflicts to resolve</string>
+    <string name="conflicts_title">Sync conflicts</string>
+    <string name="conflicts_op">Operation %1$s</string>
+    <string name="conflicts_keep_local">Keep local</string>
+    <string name="conflicts_keep_remote">Keep remote</string>
+
+    <string name="backup_title">Data and backup</string>
+    <string name="backup_group">Backup and restore</string>
+    <string name="backup_group_export">Export</string>
+    <string name="backup_now">Back up to a folder</string>
+    <string name="backup_restore">Restore from backup</string>
+    <string name="backup_export_mbox">Export folder as mbox</string>
+    <string name="backup_export_eml">Export folder as .eml</string>
+    <string name="backup_done">Backup saved: %1$s</string>
+    <string name="backup_failed">Failed: %1$s</string>
+    <string name="backup_err_saf_permission">The chosen location is not writable (authorization not effective or restricted). Pick another folder, or save to Downloads/Jmail</string>
+    <string name="backup_err_storage">Local read/write failed. Retry or choose another location</string>
+    <string name="backup_err_generic">Failed: %1$s</string>
+    <string name="backup_err_partial_downloads">Some files were denied in the chosen folder; the rest were saved to Downloads/Jmail</string>
+    <string name="backup_err_restore_read">Failed to read the selected backup file</string>
+    <string name="backup_restore_confirm_title">Confirm restore</string>
+    <string name="backup_restore_confirm_body">Restore overwrites the current database with the backup contents (runs in a core transaction and rolls back on failure). A fresh backup first is recommended.</string>
+    <string name="backup_restored">Restored: %1$s messages, %2$s blob files (core %3$s)</string>
+    <string name="backup_restore_rolled_back">Restore failed and was rolled back</string>
+    <string name="backup_export_done">Exported %1$s (%2$s bytes)</string>
+    <string name="backup_export_eml_done">Exported %1$d/%2$d .eml files</string>
+    <string name="backup_export_empty">This folder has no mail to export</string>
+    <string name="backup_pick_folder">Choose a folder to export</string>
+    <string name="backup_no_folder">No folder synced yet</string>
+
+    <string name="settings_group_data">Data</string>
+    <string name="settings_row_labels">Labels</string>
+    <string name="settings_row_snooze">Snoozed</string>
+    <string name="settings_row_backup">Data and backup</string>
+    <string name="settings_backup_summary">Backup / restore / export</string>
+    <string name="search_chip_unread">is:unread</string>
+    <string name="err_secure_store">Secure storage unavailable</string>
+    <string name="err_secure_store_hint">Do not uninstall the app; try restarting the device and retry</string>
+
+    <string name="privacy_required_toast">Please accept the privacy terms before going online</string>
+    <string name="privacy_accepted_toast">Privacy terms accepted — background sync enabled</string>
+    <string name="outbox_draft_delete">Delete draft</string>
+    <string name="outbox_drafts_binding_pending">Draft de-duplication is pending a core binding rebuild (list hidden to avoid duplicate rows)</string>
+    <string name="settings_row_rules">Mail rules</string>
+    <string name="settings_rules_summary">Auto move / mark / notify</string>
+    <string name="rules_title">Mail rules</string>
+    <string name="rules_scope_global">Global</string>
+    <string name="rules_section">Rules</string>
+    <string name="rules_add">New rule</string>
+    <string name="rules_empty">No rules yet. Rules can auto-move, mark or notify based on sender/subject.</string>
+    <string name="rules_priority">Priority %1$d</string>
+    <string name="rules_delete">Delete rule</string>
+    <string name="rules_no_condition">No condition</string>
+    <string name="rules_no_action">No action</string>
+    <string name="rules_field_name">Rule name</string>
+    <string name="rules_field_priority">Priority (lower runs first)</string>
+    <string name="rules_field_trigger">Trigger</string>
+    <string name="rules_field_when">Condition field</string>
+    <string name="rules_field_op">Condition operator</string>
+    <string name="rules_field_value">Value</string>
+    <string name="rules_field_action">Action</string>
+    <string name="rules_field_param">Action parameter</string>
+    <string name="rules_pick_folder">Pick folder</string>
+    <string name="rules_pick_label">Pick label</string>
+    <string name="rules_stop_processing">Stop processing further rules</string>
+    <string name="rules_global_note">Global rules apply to all accounts.</string>
+    <string name="rules_action_move">Move to %1$s</string>
+    <string name="rules_action_label">Label %1$s</string>
+    <string name="settings_row_identities">Sender identities</string>
+    <string name="settings_identities_summary">Display name / signature / default</string>
+    <string name="identity_title">Sender identities</string>
+    <string name="identity_no_account">No account yet. Add one in the account wizard first.</string>
+    <string name="identity_section">Identities</string>
+    <string name="identity_add">New identity</string>
+    <string name="identity_edit">Edit identity</string>
+    <string name="identity_delete">Delete identity</string>
+    <string name="identity_empty">This account only has the core default identity — create one with a signature.</string>
+    <string name="identity_no_signature">No signature</string>
+    <string name="identity_field_email">From address</string>
+    <string name="identity_field_display_name">Display name</string>
+    <string name="identity_field_signature_text">Plain-text signature</string>
+    <string name="identity_field_signature_html">HTML signature (optional)</string>
+    <string name="identity_field_default">Set as account default</string>
+    <string name="identity_signature_note">The signature is appended to the body by the core at send time (plain text preferred).</string>
+    <string name="compose_signature_auto">Selected identity has a signature (%1$d lines) appended automatically at send</string>
+    <string name="compose_signature_prepend">Selected identity has a signature (%1$d lines) appended to the body</string>
+    <string name="compose_attachment_large_hint">Estimated delivery size %1$s — oversized attachments may fail to send (server limit)</string>
+    <string name="wizard_provider_title">Service type &amp; authentication</string>
+    <string name="wizard_preset_imap">IMAP</string>
+    <string name="wizard_preset_imap_hint">IMAP + app password (QQ/163/126 authorization-code accounts).</string>
+    <string name="wizard_preset_pop3">POP3</string>
+    <string name="wizard_preset_pop3_hint">POP3 + password: receive only (sending still uses SMTP below); port usually 995.</string>
+    <string name="wizard_preset_oauth2">OAuth2</string>
+    <string name="wizard_preset_oauth2_hint">OAuth2 (Gmail / Outlook): needs browser consent and CLIENT_ID; until wired, core rejects and the raw error is shown.</string>
+    <string name="wizard_secret_app">App password / authorization code</string>
+    <string name="notify_action_mark_read">Mark read</string>
+    <string name="notify_action_archive">Archive</string>
+    <string name="notify_security_risk_title">Possible spoofing</string>
+    <string name="notify_security_risk_body">"%1$s" failed sender-domain checks or looks spoofed — be careful with links and attachments.</string>
+    <string name="notify_security_tls_title">Certificate check failed for %1$s</string>
+    <!-- ===== VIP membership (VIP spec §9.4 Android item / §3.6 soft downgrade / §5.2 error copy) ===== -->
+    <string name="settings_row_vip">VIP membership</string>
+    <string name="vip_title">VIP membership</string>
+    <string name="vip_state_inactive">Not activated</string>
+    <string name="vip_state_active">Activated</string>
+    <string name="vip_state_expired">Expired</string>
+    <string name="vip_state_revoked">Revoked</string>
+    <string name="vip_reading">Reading…</string>
+    <string name="vip_account_label">Licensed account</string>
+    <string name="vip_expiry_label">Expires</string>
+    <string name="vip_expiry_permanent">Never</string>
+    <string name="vip_code_label">Activation code</string>
+    <string name="vip_code_placeholder">JMAILVIP1.…</string>
+    <string name="vip_activate">Activate</string>
+    <string name="vip_activating">Activating…</string>
+    <string name="vip_deactivate">Deactivate</string>
+    <string name="vip_deactivate_confirm_title">Deactivate VIP?</string>
+    <string name="vip_deactivate_confirm_body">Deactivating returns the account limit to the free tier (5). Existing accounts are not deleted and keep sending and receiving.</string>
+    <string name="vip_deactivate_confirm_ok">Deactivate</string>
+    <string name="vip_renew">Renew</string>
+    <string name="vip_expired_hint">Your VIP expired on %1$s. Existing accounts keep working, but you cannot add new ones until you renew.</string>
+    <string name="vip_active_hint">Account count is unlimited while VIP is active.</string>
+    <string name="vip_inactive_hint">The activation code is an offline signed license, verified on this device. No network needed.</string>
+    <string name="vip_limit_label">Account limit</string>
+    <string name="vip_limit_unlimited">Unlimited</string>
+    <string name="vip_paste_empty">No usable text in the clipboard</string>
+    <string name="vip_open_link_failed">Could not open the link, please visit</string>
+    <string name="vip_wall_add_locked">Limit reached · Get VIP</string>
+    <string name="vip_wall_toast">Free tier account limit reached. VIP removes the limit.</string>
+    <string name="cd_vip_paste">Paste activation code</string>
+    <string name="cd_vip_renew">Renew VIP</string>
+    <string name="cd_vip_deactivate">Deactivate VIP</string>
+    <!-- 0.8.20 OTA M2 -->
+    <string name="ota_group_title">Update settings</string>
+    <string name="ota_auto_check_title">Automatically check for updates</string>
+    <string name="ota_auto_check_dialog_title">Automatically check for updates</string>
+    <string name="ota_auto_check_launch">On every launch</string>
+    <string name="ota_auto_check_daily">Once a day</string>
+    <string name="ota_auto_check_weekly">Once a week</string>
+    <string name="ota_auto_check_off">Off</string>
+    <string name="ota_beta_title">Receive beta versions</string>
+    <string name="ota_beta_summary">Prefer beta channel versions when available</string>
+    <string name="ota_check_summary_available">New version %1$s available</string>
+    <string name="ota_downloading">Downloading…</string>
+    <string name="ota_verifying">Verifying package…</string>
+    <string name="ota_waiting_short">Waiting to install</string>
+    <string name="ota_check_failed_short">Check failed</string>
+    <string name="ota_update_failed_short">Update failed</string>
+    <string name="ota_state_up_to_date">You are on the latest version</string>
+    <string name="ota_current_version">Current version %1$s (%2$d)</string>
+    <string name="ota_latest_version">Latest version %1$s (%2$d)</string>
+    <string name="ota_update_notes">What is new</string>
+    <string name="ota_update_now">Update now</string>
+    <string name="ota_update_later">Later</string>
+    <string name="ota_update_ignore">Ignore this version</string>
+    <string name="ota_update_retry">Retry</string>
+    <string name="ota_update_official">Download from website</string>
+    <string name="ota_update_available_title">Version %1$s is available</string>
+    <string name="ota_update_forced_title">Update required</string>
+    <string name="ota_update_forced_body">This version is too old. Please update to continue.</string>
+    <string name="ota_download_progress">Downloading… %1$d%% (%2$s / %3$s)</string>
+    <string name="ota_waiting_permission_title">Allow installing unknown apps</string>
+    <string name="ota_waiting_permission_body">Enable \"Install unknown apps\" for Jmail in system settings. Installation continues automatically when you return.</string>
+    <string name="ota_open_permission_settings">Grant permission</string>
+    <string name="ota_waiting_install_title">Confirm installation in the system installer</string>
+    <string name="ota_waiting_install_body">The app restarts automatically after installation. If the installer was closed, open it again.</string>
+    <string name="ota_open_installer">Reopen installer</string>
+    <string name="ota_open_link_failed">Could not open the link. Please visit jmail.cn/download.html manually.</string>
+    <string name="ota_failure_title">Update failed: %1$s</string>
+    <string name="ota_err_network">Network unavailable or connection failed</string>
+    <string name="ota_err_http">Server returned an error</string>
+    <string name="ota_err_signature">Update manifest signature verification failed</string>
+    <string name="ota_err_verify_unavailable">This build lacks OTA signature verification. Please download the update from the website.</string>
+    <string name="ota_err_manifest">Update manifest is malformed or does not match this app</string>
+    <string name="ota_err_domain">Update manifest is not a mobile OTA manifest</string>
+    <string name="ota_err_app_id">Update manifest package name does not match this app</string>
+    <string name="ota_err_url">Update download URL is not trusted</string>
+    <string name="ota_err_download">Download failed</string>
+    <string name="ota_err_size">Package size does not match the manifest</string>
+    <string name="ota_err_sha">Package SHA-256 verification failed</string>
+    <string name="ota_err_apk">Package cannot be parsed</string>
+    <string name="ota_err_apk_package">Package name does not match this app</string>
+    <string name="ota_err_apk_version">Package version code does not match the manifest</string>
+    <string name="ota_err_apk_cert">Package signature does not match this app. Please download from the website.</string>
+    <string name="ota_err_permission">Install unknown apps permission not granted</string>
+    <string name="ota_err_installer">System installer unavailable</string>
+    <string name="ota_err_privacy">Please accept the privacy policy before using online updates</string>
+    <string name="ota_err_unknown">Unknown error</string>
+    <string name="ota_manual_short">Manual download required</string>
+    <string name="ota_deferred_short">No update available yet</string>
+    <string name="ota_manual_body">Your current version is below the minimum version for in-app upgrade. Please download and install the new version from the website.</string>
+    <string name="ota_deferred_body">The new version is rolling out gradually and is not available for this device yet. Please try again later.</string>
+</resources>

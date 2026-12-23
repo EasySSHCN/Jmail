@@ -1,0 +1,27 @@
+#!/bin/sh
+# ─────────────────────────────────────────────────────────────────────────────
+# Jmail 推前四项判据闸门（用于干净副本 ..\backup\Jmail-clean-20261213）
+#   ① 文本层 ② 二进制层 ③ 索引清单 ④ 版本核对 —— 任一 FAIL 即阻断推送
+# 由 scripts/verify-push-readiness.ps1 实现；本文件是模板，安装：
+#   cp scripts/git-hooks/pre-push-readiness .git/hooks/pre-push && chmod +x .git/hooks/pre-push
+# 调试可 JMAIL_PUSH_GATE=off 跳过（会打印 WARN，审计日志留痕）
+# 预期版本可用 JMAIL_EXPECT_VERSION=0.8.5 指定；未设则用 tauri.conf.json 自证四处一致
+# ─────────────────────────────────────────────────────────────────────────────
+LOG="$(git rev-parse --git-dir)/PUSH-READINESS.log"
+if [ "$JMAIL_PUSH_GATE" = "off" ]; then
+  echo "WARN: push gate bypassed by JMAIL_PUSH_GATE=off" | tee -a "$LOG"
+  exit 0
+fi
+TOP=$(git rev-parse --show-toplevel)
+ARGS=""
+if [ -n "$JMAIL_EXPECT_VERSION" ]; then ARGS="-ExpectedVersion $JMAIL_EXPECT_VERSION"; fi
+powershell -NoProfile -ExecutionPolicy Bypass -File "$TOP/scripts/verify-push-readiness.ps1" $ARGS > "$LOG" 2>&1
+rc=$?
+cat "$LOG"
+if [ $rc -ne 0 ]; then
+  echo "" >&2
+  echo "BLOCKED: PUSH-READINESS=FAIL —— 推前四项判据未通过，推送已中止（详见 .git/PUSH-READINESS.log）" >&2
+  echo "" >&2
+  exit 1
+fi
+exit 0

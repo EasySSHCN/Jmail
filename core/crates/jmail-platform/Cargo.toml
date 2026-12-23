@@ -1,0 +1,11 @@
+[package]
+name = "jmail-platform"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Jmail 平台差异注入 trait：KeyStore/时钟/代理/日志（D-02/D-15/D-19）"
+
+[dependencies]
+jmail-model.workspace = true
+serde.workspace = true
+serde_json.workspace = true

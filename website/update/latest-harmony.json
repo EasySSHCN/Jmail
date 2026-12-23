@@ -1,0 +1,15 @@
+{
+    "product": "Jmail",
+    "platform": "harmonyos",
+    "version": "0.8.23",
+    "versionCode": 36,
+    "file": "Jmail-0.8.23-harmony-signed.hap",
+    "url": "https://jmail.cn/downloads/Jmail-0.8.23-harmony-signed.hap",
+    "size": "22516125",
+    "sha256": "9bd056751f0d5066866eebd156be58df1f450b2f1c1a4c91574128b7f6893788",
+    "releasedAt": "2026-12-23T18:06:35+08:00",
+    "notes": "Jmail 0.8.23 (HarmonyOS)：其他 IMAP/SMTP 新增加密选择器（SSL/TLS 默认 / 无加密明文，R-20261223-004）+ SMTP 端口 hint 化（993/143、465/25，随加密档动态提示）；其他 IMAP 端口 hint 保留；0.8.20 起提供应用内检查更新、验签、应用内下载（暂停/恢复/取消/重试/Range 续传）→ SHA-256/大小/HAP module 校验 → 系统文件选择器保存 → viewData best-effort/安装引导（不做应用内直接安装）；当前 0.8.23 HAP 为调试签名 profile（仅登记调试设备 UDID 可安装；普通设备安装受限，非登记设备无法本地安装；系统文件管理/系统确认安装不能绕过 UDID 白名单）；登记设备上的普通用户需经系统文件管理/系统确认安装（应用不能代码安装）；AppGallery 上架延后，In-house/上架另裁。known issues 参考 changelog：C3 复验 PASS（鸿蒙真机 C3-W6，12 行正文判据：逐行分离/1.6× 行距/无叠字乱码；证据 evidence/ch-b-smoke-0822/c3-w6/RESULT.txt）；聚合展开/HTML 邮件/暗色主题同窗取证 NOT_RUN（池 R-20261221-002/R-20261221-009）；加密选择器底色 UNVERIFIED；断点续传 NOT_RUN、强制更新态 NOT_RUN、断网负路径 NOT_RUN、保存后「去安装」best-effort 不记安装成功。",
+    "note": "本清单仅描述 HarmonyOS 端产物。Windows 自更新清单见 update/latest.json；Android 见 downloads 目录 APK。sha256/size 为发布实测值。",
+    "supersededSha256": "67d5b600c4fd92f35695ff0e8da9bf7792d44cbb0d6591756597a9df1969f4fd",
+    "supersededNote": "supersededSha256 为本版取代的 0.8.22 v5 实发 hap（67d5b600…，22,504,458 B，2026-12-23 替换式发布）；更早的 0.8.22 v4/v4-r2 与初版 hap 及 0.8.21 hap（ed99ce84…，vc34）亦被本版取代。"
+}

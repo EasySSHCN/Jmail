@@ -1,0 +1,64 @@
+# OpenHarmony NDK 链接配置（复刻 M0 验证④配方，core/.cargo/config.toml 同源）
+# 工具链来源：DevEco Studio sdk/default/openharmony/native/llvm/bin/clang.exe + native/sysroot
+# 与官方 wrapper（aarch64-unknown-linux-ohos-clang）参数一致：
+#   clang --target=aarch64-linux-ohos --sysroot=<sysroot> -D__MUSL__
+# cc crate（libsqlite3-sys SQLCipher / openssl-src / zstd-sys / ring 的 C 构建链）
+# 通过 OHOS_NDK_HOME 发现 aarch64-unknown-linux-ohos-clang（构建时设置环境变量）。
+#
+# ★ 脱敏：--remap-path-prefix（2026-12-14，独立审核判 FAIL 后补）
+#   问题：Rust 的 core::panic::Location 把 file!() 路径烧进 .rodata（不是可 strip 的 .debug_*），
+#         运行时 panic 会引用 ⇒ 本地路径进日志/崩溃上报，也随公开发布的 .so 泄露。
+#   未脱敏实测：<USER>=21 / <WORKSPACE_ROOT>=21 / <WORKSPACE>=21 / B:\Users=21 / <BUILD_ROOT>=404 / .cargo=404
+#   约束：HAP 签名覆盖内容 ⇒ 签名后改字节会破坏签名 ⇒ 只能编译期重映射（不能事后等长替换）。
+#
+#   ★★ 顺序规则（实测得出，2026-12-14）：rustc 的多条 --remap-path-prefix 是
+#      **「最后一个匹配的规则生效」(last-match-wins)**，不是"最长前缀优先"。
+#      实测三组（probe 放在被映射目录内，取 file!()）：
+#        B) 只放长前缀                      → SENTINEL_LONG\probe1.rs   （生效）
+#        C) 长在前 + 短在后                 → ~SHORT\Documents\...      （短赢）
+#        D) 短在前 + 长在后                 → SENTINEL_LONG\probe1.rs   （长赢）
+#      ⇒ 失败原因复盘：第一版把「最具体」放最前、「最宽(<USERPROFILE>/<USER>=~)」放最后，
+#        结果宽前缀赢 ⇒ .so 里只剩 `~`，中间段 `<WORKSPACE_ROOT>`/`<WORKSPACE>` 仍在。
+#      ⇒ 正确写法：**宽 → 窄**，把最具体的前缀放在**最后**。
+#
+#   ★ 正/反斜杠两种写法都保留：cargo 在 crate 目录内编本地 crate 时传相对路径（不匹配），
+#     而依赖 crate 用绝对路径、Windows 上记录用反斜杠；两种都写避免因形式不同漏匹配。
+
+[target.aarch64-unknown-linux-ohos]
+linker = "C:/Program Files/Huawei/DevEco Studio/sdk/default/openharmony/native/llvm/bin/clang.exe"
+rustflags = [
+    "-C", "link-arg=--target=aarch64-linux-ohos",
+    "-C", "link-arg=--sysroot=C:/Program Files/Huawei/DevEco Studio/sdk/default/openharmony/native/sysroot",
+    "-C", "link-arg=-D__MUSL__",
+    # ── 脱敏重映射：宽 → 窄（最后一条最具体，last-match-wins）──
+    "--remap-path-prefix=<BUILD_ROOT>=dev",
+    "--remap-path-prefix=<BUILD_ROOT>=dev",
+    "--remap-path-prefix=<BUILD_ROOT>/.cargo=cargo",
+    "--remap-path-prefix=<BUILD_ROOT>\\.cargo=cargo",
+    "--remap-path-prefix=<USERPROFILE>/<USER>=~",
+    "--remap-path-prefix=<USERPROFILE>/<USER>=~",
+    "--remap-path-prefix=<USERPROFILE>/<USER>/Documents/<WORKSPACE_ROOT>/<WORKSPACE>=workspace",
+    "--remap-path-prefix=<USERPROFILE>/<USER>\\Documents\\<WORKSPACE_ROOT>\\<WORKSPACE>=workspace",
+    "--remap-path-prefix=<USERPROFILE>/<USER>/Documents/<WORKSPACE_ROOT>/<WORKSPACE>/Jmail=Jmail",
+    "--remap-path-prefix=<USERPROFILE>/<USER>\\Documents\\<WORKSPACE_ROOT>\\<WORKSPACE>\\Jmail=Jmail",
+]
+
+# DevEco 模拟器（Windows 宿主 x86_64）ABI：M0 target x86_64-unknown-linux-ohos
+# 链接配方与 aarch64 段同构，仅 --target 换 x86_64-linux-ohos
+[target.x86_64-unknown-linux-ohos]
+linker = "C:/Program Files/Huawei/DevEco Studio/sdk/default/openharmony/native/llvm/bin/clang.exe"
+rustflags = [
+    "-C", "link-arg=--target=x86_64-linux-ohos",
+    "-C", "link-arg=--sysroot=C:/Program Files/Huawei/DevEco Studio/sdk/default/openharmony/native/sysroot",
+    "-C", "link-arg=-D__MUSL__",
+    "--remap-path-prefix=<BUILD_ROOT>=dev",
+    "--remap-path-prefix=<BUILD_ROOT>=dev",
+    "--remap-path-prefix=<BUILD_ROOT>/.cargo=cargo",
+    "--remap-path-prefix=<BUILD_ROOT>\\.cargo=cargo",
+    "--remap-path-prefix=<USERPROFILE>/<USER>=~",
+    "--remap-path-prefix=<USERPROFILE>/<USER>=~",
+    "--remap-path-prefix=<USERPROFILE>/<USER>/Documents/<WORKSPACE_ROOT>/<WORKSPACE>=workspace",
+    "--remap-path-prefix=<USERPROFILE>/<USER>\\Documents\\<WORKSPACE_ROOT>\\<WORKSPACE>=workspace",
+    "--remap-path-prefix=<USERPROFILE>/<USER>/Documents/<WORKSPACE_ROOT>/<WORKSPACE>/Jmail=Jmail",
+    "--remap-path-prefix=<USERPROFILE>/<USER>\\Documents\\<WORKSPACE_ROOT>\\<WORKSPACE>\\Jmail=Jmail",
+]

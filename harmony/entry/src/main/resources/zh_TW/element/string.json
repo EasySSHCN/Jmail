@@ -1,0 +1,1900 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Jmail（捷妹兒）主模組"
+    },
+    {
+      "name": "ability_desc",
+      "value": "Jmail 主介面"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "Jmail 捷妹兒"
+    },
+    {
+      "name": "tagline",
+      "value": "本地優先的多帳戶郵件用戶端"
+    },
+    {
+      "name": "perm_netinfo",
+      "value": "用於判斷網路連線狀態以顯示離線狀態"
+    },
+    {
+      "name": "perm_internet",
+      "value": "用於連線你自己的郵件伺服器收發郵件"
+    },
+    {
+      "name": "perm_bgrun",
+      "value": "用於在背景保持收取新郵件"
+    },
+    {
+      "name": "perm_biometric",
+      "value": "用於偵測本機是否已錄入人臉、指紋或鎖屏 PIN，以啟用應用鎖"
+    },
+    {
+      "name": "applock_gate_hint",
+      "value": "應用已鎖定，請驗證身分後繼續"
+    },
+    {
+      "name": "applock_gate_retry_hint",
+      "value": "驗證未通過，請重試或使用其他方式"
+    },
+    {
+      "name": "applock_gate_unlock",
+      "value": "解鎖"
+    },
+    {
+      "name": "brand_word_mail",
+      "value": "mail"
+    },
+    {
+      "name": "tab_mail",
+      "value": "郵箱"
+    },
+    {
+      "name": "tab_search",
+      "value": "搜尋"
+    },
+    {
+      "name": "tab_settings",
+      "value": "設定"
+    },
+    {
+      "name": "top_bar_title_inbox",
+      "value": "聚合收件匣"
+    },
+    {
+      "name": "sync_chip_idle",
+      "value": "已同步"
+    },
+    {
+      "name": "fab_compose",
+      "value": "撰寫"
+    },
+    {
+      "name": "compose_note",
+      "value": "撰寫頁骨架佔位（M3-W3+ 全屏推棧真實化：身份/晶片輸入/草稿緩衝）"
+    },
+    {
+      "name": "drawer_aggregate",
+      "value": "聚合收件匣"
+    },
+    {
+      "name": "drawer_accounts",
+      "value": "帳戶"
+    },
+    {
+      "name": "drawer_folder_inbox",
+      "value": "收件匣"
+    },
+    {
+      "name": "drawer_folder_sent",
+      "value": "已傳送"
+    },
+    {
+      "name": "drawer_folder_drafts",
+      "value": "草稿匣"
+    },
+    {
+      "name": "drawer_folder_trash",
+      "value": "廢件匣"
+    },
+    {
+      "name": "drawer_settings",
+      "value": "設定"
+    },
+    {
+      "name": "empty_list",
+      "value": "暫無郵件"
+    },
+    {
+      "name": "empty_list_note",
+      "value": "收到新郵件後將顯示在這裡"
+    },
+    {
+      "name": "search_title",
+      "value": "搜尋"
+    },
+    {
+      "name": "search_placeholder",
+      "value": "搜尋全部郵件"
+    },
+    {
+      "name": "search_note",
+      "value": "搜尋頁骨架佔位（M3-W3+ 接 FTS 全文檢索）"
+    },
+    {
+      "name": "settings_title",
+      "value": "設定"
+    },
+    {
+      "name": "settings_group_general",
+      "value": "通用"
+    },
+    {
+      "name": "settings_group_account",
+      "value": "帳戶"
+    },
+    {
+      "name": "settings_group_data",
+      "value": "資料"
+    },
+    {
+      "name": "settings_group_update_security",
+      "value": "更新與安全"
+    },
+    {
+      "name": "settings_group_about",
+      "value": "關於"
+    },
+    {
+      "name": "settings_row_account",
+      "value": "帳戶管理"
+    },
+    {
+      "name": "settings_row_appearance",
+      "value": "外觀"
+    },
+    {
+      "name": "settings_row_outbox",
+      "value": "寄件匣"
+    },
+    {
+      "name": "settings_row_about",
+      "value": "關於"
+    },
+    {
+      "name": "settings_note",
+      "value": "設定中心骨架佔位（M3-W5+ 落地真實分組）"
+    },
+    {
+      "name": "read_thread_bar",
+      "value": "會話執行緒"
+    },
+    {
+      "name": "read_body_placeholder",
+      "value": "正文渲染佔位（淨化渲染白名單，禁 JS）"
+    },
+    {
+      "name": "read_pane_empty",
+      "value": "選擇一封郵件閱讀"
+    },
+    {
+      "name": "read_action_reply",
+      "value": "回覆"
+    },
+    {
+      "name": "read_action_reply_all",
+      "value": "全部回覆"
+    },
+    {
+      "name": "read_action_forward",
+      "value": "轉發"
+    },
+    {
+      "name": "read_action_archive",
+      "value": "歸檔"
+    },
+    {
+      "name": "read_action_delete",
+      "value": "刪除"
+    },
+    {
+      "name": "sync_chip_syncing",
+      "value": "同步中…"
+    },
+    {
+      "name": "drawer_folders",
+      "value": "資料夾"
+    },
+    {
+      "name": "drawer_add_account",
+      "value": "新增帳戶"
+    },
+    {
+      "name": "read_risk_banner",
+      "value": "此郵件存在可疑特徵，請謹慎點擊連結"
+    },
+    {
+      "name": "read_attachments_prefix",
+      "value": "附件"
+    },
+    {
+      "name": "wizard_title",
+      "value": "新增帳戶"
+    },
+    {
+      "name": "wizard_note",
+      "value": "QQ/163 需使用授權碼登入（在郵箱服務端產生）；憑證經本機加密儲存"
+    },
+    {
+      "name": "wizard_test",
+      "value": "測試連線"
+    },
+    {
+      "name": "wizard_add_sync",
+      "value": "新增帳戶並同步"
+    },
+    {
+      "name": "compose_to",
+      "value": "收件人（多個用逗號分隔）"
+    },
+    {
+      "name": "compose_subject",
+      "value": "主旨"
+    },
+    {
+      "name": "compose_body",
+      "value": "內文"
+    },
+    {
+      "name": "compose_send",
+      "value": "傳送"
+    },
+    {
+      "name": "compose_sent_ok",
+      "value": "已加入寄件匣"
+    },
+    {
+      "name": "search_empty",
+      "value": "輸入關鍵字搜尋全部郵件（支援 from:/to:/subject:/has:attachment）"
+    },
+    {
+      "name": "settings_row_language",
+      "value": "語言"
+    },
+    {
+      "name": "language_dialog_title",
+      "value": "選擇語言"
+    },
+    {
+      "name": "language_system",
+      "value": "跟隨系統"
+    },
+    {
+      "name": "language_zh_hans",
+      "value": "简体中文"
+    },
+    {
+      "name": "language_zh_hant",
+      "value": "繁體中文"
+    },
+    {
+      "name": "language_en",
+      "value": "English"
+    },
+    {
+      "name": "language_ko",
+      "value": "한국어"
+    },
+    {
+      "name": "read_no_subject",
+      "value": "（無主題）"
+    },
+    {
+      "name": "wizard_email",
+      "value": "電子郵件地址"
+    },
+    {
+      "name": "wizard_secret",
+      "value": "授權碼 / 密碼"
+    },
+    {
+      "name": "wizard_imap",
+      "value": "IMAP 伺服器"
+    },
+    {
+      "name": "wizard_smtp",
+      "value": "SMTP 伺服器"
+    },
+    {
+      "name": "wizard_imap_port",
+      "value": "IMAP 連接埠"
+    },
+    {
+      "name": "wizard_smtp_port",
+      "value": "SMTP 連接埠"
+    },
+    {
+      "name": "wizard_secret_hint",
+      "value": "郵件服務端產生的授權碼"
+    },
+    {
+      "name": "wizard_preset_qq",
+      "value": "QQ 郵箱"
+    },
+    {
+      "name": "wizard_preset_163",
+      "value": "163 郵箱"
+    },
+    {
+      "name": "wizard_preset_other",
+      "value": "其他 IMAP"
+    },
+    {
+      "name": "wizard_sync_progress",
+      "value": "首次同步中…"
+    },
+    {
+      "name": "wizard_sync_done",
+      "value": "完成：新郵件 %1$s 封 · 標誌 %2$s 項"
+    },
+    {
+      "name": "wizard_stage_connecting",
+      "value": "連接伺服器…"
+    },
+    {
+      "name": "wizard_stage_syncing_n",
+      "value": "正在同步：已收 %1$s 封"
+    },
+    {
+      "name": "wizard_stage_cancelled",
+      "value": "已取消，已擷取郵件已保留，可稍後重試"
+    },
+    {
+      "name": "wizard_cancel_sync",
+      "value": "取消同步"
+    },
+    {
+      "name": "wizard_test_imap_ok",
+      "value": "IMAP 連線成功"
+    },
+    {
+      "name": "wizard_test_imap_fail",
+      "value": "IMAP 連線失敗"
+    },
+    {
+      "name": "wizard_test_smtp_ok",
+      "value": "SMTP 連線成功"
+    },
+    {
+      "name": "wizard_test_smtp_fail",
+      "value": "SMTP 連線失敗"
+    },
+    {
+      "name": "common_loading",
+      "value": "載入中…"
+    },
+    {
+      "name": "common_retry",
+      "value": "重試"
+    },
+    {
+      "name": "common_cancel",
+      "value": "取消"
+    },
+    {
+      "name": "common_confirm",
+      "value": "確定"
+    },
+    {
+      "name": "common_delete",
+      "value": "刪除"
+    },
+    {
+      "name": "common_move",
+      "value": "移動"
+    },
+    {
+      "name": "common_close",
+      "value": "關閉"
+    },
+    {
+      "name": "action_failed_fmt",
+      "value": "操作失敗：%1$s"
+    },
+    {
+      "name": "undo_action",
+      "value": "復原"
+    },
+    {
+      "name": "undo_hint_fmt",
+      "value": "%1$s"
+    },
+    {
+      "name": "accounts_empty",
+      "value": "尚無帳戶"
+    },
+    {
+      "name": "accounts_empty_note",
+      "value": "新增一個郵件帳戶後即可開始收發郵件"
+    },
+    {
+      "name": "accounts_delete_failed_fmt",
+      "value": "刪除失敗：%1$s"
+    },
+    {
+      "name": "accounts_delete_confirm_fmt",
+      "value": "刪除帳戶「%1$s」？將刪除本機帳戶設定與本地索引，郵件資料保留可復原（重新新增該帳戶即可恢復存取）"
+    },
+    {
+      "name": "accounts_deleted",
+      "value": "帳戶已刪除，郵件資料保留可復原"
+    },
+    {
+      "name": "appearance_theme_group",
+      "value": "主題"
+    },
+    {
+      "name": "appearance_theme_system",
+      "value": "跟隨系統"
+    },
+    {
+      "name": "appearance_theme_light",
+      "value": "淺色"
+    },
+    {
+      "name": "appearance_theme_dark",
+      "value": "深色"
+    },
+    {
+      "name": "appearance_font_group",
+      "value": "字號"
+    },
+    {
+      "name": "appearance_font_standard",
+      "value": "標準"
+    },
+    {
+      "name": "appearance_font_large",
+      "value": "大"
+    },
+    {
+      "name": "appearance_density_group",
+      "value": "列表密度"
+    },
+    {
+      "name": "appearance_density_comfortable",
+      "value": "寬鬆"
+    },
+    {
+      "name": "appearance_density_compact",
+      "value": "緊湊"
+    },
+    {
+      "name": "appearance_note",
+      "value": "外觀設定即時生效，僅影響本機顯示"
+    },
+    {
+      "name": "outbox_empty",
+      "value": "該資料夾暫無郵件"
+    },
+    {
+      "name": "outbox_unavailable",
+      "value": "暫不可用"
+    },
+    {
+      "name": "outbox_failed_group",
+      "value": "寄送失敗佇列"
+    },
+    {
+      "name": "outbox_failed_note",
+      "value": "核心尚未匯出失敗佇列介面，重試能力隨核心更新開放"
+    },
+    {
+      "name": "outbox_no_account",
+      "value": "請先新增帳戶"
+    },
+    {
+      "name": "outbox_no_folder_fmt",
+      "value": "找不到「%1$s」資料夾"
+    },
+    {
+      "name": "about_version",
+      "value": "版本"
+    },
+    {
+      "name": "about_build",
+      "value": "建置"
+    },
+    {
+      "name": "about_license",
+      "value": "開源授權"
+    },
+    {
+      "name": "about_license_value",
+      "value": "MIT License"
+    },
+    {
+      "name": "about_website",
+      "value": "官網"
+    },
+    {
+      "name": "about_copyright",
+      "value": "© 2026 Jmail 捷妹兒"
+    },
+    {
+      "name": "read_action_done_archive",
+      "value": "已歸檔"
+    },
+    {
+      "name": "read_action_done_delete",
+      "value": "已刪除"
+    },
+    {
+      "name": "menu_mark_read",
+      "value": "標記為已讀"
+    },
+    {
+      "name": "menu_mark_unread",
+      "value": "標記為未讀"
+    },
+    {
+      "name": "menu_move",
+      "value": "移動到…"
+    },
+    {
+      "name": "menu_star",
+      "value": "加星標"
+    },
+    {
+      "name": "menu_unstar",
+      "value": "取消星標"
+    },
+    {
+      "name": "menu_more",
+      "value": "更多操作"
+    },
+    {
+      "name": "move_to_title",
+      "value": "移動到資料夾"
+    },
+    {
+      "name": "batch_selected_fmt",
+      "value": "已選 %1$s"
+    },
+    {
+      "name": "batch_select_page",
+      "value": "全選本頁"
+    },
+    {
+      "name": "batch_read",
+      "value": "已讀"
+    },
+    {
+      "name": "batch_unread",
+      "value": "未讀"
+    },
+    {
+      "name": "batch_star",
+      "value": "星標"
+    },
+    {
+      "name": "empty_no_account",
+      "value": "尚無帳戶，新增後開始收信"
+    },
+    {
+      "name": "empty_offline",
+      "value": "目前離線，僅顯示已快取郵件"
+    },
+    {
+      "name": "empty_folder",
+      "value": "此資料夾暫無郵件"
+    },
+    {
+      "name": "empty_search",
+      "value": "沒有符合的郵件"
+    },
+    {
+      "name": "offline_chip",
+      "value": "離線 · 郵件快取可讀"
+    },
+    {
+      "name": "offline_blocked",
+      "value": "目前離線 · 恢復網路後自動同步"
+    },
+    {
+      "name": "boot_error_title",
+      "value": "啟動失敗"
+    },
+    {
+      "name": "boot_error_retry",
+      "value": "重試啟動"
+    },
+    {
+      "name": "list_more_loading",
+      "value": "正在載入更多…"
+    },
+    {
+      "name": "list_end",
+      "value": "已到結尾"
+    },
+    {
+      "name": "read_thread_count_fmt",
+      "value": "%1$s 封"
+    },
+    {
+      "name": "compose_reply_prefix",
+      "value": "Re: "
+    },
+    {
+      "name": "compose_forward_prefix",
+      "value": "Fwd: "
+    },
+    {
+      "name": "compose_quote_header_fmt",
+      "value": "—— 原始郵件（%1$s）——"
+    },
+    {
+      "name": "error_no_folder_fmt",
+      "value": "找不到目標資料夾：%1$s"
+    },
+    {
+      "name": "error_no_archive",
+      "value": "找不到歸檔資料夾"
+    },
+    {
+      "name": "error_no_trash",
+      "value": "找不到廢件匣"
+    },
+    {
+      "name": "wizard_discard_title",
+      "value": "放棄目前填寫？"
+    },
+    {
+      "name": "wizard_discard_keep",
+      "value": "繼續編輯"
+    },
+    {
+      "name": "wizard_discard_leave",
+      "value": "放棄並返回"
+    },
+    {
+      "name": "appearance_gesture_group",
+      "value": "列表手勢"
+    },
+    {
+      "name": "appearance_gesture_note",
+      "value": "關閉後列表列不回應左右滑，歸檔/刪除仍可從長按選單完成"
+    },
+    {
+      "name": "settings_row_notify",
+      "value": "通知"
+    },
+    {
+      "name": "notify_group_new",
+      "value": "新郵件提醒"
+    },
+    {
+      "name": "notify_new_mail",
+      "value": "新郵件通知"
+    },
+    {
+      "name": "notify_new_mail_title_fmt",
+      "value": "%1$s 封新郵件"
+    },
+    {
+      "name": "notify_new_mail_hidden",
+      "value": "有新郵件"
+    },
+    {
+      "name": "notify_lock_group",
+      "value": "隱私"
+    },
+    {
+      "name": "notify_lock_hide",
+      "value": "鎖定畫面隱藏內容"
+    },
+    {
+      "name": "notify_lock_hide_note",
+      "value": "鎖定畫面與通知欄只顯示「有新郵件」，不顯示主旨與帳戶"
+    },
+    {
+      "name": "notify_dnd_group",
+      "value": "勿擾"
+    },
+    {
+      "name": "notify_dnd_enabled",
+      "value": "勿擾時段"
+    },
+    {
+      "name": "notify_dnd_start",
+      "value": "開始"
+    },
+    {
+      "name": "notify_dnd_end",
+      "value": "結束"
+    },
+    {
+      "name": "notify_dnd_note",
+      "value": "勿擾時段內不發新郵件通知（如 22:00–08:00，可跨零點）"
+    },
+    {
+      "name": "notify_time_hint",
+      "value": "HH:mm"
+    },
+    {
+      "name": "notify_mute_group",
+      "value": "依帳戶靜音"
+    },
+    {
+      "name": "notify_mute_note",
+      "value": "靜音帳戶仍會同步，只是不發通知"
+    },
+    {
+      "name": "notify_realtime_group",
+      "value": "背景收信"
+    },
+    {
+      "name": "notify_realtime",
+      "value": "即時收信"
+    },
+    {
+      "name": "notify_realtime_note",
+      "value": "同步時保持背景執行，系統會顯示常駐通知"
+    },
+    {
+      "name": "notify_interval_group",
+      "value": "週期檢查間隔"
+    },
+    {
+      "name": "notify_interval_fmt",
+      "value": "%1$s 分鐘"
+    },
+    {
+      "name": "notify_interval_note",
+      "value": "系統對重複任務有 20 分鐘下限，15 分鐘檔按 20 分鐘生效"
+    },
+    {
+      "name": "notify_mode_idle",
+      "value": "目前為 IDLE 即時模式"
+    },
+    {
+      "name": "notify_mode_polling",
+      "value": "目前為週期模式"
+    },
+    {
+      "name": "notify_perm_group",
+      "value": "系統權限"
+    },
+    {
+      "name": "notify_perm_enable",
+      "value": "開啟通知權限"
+    },
+    {
+      "name": "notify_perm_ok",
+      "value": "通知權限已開啟"
+    },
+    {
+      "name": "notify_perm_denied_fmt",
+      "value": "通知權限未開啟：%1$s"
+    },
+    {
+      "name": "notify_send_failed_title",
+      "value": "傳送失敗"
+    },
+    {
+      "name": "notify_sync_failed_title",
+      "value": "同步失敗"
+    },
+    {
+      "name": "workability_desc",
+      "value": "背景週期收信擴充"
+    },
+    {
+      "name": "workability_label",
+      "value": "Jmail 週期收信"
+    },
+    {
+      "name": "common_add",
+      "value": "新增"
+    },
+    {
+      "name": "read_more",
+      "value": "更多"
+    },
+    {
+      "name": "read_body_loading",
+      "value": "正在取得內文…"
+    },
+    {
+      "name": "read_body_failed",
+      "value": "內文取得失敗"
+    },
+    {
+      "name": "read_show_images",
+      "value": "顯示圖片"
+    },
+    {
+      "name": "read_hide_images",
+      "value": "隱藏圖片"
+    },
+    {
+      "name": "read_images_loading",
+      "value": "正在透過核心代理載入圖片…"
+    },
+    {
+      "name": "read_images_partial",
+      "value": "張圖片載入失敗"
+    },
+    {
+      "name": "read_label",
+      "value": "標籤"
+    },
+    {
+      "name": "read_snooze",
+      "value": "稍後處理"
+    },
+    {
+      "name": "snooze_1h",
+      "value": "1 小時後"
+    },
+    {
+      "name": "snooze_tomorrow",
+      "value": "明天 09:00"
+    },
+    {
+      "name": "snooze_week",
+      "value": "下週"
+    },
+    {
+      "name": "snooze_done_fmt",
+      "value": "已稍後至 %1$s"
+    },
+    {
+      "name": "conflict_card_title_fmt",
+      "value": "有 %1$s 筆同步衝突待裁決"
+    },
+    {
+      "name": "conflict_expand",
+      "value": "展開"
+    },
+    {
+      "name": "conflict_collapse",
+      "value": "收合"
+    },
+    {
+      "name": "conflict_attempts_fmt",
+      "value": "已重試 %1$s 次"
+    },
+    {
+      "name": "conflict_keep_local",
+      "value": "保留本機"
+    },
+    {
+      "name": "conflict_keep_remote",
+      "value": "採用遠端"
+    },
+    {
+      "name": "conflict_resolved",
+      "value": "衝突已裁決"
+    },
+    {
+      "name": "attachment_unavailable_fmt",
+      "value": "附件 %1$s（%2$s）：核心尚未匯出附件位元組介面，暫只能檢視資訊"
+    },
+    {
+      "name": "compose_attach",
+      "value": "附件"
+    },
+    {
+      "name": "compose_attach_too_large_fmt",
+      "value": "附件 %1$s 超過單封上限 %2$s"
+    },
+    {
+      "name": "compose_attach_total_fmt",
+      "value": "附件合計超過上限 %1$s"
+    },
+    {
+      "name": "compose_attach_read_fmt",
+      "value": "讀取 %1$s 失敗：%2$s"
+    },
+    {
+      "name": "compose_schedule_1h",
+      "value": "1 小時後傳送"
+    },
+    {
+      "name": "compose_schedule_tomorrow",
+      "value": "明天 09:00 傳送"
+    },
+    {
+      "name": "compose_scheduled_fmt",
+      "value": "已定時傳送：%1$s"
+    },
+    {
+      "name": "compose_save_draft",
+      "value": "儲存草稿"
+    },
+    {
+      "name": "compose_draft_saved",
+      "value": "草稿已儲存"
+    },
+    {
+      "name": "compose_draft_delete",
+      "value": "刪除草稿"
+    },
+    {
+      "name": "compose_draft_deleted",
+      "value": "草稿已刪除"
+    },
+    {
+      "name": "labels_title",
+      "value": "標籤"
+    },
+    {
+      "name": "label_new_hint",
+      "value": "新標籤名稱"
+    },
+    {
+      "name": "labels_empty",
+      "value": "尚無標籤"
+    },
+    {
+      "name": "backup_title",
+      "value": "資料與備份"
+    },
+    {
+      "name": "backup_group_backup",
+      "value": "備份"
+    },
+    {
+      "name": "backup_do",
+      "value": "立即備份"
+    },
+    {
+      "name": "backup_hint",
+      "value": "備份包寫入所選目錄，完成後顯示路徑與大小"
+    },
+    {
+      "name": "backup_done_fmt",
+      "value": "備份完成：%1$s（%2$s）"
+    },
+    {
+      "name": "restore_group",
+      "value": "還原"
+    },
+    {
+      "name": "restore_do",
+      "value": "從備份包還原"
+    },
+    {
+      "name": "restore_hint",
+      "value": "僅支援本應用程式產生的備份包；還原前需二次確認"
+    },
+    {
+      "name": "restore_confirm_fmt",
+      "value": "確定從「%1$s」還原？目前資料將被覆蓋"
+    },
+    {
+      "name": "restore_done_fmt",
+      "value": "還原完成：郵件 %1$s 封，附件檔案 %2$s 個"
+    },
+    {
+      "name": "restore_rolled_back",
+      "value": "還原失敗，已回復到還原前狀態"
+    },
+    {
+      "name": "export_group",
+      "value": "匯出"
+    },
+    {
+      "name": "export_mbox",
+      "value": "將目前資料夾匯出為 MBOX"
+    },
+    {
+      "name": "export_eml",
+      "value": "將目前會話匯出為 EML"
+    },
+    {
+      "name": "export_need_folder",
+      "value": "請先選擇資料夾"
+    },
+    {
+      "name": "export_need_thread",
+      "value": "請先開啟一個會話"
+    },
+    {
+      "name": "export_mbox_done_fmt",
+      "value": "已匯出 %2$s 封到 %1$s"
+    },
+    {
+      "name": "export_eml_done_fmt",
+      "value": "已匯出 %1$s 個 EML 到 %2$s"
+    },
+    {
+      "name": "outbox_segment_scheduled",
+      "value": "定時傳送"
+    },
+    {
+      "name": "scheduled_empty",
+      "value": "尚無待傳郵件"
+    },
+    {
+      "name": "scheduled_at_fmt",
+      "value": "計畫傳送：%1$s"
+    },
+    {
+      "name": "scheduled_cancel",
+      "value": "取消"
+    },
+    {
+      "name": "scheduled_cancelled",
+      "value": "已取消定時傳送"
+    },
+    {
+      "name": "rules_title",
+      "value": "規則"
+    },
+    {
+      "name": "rules_empty",
+      "value": "尚無規則"
+    },
+    {
+      "name": "rule_new",
+      "value": "新增規則"
+    },
+    {
+      "name": "rule_edit",
+      "value": "編輯"
+    },
+    {
+      "name": "rule_save",
+      "value": "儲存"
+    },
+    {
+      "name": "rule_saved",
+      "value": "規則已儲存"
+    },
+    {
+      "name": "rule_deleted",
+      "value": "規則已刪除"
+    },
+    {
+      "name": "rule_delete_confirm_fmt",
+      "value": "刪除規則「%1$s」？"
+    },
+    {
+      "name": "rule_name",
+      "value": "名稱"
+    },
+    {
+      "name": "rule_name_hint",
+      "value": "例如：發票自動歸檔"
+    },
+    {
+      "name": "rule_priority",
+      "value": "優先順序（小者先執行）"
+    },
+    {
+      "name": "rule_trigger",
+      "value": "觸發時機"
+    },
+    {
+      "name": "rule_trigger_incoming",
+      "value": "收信時"
+    },
+    {
+      "name": "rule_trigger_manual",
+      "value": "手動"
+    },
+    {
+      "name": "rule_trigger_both",
+      "value": "兩者"
+    },
+    {
+      "name": "rule_condition",
+      "value": "條件"
+    },
+    {
+      "name": "rule_field_subject",
+      "value": "主旨"
+    },
+    {
+      "name": "rule_field_from",
+      "value": "寄件人"
+    },
+    {
+      "name": "rule_field_to",
+      "value": "收件人"
+    },
+    {
+      "name": "rule_field_attach",
+      "value": "含附件"
+    },
+    {
+      "name": "rule_op_contains",
+      "value": "包含"
+    },
+    {
+      "name": "rule_op_equals",
+      "value": "等於"
+    },
+    {
+      "name": "rule_op_starts",
+      "value": "開頭是"
+    },
+    {
+      "name": "rule_op_is_set",
+      "value": "已設定"
+    },
+    {
+      "name": "rule_value_hint",
+      "value": "比對值"
+    },
+    {
+      "name": "rule_action",
+      "value": "動作"
+    },
+    {
+      "name": "rule_kind_move",
+      "value": "移動到資料夾"
+    },
+    {
+      "name": "rule_kind_mark_read",
+      "value": "標記已讀"
+    },
+    {
+      "name": "rule_kind_mark_starred",
+      "value": "標記星號"
+    },
+    {
+      "name": "rule_kind_label",
+      "value": "加標籤"
+    },
+    {
+      "name": "rule_kind_delete",
+      "value": "本機刪除"
+    },
+    {
+      "name": "rule_kind_notify",
+      "value": "通知"
+    },
+    {
+      "name": "rule_param_hint",
+      "value": "目標 id（資料夾 rowid / 標籤 id）"
+    },
+    {
+      "name": "rule_stop",
+      "value": "命中後停止後續規則"
+    },
+    {
+      "name": "rule_error_name",
+      "value": "請填寫規則名稱"
+    },
+    {
+      "name": "rule_error_param",
+      "value": "此動作需要填寫目標 id"
+    },
+    {
+      "name": "rule_toggle_unavailable",
+      "value": "啟停需核心 setRuleEnabled 介面（目前 enabled=%1$s）；可先編輯規則儲存其他欄位"
+    },
+    {
+      "name": "rule_summary_fmt",
+      "value": "%1$s 個條件 · %2$s 個動作 · %3$s"
+    },
+    {
+      "name": "attachment_saved_fmt",
+      "value": "%1$s（%2$s）已儲存"
+    },
+    {
+      "name": "attachment_save_failed_fmt",
+      "value": "附件儲存失敗：%1$s"
+    },
+    {
+      "name": "export_eml_dest_note",
+      "value": "所選目錄"
+    },
+    {
+      "name": "about_keystore",
+      "value": "憑證庫形態"
+    },
+    {
+      "name": "read_risk_level_high",
+      "value": "危險"
+    },
+    {
+      "name": "read_risk_level_medium",
+      "value": "可疑"
+    },
+    {
+      "name": "read_risk_level_low",
+      "value": "提示"
+    },
+    {
+      "name": "read_risk_item_display",
+      "value": "寄件人顯示名稱與真實網域不符（疑似冒充）"
+    },
+    {
+      "name": "read_risk_item_replyto",
+      "value": "回覆位址與寄件網域不一致"
+    },
+    {
+      "name": "read_risk_item_auth",
+      "value": "寄信驗證未通過（SPF/DKIM/DMARC）"
+    },
+    {
+      "name": "read_risk_item_link",
+      "value": "連結文字與實際指向不一致"
+    },
+    {
+      "name": "read_risk_item_attach",
+      "value": "含危險類型附件"
+    },
+    {
+      "name": "read_risk_item_other",
+      "value": "其它風險提示位"
+    },
+    {
+      "name": "attachment_open_failed_fmt",
+      "value": "已儲存，但用系統應用程式開啟失敗：%1$s"
+    },
+    {
+      "name": "settings_row_aggregate",
+      "value": "郵件聚合顯示"
+    },
+    {
+      "name": "settings_aggregate_summary_on",
+      "value": "聚合收件匣（跨帳戶合併顯示）"
+    },
+    {
+      "name": "settings_aggregate_summary_off",
+      "value": "獨立顯示（按帳戶分開）"
+    },
+    {
+      "name": "settings_row_thread_group",
+      "value": "會話彙總"
+    },
+    {
+      "name": "settings_thread_group_summary_on",
+      "value": "已開啟：同主題往來郵件彙總為一個會話條目"
+    },
+    {
+      "name": "settings_thread_group_summary_off",
+      "value": "已關閉：每封郵件獨立一行顯示（預設）"
+    },
+    {
+      "name": "settings_row_stats",
+      "value": "匿名使用統計"
+    },
+    {
+      "name": "settings_stats_summary_on",
+      "value": "已開啟（匿名聚合設備資訊；關閉後立即清空佇列且不再傳送）"
+    },
+    {
+      "name": "settings_stats_summary_off",
+      "value": "已關閉（不採集不外發）"
+    },
+    {
+      "name": "settings_row_applock",
+      "value": "應用鎖"
+    },
+    {
+      "name": "settings_row_applock_summary",
+      "value": "未開啟（點擊開啟，需本機已錄入人臉/指紋或鎖屏 PIN）"
+    },
+    {
+      "name": "applock_suspended_note",
+      "value": "應用鎖（PIN/生物辨識）本期未開放：功能已明確掛起，不做假開關。目前請勿在共用裝置存放敏感郵件，後續版本開放前會在此說明。"
+    },
+    {
+      "name": "common_ok",
+      "value": "好"
+    },
+    {
+      "name": "diag_title",
+      "value": "診斷"
+    },
+    {
+      "name": "diag_bundle",
+      "value": "套件名稱"
+    },
+    {
+      "name": "diag_version",
+      "value": "版本"
+    },
+    {
+      "name": "diag_keystore",
+      "value": "憑證庫形態"
+    },
+    {
+      "name": "diag_credential",
+      "value": "憑證來源"
+    },
+    {
+      "name": "diag_credential_note",
+      "value": "憑證說明"
+    },
+    {
+      "name": "diag_device",
+      "value": "裝置"
+    },
+    {
+      "name": "diag_accounts",
+      "value": "帳戶"
+    },
+    {
+      "name": "diag_threads_fmt",
+      "value": "郵件 %1$s"
+    },
+    {
+      "name": "diag_boot_error",
+      "value": "最近啟動錯誤"
+    },
+    {
+      "name": "diag_sync_state",
+      "value": "最近同步狀態"
+    },
+    {
+      "name": "diag_account_list",
+      "value": "帳戶清單（電子郵件已打碼）"
+    },
+    {
+      "name": "diag_privacy_note",
+      "value": "診斷包只含版本、裝置、計數與打碼電子郵件，不含任何密碼、口令或完整電子郵件地址。"
+    },
+    {
+      "name": "diag_export",
+      "value": "匯出診斷包"
+    },
+    {
+      "name": "diag_export_done_fmt",
+      "value": "已匯出：%1$s"
+    },
+    {
+      "name": "diag_export_failed_fmt",
+      "value": "匯出失敗：%1$s"
+    },
+    {
+      "name": "privacy_gate_title",
+      "value": "隱私與資料說明"
+    },
+    {
+      "name": "privacy_gate_body",
+      "value": "Jmail（捷妹兒）是本地優先的郵件用戶端：郵件、附件與帳戶設定保存在本機，不上傳任何伺服器。"
+    },
+    {
+      "name": "privacy_gate_item_1",
+      "value": "· 帳戶口令保存在本機系統憑證庫（Asset Store）；不可用時降級為本機加密偏好儲存，並在「設定 · 診斷」如實顯示來源。"
+    },
+    {
+      "name": "privacy_gate_item_2",
+      "value": "· 連網僅用於收發郵件、可選圖片載入與檢查更新；不蒐集、不上報使用行為。"
+    },
+    {
+      "name": "privacy_gate_item_3",
+      "value": "· 你可以隨時在「設定 · 資料與備份」匯出/還原資料，或刪除帳戶與本機郵件。"
+    },
+    {
+      "name": "privacy_gate_agree",
+      "value": "同意並開始"
+    },
+    {
+      "name": "privacy_gate_note",
+      "value": "點擊「同意並開始」表示你已閱讀並同意上述說明；同意紀錄僅保存在本機。"
+    },
+    {
+      "name": "wizard_auth_type",
+      "value": "認證方式"
+    },
+    {
+      "name": "wizard_imap_security",
+      "value": "IMAP 加密"
+    },
+    {
+      "name": "wizard_smtp_security",
+      "value": "SMTP 加密"
+    },
+    {
+      "name": "wizard_sec_tls",
+      "value": "SSL/TLS"
+    },
+    {
+      "name": "wizard_sec_none",
+      "value": "無加密（明文）"
+    },
+    {
+      "name": "wizard_auth_app_password",
+      "value": "應用程式專用密碼"
+    },
+    {
+      "name": "wizard_auth_oauth2",
+      "value": "OAuth2"
+    },
+    {
+      "name": "wizard_oauth2_hint",
+      "value": "OAuth2 需瀏覽器授權；未設定 CLIENT_ID 時 core 會拒絕儲存"
+    },
+    {
+      "name": "compose_attach_provider_fmt",
+      "value": "附件 %1$s 超過 %2$s 的 %3$s 上限"
+    },
+    {
+      "name": "compose_attach_total_provider_fmt",
+      "value": "附件合計超過 %1$s 的 %2$s 上限"
+    },
+    {
+      "name": "compose_quota_note_fmt",
+      "value": "服務商 %1$s 單封 %2$s；應用上限單封 %3$s、合計 %4$s（取較小者）"
+    },
+    {
+      "name": "applock_summary_on",
+      "value": "已開啟（啟動與返回時需驗證身分）"
+    },
+    {
+      "name": "applock_turned_on",
+      "value": "App lock on"
+    },
+    {
+      "name": "applock_turned_off",
+      "value": "App lock off"
+    },
+    {
+      "name": "vip_title",
+      "value": "VIP 會員"
+    },
+    {
+      "name": "vip_state_none",
+      "value": "未啟用"
+    },
+    {
+      "name": "vip_state_active",
+      "value": "已啟用"
+    },
+    {
+      "name": "vip_state_expired",
+      "value": "已過期"
+    },
+    {
+      "name": "vip_state_revoked",
+      "value": "已被吊銷"
+    },
+    {
+      "name": "vip_state_loading",
+      "value": "讀取中…"
+    },
+    {
+      "name": "vip_email_fmt",
+      "value": "授權信箱：%1$s"
+    },
+    {
+      "name": "vip_expiry_fmt",
+      "value": "到期：%1$s"
+    },
+    {
+      "name": "vip_expiry_permanent",
+      "value": "永久"
+    },
+    {
+      "name": "vip_limit_label",
+      "value": "帳戶上限"
+    },
+    {
+      "name": "vip_limit_unlimited",
+      "value": "不限"
+    },
+    {
+      "name": "vip_limit_fmt",
+      "value": "最多 %1$s 個"
+    },
+    {
+      "name": "vip_summary_active_fmt",
+      "value": "已啟用 · %1$s"
+    },
+    {
+      "name": "vip_input_placeholder",
+      "value": "貼上啟用碼（JMAILVIP1.…）"
+    },
+    {
+      "name": "vip_paste",
+      "value": "貼上"
+    },
+    {
+      "name": "vip_activate",
+      "value": "啟用"
+    },
+    {
+      "name": "vip_deactivate",
+      "value": "解除啟用"
+    },
+    {
+      "name": "vip_deactivate_confirm",
+      "value": "解除後本機回到免費方案；已有帳戶與郵件繼續可用，只是暫時無法新增帳戶。確認解除？"
+    },
+    {
+      "name": "vip_deactivate_yes",
+      "value": "確認解除"
+    },
+    {
+      "name": "vip_cancel",
+      "value": "取消"
+    },
+    {
+      "name": "vip_renew",
+      "value": "去續費"
+    },
+    {
+      "name": "vip_note",
+      "value": "VIP 權益：帳戶數量不限。到期後已有帳戶繼續正常使用，只是暫時無法新增帳戶；續費後立即恢復。"
+    },
+    {
+      "name": "vip_paste_empty",
+      "value": "剪貼簿裡沒有文字，請長按輸入框貼上"
+    },
+    {
+      "name": "vip_paste_failed_fmt",
+      "value": "讀取剪貼簿失敗：%1$s"
+    },
+    {
+      "name": "vip_renew_failed_fmt",
+      "value": "開啟續費頁失敗：%1$s"
+    },
+    {
+      "name": "accounts_limit_reached_fmt",
+      "value": "已達免費方案上限（%1$s 個帳戶）；啟用 VIP 可解除限制（設定 → VIP）"
+    },
+    {
+      "name": "settings_row_update",
+      "value": "檢查更新"
+    },
+    {
+      "name": "ota_title",
+      "value": "檢查更新"
+    },
+    {
+      "name": "ota_version_group",
+      "value": "版本資訊"
+    },
+    {
+      "name": "ota_current_version",
+      "value": "目前版本"
+    },
+    {
+      "name": "ota_latest_version",
+      "value": "最新版本"
+    },
+    {
+      "name": "ota_status_idle",
+      "value": "尚未檢查"
+    },
+    {
+      "name": "ota_checking",
+      "value": "正在檢查更新…"
+    },
+    {
+      "name": "ota_status_available_fmt",
+      "value": "發現新版本 %1$s"
+    },
+    {
+      "name": "ota_status_manual_fmt",
+      "value": "需要更新到 %1$s 才能繼續使用"
+    },
+    {
+      "name": "ota_status_short_manual",
+      "value": "需要更新"
+    },
+    {
+      "name": "ota_status_deferred",
+      "value": "暫無可用更新（分批推送中，請稍後再試）"
+    },
+    {
+      "name": "ota_status_up_to_date",
+      "value": "已是最新版本"
+    },
+    {
+      "name": "ota_status_error_fmt",
+      "value": "檢查失敗：%1$s"
+    },
+    {
+      "name": "ota_check_button",
+      "value": "檢查更新"
+    },
+    {
+      "name": "ota_open_download",
+      "value": "官網下載"
+    },
+    {
+      "name": "ota_ignore_version",
+      "value": "忽略此版本"
+    },
+    {
+      "name": "ota_notes_title",
+      "value": "更新說明"
+    },
+    {
+      "name": "ota_auto_check_title",
+      "value": "自動檢查更新"
+    },
+    {
+      "name": "ota_auto_launch",
+      "value": "每次啟動"
+    },
+    {
+      "name": "ota_auto_daily",
+      "value": "每天"
+    },
+    {
+      "name": "ota_auto_weekly",
+      "value": "每週"
+    },
+    {
+      "name": "ota_auto_off",
+      "value": "關閉"
+    },
+    {
+      "name": "ota_beta_title",
+      "value": "Beta 渠道"
+    },
+    {
+      "name": "ota_beta_note",
+      "value": "開啟後檢查 Beta 渠道更新清單；預設使用穩定渠道。"
+    },
+    {
+      "name": "ota_stage_a_note",
+      "value": "應用內可下載並校驗更新包，儲存到你選擇的目錄後，需在系統「檔案管理」或安裝介面手動確認安裝；應用無法代你直接安裝。"
+    },
+    {
+      "name": "ota_stage_b_note",
+      "value": "應用市場更新（updateManager）將在上架後啟用。"
+    },
+    {
+      "name": "ota_new_version_title",
+      "value": "發現新版本"
+    },
+    {
+      "name": "ota_available_message_fmt",
+      "value": "目前版本 %1$s，最新版本 %2$s"
+    },
+    {
+      "name": "ota_forced_title",
+      "value": "需要更新"
+    },
+    {
+      "name": "ota_forced_message_fmt",
+      "value": "目前版本 %1$s 低於最低要求 %2$s，請在應用內下載更新包並依提示在系統介面確認安裝。"
+    },
+    {
+      "name": "ota_later",
+      "value": "稍後"
+    },
+    {
+      "name": "ota_err_network",
+      "value": "網路連線失敗，請檢查網路後重試"
+    },
+    {
+      "name": "ota_err_http",
+      "value": "更新伺服器回應異常"
+    },
+    {
+      "name": "ota_err_signature",
+      "value": "更新清單簽章驗證失敗，已中止檢查"
+    },
+    {
+      "name": "ota_err_signature_unavailable",
+      "value": "目前安裝包缺少 OTA 驗簽能力，請透過官網下載更新"
+    },
+    {
+      "name": "ota_err_manifest",
+      "value": "更新清單格式不符要求"
+    },
+    {
+      "name": "ota_err_domain",
+      "value": "更新清單類型不符（非行動 OTA 清單）"
+    },
+    {
+      "name": "ota_err_app_id",
+      "value": "更新清單與本應用不符"
+    },
+    {
+      "name": "ota_err_url",
+      "value": "更新清單中的下載網址不受信任"
+    },
+    {
+      "name": "ota_err_privacy",
+      "value": "尚未同意隱私說明，無法檢查更新"
+    },
+    {
+      "name": "ota_err_internal",
+      "value": "檢查更新失敗"
+    },
+    {
+      "name": "ota_open_failed_fmt",
+      "value": "開啟瀏覽器失敗：%1$s"
+    },
+    {
+      "name": "ota_ignored_toast_fmt",
+      "value": "已忽略版本 %1$s"
+    },
+    {
+      "name": "ota_download_start",
+      "value": "應用內下載"
+    },
+    {
+      "name": "ota_download_pause",
+      "value": "暫停"
+    },
+    {
+      "name": "ota_download_resume",
+      "value": "繼續"
+    },
+    {
+      "name": "ota_download_cancel",
+      "value": "取消"
+    },
+    {
+      "name": "ota_retry",
+      "value": "重試"
+    },
+    {
+      "name": "ota_downloading",
+      "value": "正在下載安裝包…"
+    },
+    {
+      "name": "ota_download_progress_fmt",
+      "value": "已下載 %1$s MB / %2$s MB（%3$s%%）"
+    },
+    {
+      "name": "ota_download_paused",
+      "value": "已暫停"
+    },
+    {
+      "name": "ota_download_cancelled",
+      "value": "已取消下載"
+    },
+    {
+      "name": "ota_verifying",
+      "value": "正在校驗安裝包…"
+    },
+    {
+      "name": "ota_verify_ok",
+      "value": "安裝包校驗通過"
+    },
+    {
+      "name": "ota_ready",
+      "value": "安裝包已校驗，可儲存"
+    },
+    {
+      "name": "ota_save_package",
+      "value": "儲存安裝包"
+    },
+    {
+      "name": "ota_delivering",
+      "value": "正在儲存安裝包…"
+    },
+    {
+      "name": "ota_save_ok",
+      "value": "安裝包已儲存"
+    },
+    {
+      "name": "ota_saved_path_fmt",
+      "value": "已儲存到：%1$s"
+    },
+    {
+      "name": "ota_save_failed_fmt",
+      "value": "儲存失敗：%1$s"
+    },
+    {
+      "name": "ota_open_install",
+      "value": "去安裝"
+    },
+    {
+      "name": "ota_open_ok",
+      "value": "已嘗試開啟安裝介面，請在系統介面確認"
+    },
+    {
+      "name": "ota_open_failed",
+      "value": "無法直接開啟安裝介面"
+    },
+    {
+      "name": "ota_awaiting_confirm",
+      "value": "已儲存，等待你在系統介面確認安裝"
+    },
+    {
+      "name": "ota_guide_title",
+      "value": "如何安裝"
+    },
+    {
+      "name": "ota_guide_saved_fmt",
+      "value": "HAP 已儲存到：%1$s。請開啟「檔案管理」找到該檔案點擊安裝，系統會要求確認；一般應用無法直接安裝"
+    },
+    {
+      "name": "ota_guide_step1",
+      "value": "開啟系統的「檔案管理」應用"
+    },
+    {
+      "name": "ota_guide_step2",
+      "value": "進入「下載」或你剛才選擇的儲存目錄"
+    },
+    {
+      "name": "ota_guide_step3",
+      "value": "找到並點擊儲存的 HAP 檔案（檔名以 .hap 結尾）"
+    },
+    {
+      "name": "ota_guide_step4",
+      "value": "依系統提示確認安裝；系統可能要求驗證身分或允許安裝未知來源應用"
+    },
+    {
+      "name": "ota_guide_step5",
+      "value": "若系統提示來源不受信任或不允許安裝，請改用應用市場版本或官網下載"
+    },
+    {
+      "name": "ota_file_manager",
+      "value": "檔案管理"
+    },
+    {
+      "name": "ota_system_confirm",
+      "value": "系統會要求確認安裝"
+    },
+    {
+      "name": "ota_cannot_install_directly",
+      "value": "一般應用無法直接安裝，需要在系統介面手動確認"
+    },
+    {
+      "name": "ota_install_trust_hint",
+      "value": "若系統提示來源不受信任或不允許安裝，請改用應用市場版本或官網下載"
+    },
+    {
+      "name": "ota_download_failed_fmt",
+      "value": "下載失敗：%1$s"
+    },
+    {
+      "name": "ota_verify_failed_fmt",
+      "value": "校驗失敗：%1$s"
+    },
+    {
+      "name": "ota_err_download",
+      "value": "下載失敗，請檢查網路後重試"
+    },
+    {
+      "name": "ota_err_storage",
+      "value": "儲存空間不足"
+    },
+    {
+      "name": "ota_err_size",
+      "value": "安裝包大小與清單不一致"
+    },
+    {
+      "name": "ota_err_sha",
+      "value": "安裝包 SHA-256 校驗失敗"
+    },
+    {
+      "name": "ota_err_zip",
+      "value": "安裝包解壓校驗失敗"
+    },
+    {
+      "name": "ota_err_meta",
+      "value": "安裝包中繼資料校驗失敗"
+    },
+    {
+      "name": "ota_err_package",
+      "value": "安裝包包名與本應用不一致"
+    },
+    {
+      "name": "ota_err_version",
+      "value": "安裝包版本與清單不一致"
+    },
+    {
+      "name": "ota_err_build_mode",
+      "value": "安裝包不是 release 建置"
+    },
+    {
+      "name": "ota_err_save",
+      "value": "儲存安裝包失敗"
+    },
+    {
+      "name": "ota_err_open",
+      "value": "無法開啟安裝介面"
+    }
+  ]
+}

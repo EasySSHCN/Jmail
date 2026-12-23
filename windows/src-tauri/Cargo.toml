@@ -1,0 +1,87 @@
+# 本 crate 的 version 不参与发布，仅供 cargo 内部使用；
+# 应用对外版本见 windows/src-tauri/tauri.conf.json 的 version（发布时以 exe 的 FileVersion/ProductVersion 为准）。
+# 勿把 0.1.0 当成漏改的版本号（项目协调 2026-12-13 评审结论：维持 0.1.0）。
+[package]
+name = "jmail-win-bin"
+version = "0.1.0"
+edition = "2021"
+license = "LicenseRef-Proprietary"
+description = "Jmail Windows 单文件绿色版壳（Tauri2 + WebView2，D-05/D-06/D-07）"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# W40：系统托盘（Foxmail 模式）——托盘图标/右键菜单/左键 toggle 需 tray-icon feature
+tauri = { version = "2", features = ["tray-icon"] }
+# R-20261218 单实例守卫（项目负责人 截图：0.8.14 关到托盘后再次启动 → 2 个 Jmail 托盘图标并存）：
+# tauri-plugin-single-instance Windows 实现 = 命名互斥量（<identifier>-sim）+ 隐藏消息窗
+# （<identifier>-siw / class <identifier>-sic，WM_COPYDATA），第二实例转发参数给第一实例
+# 回调后 exit(0)；必须在其它插件与 setup 之前注册（第二实例不建 splash/tray/主窗）。
+# 离线可用：rsproxy 缓存 2.5.5（manifest 要求 tauri 2.12+，本树 tauri 2.13.0；
+# edition 2024 / rust-version 1.90，本机 rustc 1.99.1 兼容）。
+tauri-plugin-single-instance = "2"
+# W41 任务2：托盘失败气泡通知（主窗隐藏态收取失败系统通知浮出；F8 链增强）
+tauri-plugin-notification = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# W42：tokio 补 net/io-util（download.rs TcpStream 分段读流；运行时仍由 tauri::async_runtime 提供）
+tokio = { version = "1", features = ["time", "net", "io-util"] }
+# R-20261203-018：附件下载保存对话框（rfd = Tauri dialog 插件底层；直用免插件
+# JS API 与 capability 配置，Windows 走 IFileDialog 原生对话框）
+rfd = "0.15"
+
+# M1-W2：jmail-api staticlib 同进程直链（04 §2.1 / m1-core-report §7.2 建议）。
+# M1-W3：test_connection 升为门面正规用例，壳侧 jmail-protocol 直连依赖撤除——
+# 壳只经 jmail-api / jmail-model（红线 2：UI → 壳 → core 单向）。
+jmail-api = { path = "../../core/crates/jmail-api" }
+jmail-model = { path = "../../core/crates/jmail-model" }
+# R-20261203-008：数据根判定链 + AppData→便携迁移（jmail-platform::data_dir）
+jmail-platform = { path = "../../core/crates/jmail-platform" }
+# W12 R-20261204-010锛氬鍏?eml 澶勭悊 base64 浼犺緭锛堝墠绔?FileReader 鈫?b64 鈫?姊爣绛鹃潰锛?
+base64 = "0.22"
+
+# W15 R-W4#4：jmail-img:// 图片代理缓存键（sha256(url) hex，07 §13 blobs/img-cache/<sha256> 口径）
+sha2 = "0.10"
+
+# W42 D-08 updater：minisign Ed25519 验签（jedisct1 minisign-verify 纯验证 crate；
+# 与发布侧 minisign CLI 0.11 同作者同格式——canonical 串 url\nsha256\nversion\npub_date
+# 与 scripts/push-release.ps1 L88 逐字节一致，verify.rs 内注释为准）。
+minisign-verify = "0.2"
+
+# W42 D-08 updater download.rs：复用 core 同款 TLS 底座（jmail-crypto::tls::connector，
+# rustls + webpki-roots 强校验，D-17 同源零关闭开关）——不引入新第三方 HTTP 栈，
+# HTTP/1.1 分段读流在本模块实现（对齐 jmail-protocol https_get 同族形态）。
+jmail-crypto = { path = "../../core/crates/jmail-crypto" }
+# W42：download.rs SNI 名构造（与 core workspace 同 1.x 系；jmail-crypto 依赖面一致）
+rustls-pki-types = "1"
+
+# W26 R-052 P3⑧：Windows Hello（WinRT UserConsentVerifier 认证中心 API——探测+认证；
+# default-features 关闭避免全量 Win32 特性面膨胀；与 tauri 内部 windows 版本解耦，
+# 壳侧只传裸句柄 isize）
+# W42 D-08 updater：追加 Win32_Security_WinTrust + Win32_Security_Cryptography
+# （WINTRUST_DATA 结构体在 windows 0.61 受 Cryptography feature 门控；WinVerifyTrustEx
+# Authenticode 宽序校验，verify.rs——EV 证书手工清单 B5 就绪前无签名 exe 跳过该层并记日志，
+# 签名存在则必须有效）。
+windows = { version = "0.61", default-features = false, features = [
+    "Foundation",
+    "Security_Credentials_UI",
+    "Win32_Foundation",
+    # R-20261218 新邮件通知点击：主窗前台加固（show/SetForegroundWindow/AttachThreadInput/
+    # SetWindowPos——Windows 前台锁下后台进程不能直接抢焦点）
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_System_Threading",
+    "Win32_Security_WinTrust",
+    "Win32_Security_Cryptography",
+    # R-20261217-004：启动失败对话框语言探测（GetUserDefaultUILanguage）
+    "Win32_Globalization",
+] }
+
+# 发布档与 docs/04 §4.1 / core workspace profile 对齐（W8 体积收口：基线从未配置——
+# release 默认带符号表未 strip；lto=fat + strip + panic=abort 零功能风险。
+# TOML 段序注意：本段必须在文件末尾，否则截断后续依赖）。
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

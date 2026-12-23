@@ -1,0 +1,35 @@
+# Jmail Android — 依赖版本目录（当前稳定版快照 2026-12-03）
+[versions]
+agp = "9.4.0"                 # AGP 9.4（2026-09 稳定版，要求 Gradle 9.6.0+ / JDK 17+ / build-tools 36.0.0）
+kotlin = "2.2.21"             # Kotlin 2.2 bugfix 稳定线（2.x Compose 编译器随发行内置）
+coreKtx = "1.15.0"
+lifecycle = "2.8.7"
+activityCompose = "1.11.0"
+composeBom = "2026.09.00"     # Compose BOM 稳定线（映射 Compose 1.10 / Material3 1.4）
+navigationCompose = "2.9.6"   # Navigation Compose 稳定线（M2 W1-2 导航骨架，docs/10 §10）
+workRuntime = "2.9.1"         # WorkManager（05 §5.1 周期同步底座）——2.10.0 的 WorkDatabase_Impl 按 Room 2.7 生成，与依赖树锁定的 room 2.6.1 不兼容，启动期反射 NoSuchMethodException；降 2.9.1 与传递 room 2.5.0 自洽（2026-12-11 真机+dexdump 双证）
+biometric = "1.1.0"           # androidx.biometric（05 §6 应用锁 BiometricPrompt）
+fragment = "1.8.5"            # FragmentActivity（BiometricPrompt 宿主要求）
+
+[libraries]
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycle" }
+androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
+androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
+androidx-compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
+androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
+androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
+androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+androidx-compose-material-window = { group = "androidx.compose.material3", name = "material3-window-size-class" }
+androidx-compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
+androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigationCompose" }
+androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "workRuntime" }
+androidx-biometric = { group = "androidx.biometric", name = "biometric", version.ref = "biometric" }
+androidx-fragment-ktx = { group = "androidx.fragment", name = "fragment-ktx", version.ref = "fragment" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+# AGP 9 起不再需要 org.jetbrains.kotlin.android（内置 Kotlin 支持）——保留条目仅为版本参考
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

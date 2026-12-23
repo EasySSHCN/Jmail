@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-i18n-doc="cl.title">版本更新记录 · Jmail（v0.1.1 → v0.8.23 全量日志）</title>
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<meta name="description" content="Jmail 版本更新记录：v0.1.1 → v0.8.23 全部已发布版本的完整日志，新增 / 修复 / 工程三类逐条陈列，每版公示 SHA-256（取自 releases/ 归档实发值）。当前版本：Windows / Android / 鸿蒙 v0.8.23 正式版（Stable，定向修复批，2026-12-23 发布）。">
+<meta name="keywords" content="Jmail版本更新记录,Jmail changelog,版本历史,SHA256公示,正式版更新">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Jmail">
+<meta property="og:title" content="Jmail 版本更新记录">
+<meta property="og:description" content="v0.1.1 → v0.8.23 全量日志：新增 / 修复 / 工程逐条陈列，SHA-256 逐版公示。">
+<meta property="og:url" content="https://www.jmail.cn/changelog.html">
+<meta property="og:image" content="https://jmail.cn/assets/og-brand.png">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Jmail 版本更新记录">
+<meta name="twitter:description" content="v0.1.1 → v0.8.23 全量日志：新增 / 修复 / 工程逐条陈列，SHA-256 逐版公示。">
+<meta name="twitter:image" content="https://jmail.cn/assets/og-brand.png">
+<link rel="canonical" href="https://www.jmail.cn/changelog.html">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "name": "Jmail 版本更新记录",
+      "url": "https://www.jmail.cn/changelog.html",
+      "inLanguage": "zh-CN",
+      "isPartOf": { "@type": "WebSite", "name": "Jmail", "url": "https://www.jmail.cn/" }
+    },    {
+      "@type": "SoftwareRelease",
+      "name": "Jmail v0.8.23（Stable，定向修复批）",
+      "softwareVersion": "0.8.23",
+      "datePublished": "2026-12-23",
+      "operatingSystem": "Windows 10/11 (x64); Android 10+ / HarmonyOS 4.2+",
+      "releaseNotes": "Jmail 0.8.23（定向修复批）：Windows——清理 0.8.22 v5 诊断埋点（移除 [diag] toast、debug-move.log 文件日志及 diag_move_log 命令/IPC），继承 0.8.22 v4-r2/v5 移动三路径修复（多选右键转移优先级、拖拽 disable_drag_drop_handler、吞错点显式错误 toast、无 COPYUID 服务器 SEARCH 定位与撞键降级）；Harmony——其他 IMAP/SMTP 新增加密选择器（SSL/TLS 默认 / 无加密明文，R-20261223-004），SMTP 端口随加密档 hint 化（993/143、465/25）；Android——随版本重建（versionCode 80203），无独立功能变更。升级须知：Windows 0.8.17–0.8.22 用户可应用内升级到 0.8.23；0.8.15/0.8.16 仍需救生包或手动覆盖；Android 0.8.20 起可应用内升级（本版 versionCode 80203）；Harmony 0.8.20 起支持应用内检查/验签/下载及保存引导（本版 versionCode 36，仍为调试签名 profile，仅登记 UDID 可安装，AppGallery 延后）。已知问题/未验项：C3 复验 PASS（鸿蒙真机 C3-W6，12 行正文判据：逐行分离/1.6× 行距/无叠字乱码；证据 evidence/ch-b-smoke-0822/c3-w6/RESULT.txt）；聚合展开/HTML/暗色同窗 NOT_RUN；加密选择器底色 UNVERIFIED；签名收口待证书（R-20261218-008 待开发）；360 拦截提示保留。三端同版本 0.8.23（Android versionCode 80203，鸿蒙 versionCode 36）。",
+      "softwareRequirements": "Windows 10/11（WebView2 运行时）；Android 10+ / 鸿蒙 4.2+"
+    },
+
+    {
+      "@type": "SoftwareRelease",
+      "name": "Jmail v0.8.2（Stable）",
+      "softwareVersion": "0.8.2",
+      "datePublished": "2026-12-12",
+      "operatingSystem": "Windows 10/11 (x64); Android 10+ / HarmonyOS 4.2+",
+      "fileSize": "19.91MB",
+      "releaseNotes": "v0.8.2 为验证收口版，本版无用户可见新功能，三端功能面与 v0.8.1 完全一致：Android 真机取证落账（阅读页星标 → 服务端实收 A0006/A0007 UID STORE 4 FLAGS.SILENT (\\Seen)/(\\Flagged)；会话行长按 → 菜单 → 多选；附件条；IMAP IDLE 服务常驻与服务端 A0006 IDLE / + idling 取证，握手失败真因为测试侧 mock 缺陷而非产品缺陷）；修复 debug 包专属「明文测试（本地 fixture）」开关因分支顺序失效（release 包不含该开关，用户侧加密行为不变）；工程侧补齐设备操作红线脚本、mock IMAP 的 UID 前缀命令 / IDLE / 附件 multipart 与离线定位单测。未验证项：IDLE ≥4 小时连续稳定性（29 分钟预算已实测：IDLE 自 13:54:34 保持 29 分 42 秒后客户端主动 DONE 并立即续期，期间零重连、进程未变）、阅读页回复 / 转发 / 标未读 / 删除、附件「另存为」落盘成功路径。",
+      "softwareRequirements": "Windows 10/11（WebView2 运行时）；Android 10+ / 鸿蒙 4.2+"
+    }
+  ]
+}
+</script>
+<link rel="stylesheet" href="assets/style.css?v=20261219b">
+<script>(function(){try{var q=location.search,t=localStorage.getItem("jmail-theme");if(q.indexOf("theme=dark")>=0)t="dark";else if(q.indexOf("theme=light")>=0)t="light";if(t==="dark"||(!t&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}})();</script>
+</head>
+<body data-page="announcement">
+
+
+
+<header class="site-header">
+  <script>(function(){try{var p=location.pathname.split("/").pop()||"index.html";var r="";try{if(document.referrer)r=document.referrer;}catch(e){}new Image().src="/api/visit/track.php?p="+encodeURIComponent(p)+"&r="+encodeURIComponent(r)+"&t="+Date.now();}catch(e){}})();</script>
+  <div class="header-inner">
+    <a class="brand" href="index.html"><img class="logo-img logo-img-light" src="assets/logo-light.png?v=20261208" alt="" width="26" height="26"><img class="logo-img logo-img-dark" src="assets/logo-dark.png?v=20261208" alt="" width="26" height="26"><span class="bw-j">J</span><span class="bw-mail">mail</span></a>
+    <nav class="site-nav" aria-label="主导航">
+      <a href="index.html" data-nav="index" data-i18n="nav.home">首页</a>
+      <a href="download.html" data-nav="download" data-i18n="nav.download">下载</a>
+      <a href="features.html" data-nav="features" data-i18n="nav.features">特性</a>
+      <a href="changelog.html" data-nav="announcement" aria-current="page" data-i18n="nav.announcement">版本更新记录</a>
+      <a href="docs.html" data-nav="docs" data-i18n="nav.docs">文档</a>
+      <a href="https://jmail.vip/" target="_blank" rel="noopener" data-i18n="nav.vip">VIP</a>
+
+      <a href="feedback.html" data-nav="feedback" data-i18n="nav.feedback">反馈</a>
+    </nav>
+    <button id="lang-toggle" class="theme-btn" type="button" aria-label="切换语言">繁</button>
+    <button id="theme-toggle" class="theme-btn" type="button" aria-label="切换深浅主题">🌙 深色</button>
+  </div>
+</header>
+
+
+
+
+<main>
+  <section class="hero container" style="padding-bottom:36px;">
+    <h1 data-i18n="cl.h1">版本更新记录</h1>
+<p class="sub" data-i18n="cl.sub">v0.1.1 → v0.8.23 全量日志 · 新增 / 修复 / 工程逐条陈列</p>
+    <p><span class="status-badge ok" data-i18n="cl.badge">📌 当前版本：v0.8.23 正式版（Stable，定向修复批）· 2026-12-23 发布 · Windows / Android / 鸿蒙 同版本</span></p>
+    <p class="muted" style="max-width:820px;margin:0 auto;" data-i18n-html="cl.note.html">本页为完整更新记录；Windows 已安装用户由客户端自动升级（见<a href="download.html">自动更新说明</a>），Android / Harmony 请按下方 0.8.20 升级须知（按平台）操作。所有 SHA-256 一律取自 <code class="inline">releases/</code> 归档实发值（SHA256SUMS）；与波次报告口径不一致时以归档为准。</p>
+  </section>
+
+  <section class="section container" style="padding-top:0;max-width:880px;">
+    <!-- ============ v0.8.23 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.8.23</span>
+        <span class="cl-tag stable">正式版</span>
+        <span class="cl-tag latest">最新</span>
+        <span class="cl-meta">2026-12-23 · Windows / Android / 鸿蒙 定向修复批</span>
+      </div>
+      <h4>🖥 桌面端（清理诊断埋点 + 继承 v5 移动修复）</h4>
+      <ul>
+        <li><strong>清理诊断埋点</strong>：移除 0.8.22 v5 可见 [diag] toast、debug-move.log 文件日志及 diag_move_log 命令/IPC 调用；已存在的旧 debug-move.log 不自动删除。</li>
+        <li><strong>移动三路径修复继承（R-20261222-001）</strong>：多选右键转移优先级（多选集 &gt;1 时集合优先）、拖拽移动 disable_drag_drop_handler、吞错点显式错误 toast、无 COPYUID 服务器 SEARCH 精确定位 new_uid 与撞键降级本地重同步。</li>
+      </ul>
+      <h4>🌊 鸿蒙端（R-20261223-004）</h4>
+      <ul>
+        <li><strong>加密选择器</strong>：其他 IMAP/SMTP 新增 SSL/TLS（默认）/ 无加密（明文）两态选择；SMTP 端口随加密档 hint 化（993/143、465/25）；其他 IMAP 端口 hint 保留。</li>
+      </ul>
+      <h4>🤖 Android</h4>
+      <ul>
+        <li>随 0.8.23 重建打包（versionCode 80203），无独立功能变更。</li>
+      </ul>
+      <h4>⚠ 升级须知</h4>
+      <ul>
+        <li><strong>Windows 0.8.17–0.8.22 用户</strong>：可应用内升级到 0.8.23。</li>
+        <li><strong>0.8.15 / 0.8.16 用户</strong>：仍需一次性救生包或手动覆盖到 0.8.17 及以上。</li>
+        <li><strong>Android</strong>：0.8.20 起可应用内升级（本版 versionCode 80203）。</li>
+        <li><strong>Harmony</strong>：0.8.20 起支持应用内检查/验签/下载及保存引导（本版 versionCode 36）；当前 HAP 为调试签名 profile，仅登记 UDID 可安装，AppGallery 上架延后。</li>
+        <li><strong>360 等安全软件提示</strong>：HEUR/QVM 误报、包暂未代码签名；请选择允许/加入信任区或稍后再试；签名收口池 R-20261218-008 维持待开发。</li>
+      </ul>
+      <h4>📐 版本口径</h4>
+      <ul>
+        <li><strong>三端同版本号</strong>：Windows exe / Android APK / 鸿蒙 HAP 同为 0.8.23（Android versionCode 80203，鸿蒙 versionCode 36）</li>
+        <li>发布产物 SHA-256：Windows exe ebaa1c34b5ef6ef5cfce9aa87b6ac0cfdfee49aada3a4f229ac347b4be6a7c8b（21,494,272 B）；Android arm64 09c99558815fa55b4771a4ad0694d8171d0f308b7f4da8ad6b7a09d1ff3f6add（26,285,571 B）；Android armv7 d72d0df105ec84afbef268fce7a0281a5d5b9aee963e6e5bed3a4190e7bbe621（20,832,977 B）；鸿蒙 HAP 1476391c31b366d38c546ba4dcfcf5c1dda3b548f1a4c6612213da33ac61f316（22,487,397 B）</li>
+      </ul>
+      <h4>🧷 已知问题 / 未验项（如实披露）</h4>
+      <ul>
+        <li>C3 复验 PASS（鸿蒙真机 C3-W6，12 行正文判据：逐行分离/1.6× 行距/无叠字乱码；证据 evidence/ch-b-smoke-0822/c3-w6/RESULT.txt）；聚合展开/HTML 邮件/暗色主题同窗取证 NOT_RUN（池 R-20261221-002 / R-20261221-009）。</li>
+        <li>鸿蒙其他 IMAP 加密选择器底色 UNVERIFIED。</li>
+        <li>撤销 0.8.22 迭代记录中 Windows 多选/拖拽批量移动自动化判据 UNVERIFIED 的旧口径（v5 已在真实交互复测三路径 PASS；本版清理后的 exe 仍须 Windows 测试机 高频冒烟 10 条复验）。</li>
+        <li>发布物代码签名收口待证书（池 R-20261218-008 维持待开发；360 误报申诉随之）。</li>
+        <li>设备统计默认开启（设置内可关闭）；Harmony 断点续传/强制更新态/断网负路径 NOT_RUN 口径延续。</li>
+      </ul>
+    </div>
+
+    <!-- ============ v0.8.22 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.8.22</span>
+        <span class="cl-tag stable">正式版</span>
+        <span class="cl-meta">2026-12-21 · Windows / Android / 鸿蒙 功能批</span>
+      </div>
+      <h4>🖥 桌面端（池 R-20261220-004/005/006、R-20261214-004/008、R-20261217-001/004/013、R-20261215-002）</h4>
+      <ul>
+        <li><strong>发件人列字重（R-20261220-004）</strong>：已读邮件发件人列改正常字重（与主题列一致），未读保持加粗。</li>
+        <li><strong>版本号徽章金色（R-20261220-005）</strong>：右上版本号徽章在本机许可已激活时变金色（VIP 专属 token，浅/深双主题，状态切换即时）。</li>
+        <li><strong>拖拽移动与多选（R-20261220-006）</strong>：邮件列表拖拽移动到文件夹 + Shift 连续范围/Ctrl 切换多选 + 多选拖拽批量移动。</li>
+        <li><strong>设备统计上报（R-20261214-004，C1）</strong>：对接官网 admin 客户端统计面板（累计设备/近7天/24h 活跃/分布 TOP5）；统计默认开启，设置内可关闭，关闭即停止上报。</li>
+        <li><strong>更新横幅交互修正（R-20261214-008）</strong>：移除无效「查看更新」按钮；「前往下载」改「点击升级」=横幅内执行升级并显示进度条。</li>
+        <li><strong>同步体验缺口修复（R-20261217-001）</strong>：状态栏夹名滞后/FolderStarted 事件、进度子窗丢 running 事件永久「准备中」、整夹 FETCH 无总超时——补齐事件与总超时/分块进度。</li>
+        <li><strong>启动核心初始化失败提示（R-20261217-004）</strong>：DPAPI 不解/库损坏/占用不再静默闪退，给出用户侧提示与恢复入口。</li>
+        <li><strong>存量应修复批量取优化（R-20261217-013）</strong>：select_failed 逐候选 SELECT 致服务端断连改为逐夹批量取。</li>
+        <li><strong>update/revoke.json 强制降级机制（R-20261215-002）</strong>：随版启用（0.8.10 存量客户端评审结论不强制降级，由新版本自然覆盖）。</li>
+      </ul>
+      <h4>🌊 鸿蒙端（池 R-20261221-001~007）</h4>
+      <ul>
+        <li><strong>添加账户/首同步全链过程反馈（R-20261221-001）</strong>：连接中→认证→同步中→已收 N 封（进度/状态文案+可取消），消除 5 分钟+ 无提示黑等待。</li>
+        <li><strong>阅读页纯文本正文乱码修复（R-20261221-002，C3）</strong>：Text.lineHeight 单位误用修正（1.6 被当 fp 绝对值而非倍率）；真机复验 UNVERIFIED，顺延 0.8.23 hint 化复验（池 R-20261221-009）。</li>
+        <li><strong>邮件聚合显示开关（R-20261221-003）</strong>：三端设置项（默认关闭=逐封平铺），含 core 四 flat 门面接线。</li>
+        <li><strong>阅读聚合项展开正文完整（R-20261221-004）</strong>：改正文完整显示 + 标题区/正文区底色区分（色值只取 tokens）。</li>
+        <li><strong>设置页功能名丢失修复（R-20261221-005）</strong>：应用锁/设备统计行 label 补齐四语言 i18n key 并接线。</li>
+        <li><strong>移除设置菜单「发件箱」入口（R-20261221-006）</strong>。</li>
+        <li><strong>检查更新页四按钮单行排布（R-20261221-007）</strong>：单行自适应（小屏缩 padding、不换行）。</li>
+      </ul>
+      <h4>⚠ 升级须知</h4>
+      <ul>
+        <li><strong>Windows 0.8.17–0.8.21 用户</strong>：可应用内升级到 0.8.22（升级回归口径见执行单/发布日志）。</li>
+        <li><strong>0.8.15 / 0.8.16 用户</strong>：仍需一次性救生包或手动覆盖到 0.8.17 及以上。</li>
+        <li><strong>Android</strong>：0.8.20 起可应用内升级（本版 versionCode 80202）；0.8.19 及更早为 debug 签名，需先备份数据 → 卸载旧版 → 重装（清数据）。</li>
+        <li><strong>Harmony</strong>：0.8.20 起支持应用内检查/验签/下载及保存引导（本版 versionCode 35）；当前 HAP 为调试签名 profile，仅登记 UDID 可安装，AppGallery 上架延后。</li>
+        <li><strong>360 等安全软件提示</strong>：部分用户可能遇到拦截（HEUR/QVM 误报；安装包暂未代码签名）——请选择允许/加入信任区或稍后再试。</li>
+      </ul>
+      <h4>📐 版本口径</h4>
+      <ul>
+        <li><strong>三端同版本号</strong>：Windows exe / Android APK / 鸿蒙 HAP 同为 0.8.22（Android versionCode 80202，鸿蒙 versionCode 35）</li>
+        <li>发布产物 SHA-256（v5 实发，2026-12-23 替换式发布；Windows exe 为 v5 诊断件即发布件，APK/HAP 沿用 v4-r2）：Windows exe 90f2904130fb15129c30313a0791ac734ea1441b1e01c3e0205b4b933932d727（21,496,832 B）；Android arm64 4c8e31ff07ccb8414fe6a776e1473ddaf000a3b13516ef320d0f498ef492fbcf（26,285,567 B）；Android armv7 6ea16b3a7adca35844cebc23ce711f19832056ef5d274ebe10c60631d30afb78（20,832,973 B）；鸿蒙 HAP 67d5b600c4fd92f35695ff0e8da9bf7792d44cbb0d6591756597a9df1969f4fd（22,504,458 B）</li>
+      </ul>
+      <h4>🧷 已知问题 / 未验项（如实披露）</h4>
+      <ul>
+<li><strong>替换式发布（v5，2026-12-23）</strong>：Windows 修复多选右键转移修复（优先级：多选集 &gt;1 时集合优先，右键所指行仅在单封态生效，修复「多选 4 封右键转移只移 1 封」）+ 拖拽移动修复（wry 拖放处理器 IDropTarget 占用 HTML5 DnD → disable_drag_drop_handler，保留 drag_and_drop(false)）；发布版保留诊断埋点（文件日志 + [diag] toast，测试件即发布件原则，0.8.23 清理）；v5 仅替换 Windows exe（v4-r2 exe 67246692…9179 作废），APK/HAP 未变；已装初版/v4/v4-r2 0.8.22 的用户同版本号不触发升级提示，请从官网重新下载安装。</li>
+        <li><strong>替换式发布（v4-r2，2026-12-22）</strong>：0.8.22 移动回归事故（邮件移动三路径失效，池 R-20261222-001）已彻底修复——验收方真实环境复现=无 COPYUID 服务器移动静默失败；R2 热修：无 COPYUID 服务器以 Message-ID UID SEARCH 精确定位 new_uid、撞键降级本地重同步不回滚远端、三处吞错点改显式 toast 透传服务器错误文本（移动失败会有显式错误提示，成功含「已移动，详情稍后同步」）；本轮 core 已改，Android/Harmony native 库重编后四件全链替换（官网/三清单/双仓附件），初版 exe 7a3f1ed5…、v4 exe 214c64c9…、初版 HAP 8e1c5000…、v4 HAP 85daff9e… 均作废；已装初版/4 版 0.8.22 的用户同版本号不触发升级提示，请从官网重新下载安装。</li>
+        <li>Harmony 阅读乱码修复 UNVERIFIED：真机复验顺延 0.8.23 hint 化复验（池 R-20261221-009）。</li>
+        <li>Windows 多选/拖拽批量移动自动化判据 UNVERIFIED（工具边界如实口径：行为级自动化证据受工具边界限制未取得，修复源码级在位，0.8.23 hint 化判据复验）。</li>
+        <li>发布物代码签名收口待证书（池 R-20261218-008 维持待开发；360 误报申诉随之）。</li>
+        <li>设备统计默认开启（设置内可关闭）；Harmony 断点续传/强制更新态/断网负路径 NOT_RUN 口径延续。</li>
+      </ul>
+    </div>
+
+    <!-- ============ v0.8.21 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.8.21</span>
+        <span class="cl-tag stable">正式版</span>
+        <span class="cl-meta">2026-12-21 · Windows / Android / 鸿蒙 hotfix（仅 P0）</span>
+      </div>
+      <h4>🖥 桌面端（P0 修复，池 R-20261220-007）</h4>
+      <ul>
+        <li><strong>IMAP 大 literal 进度型空闲超时修复</strong>：由 3s 整段超时改为首字节与 chunk 间空闲 3s（每收到数据重置），总预算 max(60s, n/256KiB/s) 封顶 600s；声明上限 256MiB（超限先拒绝不分配）；64KiB 流式追加不再整块预分配；控制行 30s 空闲；读循环支持取消旗标。慢网大邮件（28.9MB 实测）不再被误杀「字面量读取超时」。</li>
+        <li><strong>单文件夹同步失败不再拖垮整账户</strong>：单夹失败自动重连重试一次，仍失败该夹标记未同步可重试，本轮任一夹成功即部分成功（folders_failed=N），仅全失败才报错；鸿蒙添加账号向导不再因 Sent/Drafts 失败停在「添加账号失败」。</li>
+        <li><strong>中文 Subject 头 panic 修复</strong>：同步解码时的字节切片 panic 已修，中文主题邮件不再崩溃同步任务。</li>
+      </ul>
+      <h4>⚠ 升级须知</h4>
+      <ul>
+        <li><strong>Windows 0.8.17–0.8.20 用户</strong>：可应用内升级到 0.8.21（N-1 0.8.20→ / N-2 0.8.19→ 升级回归已实测，坏 SHA 回滚路径已验）。</li>
+        <li><strong>0.8.15 / 0.8.16 用户</strong>：仍需一次性救生包或手动覆盖到 0.8.17 及以上。</li>
+        <li><strong>Android</strong>：0.8.20 起可应用内升级；0.8.19 及更早为 debug 签名（包名相同、证书不同），需先备份数据 → 卸载旧版 → 重装（清数据）。</li>
+        <li><strong>Harmony</strong>：0.8.20 起支持应用内检查/验签/下载及保存引导；当前 HAP 为调试签名 profile，仅 2 个登记调试设备 UDID 可安装，AppGallery 上架延后。</li>
+        <li><strong>360 等安全软件提示</strong>：部分用户可能遇到拦截（HEUR/QVM 误报；安装包暂未代码签名）——请选择允许/加入信任区或稍后再试。</li>
+      </ul>
+      <h4>📌 版本口径</h4>
+      <ul>
+        <li><strong>范围隔离</strong>：本版仅含 P0 修复；Windows 三项需求（发件人列字重 / VIP 金色徽章 / 拖拽多选批量移动）顺延 0.8.22。</li>
+        <li><strong>三端同版本号</strong>：Windows exe / Android APK / 鸿蒙 HAP 同为 0.8.21（Android versionCode 80201，鸿蒙 versionCode 34）</li>
+        <li>发布产物 SHA-256：Windows exe a9878440e8abc9a8ffe3bb5591d48855dcd2f3c8d03eeebc0a03628f5ccac25f（21,274,112 B）；Android arm64 699b8cfa02a298ea20f6efa1b2e10a9ab1ce583a8fc7a6cfcc5b413346f05f6e（26,165,659 B）；Android armv7 58a1974a1ee333ff0c2e091cc21a1dd02af1b8bf6d7103e03824a3f37a090a59（20,745,833 B）；鸿蒙 HAP ed99ce8458f424fc07e98f53dc91f111112879f834029aa2291ad02f90b4a77f（22,216,753 B）</li>
+      </ul>
+      <h4>🧪 已知问题 / 未验项（如实披露）</h4>
+      <ul>
+        <li>Harmony 断点续传 NOT_RUN；强制更新态 NOT_RUN；断网负路径 NOT_RUN（WiFi adb/hdc 红线约束）；保存后「去安装」best-effort 不记安装成功。</li>
+        <li>Windows 测试机 失败态 WM_CLOSE 20s 未退出 NOTE/UNVERIFIED；SWAP_VERIFY_FAILED 回滚路径 NOT_RUN（SHA_MISMATCH 失败路径已验）。</li>
+        <li>鸿蒙真机 P0 UI 整链因公网 TLS mock 带宽受限记 BLOCKED/NETWORK，不伪 PASS；P0 证据 = core 单测/集成 + Windows 测试机 Windows 同 core 端到端。</li>
+      </ul>
+    </div>
+
+    <!-- ============ v0.8.20 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.8.20</span>
+        <span class="cl-tag stable">正式版</span>
+        <span class="cl-meta">2026-12-20 · Windows / Android / 鸿蒙 三端对齐版（三端同版本号）</span>
+      </div>
+      <h4>🖥 桌面端（0.8.19 修复延续 + 0.8.20 加固）</h4>
+      <ul>
+        <li><strong>分隔栏拖动只重分配相邻两栏（R-20261219-005）</strong>：列表列分隔线（from/time/size）拖动时只重分配相邻两列、其余列宽不变；主三栏与底部预览分隔线同样只动相邻两栏；各分隔线独立持久化。</li>
+        <li><strong>三条反馈修复（R-20261219-008 / R-20261219-009 / R-20261219-010）</strong>：纯文本邮件不显示「显示图片」按钮与无用说明；隐私阻断文案改为「为保护隐私，已阻止加载邮件中的网络图片」并移除条款编号；退出后不再残留托盘图标（ghost tray）。</li>
+        <li><strong>更新链加固</strong>：独立进程 updater（下载/替换/校验/回滚）、single-instance 升级拉起时序修复、jmail.old.exe 清理退避重试均已包含。</li>
+      </ul>
+      <h4>📱 移动端 OTA（M1–M3b）</h4>
+      <ul>
+        <li><strong>清单与验签（M1）</strong>：<code class="inline">/ota/mobile/manifest.json</code> + raw Ed25519 <code class="inline">.sig</code>；客户端校验版本/版本码、渠道、最低版本、ABI 或版本代码、rollout 与 SHA-256，失败即拒绝。</li>
+        <li><strong>Android（M2）</strong>：设置内「检查更新」→ 验签 → 应用内下载 → 交由系统安装确认界面完成安装；普通用户需按系统提示确认，不会静默安装。</li>
+        <li><strong>鸿蒙（M3 / M3b）</strong>：应用内检查更新、验签与下载（暂停/恢复/取消/重试/Range 断点续传），下载后校验 sha256、大小与 HAP module，再经系统文件选择器保存并引导安装；当前 HAP 为调试签名 profile（仅 2 个登记调试设备 UDID 可安装；非登记设备/普通用户无法本地安装，系统文件管理/系统确认不能绕过 UDID 白名单），安装时普通用户需按系统提示确认安装（通过系统文件管理/系统确认；应用不能代码安装）。AppGallery 上架延后，In-house 分发/商店上架另裁。</li>
+      </ul>
+      <h4>⚠ 升级须知（按平台）</h4>
+      <ul>
+        <li><strong>Windows 0.8.19 用户</strong>：可直接应用内升级到 0.8.20（N-1 升级回归已实测通过）。</li>
+        <li><strong>Windows 0.8.18 用户</strong>：可直接应用内升级到 0.8.20（N-2 升级回归已实测通过）。</li>
+        <li><strong>Windows 0.8.17 用户</strong>：可先自动升级到 0.8.18（legacy 兼容链已验），再升级到 0.8.20。</li>
+        <li><strong>Windows 0.8.15 / 0.8.16 用户</strong>：仍需一次性救生包或手动覆盖到 0.8.17 及以上；升级后恢复应用内自动升级。</li>
+        <li><strong>Android 0.8.19 及更早用户</strong>：旧版为 debug 签名，0.8.20 起切换 release 签名（包名相同、证书不同），需先备份数据 → 卸载旧版 → 重装 0.8.20（清数据）；0.8.20 起 Android OTA 可复用 release 证书在应用内升级。</li>
+        <li><strong>Harmony 0.8.19 及更早用户</strong>：旧版无 OTA 逻辑，需从官网下载安装；当前 0.8.20 HAP 为调试签名 profile（仅 2 个登记调试设备 UDID 可安装；普通设备安装受限，非登记设备无法本地安装，系统文件管理/系统确认不能绕过 UDID 白名单）；登记设备上的普通用户需经系统文件管理/系统确认安装（应用不能代码安装）；0.8.20 起为应用内下载 + 保存 + 引导（known issues 见下方）。AppGallery 上架延后，In-house/上架另裁。</li>
+        <li><strong>360 等安全软件提示（Windows）</strong>：部分用户可能遇到拦截（HEUR/QVM 误报；安装包暂未代码签名，正在申诉）——请选择允许/加入信任区或稍后再试；升级只替换 Jmail.exe，不影响 data 目录与邮件数据。</li>
+      </ul>
+      <h4>⚠ 已知问题 / 未验项（如实披露）</h4>
+      <ul>
+        <li><strong>Harmony 断点续传 NOT_RUN</strong>：本次真机仅验证了单 Range 任务覆盖剩余段（暂停/恢复/取消/重试链路）；进程中断后的跨进程续传另窗验证，不记 PASS。</li>
+        <li><strong>Harmony 强制更新态 NOT_RUN</strong>：minVersion 强制态（不可关闭、无忽略/稍后）未在本次真机窗口执行。</li>
+        <li><strong>Harmony 断网负路径 NOT_RUN</strong>：受 WiFi hdc 红线约束，未在真机关 WiFi 验证断网失败路径（不记 PASS）。</li>
+        <li><strong>Windows 测试机 失败态 WM_CLOSE 20s 未退出（NOTE / UNVERIFIED）</strong>：Windows 升级失败回滚后发送 WM_CLOSE，20s 内 jmail=1 / webview2=6 未退出（外部计划重启终止复测）；失败态 app 仍可用，无数据损坏，原因待查，后续版本修复。</li>
+        <li><strong>Windows 测试机 SWAP_VERIFY_FAILED 回滚路径 NOT_RUN</strong>：本次失败回滚已验 SHA_MISMATCH 路径；SWAP_VERIFY_FAILED → SWAP_ROLLED_BACK → SWAP_FAILED 路径未跑。</li>
+        <li><strong>Harmony 安装链路</strong>：保存后「去安装」为 best-effort（鸿蒙真机 实测 openSavedPackage launched=false，不记安装成功）；当前 HAP 为调试签名 profile（仅 2 个登记调试设备 UDID 可安装；非登记设备/普通用户无法本地安装，系统文件管理/系统确认不能绕过 UDID 白名单），AppGallery 上架延后、In-house/上架另裁。</li>
+      </ul>
+      <h4>📌 版本口径</h4>
+      <ul>
+        <li><strong>三端同版本号对齐发布</strong>：Windows exe / Android APK / 鸿蒙 HAP 同为 0.8.20（Android versionCode 80200，鸿蒙 versionCode 33）</li>
+        <li>发布产物 SHA-256：Windows exe 62c7df21a6a5220873daaffb4b33f3ffaede22eb16e4b98c75c5f0a1b1028015（21,270,016 B）；Android arm64 db11b228ddf1eaa104eba874dad889085d5fdea8c895e0bc6ccac124b8589bc6（26,149,271 B）；Android armv7 951eec230ae134fb49a2d89379bb0620af81d8f461a4771fe54339258db3b208（20,745,829 B）；鸿蒙 HAP 55cd882f57eed45e757e9baac660768e0e4bad6763bcde7300192c0525e46c0c（22,209,542 B）</li>
+      </ul>
+    </div>
+
+    <!-- ============ v0.8.19 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.8.19</span>
+        <span class="cl-tag stable">正式版</span>
+        <span class="cl-meta">2026-12-19 · Windows / Android / 鸿蒙 三端对齐版（三端同版本号）</span>
+      </div>
+      <h4>🛠 修复（分隔栏拖动 · 三条反馈 · CSP · 0.8.19）</h4>
+      <ul>
+        <li><strong>分隔栏拖动只重分配相邻两栏（R-20261219-005）</strong>：列表列分隔线（from/time/size）拖动时只重分配相邻两列、其余列宽保持不变；主三栏（sidebar↔list、list↔reader）与底部预览分隔线同样只动相邻两栏。</li>
+        <li><strong>各分隔线独立持久化</strong>：ui-config 持久化 sidebarWidth / readerWidth / readerHeight / threadColWidths，重启、切账号、窗口缩放后保持；侧栏收起/展开正常。</li>
+        <li><strong>纯文本邮件不显示「显示图片」按钮（R-20261219-008）</strong>：仅含远程图片的 HTML 邮件显示图片控件；纯文本邮件不再弹出无用说明，点击阅读区无额外提示。</li>
+        <li><strong>隐私阻断文案改人话（R-20261219-009）</strong>：改为「为保护隐私，已阻止加载邮件中的网络图片」，不再显示内部条款编号；简体 / 繁体 / 英文三语同步。</li>
+        <li><strong>退出 ghost tray 修复（R-20261219-010）</strong>：退出时正确移除托盘图标并等待其消失，清理路径统一走完整退出流程（含更新器拉起退出）；退出后托盘不留残留图标。</li>
+        <li><strong>CSP 允许代理图加载</strong>：img-src 增加 http://jmail-img.localhost，点击「显示图片」后远程图片经本地 jmail-img 代理在 WebView2 正常显示。</li>
+      </ul>
+      <h4>⚠ 升级须知</h4>
+      <ul>
+        <li><strong>0.8.18 用户</strong>：0.8.18→0.8.19 走全新独立进程 updater 链（本次发布首验）。</li>
+        <li><strong>0.8.17 用户</strong>：0.8.17→0.8.18 升级链已验（legacy updater 兼容链已实测通过），可先升级到 0.8.18 再升级到 0.8.19。</li>
+        <li><strong>0.8.15 / 0.8.16 用户</strong>：仍需一次性救生包或手动覆盖到 0.8.17 及以上；升级后恢复应用内自动升级。</li>
+        <li><strong>360 等安全软件提示</strong>：部分用户可能遇到拦截（HEUR/QVM 误报；安装包暂未代码签名，正在申诉）——请选择允许/加入信任区或稍后再试；升级只替换 Jmail.exe，不影响 data 目录与邮件数据。</li>
+      </ul>
+      <h4>📌 版本口径</h4>
+      <ul>
+        <li><strong>三端同版本号对齐发布</strong>：Windows exe / Android APK / 鸿蒙 HAP 同为 0.8.19（四处版本源一致，Android versionCode 80190，鸿蒙 versionCode 32）</li>
+        <li>发布产物 SHA-256：Windows exe dd807de0f70e8d8731c1c8acbd8daf7bbbb585b8baa117dc97d1f168f64dbe69（21,270,016 B）；Android arm64 89d67f5fa034912b4c656073d8bf5d13d75f465ac43c4e4afa7c408245f24a11（26,044,891 B）；Android armv7 521b81772016fc7623c257ab66ee67d71044c404b201fd5edb4a504886471463（20,625,065 B）；鸿蒙 HAP c86fa5a6dce545722d6a23e7a0c0b5775bb18da65cac01b6696a59cdd9d1fe06（21,990,632 B）</li>
+      </ul>
+    </div>
+
+    <!-- ============ v0.8.18 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.8.18</span>
+        <span class="cl-tag stable">正式版</span>
+        <span class="cl-meta">2026-12-19 · Windows / Android / 鸿蒙 三端对齐版（三端同版本号）</span>
+      </div>
+      <h4>🛠 修复与加固（0.8.18）</h4>
+      <ul>
+        <li><strong>存量 base64 正文启动离线迁移（R-20261219-002）</strong>：升级后首次打开即在本地修复旧邮件正文，不依赖网络、不点收取也生效；幂等并重算摘要/FTS。</li>
+        <li><strong>独立进程 updater 结构加固（R-20261219-003 记录）</strong>：下载/替换/校验/回滚下沉独立进程，SHA-256 主判据 + 磁盘版本校验 + boot-ok 健康确认；新版启动失败自动回滚，旧进程不再对自身路径做 PE 版本判定。</li>
+        <li><strong>single-instance 升级时序修复（R-20261219-004）</strong>：升级拉起的新进程不再被误判为第二实例（等待旧进程互斥量释放，超时仍保新进程存活）；数据库 busy/日志锁短暂重试。</li>
+        <li><strong>old 清理退避重试（R-20261219-006）</strong>：jmail.old.exe 清理失败按退避重试，仍失败留待下次启动继续清理。</li>
+      </ul>
+      <h4>⚠ 升级须知</h4>
+      <ul>
+        <li><strong>0.8.17 用户</strong>：可应用内自动升级到 0.8.18；本次走 legacy updater 兼容链并已实测通过（0.8.17→0.8.18：升级/启动/单实例/old 清理全 PASS）。全新独立进程 updater 链将随 0.8.19 首次验证。</li>
+        <li><strong>0.8.15 / 0.8.16 用户</strong>：仍需一次性救生包或手动覆盖到 0.8.17 及以上；升级后恢复应用内自动升级。</li>
+        <li><strong>360 等安全软件提示</strong>：部分用户可能遇到拦截（HEUR/QVM 误报；安装包暂未代码签名，正在申诉）——请选择允许/加入信任区或稍后再试；升级只替换 Jmail.exe，不影响 data 目录与邮件数据。</li>
+      </ul>
+      <h4>📌 版本口径</h4>
+      <ul>
+        <li><strong>三端同版本号对齐发布</strong>：Windows exe / Android APK / 鸿蒙 HAP 同为 0.8.18（四处版本源一致，Android versionCode 80180，鸿蒙 versionCode 31）</li>
+        <li>发布产物 SHA-256：Windows exe aa3ef12d06aebb5a50e02128d7a99633acf2fbc3628a8c2e70f7777ef8b79011（21,269,504 B）；Android arm64 86e1d302a077535000f66554cfcc515295270a21c1a2dfa0df97eec0bae72267（26,044,887 B）；Android armv7 488126aec85cd9ecfa526725f6d03bae8b32c18de31958dcf81960abd24275f9（20,625,061 B）；鸿蒙 HAP 25469ed190116bbffeaf0bb4c69bbce076366e39f21a59afb1dd45626cea4f2e（21,990,639 B）</li>
+      </ul>
+    </div>
+
+    <!-- ============ v0.8.17 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.8.17</span>
+        <span class="cl-tag stable">正式版</span>
+        <span class="cl-meta">2026-12-19 · Windows / Android / 鸿蒙 三端对齐版（三端同版本号）</span>
+      </div>
+      <h4>🛠 修复（升级链路热修 · 0.8.17）</h4>
+      <ul>
+        <li><strong>Windows 应用内升级替换后校验修复（R-20261218-005）</strong>：SHA-256 为主判据；PE 版本直读不符时复制到独立临时路径复读（不再用旧进程对自身原路径的读数），修复替换成功后仍被误判旧版本并回滚的问题</li>
+        <li><strong>旧版用户升级修复（救生包）</strong>：官网下载页 <a href="download.html#upgrade-fix">#upgrade-fix</a> 提供「Jmail 升级修复助手」（Jmail-Upgrade-Fix.cmd：关闭 → 备份 → 下载/离线 → 校验 → 替换 → 启动验证 → 失败回滚）；亦可手动下载 0.8.17 覆盖（data 目录与邮件数据不受影响）</li>
+      </ul>
+      <h4>⚠ 升级须知</h4>
+      <ul>
+        <li><strong>0.8.15 / 0.8.16 用户</strong>：这两版内置的旧 updater 早于本修复，应用内升级到 0.8.17 仍会失败并回滚，请使用一次性救生包或手动覆盖到 0.8.17；升级后恢复应用内自动升级（真正的成功链从 0.8.17 → 0.8.18 起验）</li>
+        <li><strong>360 等安全软件提示</strong>：部分用户可能遇到 360 拦截（HEUR/QVM 误报；安装包暂未代码签名，正在申诉）——请选择允许/加入信任区或稍后再试；升级只替换 Jmail.exe，不影响 data 目录与邮件数据</li>
+      </ul>
+      <h4>📌 版本口径</h4>
+      <ul>
+        <li><strong>三端同版本号对齐发布</strong>：Windows exe / Android APK / 鸿蒙 HAP 同为 0.8.17（四处版本源一致，Android versionCode 80170，鸿蒙 versionCode 30）</li>
+        <li>发布产物 SHA-256：Windows exe ed3092c4cbe54f14a30957161d0e4bc5af6a4ba1c6e73b836ad5a316bf55fa4d（21,220,352 B）；Android arm64 e8fe2cb8cd3284ec71c43c0db4031574b6e881307bdee06b46da6d92ed6c74d5（26,044,887 B）；Android armv7 c7822ef1dace7984e865fddcb07e8e7e3cb193de4f61c61b7a9648d0c5051e97（20,625,061 B）；鸿蒙 HAP ed477946df7757f8bcd8ff60cd089dc4d805de60f90b715b5f499678bfb251e2（21,993,030 B）</li>
+      </ul>
+    </div>
+
+    <!-- ============ v0.8.16 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.8.16</span>
+        <span class="cl-tag stable">正式版</span>
+        <span class="cl-meta">2026-12-18 · Windows / Android / 鸿蒙 三端对齐版（三端同版本号）</span>
+      </div>
+      <h4>✨ 新增与修复（功能与修复批 · 0.8.16）</h4>
+      <ul>
+        <li><strong>Windows 关闭窗口行为三态（R-20261217-010）</strong>：点 X 弹「最小化到托盘 / 完全关闭（托盘也退出）」并记住选择；设置项三态（每次询问 / 最小化到托盘 / 完全退出）；关闭退出缺口补齐（统一落盘 + 5s 兜底看门狗）</li>
+        <li><strong>Windows 新邮件通知与点击聚焦（R-20261217-011）</strong>：按账号聚合「您收到 N 封新邮件」，轮内合并 + 控频 + 遵守智能通知开关；点击气泡聚焦收件箱并切到对应账号；状态栏计数与气泡同源；同步进度窗完成后 1.5s 自动隐藏</li>
+        <li><strong>Windows 单实例守卫 + 托盘唯一性（R-20261218-001）</strong>：single-instance 插件互斥量 + 唤醒主实例 + 托盘幂等 + 退出移除，关闭到托盘后再启动不再出现多托盘图标</li>
+        <li><strong>QQ 文件夹树旧库修复（R-20261218-002）</strong>：旧库全路径 display_name 离线归一化（逐级拆出叶名）+ 同名根虚拟组头去重</li>
+      </ul>
+      <h4>📌 版本口径</h4>
+      <ul>
+        <li><strong>三端同版本号对齐发布</strong>：Windows exe / Android APK / 鸿蒙 HAP 同为 0.8.16（四处版本源一致，Android versionCode 80160，鸿蒙 versionCode 29）</li>
+        <li>发布产物 SHA-256：Windows exe c13e25d3a7ebc9410bc07c62387d71a1a69331a19674d658945db4304eae63a5（21,218,304 B）；Android arm64 af31eb631b9bec211c4400921b42215f04b7423fd5b3dca110820d874b06b2ad（26,044,887 B）；Android armv7 921598aa0a1b21d5729d5594d45404d3475ab768dd6a39f62d87cc0a9fc54829（20,625,061 B）；鸿蒙 HAP bf4a52b4f0723e030893885f31dd3979f94238d173c4472dce975cfb9fc0cfb1（21,993,038 B）</li>
+      </ul>
+    </div>
+
+    <!-- ============ v0.8.15 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.8.15</span>
+        <span class="cl-tag stable">正式版</span>
+        <span class="cl-meta">2026-12-17 · Windows / Android / 鸿蒙 三端对齐版（三端同版本号）</span>
+      </div>
+      <h4>🛠 修复（缺陷修复批 · 0.8.15）</h4>
+      <ul>
+        <li><strong>存量 base64 正文修复（R-20261217-009）</strong>：候选门放宽（不再要求 UTF-8 / 可打印 / 空白）；按同一 UID 重取 BODY[HEADER]+BODY[TEXT] 重解；完成令牌改按账户 v2（成功 / 无需修改才记，未决不写）；full_sync 部分失败仍执行修复</li>
+        <li><strong>Windows 自动检查更新（R-20261217-006）</strong>：3s 首检 + 每次触发后重排；失败指数退避 60s→15min 封顶；成功才写 lastCheckAt；运行时开关启停</li>
+        <li><strong>升级进度条显示（R-20261217-007）</strong>：.updatebanner-progress-fill display:block；设置页与横幅共享升级状态与进度</li>
+        <li><strong>升级应用假成功修复（R-20261217-008）</strong>：deferred 脚本去吞错、每步失败回滚；FileVersion + SHA256 落位校验；--upgraded 版本校验</li>
+      </ul>
+      <h4>📌 版本口径</h4>
+      <ul>
+        <li><strong>三端同版本号对齐发布</strong>：Windows exe / Android APK / 鸿蒙 HAP 同为 0.8.15（四处版本源一致，Android versionCode 80150，鸿蒙 versionCode 28）</li>
+        <li>发布产物 SHA-256：Windows exe 4b08804cb50985d4042fc299e6cde213b0272834624b5cf7823c3f30a110ca7e（22,476,800 B）；Android arm64 ec08efeb3f73ce8968a46d35063dd51d30d2c1e75443deabc807b3fb6ef9d707（26,044,891 B）；Android armv7 aaaa39cb6dca736618fad5a464fe0650351238a7d5823d9b0c12259e231ba992（20,625,065 B）；鸿蒙 HAP 12380739eb2ef6ace8261fede1fed28fba79c0e7436e2561b5767dfd735bc321（21,969,235 B）</li>
+      </ul>
+    </div>
+
+    <!-- ============ v0.8.14 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.8.14</span>
+        <span class="cl-tag stable">正式版</span>
+        <span class="cl-meta">2026-12-17 · Windows / Android / 鸿蒙 三端对齐版（三端同版本号）</span>
+      </div>
+      <h4>🛠 修复（base64 正文乱码 · R-20261217-003）</h4>
+      <ul>
+        <li><strong>外层 MIME 头上下文解码</strong>：单部件正文按外层 Content-Transfer-Encoding / Content-Type / charset 解码，修复 base64 正文被当作原始文本显示</li>
+        <li><strong>全调用点接线</strong>：engine 各调用点传入外层邮件头，API 拉取头；嵌套 multipart（mini 头 / 缺外层头）行为不变</li>
+        <li><strong>存量修复</strong>：store 旧 base64 候选 + sync 一次性 repair_legacy_base64_bodies（meta 标记），仅处理一次</li>
+        <li><strong>单测</strong>：新增 15 条（mail 10 / sync 5）；回归 mail 70 / protocol 92 / sync 52 / store 45 / api 51 全绿</li>
+      </ul>
+      <h4>📌 版本口径</h4>
+      <ul>
+        <li><strong>三端同版本号对齐发布</strong>：Windows exe / Android APK / 鸿蒙 HAP 同为 0.8.14（四处版本源一致，Android versionCode 80140，鸿蒙 versionCode 27）</li>
+        <li>发布产物 SHA-256：Windows exe a52da0c68106d09d88690ea92b46f041c240343390849814cb9ac278f1384589（21,154,816 B）；Android arm64 ff6eb95eb1d06d0d372c41128b6cec044df438c50ce4ec4e3be56509442d5e34（26,032,603 B）；Android armv7 bb866d69428e8e6746c869894aa3bff2e010fc27d50c0f2f9a63d24afc35efc8（20,629,161 B）；鸿蒙 HAP cd6d2af7354905178a9dfd653588bab2b5b3304b719f9c8a7a0be1a3239cc894（21,960,602 B）</li>
+      </ul>
+    </div>
+
+    <!-- ============ v0.8.13 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.8.13</span>
+        <span class="cl-tag stable">正式版</span>
+        <span class="cl-meta">2026-12-17 · Windows / Android / 鸿蒙 三端对齐版（三端同版本号）</span>
+      </div>
+      <h4>🛠 修复（文件夹映射与同步 · R-20261216-004）</h4>
+      <ul>
+        <li><strong>映射候选补全</strong>：标准文件夹 INBOX / 已发送 / 草稿 / 已删除 / 垃圾邮件 / 归档进入候选；企业邮箱 INBOX.* 分支不再被误当全部</li>
+        <li><strong>mUTF-7 与显示</strong>：文件夹名编码补齐、界面统一解码显示，特殊文件夹按精确名称回退匹配（INBOX.* 不再误判为特殊文件夹）</li>
+        <li><strong>同步鲁棒性</strong>：协议层连接关闭分类、两阶段同步、单夹失败隔离、连接重建后继续</li>
+        <li><strong>A+B 同步修复</strong>：SINCE 命中 UID 集合抓取（不再抓连续区间旧信）、IMAP literal 短超时/畸形判/重置连接（不再卡 30s）、ingest 不吞错；收件链路轻验 87.9s、0 失败 0 超时 0 断连</li>
+        <li><strong>空态文案</strong>：ThreadList 空态副文案条件化（有账户时显示「此文件夹暂无邮件」，无账户时保持原文案）</li>
+      </ul>
+      <h4>🔒 工程 / 官网</h4>
+      <ul>
+        <li>官网全站版本串统一至 0.8.13（R-20261216-003）：首页版本徽标 / JSON-LD / i18n idx.* 旧键与 download / changelog / manual 语义对齐；历史版本条目保留原值</li>
+      </ul>
+      <h4>📌 版本口径</h4>
+      <ul>
+        <li><strong>三端同版本号对齐发布</strong>：Windows exe / Android APK / 鸿蒙 HAP 同为 0.8.13（四处版本源一致，Android versionCode 80130，鸿蒙 versionCode 26）；0.8.12 鸿蒙单端特例归零</li>
+        <li>发布产物 SHA-256：Windows exe 9c83f546a27ec52d63e18d256f11ce481eac8afa967abd6a3cc6f6909e2fec42（21,143,040 B）；Android arm64 0cbeb6bf681829fda7fffce4ba20a549a595c974a0b0bda375cb2d5443ea89ee（26,016,219 B）；Android armv7 8f6b5143a02e165596f7bd0db428aec6930a8e78381d91243510a49c07d203f1（20,612,777 B）；鸿蒙 HAP 6826dfe7a220003de4fba13f37e8b9b136aa96b0dbe340a180c724e79b4a47bb（21,946,004 B）</li>
+      </ul>
+    </div>
+
+    <!-- ============ v0.8.12 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.8.12</span>
+        <span class="cl-tag stable">hotfix</span>
+        <span class="cl-meta">2026-12-16 · 鸿蒙 HAP 20.8MB · hotfix · 仅鸿蒙（HarmonyOS）应用锁修复</span>
+      </div>
+      <p class="muted">鸿蒙 signed HAP（release，已脱敏）21,808,981B · SHA-256 <code class="inline" style="word-break:break-all;">0008253ef7aee5cf8fdb4f8d5161a4681b8a83d0bb1c4e549c1ff33594a671c1</code>（0.8.12 / versionCode 25）</p>
+      <h4>🛠 修复（应用锁 · R-20261216-002）</h4>
+      <ul>
+        <li><strong>成功码修复（根因）</strong>：按 SDK 官方 <code class="inline">UserAuthResultCode.SUCCESS = 12500000</code> 判解锁（旧代码按 0 判成功，真实成功被误判为失败并触发降级重试）</li>
+        <li><strong>凭据检测权限</strong>：声明 <code class="inline">ohos.permission.ACCESS_BIOMETRIC</code>，修复已录入人脸/指纹仍误报「未录入」</li>
+        <li><strong>生命周期接线</strong>：应用锁闸门挂载与冷启/前后台接线、结果码完整映射、发起延迟与就绪日志、失败态如实回显</li>
+      </ul>
+      <h4>📌 版本口径</h4>
+      <ul>
+        <li><strong>仅鸿蒙单端 hotfix</strong>：鸿蒙 0.8.12（versionCode 25）；Windows / Android 仍为 0.8.11，<code class="inline">update/latest.json</code> 保持 0.8.11 不动；<code class="inline">update/latest-harmony.json</code> 更新至 0.8.12</li>
+        <li>L1 版本绑定 / L2 内容绑定 / L3 脱敏三层全 PASS，buildMode=release；单测 87/87 PASS；真机 c/d/e/f 全 PASS</li>
+      </ul>
+    </div>
+
+    <!-- ============ v0.8.11 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.8.11</span>
+        <span class="cl-tag stable">正式版</span>
+        <span class="cl-meta">2026-12-16 · Windows 20.1MB / Android 24.8MB（arm64）+ 19.6MB（armv7）/ 鸿蒙 HAP 20.8MB · Stable · 三端对齐版（三端同版本号）</span>
+      </div>
+      <p class="muted">Windows exe（release，已脱敏）21,092,864B · SHA-256 <code class="inline" style="word-break:break-all;">597a8df8869f0789cc246f030979c1313754b0b8e6f88d1addf82dbaaac637b9</code><br>Android APK arm64 25,983,447B · SHA-256 <code class="inline" style="word-break:break-all;">57ff669270abb636acb4d9a0c3491ffd2bb12cbb6803f0b48f75fed3bddcc257</code><br>Android APK armeabi-v7a 20,580,005B · SHA-256 <code class="inline" style="word-break:break-all;">7cc07816e0c18704be955339d003d6af38741bd2f0585f477f731f4772f36902</code><br>鸿蒙 signed HAP（release，已脱敏）21,802,441B · SHA-256 <code class="inline" style="word-break:break-all;">4defa3776980efdcd6da1400c0b086232af7513ee23434689a145e75fa931cc7</code></p>
+      <h4>🛠 修复（联测缺陷）</h4>
+      <ul>
+        <li><strong>收件箱侧栏系统文件夹重复渲染去重</strong>（R-20261215-005）：已发送 / 垃圾邮件 / 已删除三系统文件夹各出现两次的视觉干扰修复</li>
+        <li><strong>长纯文本正文叠字乱码修复</strong>（R-20261215-006）：阅读页显式 softWrap + lineHeight 1.6 + 正文规范化，等宽长行不再整段叠加于同一位置</li>
+        <li><strong>导出 MBOX/EML 可用化 + 本地化</strong>（R-20261215-007）：SAF 授权持久化 + 下载目录兜底 + 修复裸英文「Operation not permitted」为四语本地化文案</li>
+        <li><strong>应用锁无生物凭据引导</strong>（R-20261215-008）：无生物识别凭据时跳系统录入引导，ON_RESUME 重测可用性</li>
+        <li><strong>更新横幅交互修正</strong>（R-20261214-008）：移除无效「查看更新」；「点击升级」横幅内执行更新全链并显示进度条，失败回退官网手动下载</li>
+      </ul>
+      <h4>🔒 安全 / 工程</h4>
+      <ul>
+        <li>Android / 鸿蒙 debug 私网 TLS 例外（联测辅助，release 恒关闭：BuildConfig.DEBUG 恒 false，私网/回环门控，公网拒绝）</li>
+        <li>core 随本版升级至 0.8.11；三端构建产物脱敏三层（L1 版本绑定 / L2 内容绑定 / L3 路径 0 残留）全 PASS</li>
+      </ul>
+      <h4>📌 版本口径</h4>
+      <ul>
+        <li><strong>三端同版本号对齐发布</strong>：Windows exe / Android APK / 鸿蒙 HAP 同为 0.8.11（四处版本源一致，Android versionCode 80110，鸿蒙 versionCode 20）</li>
+        <li>Windows 自更新清单 <code>update/latest.json</code> <strong>已更新至 0.8.11</strong>（minisign 签名，canonical url\nsha256\nversion\npub_date）</li>
+      </ul>
+    </div>
+
+    <!-- ============ v0.8.9 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.8.9</span>
+        <span class="cl-tag stable">正式版</span>
+        <span class="cl-meta">2026-12-14 · Windows 20.1MB / Android 24.7MB（arm64）+ 19.6MB（armv7）/ 鸿蒙 HAP 20.8MB · Stable · 三端对齐版（三端同版本号）</span>
+      </div>
+      <p class="muted">Windows exe（release，已脱敏）21,031,936B · SHA-256 <code class="inline" style="word-break:break-all;">f7dc6174179ebfffd26c87bcd4830ba6fcb9037c939fc277ade36b97d8ee824a</code><br>Android APK arm64 25,911,511B · SHA-256 <code class="inline" style="word-break:break-all;">2a4acf34efa88f7a298fa870bc29f5389288a6e6080ee683ba83b99b02799617</code><br>Android APK armeabi-v7a 20,524,453B · SHA-256 <code class="inline" style="word-break:break-all;">336993da2ed8e80b02c2a37483b285bff07d007725f26339ccc3ef3de612d41f</code><br>鸿蒙 signed HAP（release，已脱敏）21,797,482B · SHA-256 <code class="inline" style="word-break:break-all;">0f8c4d1863b42908b9dc8d6f43ebc8d5777a314d3ecddad9c738c9dd3102652f</code></p>
+      <h4>✨ 新增 / 变化</h4>
+      <ul>
+        <li><strong>应用锁设置行文案修正</strong>（四语同步：简体中文 / 繁体中文 / 英文 / 日文）——旧文案「本期未开放」为误导：应用锁实为 <strong>2026-12-12 已实现的真开关</strong>，本版将设置行文案修正为真实状态</li>
+        <li><strong>VIP 到期软降级实时回落（R-005）</strong>：到期后无需重启，鸿蒙端以 60 秒周期重读到期状态，原会话「不限」实时回落「最多 5 个」（v0.8.8 已知问题本版修复；证据指针 VIP\evidence\u2-harmony-expiry-20261214\）</li>
+      </ul>
+      <h4>🔒 安全 / 工程</h4>
+      <ul>
+        <li>core 随本版升级至 0.8.9</li>
+      </ul>
+      <h4>⚠ 已知问题（继承上版披露）</h4>
+      <ul>
+        <li>VIP 到期软降级不实时（v0.8.8 披露）——<strong>已在本版修复</strong>（见上 R-005 实时回落）</li>
+        <li>鸿蒙「删除账户」删除链真机取证仍在进行中（并入 VIP 鸿蒙真机 窗；页面可达/版本绑定判据已 PASS，取证完成后补录证据）</li>
+      </ul>
+      <h4>📌 版本口径</h4>
+      <ul>
+        <li><strong>三端同版本号对齐发布</strong>：Windows exe / Android APK / 鸿蒙 HAP 同为 0.8.9（四处版本源一致，Android versionCode 80090，鸿蒙 versionCode 18）</li>
+        <li>Windows 自更新清单 <code>update/latest.json</code> <strong>将更新至 0.8.9</strong>（含 minisign 清单签名，由发布流水线单独生成）</li>
+      </ul>
+    </div>
+
+    <!-- ============ v0.8.8 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.8.8</span>
+        <span class="cl-tag stable">正式版</span>
+        <span class="cl-meta">2026-12-14 · Windows 20.1MB / Android 24.7MB（arm64）+ 19.6MB（armv7）/ 鸿蒙 HAP 20.8MB · Stable · 三端对齐版（三端同版本号）</span>
+      </div>
+      <p class="muted">Windows exe（release，已脱敏）21,031,936 · SHA-256 <code class="inline" style="word-break:break-all;">bf35552e67bf82e7dea93a3e79782a692c4515c8531d0e40f64d27d77942be74</code><br>Android APK arm64 25,911,511 · SHA-256 <code class="inline" style="word-break:break-all;">6cb06d32f6d599515e3fae405da8df1b3ff1d811d2c6a5b546daadb0f1d4faae</code><br>Android APK armeabi-v7a 20,524,453 · SHA-256 <code class="inline" style="word-break:break-all;">54824db3f056b94d08a38f92e99a3660f1374fe2a2b7c243b2fa5ea16c794af1</code><br>鸿蒙 signed HAP（release，已脱敏）21,798,094 · SHA-256 <code class="inline" style="word-break:break-all;">2e7a29b031c21960a8fac8824db30fac2b8fd29279b3aab0805e5cffd627d6ac</code></p>
+      <h4>✨ 新增</h4>
+      <ul>
+        <li>Android 账户管理新增<strong>「删除账户 / 重新授权」入口</strong>（简体中文 / 繁体中文 / 英文 / 日文 四语同步）—— 需求池 R-20261214-001 落地</li>
+        <li>鸿蒙账户管理<strong>「删除账户」实装</strong>（原为占位）—— 需求池 R-20261214-002 落地</li>
+      </ul>
+      <h4>🛠 修复</h4>
+      <ul>
+        <li>本版无用户可见修复项</li>
+      </ul>
+      <h4>📋 已知未含（本版不含）</h4>
+      <ul>
+        <li>删除账户链路的<strong>真机取证仍在进行中</strong>（Android 真机 / 鸿蒙真机 窗口待排；取证完成后补录证据）</li>
+      </ul>
+      <h4>📌 版本口径</h4>
+      <ul>
+        <li><strong>三端同版本号对齐发布</strong>：Windows exe / Android APK / 鸿蒙 HAP 同为 0.8.8（四处版本源一致，Android versionCode 80080，鸿蒙 versionCode 17）</li>
+        <li>Windows 自更新清单 <code>update/latest.json</code> <strong>将更新至 0.8.8</strong>（含 minisign 清单签名，由发布流水线单独生成）</li>
+      </ul>
+    </div>
+
+    <!-- ============ v0.8.7 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.8.7</span>
+        <span class="cl-tag stable">正式版</span>
+        <span class="cl-meta">2026-12-14 · Windows 20.1MB / Android 24.7MB（arm64）+ 19.6MB（armv7）/ 鸿蒙 HAP 20.8MB · Stable · 三端对齐版（三端同版本号）</span>
+      </div>
+      <p class="muted">Windows exe（release，已脱敏）21,031,936B · SHA-256 <code class="inline" style="word-break:break-all;">6dea12a8c12e75889db432a3e7bbfa7efec2fd675f8fba536a2ef16cdad62afd</code><br>Android APK arm64 25,886,594B · SHA-256 <code class="inline" style="word-break:break-all;">44b168afc017b89b79f54c75018a94768031d93b17d3e116ae64f4fa48cad8dc</code><br>Android APK armeabi-v7a 20,499,536B · SHA-256 <code class="inline" style="word-break:break-all;">894e9a0cb0ccbb91ebf1ab99d756886e9cd77bd05a2c7476240095f119572bf7</code><br>鸿蒙 signed HAP（release，已脱敏）21,780,012B · SHA-256 <code class="inline" style="word-break:break-all;">5c2ac67383bc9517565c6403ba9f3d20bb3c18b240acf99b6bb05105f8cdc6cb</code></p>
+      <p class="muted">⚠ <strong>哈希变更说明</strong>：本版首个 HAP（<code class="inline" style="word-break:break-all;">505f0ea5d0c77ce2335c871cdad9c6eb312a3b501f6313f53fe0606b24ad4a08</code>，22,724,196B）为 debug 构建且内含本机构建路径，已于 2026-12-14 07:12 替换为脱敏 release 版。旧文件保留在 <code>downloads/_superseded/</code>，公开哈希历史。</p>
+      <h4>🛠 修复</h4>
+      <ul>
+        <li>免费版规则条数上限改为<strong>跨账户全局计数</strong>（原按单账户计数，多账户可绕过上限）</li>
+        <li>Windows 端新增<strong>新版本横幅提示</strong>：应用启动自动检查更新，有新版时主界面顶部横幅展示版本与说明，可一键前往下载页（参照 EasySSH 升级动线；低于最低版本线的强更横幅不可关闭）</li>
+        <li>Android 端随本版重编 native 库：构建产物编译期脱敏（--remap-path-prefix）+ 预编译库残留串签名前等长替换，包内逐条目复扫 0 残留（451 条目，UTF-8/UTF-16LE 双编码）</li>
+      </ul>
+      <h4>📋 已知未含（本版不含）</h4>
+      <ul>
+        <li>鸿蒙账户管理<strong>无「删除账户」按钮</strong>（<code>deleteAccount</code> 仍是占位）—— 需求池 R-20261214-002 待开发</li>
+        <li>Android 账户管理无「删除账户 / 重新授权」入口 —— 需求池 R-20261214-001 待开发</li>
+      </ul>
+      <h4>📌 版本口径</h4>
+      <ul>
+        <li><strong>三端同版本号对齐发布</strong>：Windows exe / Android APK / 鸿蒙 HAP 同为 0.8.7（四处版本源一致，Android versionCode 80070）</li>
+        <li>Windows 自更新清单 <code>update/latest.json</code> 已更新至 0.8.7（含 minisign 清单签名；此前签名缺失问题已于 2026-12-14 补签修复，0.8.4+ 客户端恢复在线升级）</li>
+      </ul>
+    </div>
+
+    <!-- ============ v0.8.2 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.8.2</span>
+        <span class="cl-tag stable" data-i18n="an.tag.stable">正式版</span>
+        <span class="cl-meta">2026-12-12 · Windows 19.91MB / Android 24.53MB（arm64）+ 19.42MB（armv7）/ 鸿蒙 HAP 22.83MB · Stable</span>
+      </div>
+      <h4 data-i18n="an.added">✨ 新增 / 优化</h4>
+      <ul>
+        <li><strong>本版功能面零变化</strong>：v0.8.2 是验证收口版，三端（Windows / Android / 鸿蒙）行为与 v0.8.1 完全一致，无用户可见新功能；普通用户不必为此升级</li>
+        <li>Android 真机取证落账：阅读页星标 → 服务端实收 <code class="inline">A0006 UID STORE 4 FLAGS.SILENT (\Seen)</code> 与 <code class="inline">A0007 UID STORE 4 FLAGS.SILENT (\Flagged)</code>；会话行长按 → 菜单 → 多选（列表出现「已选 1」）；附件条 <code class="inline">附件 · 1</code> / <code class="inline">mock-attachment.txt</code> / <code class="inline">512 B</code> / <code class="inline">另存为</code> 同屏可见</li>
+        <li>IMAP IDLE 取证：服务常驻，服务端日志出现 <code class="inline">A0006 IDLE</code> 与 <code class="inline">+ idling</code>；此前记录的「握手失败」真因是<strong>测试侧 mock 缺陷</strong>，非产品缺陷</li>
+      </ul>
+      <h4 data-i18n="an.fixed">🛠 修复</h4>
+      <ul>
+        <li><strong>debug 包专属「明文测试（本地 fixture）」开关失效</strong>：根因为 <code class="inline">ssl</code> 分支排在 <code class="inline">plainFixture</code> 判断之前，开关成为死代码；按分支顺序修正后生效。该开关位于 <code class="inline">if (BuildConfig.DEBUG)</code> 内，<strong>release 包不含该开关，用户侧加密行为不变</strong></li>
+      </ul>
+      <h4 data-i18n="an.sec">🔒 安全 / 工程</h4>
+      <ul>
+        <li>新增设备操作红线脚本（真机取证前后自动收尾：退出应用 → 清测试数据 → 保留干净应用）</li>
+        <li>mock IMAP 补齐 UID 前缀命令（<code class="inline">UID FETCH</code> / <code class="inline">UID SEARCH</code> / <code class="inline">UID STORE</code>）、IDLE 与附件 multipart 支持——此前通用客户端验证只覆盖无前缀命令，缺口由本轮补齐</li>
+        <li>新增离线定位单测：以界面 dump fixture 断言字段与控件映射，减少真机窗口试错</li>
+      </ul>
+      <h4>⚠️ 已知限制（本次未验证，如实披露）</h4>
+      <ul>
+        <li>IDLE <strong>≥4 小时连续稳定性未测</strong>（29 分钟预算已实测通过：IDLE 保持 29 分 42 秒后客户端 DONE 并立即续期，期间零重连、进程 pid 未变）</li>
+        <li>阅读页「回复 / 转发 / 标未读 / 删除」<strong>未逐项取证</strong></li>
+        <li>附件「另存为」<strong>落盘成功路径未验证</strong></li>
+        <li>本版无功能变化：不建议普通用户为 v0.8.2 升级，等待后续含功能变更的版本</li>
+      </ul>
+      <div class="cl-sha">SHA-256（Windows exe）：<code class="inline">a085f6c593a6cf419601bd0350e5a22dad1a3349a1d0720be51abf5fbd38869e</code><br>SHA-256（Android APK arm64）：<code class="inline">1ac8145e2196792fd7546f771084e65d964c11e9b94b46d08364e8fde43c443b</code><br>SHA-256（Android APK armv7）：<code class="inline">04f3882495316562f0ee047219648f99a5dc499a8e47ab4b91a6a4027e7a9b9f</code><br>SHA-256（鸿蒙 HAP）：<code class="inline">97b1164ba8ee113e9ed022dc6d406bc2634899294189f6979bb199a225a60224</code>　·　<a href="download.html">下载页</a> · <a href="#" data-dl-file="Jmail-0.8.2.exe">exe</a> · <a href="#" data-dl-file="Jmail-0.8.2-cn-arm64.apk">APK</a></div>
+    </div>
+
+    <!-- ============ v0.8.1 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.8.1</span>
+        <span class="cl-tag stable" data-i18n="an.tag.stable">正式版</span>
+        <span class="cl-meta">2026-12-12 · Windows 19.91MB / Android 24.53MB（arm64）+ 19.42MB（armv7）/ 鸿蒙 HAP 22.83MB · Stable</span>
+      </div>
+      <h4 data-i18n="an.added">✨ 新增 / 优化</h4>
+      <ul>
+        <li><strong>鸿蒙端首次纳入正式发布</strong>：HAP 与 Windows exe / Android APK 同版本发布（versionCode 10）</li>
+        <li>POP3 账户真实可用：schema v9 新增 <code class="inline">pop3_host</code> / <code class="inline">port</code> / <code class="inline">security</code> 字段，账户向导放开 POP3 分支，字段标签按 provider 分支显示</li>
+        <li>core schema v10（HTML 草稿）；跨端备份包；免费额度 UI</li>
+      </ul>
+      <h4 data-i18n="an.fixed">🛠 修复</h4>
+      <ul>
+        <li>鸿蒙 NAPI so 在 Windows 宿主重建成功，冷启零 panic</li>
+        <li>向导输入框被输入法遮挡：加 <code class="inline">imePadding</code> 让字段随键盘上移</li>
+        <li>Android 无障碍底部导航：<code class="inline">contentDescription</code> 改挂到可点击节点（原挂在图标上，导致可点项 bounds 为 0）</li>
+      </ul>
+      <h4 data-i18n="an.sec">🔒 安全 / 工程</h4>
+      <ul>
+        <li>OAuth2 凭据来源校验：凭据仅接受 <code class="inline">oauth2:</code> 前缀，向导阶段拒绝手填口令，避免把 OAuth 账户误配成口令登录</li>
+        <li>SHA-256 三端产物取 <code class="inline">releases/v0.8.1/</code> 归档实发值（本站公示值待发布流水线回填）</li>
+      </ul>
+      <div class="cl-sha">SHA-256（Windows exe）：<code class="inline">a085f6c593a6cf419601bd0350e5a22dad1a3349a1d0720be51abf5fbd38869e</code><br>SHA-256（Android APK arm64）：<code class="inline">1ac8145e2196792fd7546f771084e65d964c11e9b94b46d08364e8fde43c443b</code><br>SHA-256（Android APK armv7）：<code class="inline">04f3882495316562f0ee047219648f99a5dc499a8e47ab4b91a6a4027e7a9b9f</code><br>SHA-256（鸿蒙 HAP）：<code class="inline">97b1164ba8ee113e9ed022dc6d406bc2634899294189f6979bb199a225a60224</code>　·　<a href="download.html">下载页</a> · <a href="#" data-dl-file="Jmail-0.8.1.exe">exe</a> · <a href="#" data-dl-file="Jmail-0.8.1-cn-arm64.apk">APK</a></div>
+    </div>
+
+    <!-- ============ v0.8.0 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.8.0</span>
+        <span class="cl-tag stable">正式版</span>
+        <span class="cl-meta">2026-12-11 · Windows 20.8MB / Android 24.4MB（arm64）/ 鸿蒙 HAP 39.7MB · Stable</span>
+      </div>
+      <h4>✨ 新增 / 优化</h4>
+      <ul>
+        <li>移动端按产品方案补齐可用性（22 条需求闭环）：安卓端 Keystore 凭据加密 + 主密码迁移 fail-fast、通知五渠道 + dataSync 前台服务 + WorkManager 周期 + 应用锁、附件收发与系统预览、主题三态持久化、标签 / 稍后 / 备份 / 定时 / 同步冲突、per-ABI 分包（arm64 24.4MB ≤30MB 门禁）</li>
+        <li>鸿蒙端修复实测缺陷：设置页 9 个入口（账户管理 / 外观 / 语言 / 通知 / 发件箱 / 标签 / 规则 / 数据与备份 / 关于）全部指向真实页面、断点 sm/md/lg 三态可达、LazyForEach 虚拟化 + 触底分页、手势 / 长按多选 / 批量条 / 撤销条、通知 + 长时任务 + workScheduler 三层收信、离线态、聚合收件箱跨账户</li>
+        <li>core 能力补齐：IDLE 实时通道、按需正文补拉、图片代理、备份 / 恢复、EML / MBOX 导出、标签真实写入、稍后处理、规则启停、同步冲突出口、身份与签名、定时发送、附件读取；搜索支持 <code class="inline">from:</code> / <code class="inline">to:</code> / <code class="inline">subject:</code> / <code class="inline">has:attachment</code> / <code class="inline">is:unread</code></li>
+      </ul>
+      <h4>🛠 修复</h4>
+      <ul>
+        <li><strong>启动崩溃</strong>：WorkManager 2.10.0 的 WorkDatabase_Impl 与依赖树锁定的 Room 版本不兼容 → 启动期反射 NoSuchMethodException；改 work 2.9.1（传递 room 2.5.0 自洽）+ R8 保留规则，真机复验</li>
+        <li><strong>核心初始化失败（undefined symbol）</strong>：Kotlin 绑定已更新但 APK 内 libjmail_api.so 仍为旧产物 → 重建双 ABI so 并加"so 符号 + 三产物同源"发布硬前置，真机冷启 343ms、crash 日志零命中</li>
+        <li>草稿每次保存新增一条 → 新增 update_draft 覆盖语义（迁移 v8）</li>
+      </ul>
+      <h4>🔒 安全 / 工程</h4>
+      <ul>
+        <li>安全复审 P0/P1 全修：restore zip 路径穿越、备份 WAL 一致性、迁移与 user_version 同事务、MBOX 二进制导出损坏、IDLE 停机竞态与单飞行、Authentication-Results 取末实例、图片代理 SSRF 四道防线、附件 base64 上限、cancel_scheduled id 二义</li>
+        <li>跨端备份互导暂缓（ADR v0.3a）；反钓鱼风险位口径定格 5 位（ADR v0.3b）</li>
+        <li>新增发布门禁 <code class="inline">scripts/verify-mobile-matrix.ps1</code> 与 <code class="inline">scripts/publish-v080-finalize.ps1</code>（so 符号 + 三产物同源双前置）、<code class="inline">scripts/desensitize-exe.ps1</code>（产物层等长脱敏，复扫 0 残留）</li>
+      </ul>
+      <h4>⚠️ 已知限制（本次未包含，如实披露）</h4>
+      <ul>
+        <li>鸿蒙 bundleName 仍为 <code class="inline">com.jmail.app</code>；切换 <code class="inline">cn.jmail.app</code> 需 AGC 重签 profile（当前切换会触发 SignHap 00303074），待重签后一并改</li>
+        <li>鸿蒙 API 12 最低兼容基线仅做编译期与 pack.info 实证，运行时兼容未在 API 12 设备验证</li>
+        <li>POP3 客户端与 OAuth2（授权码 + PKCE / 刷新 / SMTP XOAUTH2）已实现但真授权需外部凭据（<code class="inline">CLIENT_ID</code> 占位），未做真实服务商联调</li>
+        <li>跨设备备份恢复暂不支持（备份包内 DB 以源端密钥加密），按 ADR v0.3a 收窄 D-23 口径；同机备份→清库→恢复可用</li>
+        <li>真机仅验证「冷启 + 首屏 + 隐私门/通知权限 + crash 零命中」；Asset Store 读写、锁屏取密、附件 <code class="inline">ACTION_VIEW</code>、通知并存、后台收信时延未逐项实测</li>
+        <li>会话级操作对超过 500 封的会话只处理前 N 封（UI 有上限提示）</li>
+      </ul>      <div class="cl-sha">SHA-256（Windows exe）：<code class="inline">a673698e8bdf5b6d0452ff0d99866d1dfb74d573ee5aa5dfd496d0a58e98c477</code><br>SHA-256（Android APK arm64）：<code class="inline">af76011086c7f5e914199e1fe710eb9badbe178b3b0cd8a19d743096e38c4af8</code><br>SHA-256（鸿蒙 HAP）：<code class="inline">be8352e8fc09e043d6a653ab10e78cb8cf7ba65276c60f9a66bf05df5962e3b3</code>　·　<a href="download.html">下载页</a> · <a href="#" data-dl-file="Jmail-0.8.0.exe">exe</a> · <a href="#" data-dl-file="Jmail-0.8.0-cn-arm64.apk">APK</a></div>
+    </div>
+
+    <!-- ============ v0.7.0 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.7.0</span>
+        <span class="cl-tag stable" data-i18n="an.tag.stable">正式版</span>
+        <span class="cl-meta">2026-12-10 · Windows 20.7MB / Android 57.1MB / 鸿蒙 HAP 36.3MB · Stable</span>
+      </div>
+      <h4 data-i18n="an.added">✨ 新增 / 优化</h4>
+      <ul>
+        <li data-i18n="cl.v070.add1">需求池全量收口清零：165 条闭环——149 条完成发布 / 16 条已关闭 / 非终态 0；12 条终局处置：在线升级（R-012）、updater（R-004）、鸿蒙 NAPI（R-017）完成发布回写，R-104 / R-105 / R-107 关闭，8 条历史记录收口</li>
+        <li data-i18n="cl.v070.add2">jmail.vip 站点 .theme-btn 样式统一上线：主题切换与语言切换按钮的圆角、配色、悬停态与主站规范对齐，浅色 / 深色双皮肤一致</li>
+      </ul>
+      <h4 data-i18n="an.fixed">🛠 修复</h4>
+      <ul>
+        <li data-i18n="cl.v070.fix1">jmail.vip 页面按钮实修（R-073）：跳转行为修正，返回上级 / 主站不再丢上下文</li>
+      </ul>
+      <h4 data-i18n="an.sec">🔒 安全 / 工程</h4>
+      <ul>
+        <li data-i18n="cl.v070.sec1">新增需求池回写工具 pool-status-update.ps1：状态 / releaseVersion / 历史留痕三写一体批量回写，替代人工逐条改动，降低回写失真</li>
+        <li data-i18n="cl.v070.sec2">SHA-256 三产物取 releases/v0.7.0/ 归档实发值；latest.json 同步 0.7.0 实值，Windows 客户端自动升级直接送达</li>
+      </ul>
+      <div class="cl-sha">SHA-256（Windows exe）：<code class="inline">c83328b1e3961c118e9321cfdfb2c8f2fc9c3e383e29e42e574ca2b682d67490</code><br>SHA-256（Android APK）：<code class="inline">79148177c9ef5b9671f2d6fa462017ddc0eda8c0f5923ddd3a202c088d7ed393</code><br>SHA-256（鸿蒙 HAP）：<code class="inline">ddd86de80809843308d8b8b5fffc73d68378ce8b1d02eee672077a2df12bd99f</code>　·　<a href="download.html" data-i18n="nav.download">下载页</a> · <a href="#" data-dl-file="Jmail-0.8.0.exe">exe</a> · <a href="#" data-dl-file="Jmail-0.7.0-cn.apk">APK</a></div>
+    </div>
+
+    <!-- ============ v0.6.0 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.6.0</span>
+        <span class="cl-tag stable" data-i18n="an.tag.stable">正式版</span>
+        <span class="cl-meta">2026-12-10 · Windows 20.7MB / Android 57.1MB / 鸿蒙 HAP 36.3MB · Stable</span>
+      </div>
+      <h4 data-i18n="an.added">✨ 新增 / 优化</h4>
+      <ul>
+        <li data-i18n="cl.v060.add1">移动端四语言上线：简体中文 / 繁體中文 / English / 한국어——应用内切换、重启保持；英韩文界面长度逐槽适配，不再截断溢出</li>
+        <li data-i18n="cl.v060.add2">移动端品牌区与 Windows 端对齐：logo-plate 双态切图（浅 / 深随主题切换）+ 「Jmail」拆字双皮肤（浅色 J 红.mail 正文色 / 深色 J 白.mail 红）</li>
+      </ul>
+      <h4 data-i18n="an.fixed">🛠 修复</h4>
+      <ul>
+        <li data-i18n="cl.v060.fix1">鸿蒙无账户空态修正：未登录账户时空态不再误标「已同步」（状态灯与文案修正）</li>
+      </ul>
+      <h4 data-i18n="an.sec">🔒 安全 / 工程</h4>
+      <ul>
+        <li data-i18n="cl.v060.sec1">评审闭环 11+3 项：simplify-review 三视角 11 项裁决 + GLM-5.4 独立终审 3 项必改全部落地，零回归</li>
+        <li data-i18n="cl.v060.sec2">SHA-256 三产物取 releases/v0.6.0/ 归档实发值；latest.json 同步 0.6.0 实值，Windows 客户端自动升级直接送达；Windows 端随版本同步升级（无新特性）</li>
+      </ul>
+      <div class="cl-sha">SHA-256（Windows exe）：<code class="inline">bbd763f9983710959f1c85d9f5a41a869f6b511a4a373ed5e59cd84db89680b9</code><br>SHA-256（Android APK）：<code class="inline">0bdd653cece8e1a61e40c840b264b420e0ccc36b83b91a69c17f17911a1dce00</code><br>SHA-256（鸿蒙 HAP）：<code class="inline">9aab0833320f792e7f73f9f13e2dac16f267ca47c11dea1e6227be7a7635df3f</code>　·　<a href="download.html" data-i18n="nav.download">下载页</a> · <a href="#" data-dl-file="Jmail-0.6.0.exe">exe</a> · <a href="#" data-dl-file="Jmail-0.6.0-cn.apk">APK</a></div>
+    </div>
+
+    <!-- ============ v0.5.0 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.5.0</span>
+        <span class="cl-tag stable" data-i18n="an.tag.stable">正式版</span>
+        <span class="cl-meta">2026-12-09 · Windows 20.7MB / Android 57.1MB · Stable</span>
+      </div>
+      <h4 data-i18n="an.added">✨ 新增 / 优化</h4>
+      <ul>
+        <li data-i18n="cl.v050.add1">Android 版首发（cn APK 官网直下）：Kotlin + Compose + 共享 Rust 核心（UniFFI/JNA），多账户聚合收发 / 会话视图 / 全文搜索 / 离线先行，与 Windows 端同一核心同一库</li>
+        <li data-i18n="cl.v050.add2">移动端 UI 适应性设计全量落地：四形态断点（手机单栏 / 折叠屏平板双栏 / 平板横屏三栏 / 桌面窗口键鼠形态）· 底部三 Tab + 账户抽屉 · 手势四件套（下拉刷新 / 左滑归档 / 右滑删除 / 长按多选）· 批量操作条 · 撤销提示条（5 秒内可撤销归档 / 删除 / 移动）· 阅读页堆叠与上下封切换 · 全屏撰写（定时发送）· 离线态横幅 · 深浅双主题三语</li>
+        <li data-i18n="cl.v050.add3">桌面窗口键鼠形态：物理键盘接入自动恢复快捷键四套预设（C 撰写 / E 归档 / # 删除 / S 星标 / R 回复 / J·K 导航 / F5 同步）与 Ctrl+K 命令面板</li>
+      </ul>
+      <h4 data-i18n="an.sec">🔒 安全 / 工程</h4>
+      <ul>
+        <li data-i18n="cl.v050.sec1">core Tokio runtime P0 修复：移动端 FFI 线程模型下 6 处裸跑网络函数包入 runtime——Android 原生崩溃根除，17 触点全量审计，桌面行为零变化（core 311 测试持平）</li>
+        <li data-i18n="cl.v050.sec2">Android 自建发布签名（商店正式签名随商店上架切换）；鸿蒙 HAP 已构建，AGC 签名接入后随应用市场上架；Windows 端继承托盘全量能力并随版本同步升级</li>
+      </ul>
+      <div class="cl-sha">SHA-256（Windows exe）：<code class="inline">b482d42ff8baddebe22a57c1652551887768dd79bed1ab95891d7fe4f667ef97</code><br>SHA-256（Android APK）：<code class="inline">48f60b9df83014b36889228abdc223f6cfb2b5974b2a170ea9884d720ee54e79</code>　·　<a href="download.html" data-i18n="nav.download">下载</a></div>
+    </div>
+
+    <!-- ============ v0.4.0 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.4.0</span>
+        <span class="cl-tag stable" data-i18n="an.tag.stable">正式版</span>
+        <span class="cl-meta">2026-12-08 · 19.52MB · Stable</span>
+      </div>
+      <h4 data-i18n="an.added">✨ 新增 / 优化</h4>
+      <ul>
+        <li data-i18n="cl.v040.add1">托盘菜单 i18n 三语：托盘右键菜单简体中文 / 繁體中文 / English 跟随软件语言即时切换</li>
+        <li data-i18n="cl.v040.add2">托盘失败气泡通知：主窗隐藏态收取失败弹 Windows 系统通知，含错误原文摘要；勿扰模式受系统控制</li>
+      </ul>
+      <h4 data-i18n="an.sec">🔒 安全 / 工程</h4>
+      <ul>
+        <li data-i18n="cl.v040.sec1">exe 构建脱敏：--remap-path-prefix + 产物层等长替换双保险 + 复扫自校验，零本机路径残留；openssl 重编净收益包体反减约 0.9MB（20.45MB → 19.52MB）</li>
+        <li data-i18n="cl.v040.sec2">SHA-256 取 releases/v0.4.0/ 归档实发值（R-107 口径）；latest.json 同步 0.4.0 实值，客户端自动升级直接送达</li>
+      </ul>
+      <div class="cl-sha">SHA-256：<code class="inline">ebaf04aa18b3aca0e63c25465585a94ad484a30a40b246937e32a9872419d15e</code>　·　<a href="download.html" data-i18n="nav.download">下载</a></div>
+    </div>
+
+    <!-- ============ v0.3.0 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.3.0</span>
+        <span class="cl-tag stable" data-i18n="an.tag.stable">正式版</span>
+        <span class="cl-meta">2026-12-08 · 20.45MB · Stable</span>
+      </div>
+      <h4 data-i18n="an.added">✨ 新增 / 优化</h4>
+      <ul>
+        <li data-i18n="cl.v030.add1">系统托盘上线（对标 Foxmail）：托盘图标红底白 J；右键托盘菜单——显示主窗口(S) / 最小化到托盘(M) / 收取所有邮箱的邮件(C) / 收取新邮件(G) / 写新邮件(N) / 退出(X)；左键单击 toggle 主窗显隐</li>
+        <li data-i18n="cl.v030.warn">⚠ 升级用户重点提示：主窗 ✕ 关闭语义变更——点击 ✕ 不再退出，隐藏到托盘后台常驻收信；托盘菜单「退出(X)」才是真退出</li>
+      </ul>
+      <h4 data-i18n="an.sec">🔒 安全 / 工程</h4>
+      <ul>
+        <li data-i18n="cl.v030.sec1">SHA-256 取 releases/v0.3.0/ 归档实发值（R-107 口径）；latest.json 同步 0.3.0 实值，客户端自动升级直接送达</li>
+      </ul>
+      <div class="cl-sha">SHA-256：<code class="inline">62132884a57e18ce6ef72215cfe369ad288a8359c1f42a85bc195b69aa088aab</code>　·　<a href="download.html" data-i18n="nav.download">下载</a></div>
+    </div>
+
+    <!-- ============ v0.2.0 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.2.0</span>
+        <span class="cl-tag stable" data-i18n="an.tag.stable">正式版</span>
+        <span class="cl-meta">2026-12-08 · 20.30MB · Stable</span>
+      </div>
+      <h4 data-i18n="an.added">✨ 新增 / 优化</h4>
+      <ul>
+        <li data-i18n="cl.v020.add1">公测两轮收官转 Stable：v0.1.5 公测版全量特性之上，版本线进入正式发布节奏（stable / beta 双通道，latest.json 同源）</li>
+        <li data-i18n="cl.v020.add2">反馈链全链贯通：官网加密信封提交（WebCrypto AES-256-GCM + HMAC-SHA256）→ 后台解密复核（admin geo 白名单门禁、密钥服务器生成零入库）→ 需求池 S1 分型入池</li>
+        <li data-i18n="cl.v020.add3">官网全站改版：参照三站骨架重构（JSON-LD@graph / 版本徽章 / 逐版 SHA 公示 / Pro 定价页 / 缓存戳 / 三语 i18n 全量对齐）</li>
+      </ul>
+      <h4 data-i18n="an.fixed">🛠 修复</h4>
+      <ul>
+        <li data-i18n="cl.v020.fix1">浅色列表底色 hotfix 并入正式版：tokens --c-bg-deep 按主题注入（浅 #f5f7fa / 暗 #111827），R-20261208-108 公测实锤缺陷收口</li>
+        <li data-i18n="cl.v020.fix2">动画大图 v0.1.5 hotfix 界面重制：原生分辨率直出（1x 1161×778 / 2x 屏内最大原生截 + Lanczos），浅暗双态 2 帧动画 webp 全达标</li>
+      </ul>
+      <h4 data-i18n="an.sec">🔒 安全 / 工程</h4>
+      <ul>
+        <li data-i18n="cl.v020.sec1">ADR v0.2c 正式采纳：服务器层级能力差异下的文件夹映射策略（QQ 深度上限 2 层实证；C 基线=本地先行 + 有界退避 + 原文上浮）</li>
+        <li data-i18n="cl.v020.sec2">W36 反馈链 + W37 官网全站 + W38 大图重制三波工程沉淀随本版归档；SHA-256 取 releases/v0.2.0/ 归档实发值（R-107 口径）</li>
+      </ul>
+      <div class="cl-sha">SHA-256：<code class="inline">724ce0e53783b16295b43f77fe178796e3f548c3ff92b6d8564ba00efcde8ebe</code>　·　<a href="download.html" data-i18n="nav.download">下载</a></div>
+    </div>
+
+    <!-- ============ v0.1.5 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.1.5</span>
+        <span class="cl-tag beta" data-i18n="an.tag.beta">公测版</span>
+        <span class="cl-meta">2026-12-07 · 20.30MB · Public Beta</span>
+      </div>
+      <h4 data-i18n="an.added">✨ 新增 / 优化</h4>
+      <ul>
+        <li data-i18n="an.v015.add1">代理全链：SOCKS5 + HTTP CONNECT + 系统代理，收发全链路可走代理，死代理错误浮出</li>
+        <li data-i18n="an.v015.add2">未读徽章：点开即时减少 + 收取保真 + 冷启动补载</li>
+        <li data-i18n="an.v015.add3">子夹离线先行：深层文件夹操作本地先行 + 回放器收口（毒 op 不再饿死整轮、失败原文上浮）</li>
+        <li data-i18n="an.v015.add4">标记垃圾双向真实 QQ 闭环（COPYUID + stale 复核 + 单事务回写）</li>
+        <li data-i18n="cl.v015.add5">界面三处收口：升级卡三色状态（绿 / 橙 / 红）、19 处设置开关统一为同构 switch、转移 / 复制弹窗三修（限宽、选项纯中文、按钮中文化）</li>
+      </ul>
+      <h4 data-i18n="an.fixed">🛠 修复</h4>
+      <ul>
+        <li data-i18n="an.v015.fix1">弹窗主窗居中（HTML 层 + 原生框挂主窗 + 三子窗）；远程阻断条同宽一行；HTML 红色三形态识别</li>
+        <li data-i18n="cl.v015.fix2">错误浮出：死代理连接失败在主窗状态条浮出系统原文（如 os error 10061），进度窗明确显示「收取完成（N 个账号失败）」</li>
+        <li data-i18n="cl.v015.fix3">R-20261208-108 浅色皮肤邮件列表暗黑块 hotfix：tokens --c-bg-deep 改按主题注入（浅 #f5f7fa / 暗 #111827），包体全渠道替换重发（SHA-256 同步公示）</li>
+      </ul>
+      <h4 data-i18n="an.sec">🔒 安全 / 工程</h4>
+      <ul>
+        <li data-i18n="an.v015.sec1">出包链路根因修复：beforeBuildCommand 空=前端从不进包；dist 断言门禁固化（tsc → vite build → 七项断言 → tauri build）</li>
+        <li data-i18n="cl.v015.sec2">QQ IMAP 两层文件夹能力天花板定性入池留档（R-20261207-104，ADR v0.2c 候选）；终版四处一致归档（target/releases / jmail-demo / P:\ / jmail.cn）</li>
+      </ul>
+      <div class="cl-sha">SHA-256：<code class="inline">6f5b8d2e9a6fce4628c89a889047638352dc743a195996343a4d73a403a59d05</code>　·　<a href="download.html" data-i18n="nav.download">下载</a></div>
+    </div>
+
+    <!-- ============ v0.1.4 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.1.4</span>
+        <span class="cl-meta">2026-12-07 · 20.18MB</span>
+      </div>
+      <h4 data-i18n="an.fixed">🛠 修复</h4>
+      <ul>
+        <li data-i18n="an.v014.note">全面回修 20 项台账（R-058/068/079/083/085~098 + 追加项 17~20）：行为实测逐一收口。</li>
+        <li data-i18n="cl.v014.f1">R-058 列宽分隔线拖拽校准 + 双击适宽（ui-config 精确落盘实测）；R-086 摘要关闭时列头与行高单行联动</li>
+        <li data-i18n="cl.v014.f2">R-079 已读状态重启持久化（P0 根因：openThread 从未落库，补 setMessageFlags 落库链）；R-096 归档重复双层防御（映射保存收敛 + 渲染层 normalizeFolders）</li>
+        <li data-i18n="cl.v014.f3">R-097 升级复查周期自定义（默认 24 小时，时 / 天 / 周 / 月 / 年单位换算）；R-098「关于」卡只入常用 Tab；星标改实心黄★；标记未读清除内存残留；已删除夹内标记垃圾改为明确报错</li>
+      </ul>
+      <h4 data-i18n="an.sec">🔒 安全 / 工程</h4>
+      <ul>
+        <li data-i18n="cl.v014.sec1">双部署交付（C:\jmail-demo + P:\Program Files (x86)\Jmail）；UIA 行为实测证据归档（截图 + ui-config 断言）</li>
+      </ul>
+      <div class="cl-sha">SHA-256：<code class="inline">7a4398671ca7c3846249f2277861693caf6210ed83ad8cd22a706cb9f0039260</code></div>
+    </div>
+
+    <!-- ============ v0.1.3 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.1.3</span>
+        <span class="cl-meta">2026-12-06 · 20.00MB</span>
+      </div>
+      <h4 data-i18n="an.added">✨ 新增 / 优化</h4>
+      <ul>
+        <li data-i18n="an.v013.add1">大特性批次上线：OpenPGP 端到端加密、规则引擎、定时发送、设备绑定、智能通知、追踪像素防护、自定义主题、生物识别预留</li>
+        <li data-i18n="cl.v013.add2">撰写体验补全：附件多选与清单管理、定时 / 立即发送模式切换、右键菜单按状态条件显示、文件夹右键五项操作、删除文件夹保护与友好错误、收取进度窗白尖修复</li>
+      </ul>
+      <h4 data-i18n="an.fixed">🛠 修复</h4>
+      <ul>
+        <li data-i18n="an.v013.fix1">复测九项修复（R-093 五项 + R-094 四项核验）全交付：账号重新授权 / 删除、复制目标选择器、PGP 阅读编排（锁定卡 + 签名三态徽章）等；core 测试扩至 252 项</li>
+      </ul>
+      <div class="cl-sha">SHA-256：<code class="inline">8e1834adad7f52b2c59f2c1b849a259b4163237ff2d0d5295733725a76c2bba0</code></div>
+    </div>
+
+    <!-- ============ v0.1.2 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.1.2</span>
+        <span class="cl-meta">2026-12-06 · 17.57MB</span>
+      </div>
+      <h4 data-i18n="an.added">✨ 新增 / 优化</h4>
+      <ul>
+        <li data-i18n="cl.v012.add1">界面细化批次：工具栏清单行区隔 + 摘要开关（按账号默认关）、多选转移 / 复制 / 拖拽全套、Sent / Trash 默认已读、启动空态定稿、命令面板三路关闭</li>
+      </ul>
+      <h4 data-i18n="an.fixed">🛠 修复</h4>
+      <ul>
+        <li data-i18n="cl.v012.fix1">R-079 已读重启丢失首次修复（P0，openThread 补落库）；R-080 映射丢失分流 + 首列漂移一行加固</li>
+      </ul>
+      <h4 data-i18n="an.sec">🔒 安全 / 工程</h4>
+      <ul>
+        <li data-i18n="an.v012.note">自动化自测发布门禁 v4 全 PASS；自测 FAIL 修复（R-075：P0×3 + P1×3 + 附带×3）；复测八任务修复（R-077~084）与列式表格。</li>
+      </ul>
+      <div class="cl-sha">SHA-256：<code class="inline">8cdb1354a79f1d9afc0052ae9391422cc633d7726c4b5f0da10c35a369e4a687</code></div>
+    </div>
+
+    <!-- ============ v0.1.1 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.1.1</span>
+        <span class="cl-meta">2026-12-05 · 17.53MB</span>
+      </div>
+      <h4 data-i18n="an.added">✨ 新增 / 优化</h4>
+      <ul>
+        <li data-i18n="an.v011.note">首个公开发布归档版本：三栏工作台、多账户聚合、FTS5 毫秒搜索、DPAPI 凭据、净化渲染、自更新三件套、文件夹体系、布局三模式、列表分页、outbox 独立页、jmail-img:// 图片代理、便携主密码、splash ≤3s。</li>
+      </ul>
+      <h4 data-i18n="an.fixed">🛠 修复</h4>
+      <ul>
+        <li data-i18n="cl.v011.fix1">W9~W15 复测反馈批量收口：链接确认框默认焦点、HTML 邮件默认纯文本策略、CSS 泄漏与链接接管、附件完整分页与批选、库维护 vacuum、同步回放与便携主密码等</li>
+      </ul>
+      <h4 data-i18n="an.sec">🔒 安全 / 工程</h4>
+      <ul>
+        <li data-i18n="cl.v011.sec1">core/Cargo.toml 损毁恢复工程（lock 真值 + 编译器裁判迭代 + 配置文件 BOM 双修）；发布七步归档 releases/v0.1.1/ 并附 SHA256SUMS</li>
+      </ul>
+      <div class="cl-sha">SHA-256：<code class="inline">610d6e82ec9e3f1346b3a757209efcc96271930072d35fcd4568720a06f9b28b</code></div>
+    </div>
+
+    <!-- 完整分页（每页默认 10 条，R-20261208-113）：由页尾内联脚本渲染 -->
+    <nav class="pager" id="chg-pager" aria-label="更新日志分页"></nav>
+  <p class="muted" style="text-align:center;font-size:13px;margin-top:10px;" data-i18n="dl.history.note">历史版本安装包不设官网直链（避免旧版滞留）；需要旧版请通过 GitHub / Gitee Release 归档获取，并以对应 SHA256SUMS 核对。</p>
+  </section>
+
+  <!-- 更早版本 -->
+  <section class="section alt">
+    <div class="container">
+      <h2 data-i18n="an.history.h2">更早版本</h2>
+      <p class="muted" data-i18n="an.history.p">v0.1.0 及更早为内部里程碑版本，未公开发布。后续每个 stable / beta 版本将在此按倒序追加同构日志块，与 update/latest.json 清单同源。</p>
+      <p class="muted" style="margin-top:8px;" data-i18n-html="cl.more.html">版本校验与下载说明见<a href="download.html">下载页</a>。</p>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-grid">
+    <div>
+      <h4><span class="bw-j" style="color:var(--brand-red);">J</span><span class="bw-mail">mail</span> · <span data-i18n="idx.sub" style="font-weight:400;">多账户聚合 · 本地优先 · 绿色免安装</span></h4>
+      <p data-i18n="footer.brand.desc">Jmail（捷妹儿）——多账户聚合、本地优先的邮件客户端。单文件绿色免安装，邮件只存在你自己的设备里。</p>
+    </div>
+    <div>
+      <h4 data-i18n="footer.col.product">产品</h4>
+      <ul>
+        <li><a href="download.html" data-i18n="footer.download">下载</a></li>
+        <li><a href="features.html" data-i18n="footer.col.features">核心特性</a></li>
+        <li><a href="changelog.html" data-i18n="footer.announcement">升级公告</a></li>
+        <li><a href="feedback.html" data-i18n="footer.feedback">反馈与建议</a></li>
+        <li><a href="https://jmail.vip/" target="_blank" rel="noopener" data-i18n="footer.vip">会员中心</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4 data-i18n="footer.col.resources">资源</h4>
+      <ul>
+        <li><a href="docs.html" data-i18n="footer.col.docs">文档中心</a></li>
+        <li><a href="index.html#faq" data-i18n="footer.col.faq">常见问题</a></li>
+        <li><a href="changelog.html" data-i18n="footer.changelog">版本更新记录</a></li>
+        <li><a href="manual.html" data-i18n="footer.manual">操作手册</a></li>
+        <li><a href="migration.html" data-i18n="footer.migration">迁移指南</a></li>
+        <li><a href="compare.html" data-i18n="footer.compare">产品对比</a></li>
+        <li><a href="privacy.html" data-i18n="footer.privacy">隐私政策</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4 data-i18n="footer.col.community">社区</h4>
+      <ul>
+        <li><a href="https://github.com/EasySSHCN/Jmail" target="_blank" rel="noopener" data-i18n="footer.col.github">GitHub 仓库</a></li>
+        <li><a href="https://gitee.com/easyssh/Jmail" target="_blank" rel="noopener" data-i18n="footer.col.gitee">Gitee 仓库</a></li>
+        <li><a href="contributing.html" data-i18n="footer.contributing">参与贡献</a></li>
+        <li><a href="code-of-conduct.html" data-i18n="footer.coc">行为准则</a></li>
+        <li><a href="security.html" data-i18n="footer.security">安全策略</a></li>
+        <li><a href="agreement.html" data-i18n="footer.agreement">用户协议</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="friend-links"><span data-i18n="footer.friends">友情链接</span>：<a href="https://easyssh.cn/" target="_blank" rel="noopener">EasySSH官网</a> · <a href="https://easyrdp.cn/" target="_blank" rel="noopener">EasyRDP官网</a> · <a href="https://xdownload.cn/" target="_blank" rel="noopener">XDownload官网</a></div>
+  <div class="footer-bottom">
+    <span data-i18n="footer.copyright">© 2026 Jmail · 本页与 update/latest.json 清单同源发布</span>
+    <span id="icp-slot"><!-- ICP备案号占位：待备案后替换；运行时可配置（/api/site/config.php ← jmail-data/site-config.json，site.js initIcpSlot；无 JS/接口异常保持占位） --><span data-i18n="footer.icp">ICP 备案号占位</span></span>
+    <button type="button" class="theme-btn lang-cycle" aria-label="切换语言">🌐 中文繁体</button>
+  </div>
+</footer>
+
+
+
+
+<noscript><div class="container"><p class="form-note">⚠ 当前浏览器未启用 JavaScript：本站下载链接已改为「点击时签发下载令牌」，无 JS 环境暂不可直接下载——请启用 JavaScript 后重试，或前往 <a href="https://gitee.com/easyssh/Jmail/releases">Gitee Release</a> 页下载镜像附件。</p></div></noscript>
+<script src="assets/i18n.js?v=20261223c"></script>
+<script src="assets/dl-token.js?v=20261219c"></script>
+<script src="assets/site.js?v=20261219"></script>
+<script>
+/* 更新日志页：版本卡片折叠（最新版默认展开、其余收起、整卡点击缩放）+ 完整分页（每页默认 10 条）——R-20261208-113 */
+(function () {
+  "use strict";
+  var PAGE_DEFAULT = 10, PAGE_MAX = 100;
+  var list = Array.prototype.slice.call(document.querySelectorAll("main section .cl-entry"));
+  var pager = document.getElementById("chg-pager");
+  var pageSize = PAGE_DEFAULT, cur = 1;
+
+  function t(k, fb) {
+    try { if (typeof window.JM_T === "function") { var v = window.JM_T(k); if (v != null && v !== "") return v; } } catch (e) {}
+    return fb;
+  }
+
+  for (var i = 0; i < list.length; i++) {
+    var ent = list[i];
+    ent.classList.add("an-collapsible");
+    if (i > 0) ent.classList.add("collapsed");
+    (function (card) {
+      card.addEventListener("click", function (ev) {
+        var tg = ev.target;
+        if (tg.closest && tg.closest("a, code, select, button")) return;
+        card.classList.toggle("collapsed");
+      });
+    })(ent);
+  }
+
+  function pages() { return Math.max(1, Math.ceil(list.length / pageSize)); }
+
+  function render() {
+    if (!pager) return;
+    var total = list.length, tp = pages();
+    if (cur > tp) cur = tp;
+    for (var i = 0; i < total; i++) {
+      list[i].style.display = (i >= (cur - 1) * pageSize && i < cur * pageSize) ? "" : "none";
+    }
+    var a = total === 0 ? 0 : (cur - 1) * pageSize + 1;
+    var b = Math.min(cur * pageSize, total);
+    function btn(label, act, dis, curFlag) {
+      return '<button type="button" class="theme-btn pg-btn" data-act="' + act + '"' +
+        (dis ? " disabled aria-disabled=\"true\"" : "") + (curFlag ? ' aria-current="true"' : "") +
+        ">" + label + "</button>";
+    }
+    var h = [btn(t("an.pg.first", "首页"), "first", cur === 1),
+             btn(t("an.pg.prev", "上一页"), "prev", cur === 1)];
+    for (var p = 1; p <= tp; p++) h.push(btn(String(p), "p" + p, false, p === cur));
+    h.push(btn(t("an.pg.next", "下一页"), "next", cur === tp));
+    h.push(btn(t("an.pg.last", "末页"), "last", cur === tp));
+    h.push("<span>" + t("an.pg.per", "每页") + "</span>");
+    h.push('<input type="number" id="chg-size" min="1" max="' + PAGE_MAX + '" step="1" value="' + pageSize + '" aria-label="每页条数" style="width:64px;padding:4px 8px;font-size:13px;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-md);font-family:inherit;text-align:center;">');
+    var unit = t("an.pg.unit", "条");
+    if (unit) h.push("<span>" + unit + "</span>");
+    h.push('<span class="pg-summary">' +
+      t("an.pg.summary", "第 {a}-{b} 条 · 共 {n} 条").replace("{a}", a).replace("{b}", b).replace("{n}", total) +
+      "</span>");
+    pager.innerHTML = h.join("");
+  }
+
+  pager.addEventListener("click", function (ev) {
+    var b = ev.target.closest ? ev.target.closest(".pg-btn") : null;
+    if (!b || b.disabled || b.getAttribute("aria-disabled") === "true") return;
+    var act = b.getAttribute("data-act") || "";
+    if (act === "first") cur = 1;
+    else if (act === "prev") cur = Math.max(1, cur - 1);
+    else if (act === "next") cur = Math.min(pages(), cur + 1);
+    else if (act === "last") cur = pages();
+    else if (act.charAt(0) === "p") cur = parseInt(act.slice(1), 10) || 1;
+    render();
+  });
+  pager.addEventListener("input", function (ev) {
+    if (!ev.target || ev.target.id !== "chg-size") return;
+    var v = parseInt(ev.target.value, 10);
+    if (isNaN(v) || v < 1) return;            /* 打字中间态不动作，change 时归一 */
+    if (v > PAGE_MAX) v = PAGE_MAX;
+    pageSize = v;
+    cur = 1;
+    var inp = ev.target;
+    var wasFocused = (document.activeElement === inp);
+    render();                                  /* 重建 pager（含归一后的 value） */
+    var ni = pager.querySelector("#chg-size");
+    if (ni && wasFocused) {
+      ni.focus();
+      try { ni.setSelectionRange(ni.value.length, ni.value.length); } catch (e) {}
+    }
+  });
+  pager.addEventListener("change", function (ev) {
+    if (ev.target && ev.target.id === "chg-size") {
+      var v = parseInt(ev.target.value, 10);
+      if (isNaN(v) || v < 1) v = PAGE_DEFAULT;
+      if (v > PAGE_MAX) v = PAGE_MAX;
+      pageSize = v;
+      cur = 1;
+      render();
+    }
+  });
+  render();
+
+  document.addEventListener("DOMContentLoaded", function () {
+    var prev = window.JM_ONLANGCHANGE;
+    window.JM_ONLANGCHANGE = function () {
+      if (prev) { try { prev(); } catch (e) {} }
+      render();
+    };
+  });
+})();
+</script>
+</body>
+</html>
