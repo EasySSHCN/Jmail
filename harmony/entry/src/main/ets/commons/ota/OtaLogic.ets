@@ -1,7 +1,7 @@
 /**
- * Jmail Harmony 移动端 OTA 纯逻辑（0.8.20 M3 阶段 A）。
+ * Jmail Harmony 移动端 OTA 纯逻辑（0.8.20 开发阶段 阶段 A）。
  *
- * 与 `Jmail/docs/ota-mobile-manifest.md`（m1 规范）及 Android M2 `OtaLogic.kt` 同口径：
+ * 与 `Jmail/docs/ota-mobile-manifest.md`（m1 规范）及 Android 开发阶段 `OtaLogic.kt` 同口径：
  *   - 清单域：schema=jmail.ota.mobile/1、purpose=ota-mobile-manifest、mobile{schema,channel}、
  *     顶层 channel ∈ {stable,beta} 且等于请求路径渠道；显式拒绝 Windows latest.json 字段；
  *   - Harmony 平台：platforms.harmony.appId == com.jmail.app；variant 按 versionCode 唯一、严格递增；
@@ -102,7 +102,7 @@ export function isAllowedHapUrl(url: string): boolean {
   return pathAndQuery.endsWith('.hap') && pathAndQuery.length > '.hap'.length;
 }
 
-/** 失败退避：1h → 6h → 24h（封顶；与 Android M2 一致）。 */
+/** 失败退避：1h → 6h → 24h（封顶；与 Android 开发阶段 一致）。 */
 export function failBackoffMs(failCount: number): number {
   const hour = 60 * 60 * 1000;
   if (failCount <= 1) {
@@ -148,7 +148,7 @@ export function selectionOf(topVersionCode: number, currentVersionCode: number, 
   return OtaPhase.AVAILABLE;
 }
 
-// ── M3b：应用内下载 / 校验纯逻辑 ──────────────────────────────────────────────
+// ── 开发阶段：应用内下载 / 校验纯逻辑 ──────────────────────────────────────────────
 
 /** 下载百分比（0–100 整数；total 以已验签清单 candidate.size 为准）。 */
 export function downloadPercent(received: number, total: number): number {

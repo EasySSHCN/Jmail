@@ -54,7 +54,7 @@ import java.util.Locale
 private enum class BackupOp { BACKUP, EXPORT_MBOX, EXPORT_EML }
 
 /**
- * 数据与备份页（05 §4 备份互导 D-23；本波接真实 core API）。
+ * 数据与备份页（05 §4 备份互导 设计决策；本波接真实 core API）。
  *
  * core 的 `backup(dir)` / `restore(zipPath)` / `exportMbox(folderId, path)` / `exportEml(ids, dir)`
  * 只接受**文件系统路径**，用户可选位置只能是 SAF，故统一：core 写私有暂存 → [StorageBridge]
@@ -79,7 +79,7 @@ fun BackupScreen(repo: MailRepository, onBack: () -> Unit) {
         SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
 
     /**
-     * R-20261215-007 统一失败文案：异常先经 [BackupErrorMapper] 分类映射到本地化键，
+     * 相关改进 统一失败文案：异常先经 [BackupErrorMapper] 分类映射到本地化键，
      * 裸英文（如 "Operation not permitted"）只在 OTHER 通用文案里保留原文供排障。
      */
     fun renderError(t: Throwable): String {
@@ -92,7 +92,7 @@ fun BackupScreen(repo: MailRepository, onBack: () -> Unit) {
     }
 
     /**
-     * R-20261215-007 根因修复之一：SAF 目录授权只对回调窗口隐式生效，未做持久化——
+     * 相关改进 根因修复之一：SAF 目录授权只对回调窗口隐式生效，未做持久化——
      * 异步协程搬运时授权可能已失效/被机型限制，contentResolver 写入即报
      * "Operation not permitted"。选择成功后立即持久化读写授权。
      */
@@ -106,7 +106,7 @@ fun BackupScreen(repo: MailRepository, onBack: () -> Unit) {
     }
 
     /**
-     * R-20261215-007 功能可用兜底：用户所选 SAF 目录写入被拒（EPERM/受限目录）时，
+     * 相关改进 功能可用兜底：用户所选 SAF 目录写入被拒（EPERM/受限目录）时，
      * 落到公共「下载/Jmail/」目录（MediaStore），导出不再整体失败。
      * @return 成功落地的 Uri（SAF 或下载目录）；两者都失败 null。
      */
@@ -209,7 +209,7 @@ fun BackupScreen(repo: MailRepository, onBack: () -> Unit) {
             files.forEach { path ->
                 val f = File(path)
                 if (!f.isFile) return@forEach
-                // R-20261215-007：SAF 目录被拒时逐封兜底到下载目录；全部失败才判导出失败
+                // 相关改进：SAF 目录被拒时逐封兜底到下载目录；全部失败才判导出失败
                 val saved = StorageBridge.copyToTree(context, treeUri, f.name, "message/rfc822", f)
                     ?: StorageBridge.copyToDownloads(context, f.name, "message/rfc822", f)
                 if (saved != null) copied++ else safDenied = true
@@ -307,7 +307,7 @@ fun BackupScreen(repo: MailRepository, onBack: () -> Unit) {
             icon = Icons.Filled.MailOutline,
             label = stringResource(R.string.backup_export_mbox),
             summary = exportFolder?.displayName,
-            // R-007 附带：无会话上下文（无文件夹）时禁用导出入口，避免无效点击与无意义 0
+            // 相关改进 附带：无会话上下文（无文件夹）时禁用导出入口，避免无效点击与无意义 0
             enabled = BackupExportRules.exportEnabled(busy, state.folders.size),
             onClick = {
                 pendingOp = BackupOp.EXPORT_MBOX
@@ -390,7 +390,7 @@ fun BackupScreen(repo: MailRepository, onBack: () -> Unit) {
         )
     }
 
-    // 恢复二次确认（D-23：覆盖式恢复，必须显式确认）
+    // 恢复二次确认（设计决策：覆盖式恢复，必须显式确认）
     restorePending?.let { zip ->
         AlertDialog(
             onDismissRequest = { restorePending = null },

@@ -1,7 +1,7 @@
 /**
- * libjmail_core_ohos.so Node-API 类型声明（M3 W1~W2 + core-cap 扩充 + VIP 许可）。
+ * libjmail_core_ohos.so Node-API 类型声明（开发阶段 开发阶段 + core-cap 扩充 + VIP 许可）。
  * 与 harmony/rust/jmail-core-ohos/src/lib.rs napi_register_module_v1 导出面一一对应。
- * ID 全部 number（同源 SQLite rowid，D-24 口径）；DTO 为 JSON 字符串（ArkTS 侧 JSON.parse）。
+ * ID 全部 number（同源 SQLite rowid，设计决策 口径）；DTO 为 JSON 字符串（ArkTS 侧 JSON.parse）。
  *
  * ⚠ **本文件是手写镜像**（hvigor API 26 不校验 .so 类型，没有生成器）：改
  * `harmony/rust/jmail-core-ohos/src/lib.rs` 的 `export_fn(...)` 名字/参数/返回类型，**必须同步改这里**，
@@ -67,7 +67,7 @@ export const verifyOtaSignature: (dataB64: string, sigB64: string, pubkeyB64: st
 export const testConnection: (cfgJson: string, secret: string) => Promise<string>;
 export const addAccount: (cfgJson: string, secret: string) => Promise<number>;
 export const listAccounts: () => Promise<string>;
-/** 删除账户（R-20261214-002）：purge=true 硬删本机（不影响服务器邮件），resolve AccountDeleteReport JSON。 */
+/** 删除账户（相关改进）：purge=true 硬删本机（不影响服务器邮件），resolve AccountDeleteReport JSON。 */
 export const deleteAccount: (accountId: number, purge?: boolean) => Promise<string>;
 export const listFolders: (accountId: number) => Promise<string>;
 export const listThreads: (accountId: number, folderId?: number, offset?: number, limit?: number) => Promise<string>;
@@ -76,7 +76,7 @@ export const listThreadMessages: (threadId: number, offset?: number, limit?: num
 export const getMessage: (messageId: number) => Promise<string>;
 export const searchThreads: (query: string, offset?: number, limit?: number, accountId?: number) => Promise<string>;
 export const searchThreadsCount: (query: string, accountId?: number) => Promise<number>;
-/** R-20261221-003「会话聚合开关」off 态：逐封平铺（行身份 = message.id） */
+/** 相关改进「会话聚合开关」off 态：逐封平铺（行身份 = message.id） */
 export const listThreadsFlat: (accountId: number, folderId?: number, offset?: number, limit?: number) => Promise<string>;
 export const listThreadsFlatCount: (accountId: number, folderId?: number) => Promise<number>;
 export const searchThreadsFlat: (query: string, offset?: number, limit?: number, accountId?: number) => Promise<string>;
@@ -84,7 +84,7 @@ export const searchThreadsFlatCount: (query: string, accountId?: number) => Prom
 export const saveDraft: (composeJson: string) => Promise<number>;
 /** 草稿就地更新（同 id 覆盖 subject/正文/to/cc/bcc/scheduledAt/encrypt；草稿不存在 → reject） */
 export const updateDraft: (draftId: number, composeJson: string) => Promise<number>;
-/** 草稿清单（DraftRecord[] JSON；正文/收件人已由核心自 blob+JSON 还原，R-20261211-008） */
+/** 草稿清单（DraftRecord[] JSON；正文/收件人已由核心自 blob+JSON 还原，相关改进） */
 export const listDrafts: (accountId: number) => Promise<string>;
 /** 删除草稿（幂等：已不存在也 resolve） */
 export const deleteDraft: (draftId: number) => Promise<string>;
@@ -167,7 +167,7 @@ export const setRuleEnabled: (ruleId: number, enabled: boolean) => Promise<boole
 /** 项目负责人 探针线：NAPI 符号作用域取证 ROUND2（同步；返回 verdict 代码 0~3，证据全文走 hilog JPROBE）。 */
 export const jprobeRun: () => number;
 
-// ── 匿名设备统计上报（R-20261214-004 · 0.8.22 批次；fail-silent，全部逻辑在 core stats.rs）──
+// ── 匿名设备统计上报（相关改进 · 0.8.22 批次；fail-silent，全部逻辑在 core stats.rs）──
 /** 开关（关 ⇒ core 立即清空队列且不外发一字节）。 */
 export const statsSetEnabled: (enabled: boolean) => Promise<string>;
 /** 开关当前状态。 */

@@ -1,7 +1,7 @@
 package com.jmail.app.ui.read
 
 /**
- * 纯文本正文显示前规范化（R-20261215-006 / 用例2 防御层）。
+ * 纯文本正文显示前规范化（相关改进 / 设计项 防御层）。
  *
  * 【渲染链定位（证伪记录）】阅读页正文 = MessageCard（ReadScreen.kt）：
  * html 非空 → WebView 净化注入（wrapSanitizedHtml，CSS line-height:1.6 无异常）；

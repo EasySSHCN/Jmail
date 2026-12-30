@@ -72,7 +72,7 @@ input/textarea/select：surface 底 + border + `--r-md`；**focus 只把 border 
 - `.toast`：底部居中 pill（`--r-pill`），**box-shadow 0 4px 16px rgba(0,0,0,.18)**。
 
 ### 阅读区
-- 邮件正文 **永远在 sandbox iframe** 内渲染（净化渲染红线），iframe 带 border + `--r-lg`；raw 模式 Consolas + surfaceAlt tech 块；外链列表虚线框逐条陈列。
+- 邮件正文 **永远在 sandbox iframe** 内渲染（净化渲染规范），iframe 带 border + `--r-lg`；raw 模式 Consolas + surfaceAlt tech 块；外链列表虚线框逐条陈列。
 - 回执状态 chip：sent→success 描边 / queued·retrying·sending→warning / failed→danger。
 
 ### 状态栏 / 杂项
@@ -123,7 +123,7 @@ input/textarea/select：surface 底 + border + `--r-md`；**focus 只把 border 
 - 破坏性动作：确认对话 + danger 仅用于失败/删除/关闭钮 hover。
 
 ### Don't
-- **禁止**：UI 层直连 IMAP/SMTP/SQL（架构红线，只经 `core/bindings` / `jmail-api` 门面）。
+- **禁止**：UI 层直连 IMAP/SMTP/SQL（架构规范，只经 `core/bindings` / `jmail-api` 门面）。
 - **禁止**：绕过 tokens.json 写死十六进制色、px 间距魔法数。
 - 禁止 700 以外更重字重；禁止给普通按钮/列表行加阴影。
 - 禁止把 danger 蓝化/把 primary 用于大面积铺底；dark 主题下禁止沿用 light 色值。

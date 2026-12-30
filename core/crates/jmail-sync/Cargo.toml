@@ -3,7 +3,7 @@ name = "jmail-sync"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Jmail 同步引擎：首同步/增量、UIDVALIDITY generation、IDLE 实时通道、sync_op 回放（D-13/D-14）"
+description = "Jmail 同步引擎：首同步/增量、UIDVALIDITY generation、IDLE 实时通道、sync_op 回放（相关设计决策）"
 
 [dependencies]
 jmail-model.workspace = true
@@ -22,6 +22,6 @@ async-trait.workspace = true
 jmail-protocol = { workspace = true, features = ["test-mocks"] }
 # BlobStore KEK 派生（HTML part 存储集成测试）
 jmail-crypto.workspace = true
-# R-20261203-006 fixture 构造（gb18030 编码）
+# 相关改进 fixture 构造（gb18030 编码）
 encoding_rs.workspace = true
 base64.workspace = true

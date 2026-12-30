@@ -1,4 +1,4 @@
-// P0 2026-12-22（R-20261222-001 移动链回归修复）：三路径转移验证用 api 桩。
+// P0 2026-12-22（相关改进 移动链回归修复）：三路径转移验证用 api 桩。
 // ⚠ 形状纪律（评审 2026-12-13 铁律）：每个函数类型均取自真实门面
 // （typeof realApi.*）——moveMessage/copyMessage 返回 Promise<void>、
 // moveMessages 返回 Promise<MoveBatchResult>，与 client.ts 逐层一致；
@@ -43,6 +43,15 @@ const moveMessages: typeof realApi.moveMessages = async (messageIds, targetFolde
   return { moved, failed };
 };
 
+// 2026-12-27 相关改进：同账号移动前端改走本地先行；任一失败 id 模拟受理期 reject
+// （契约：全有或全无；后台失败走 win-move-async-result 事件）。
+const moveMessagesLocalFirst: typeof realApi.moveMessagesLocalFirst = async (input) => {
+  calls.push({ fn: "moveMessagesLocalFirst", args: [input] });
+  const bad = input.messageIds.find((id) => failures[id]);
+  if (bad != null) throw failures[bad];
+  return { batchId: "local-batch-1", moved: [...input.messageIds], alreadyInTarget: [] };
+};
+
 const listMessages: typeof realApi.listMessages = async (folderId, offset, limit) => {
   calls.push({ fn: "listMessages", args: [folderId, offset, limit] });
   return state.listMessages;
@@ -53,7 +62,7 @@ const listThreads: typeof realApi.listThreads = async (accountId, folderId, offs
   return state.threads;
 };
 
-// R-20261221-003 平铺门面（threadGroupOn=false 默认路径走这里）
+// 相关改进 平铺门面（threadGroupOn=false 默认路径走这里）
 const listThreadsFlat: typeof realApi.listThreadsFlat = async (accountId, folderId, offset, limit) => {
   calls.push({ fn: "listThreadsFlat", args: [accountId, folderId, offset, limit] });
   return state.threads;
@@ -99,6 +108,7 @@ export const api = {
   moveMessage,
   copyMessage,
   moveMessages,
+  moveMessagesLocalFirst,
   listMessages,
   listThreads,
   listThreadsFlat,
@@ -110,7 +120,7 @@ export const api = {
   listFolders,
   uiConfigGet,
   uiConfigSet,
-};
+} as unknown as typeof realApi;
 
 // 形状对齐真实 fmtError：{ user, tech }
 export const fmtError = (e: unknown): { user: string; tech: string } => {
@@ -118,6 +128,15 @@ export const fmtError = (e: unknown): { user: string; tech: string } => {
   return { user: "操作失败，请稍后重试。", tech };
 };
 
-export function onSyncEvent(_cb: (ev: unknown) => void): Promise<() => void> {
+// 2026-12-30 R8：签名对齐真实 client（ev 类型推断）+ 新增事件订阅补桩。
+export function onSyncEvent(cb: (ev: import("../src/api/types").SyncEventDto) => void): Promise<() => void> {
+  void cb;
+  return Promise.resolve(() => {});
+}
+export function onMailAlertHidden(_cb: () => void): Promise<() => void> {
+  return Promise.resolve(() => {});
+}
+export function onWinMoveAsyncResult(cb: (ev: import("../src/api/types").WinMoveAsyncEvent) => void): Promise<() => void> {
+  void cb;
   return Promise.resolve(() => {});
 }

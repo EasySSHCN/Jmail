@@ -1,5 +1,5 @@
 /**
- * Jmail Harmony OTA M3b（0.8.20 应用内下载 + 校验 + 交付接线）静态/纯逻辑验证。
+ * Jmail Harmony OTA 开发阶段（0.8.20 应用内下载 + 校验 + 交付接线）静态/纯逻辑验证。
  *
  * 与 ota-m3.test.mjs 同法：
  *  1) 纯逻辑函数（downloadPercent / downloadRetryDelayMs / resumeOffsetOf / receivedBytesOf /
@@ -7,7 +7,7 @@
  *     阶段/错误码常量值从 OtaModels.ets 抽取注入；
  *  2) 接线判据（request.agent、progress、pause/resume/stop/retry、begins/ends Range、sha256+size、
  *     module.json 断言、fail-closed 删文件、状态机迁移、取消清理、OtaDelivery 调用、先验签链不变）做静态结构断言；
- *  3) 行为级/真机判据（真实下载/暂停/续传/校验失败/保存）留给 鸿蒙真机 窗（用例1–用例12）。
+ *  3) 行为级/真机判据（真实下载/暂停/续传/校验失败/保存）留给 测试通道 窗（相关设计项）。
  *
  * 运行：node Jmail/harmony/tests/ota-m3b-download.test.mjs
  */
@@ -345,7 +345,7 @@ ok(!/bundleManager|INSTALL_BUNDLE|AppGalleryKit|updateManager/.test(dlSrc), 'Ota
 ok(!/\.install\(/.test(managerSrc), 'OtaManager 不调用 install API（普通应用不可代码安装）');
 
 // ─────────────────────────────────────────────────────────────
-// 4. OtaManager M3b 集成
+// 4. OtaManager 开发阶段 集成
 // ─────────────────────────────────────────────────────────────
 ok(managerSrc.includes("import { OtaDownloader } from './OtaDownload'"), 'OtaManager import OtaDownloader');
 ok(managerSrc.includes("import { OtaDelivery } from './OtaDelivery'"), 'OtaManager import OtaDelivery（约定接口）');
@@ -460,7 +460,7 @@ ok(/static openHap\(context: common\.UIAbilityContext, uri: string\): Promise<bo
 ok(/interface OtaDeliveryResult \{[\s\S]*?ok: boolean;[\s\S]*?uri\?: string;[\s\S]*?message\?: string;/.test(deliverySrc),
   'OtaDeliveryResult 形状 = { ok, uri?, message? }');
 
-// 4.3 UI 接线（B 的文件，只做弱断言确保 M3b 状态被使用）
+// 4.3 UI 接线（B 的文件，只做弱断言确保 开发阶段 状态被使用）
 ok(promptSrc.includes('OtaDownloadPhase') || promptSrc.includes('startDownload'),
   'OtaUpdatePrompt 已接线下载/状态（B 实现）');
 ok(paneSrc.includes('OtaDownloadPhase') || paneSrc.includes('startDownload') || paneSrc.includes('savePackage'),

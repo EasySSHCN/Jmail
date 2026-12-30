@@ -161,7 +161,7 @@ async fn smtp_send_full_flow_with_size_probe() {
     );
 }
 
-/// R-20261203-005 场景 1：QQ 式仅 LOGIN —— `auth()` 协商出 LOGIN 并走完整状态机。
+/// 相关改进 场景 1：QQ 式仅 LOGIN —— `auth()` 协商出 LOGIN 并走完整状态机。
 #[tokio::test]
 async fn smtp_auth_login_only_qq_style_full_sequence() {
     use base64::Engine as _;
@@ -176,7 +176,7 @@ async fn smtp_auth_login_only_qq_style_full_sequence() {
     assert_eq!(caps.auth_mechs, vec![AuthMech::Login], "fixture 仅 LOGIN");
     assert!(!caps.auth_plain(), "PLAIN 未宣告（QQ 现状还原）");
 
-    // 旧路径在此 fixture 必须报不支持（复现 用户 反馈的缺陷面）
+    // 旧路径在此 fixture 必须报不支持（复现 验收方 反馈的缺陷面）
     let legacy = c.auth_plain("me@qq.test", "authcode").await;
     assert!(matches!(legacy, Err(ProtocolError::Auth(_))), "实际: {legacy:?}");
 
@@ -201,7 +201,7 @@ async fn smtp_auth_login_only_qq_style_full_sequence() {
     // 两条会话各自恰好一次 334 交互由客户端状态机保证（235 收到后不再发）
 }
 
-/// R-20261203-005 场景 2：仅 PLAIN —— `auth()` 协商保持原 PLAIN 路径（RFC 4616 构造不变）。
+/// 相关改进 场景 2：仅 PLAIN —— `auth()` 协商保持原 PLAIN 路径（RFC 4616 构造不变）。
 #[tokio::test]
 async fn smtp_auth_plain_only_keeps_plain_path() {
     use base64::Engine as _;
@@ -228,7 +228,7 @@ async fn smtp_auth_plain_only_keeps_plain_path() {
     assert!(!cmds.iter().any(|l| l.eq_ignore_ascii_case("AUTH LOGIN")), "PLAIN-only 不应发 LOGIN");
 }
 
-/// R-20261203-005 场景 3：服务器未宣告任何 AUTH 扩展 → 结构化错误（含 EHLO 扩展清单）。
+/// 相关改进 场景 3：服务器未宣告任何 AUTH 扩展 → 结构化错误（含 EHLO 扩展清单）。
 #[tokio::test]
 async fn smtp_auth_none_declared_structured_error() {
     let server = spawn_mini_smtp_with_mechs(None, None, &[]).await;
@@ -242,7 +242,7 @@ async fn smtp_auth_none_declared_structured_error() {
     assert!(msg.contains("8BITMIME") && msg.contains("SMTPUTF8"), "错误须带 EHLO 扩展清单: {msg}");
 }
 
-/// R-20261203-005 机制选择：双机制并存时 LOGIN 优先于 PLAIN。
+/// 相关改进 机制选择：双机制并存时 LOGIN 优先于 PLAIN。
 #[tokio::test]
 async fn smtp_auth_login_preferred_over_plain_when_both() {
     let server = spawn_mini_smtp_with_mechs(
@@ -265,7 +265,7 @@ async fn smtp_auth_login_preferred_over_plain_when_both() {
     );
 }
 
-/// R-20261211-021：XOAUTH2-only 服务器 → 协商到 XOAUTH2 并真发（不再是「分支预留」）。
+/// 相关改进：XOAUTH2-only 服务器 → 协商到 XOAUTH2 并真发（不再是「分支预留」）。
 /// 载荷逐字节校验 + 成功/失败两态（失败走 RFC 7628 §3.2.3 的 334 → 空行 → 535 序列）。
 #[tokio::test]
 async fn smtp_auth_xoauth2_success_and_failure() {
@@ -311,7 +311,7 @@ async fn smtp_auth_xoauth2_success_and_failure() {
     assert!(!msg.contains("tok-bad"), "access token 不得进错误文案: {msg}");
 }
 
-/// R-20261216-004：LIST fixture 10 夹——INBOX（无属性）+ 4 个 INBOX.* 自定义夹
+/// 相关改进：LIST fixture 10 夹——INBOX（无属性）+ 4 个 INBOX.* 自定义夹
 /// + 5 个标准夹（带 LIST 属性）→ list_folders 返回 10 条且 special_use 正确；
 /// INBOX.* 四条均为 None（不得前缀误判为 Inbox），INBOX 按名称精确回退为 Inbox。
 #[tokio::test]
@@ -363,7 +363,7 @@ async fn r004_list_folders_ten_with_special_use_fallback() {
     assert!(folders.iter().any(|f| f.name == "INBOX.&kBp35Q-"));
 }
 
-/// R-20261216-004：SELECT 中途对端断开 → 协议层归为 ConnectionClosed（EOF），
+/// 相关改进：SELECT 中途对端断开 → 协议层归为 ConnectionClosed（EOF），
 /// 不再是含糊的泛化 io 文案。
 #[tokio::test]
 async fn r004_select_eof_is_connection_closed() {
@@ -499,7 +499,7 @@ async fn malformed_literal_in_uid_set_batch_errors_and_resets_without_poisoning(
 
 // ─────────────────────────────────────────────────────────────────────────────
 // P0（0.8.21）：大 literal 进度型/空闲超时回归。
-// 事故：CTO@trae.email Sent/Drafts 的 28,962,727 字节大邮件在旧实现
+// 事故：cto@example.test Sent/Drafts 的 28,962,727 字节大邮件在旧实现
 // （整段 read_exact 包 3s timeout）下被判「字面量读取超时」，添加账号失败。
 // ─────────────────────────────────────────────────────────────────────────────
 

@@ -1,7 +1,7 @@
 /**
- * Jmail 鸿蒙会话列表 UI 模型（M3-W3 起承载真数据：Index 由 ThreadDto 映射）。
- * 红线：演示数据全部虚构（演示口径，无真实人名/地址/邮件）；真实数据经 commons/core（NAPI）接入，
- * UI 层零协议零 SQL（AGENTS.md 架构红线 2）。
+ * Jmail 鸿蒙会话列表 UI 模型（开发阶段 起承载真数据：Index 由 ThreadDto 映射）。
+ * 规范：演示数据全部虚构（演示口径，无真实人名/地址/邮件）；真实数据经 commons/core（NAPI）接入，
+ * UI 层零协议零 SQL（项目工程规范 架构规范 2）。
  */
 
 export class ThreadItem {

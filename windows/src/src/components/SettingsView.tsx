@@ -1,11 +1,11 @@
-// 设置中心（W12 R-20261203-011 重构：单页平铺 → 分类 Tab 式；**满宽**消除右侧空白）。
+// 设置中心（开发阶段 相关改进 重构：单页平铺 → 分类 Tab 式；**满宽**消除右侧空白）。
 // 五类：常用（主题/语言/布局 + 在线升级）/ 账号 / 写邮件 / 网络 / 高级。
-// W25 R-052 扩展至七类：+ 过滤规则（RulesView）+ 安全（Windows Hello 预留）；
+// 开发阶段 相关改进 扩展至七类：+ 过滤规则（RulesView）+ 安全（Windows Hello 预留）；
 // 常用 Tab 增自定义主题色卡与智能通知卡。
-// 开关持久化 data\ui-config.json；系统级项：代理三按钮 M1-W34 R-20261204-102
-// 已实装（ProxyCard → core 门面 proxy_*，持久化 data\proxy.json）；R-20261204-025
-// 升级三件套随 W12 交付。
-// R-20261204-030：全部提示文案 i18n 三语（零硬编码用户可见英文）。
+// 开关持久化 data\ui-config.json；系统级项：代理三按钮 开发阶段 相关改进
+// 已实装（ProxyCard → core 门面 proxy_*，持久化 data\proxy.json）；相关改进
+// 升级三件套随 开发阶段 交付。
+// 相关改进：全部提示文案 i18n 三语（零硬编码用户可见英文）。
 import React from "react";
 import { useT, type Lang } from "../i18n";
 import { TOOLBAR_POOL } from "../api/types";
@@ -33,7 +33,7 @@ const TOOLBAR_LABEL: Record<string, string> = {
   delete: "toolbar.delete",
   junk: "toolbar.junk",
   searchFocus: "toolbar.searchFocus",
-  // W23 P1-④/附带⑧：补齐 6 个缺失动作的 i18n key（原 t(undefined) 英文 key 直显）
+  // 开发阶段 P1-④/附带⑧：补齐 6 个缺失动作的 i18n key（原 t(undefined) 英文 key 直显）
   send: "toolbar.send",
   print: "toolbar.print",
   moveTo: "toolbar.moveTo",
@@ -48,7 +48,7 @@ interface LatestRelease {
   version: string;
   notes: string;
   url: string;
-  /** W42 D-08：低于清单 min_version 强更线 → 稍后/忽略隐藏（升级动线不可关闭） */
+  /** 开发阶段 设计决策：低于清单 min_version 强更线 → 稍后/忽略隐藏（升级动线不可关闭） */
   forced: boolean;
   minVersion: string;
 }
@@ -61,7 +61,7 @@ function move<T>(arr: T[], from: number, to: number): T[] {
   return next;
 }
 
-/** W15 R-W4#2：便携主密码三选一卡（高级 Tab）——
+/** 开发阶段 开发阶段#2：便携主密码三选一卡（高级 Tab）——
  * dpapi 态：设置主密码（→ portable，重启后解锁窗）/ 切「不保存凭据」（强确认）；
  * portable 态：修改主密码（旧密码验证）/ 切回安装模式；
  * ephemeral 态：切回安装模式提示。
@@ -270,7 +270,7 @@ function MasterPasswordCard() {
   );
 }
 
-/** M1-W34（R-20261204-102）：网络 Tab 代理卡——三按钮（不使用/系统代理/自定义）
+/** 开发阶段（相关改进）：网络 Tab 代理卡——三按钮（不使用/系统代理/自定义）
  * 从占位变可用：自定义展开表单（SOCKS5/HTTP + 地址端口 + 可选凭据）+ 保存
  * （proxy.json 持久化，门面即时生效）+ 测试连接（真实走当前代理探测 TLS+IMAP
  * 问候）+ 状态三色提示（成功/失败/中性）。数据面 = core 门面 proxy_* 用例。 */
@@ -514,7 +514,7 @@ function ProxyCard() {
   );
 }
 
-/** W25 R-052：自定义主题色卡（设置→外观）——预设 6 色板 + 自定义 color picker；
+/** 开发阶段 相关改进：自定义主题色卡（设置→外观）——预设 6 色板 + 自定义 color picker；
  * 选中即覆盖 --c-primary 系（applyTokensToDom 重注入）+ localStorage 持久化
  * （tokens.ts customPrimary），预览即时生效。 */
 function CustomColorCard() {  const t = useT();
@@ -562,9 +562,9 @@ function CustomColorCard() {  const t = useT();
   );
 }
 
-/** W25 R-052：智能通知卡（设置→常用）——新邮件系统通知开关（默认开）。
+/** 开发阶段 相关改进：智能通知卡（设置→常用）——新邮件系统通知开关（默认开）。
  * 探测：浏览器 Notification API（WebView2 支持）；Tauri notification plugin
- * 属 M2 出局项，前端 Notification API 为正式兜底通道（报告已标注）。 */
+ * 属 开发阶段 出局项，前端 Notification API 为正式兜底通道（报告已标注）。 */
 function NotifyCard() {
   const t = useT();
   const s = useStore();
@@ -586,7 +586,7 @@ function NotifyCard() {
       <h3>{t("notify.title")}</h3>
       <div className="rowline">
         <span className="label">{t("notify.enable")}</span>
-        {/* W35 B3：统一开关形态（button.switch + knob，R-20261204-100⑫ 同款） */}
+        {/* 开发阶段 B3：统一开关形态（button.switch + knob，相关改进⑫ 同款） */}
         <button
           className={`switch ${s.notifyOn ? "on" : ""}`}
           role="switch"
@@ -612,7 +612,7 @@ function NotifyCard() {
   );
 }
 
-/** W26 接线（R-052 P3⑧）：安全卡（设置→安全）——Windows Hello 解锁（壳命令已交付）。
+/** 开发阶段 接线（相关改进 P3⑧）：安全卡（设置→安全）——Windows Hello 解锁（壳命令已交付）。
  * 可用性探测 = 壳侧 hello_probe（WinRT UserConsentVerifier 认证中心）+ WebAuthn
  * 平台认证器兜底；解锁窗 Hello 按钮已接线 hello_unlock（验证通过 → 壳侧解锁链）。 */
 function SecurityCard() {
@@ -621,7 +621,7 @@ function SecurityCard() {
   const [avail, setAvail] = React.useState<boolean | null>(null); // null = 探测中
   const [on, setOn] = React.useState(() => localStorage.getItem("jmail.helloUnlock") === "1");
   React.useEffect(() => {
-    // W26：优先壳侧 WinRT 探测（权威通道）；失败回退 WebAuthn 平台认证器探测
+    // 开发阶段：优先壳侧 WinRT 探测（权威通道）；失败回退 WebAuthn 平台认证器探测
     void api
       .helloProbe()
       .then((ok) => setAvail(ok))
@@ -672,7 +672,7 @@ function SecurityCard() {
   );
 }
 
-/** W26 接线（R-052 P3⑦）：OpenPGP 管理卡（设置→安全）——最小版：
+/** 开发阶段 接线（相关改进 P3⑦）：OpenPGP 管理卡（设置→安全）——最小版：
  * 本人密钥对生成（公钥自动入库 = 指纹跨会话可显）+ 公钥导入/导出/删除 +
  * 我的指纹展示；联系人↔密钥自动关联（Autocrypt 链路）标注待扩展。 */
 function PgpCard() {
@@ -872,7 +872,7 @@ function PgpCard() {
   );
 }
 
-/** W26 接线（R-052 P3⑨）：设备管理卡（设置→安全）——当前设备注册/心跳 +
+/** 开发阶段 接线（相关改进 P3⑨）：设备管理卡（设置→安全）——当前设备注册/心跳 +
  * 设备清单（名称/最近活跃/状态）+ 手动下线 + 被挤下线提示；上限 5 台。 */
 function DevicesCard() {
   const t = useT();
@@ -963,8 +963,17 @@ export function SettingsView() {
   const t = useT();
   const s = useStore();
   const info = s.info;
+  // 2026-12-27：关于卡「Jmail + 版本号」行——版本取 tauri.conf 单一来源
+  // （api.appVersion() → @tauri-apps/api/app getVersion()），不硬编码版本号。
+  const [appVersion, setAppVersion] = React.useState("");
+  React.useEffect(() => {
+    void api
+      .appVersion()
+      .then((v) => setAppVersion(typeof v === "string" ? v.trim() : ""))
+      .catch(() => void 0);
+  }, []);
   const [tab, setTab] = React.useState<Tab>("general");
-  // W14 R-093①：重新授权对话框（账号 id + 新密码输入）与删除确认（软删）
+  // 开发阶段 相关改进①：重新授权对话框（账号 id + 新密码输入）与删除确认（软删）
   const [reauthId, setReauthId] = React.useState<number | null>(null);
   const [reauthPw, setReauthPw] = React.useState("");
   const [reauthErr, setReauthErr] = React.useState("");
@@ -999,13 +1008,13 @@ export function SettingsView() {
       setDeleteId(null);
     }
   };
-  // W12 R-025：在线升级状态
+  // 开发阶段 相关改进：在线升级状态
   const [latest, setLatest] = React.useState<LatestRelease | null>(null);
-  // R-20261204-103⑧：三色状态（ok=已是最新·绿 / avail=新版本·橙 / fail=失败·红），
+  // 相关改进⑧：三色状态（ok=已是最新·绿 / avail=新版本·橙 / fail=失败·红），
   // 渲染于「检查更新」按钮右侧行内（原灰色 muted 底部行移除；updText = 状态文案）。
   const [updState, setUpdState] = React.useState<"idle" | "ok" | "avail" | "fail">("idle");
   const [updText, setUpdText] = React.useState("");
-  // 匿名使用统计开关（R-20261214-004 · 0.8.22）：读 core stats 原语（关闭即清队列零外发）
+  // 匿名使用统计开关（相关改进 · 0.8.22）：读 core stats 原语（关闭即清队列零外发）
   const [statsOn, setStatsOn] = React.useState(false);
   React.useEffect(() => {
     void api
@@ -1059,9 +1068,9 @@ export function SettingsView() {
         ? `${t("settings.portableYes")}（--data-dir / JmailData）`
         : t("settings.portableYes");
 
-  /** W12 R-025：检查更新（壳侧 latest.json 拉取 + 版本比较；JMAIL_UPDATE_URL
+  /** 开发阶段 相关改进：检查更新（壳侧 latest.json 拉取 + 版本比较；JMAIL_UPDATE_URL
    * 可覆盖测试清单）。忽略此版本持久记忆。
-   * R-20261204-100⑪：状态机竞态修复——(a) checkingRef 互斥：手动点击/定时触发/
+   * 相关改进⑪：状态机竞态修复——(a) checkingRef 互斥：手动点击/定时触发/
    * 重复入队不再并发（按钮不因并发触发反复翻转「正在检查更新…」）。
    * 0.8.15：改走共享检查入口（同一把互斥锁 + 同一状态源；成功才写 lastCheckAt、
    * 失败由执行器写日志）；删除本页第二套定时调度 effect，设置页只读共享状态。 */
@@ -1074,7 +1083,7 @@ export function SettingsView() {
     try {
       const r = await checkForUpdateShared();
       const ignored = localStorage.getItem("jmail.updater.ignored") ?? "";
-      // W42 D-08：forced（低于 min_version 强更线）无视「忽略此版本」记忆——
+      // 开发阶段 设计决策：forced（低于 min_version 强更线）无视「忽略此版本」记忆——
       // 升级动线不可关闭（04 §6.2-2）；普通版本仍尊重用户忽略选择。
       if (r && r.version && (r.forced || r.version !== ignored)) {
         setLatest(r);
@@ -1102,7 +1111,7 @@ export function SettingsView() {
   // 设置页独有一份检查结果。复查间隔仍取 store，auto 开关切换时传给共享运行时。
   const intervalH = s.updateCheckIntervalHours;
 
-  // R-20261204-099⑯：复查时长**五个独立数字输入框并排**（时[仅 0/6/12]/天/周/
+  // 相关改进⑯：复查时长**五个独立数字输入框并排**（时[仅 0/6/12]/天/周/
   // 月/年；默认 0/1/0/0/0；各框带单位后缀）——替换原「数值+单位下拉」形态
   // （项目负责人 明确不要下拉）。探测周期 = 非零项换算求和（store.setUpdateCheckIntervalUnits）。
   const unitsFromStore = s.updateCheckUnits;
@@ -1120,7 +1129,7 @@ export function SettingsView() {
       year: Math.round(Number(uYear) || 0),
     });
   };
-  /** 时框提交：R-20261204-100⑪——非 0/6/12 弹提示告知只能输入 6 或 12（0 =
+  /** 时框提交：相关改进⑪——非 0/6/12 弹提示告知只能输入 6 或 12（0 =
    * 不启用，静默归零）；合法值照常落盘。 */
   const clampHourInput = () => {
     const n = Math.round(Number(uHour) || 0);
@@ -1233,12 +1242,12 @@ export function SettingsView() {
                 {t("settings.closeBehaviorHint")}
               </div>
             </div>
-            {/* W25 R-052：自定义主题色（预设 6 色 + picker；即时生效 + 持久化） */}
+            {/* 开发阶段 相关改进：自定义主题色（预设 6 色 + picker；即时生效 + 持久化） */}
             <CustomColorCard />
-            {/* W25 R-052：智能通知（新邮件系统通知开关，默认开） */}
+            {/* 开发阶段 相关改进：智能通知（新邮件系统通知开关，默认开） */}
             <NotifyCard />
-            {/* W12 R-20261204-025：在线升级三件套
-                R-20261204-100⑪：三块分隔排列（检查更新 / 启动自动检查 / 复查间隔
+            {/* 开发阶段 相关改进：在线升级三件套
+                相关改进⑪：三块分隔排列（检查更新 / 启动自动检查 / 复查间隔
                 各占一行）；「（每 1 小时复查）」与「当前每 {h} 小时复查一次」提示
                 均去除；小时输入非 6/12 弹提示。 */}
             <div className="card">
@@ -1263,7 +1272,7 @@ export function SettingsView() {
                   </span>
                 </div>
               )}
-              {/* ⑪块1：检查更新按钮（R-103⑧：右侧三色行内状态——
+              {/* ⑪块1：检查更新按钮（相关改进⑧：右侧三色行内状态——
                   绿=已是最新版本 / 橙=新版本 vX 可用 / 红=检查失败） */}
               <div className="rowline">
                 <span className="label">{t("updater.check")}</span>
@@ -1280,7 +1289,7 @@ export function SettingsView() {
                   <span className="upd-status upd-fail">✕ {updText}</span>
                 )}
               </div>
-              {/* ⑪块2：启动自动检查更新勾选（独立行；R-103⑨：真 switch 统一开关形态） */}
+              {/* ⑪块2：启动自动检查更新勾选（独立行；相关改进⑨：真 switch 统一开关形态） */}
               <div className="rowline">
                 <span className="label">{t("updater.autoLabel")}</span>
                 <button
@@ -1297,7 +1306,7 @@ export function SettingsView() {
                   <span className="knob" />
                 </button>
               </div>
-              {/* 匿名使用统计开关（R-20261214-004 · 0.8.22）：switch 统一形态（R-103⑨）；
+              {/* 匿名使用统计开关（相关改进 · 0.8.22）：switch 统一形态（相关改进⑨）；
                   关闭 = core 清空离线队列且零外发（口径同 Android/Harmony 设置页） */}
               <div className="rowline">
                 <span className="label">{t("settings.stats")}</span>
@@ -1351,7 +1360,7 @@ export function SettingsView() {
                   ))}
                 </div>
               )}
-              {/* W42 D-08：升级动线（perform_update）——立即升级走壳侧
+              {/* 开发阶段 设计决策：升级动线（perform_update）——立即升级走壳侧
                   验签→下载→校验→rename-swap→重启；验签/校验失败回退跳浏览器
                   手动下载（openExternal），「稍后/忽略」保留；forced（低于
                   min_version 强更线）时稍后/忽略隐藏——升级动线不可关闭。 */}
@@ -1392,7 +1401,7 @@ export function SettingsView() {
                   </span>
                 </div>
               )}
-              {/* W42 D-08：升级进度条（download 段百分比；其余阶段不定态文案） */}
+              {/* 开发阶段 设计决策：升级进度条（download 段百分比；其余阶段不定态文案） */}
               {/* 0.8.15：进度条读共享 useUpgradeState（横幅/设置页任一入口发起升级，
                   本页都渲染同一进度；不再只看本页本地 upgrading） */}
               {upgView.showBar && (
@@ -1433,7 +1442,7 @@ export function SettingsView() {
                   </span>
                 </div>
               )}
-              {/* W42 D-08：失败态（红）+ 验签失败/校验失败 → 跳浏览器手动下载回退 */}
+              {/* 开发阶段 设计决策：失败态（红）+ 验签失败/校验失败 → 跳浏览器手动下载回退 */}
               {upgView.failed && (
                 <div className="rowline">
                   <span className="label" />
@@ -1452,7 +1461,7 @@ export function SettingsView() {
                   )}
                 </div>
               )}
-              {/* R-20261204-103⑧：检查结果状态已入按钮右侧行内三色（原 muted 底部行移除） */}
+              {/* 相关改进⑧：检查结果状态已入按钮右侧行内三色（原 muted 底部行移除） */}
             </div>
             {/* 工具栏自定义（常用类迁移；既有能力） */}
             <div className="card">
@@ -1466,7 +1475,7 @@ export function SettingsView() {
                 return (
                   <div className="tbrow tbrow-sep" key={id}>
                     <span className="order">{visible ? idx + 1 : "—"}</span>
-                    {/* W23 P1-④：显隐开关（R-103⑨：checkbox → 真 switch 统一形态）
+                    {/* 开发阶段 P1-④：显隐开关（相关改进⑨：checkbox → 真 switch 统一形态）
                         + 去英文 key chip——每项 = switch + 中文标签 + ↑↓ 排序 */}
                     <label style={{ flex: 1, display: "flex", alignItems: "center", gap: 8 }}>
                       <button
@@ -1502,9 +1511,13 @@ export function SettingsView() {
                 <button onClick={() => void s.resetToolbar()}>{t("settings.toolbarReset")}</button>
               </div>
             </div>
-            {/* W14 R-098：关于/数据卡仅在常用 Tab 渲染（其余 Tab 移除重复） */}
+            {/* 开发阶段 相关改进：关于/数据卡仅在常用 Tab 渲染（其余 Tab 移除重复） */}
             <div className="card">
               <h3>{t("settings.about")}</h3>
+              <div className="rowline">
+                <span className="label">{t("updater.current")}</span>
+                <span className="kv">{appVersion ? `Jmail v${appVersion}` : "Jmail"}</span>
+              </div>
               <div className="rowline">
                 <span className="label">{t("settings.keystore")}</span>
                 <span className="kv">{info?.keystoreKind ?? "—"}</span>
@@ -1542,8 +1555,8 @@ export function SettingsView() {
                 <span className="muted">{a.email}</span>
                 <span className="chip">{a.provider}</span>
                 <span style={{ flex: 1 }} />
-                {/* W14 R-078：摘要显示开关（按账号区隔；默认关=不显示列表摘要）
-                    R-103⑨：checkbox → 真 switch（开关形态统一） */}
+                {/* 开发阶段 相关改进：摘要显示开关（按账号区隔；默认关=不显示列表摘要）
+                    相关改进⑨：checkbox → 真 switch（开关形态统一） */}
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: "var(--fs-sm)" }}>
                   <button
                     className={`switch ${s.summaryOn[a.id] === true ? "on" : ""}`}
@@ -1575,7 +1588,7 @@ export function SettingsView() {
               </div>
             ))}
             {s.accounts.length === 0 && <div className="muted">{t("list.emptyHint")}</div>}
-            {/* W14 R-093①：重新授权对话框（密码重验证；test_connection 分探 → KeyStore 覆盖） */}
+            {/* 开发阶段 相关改进①：重新授权对话框（密码重验证；test_connection 分探 → KeyStore 覆盖） */}
             {reauthId != null && (
               <div className="dlg-overlay" role="dialog" aria-modal="true">
                 <div className="dlg" style={{ minWidth: 360 }}>
@@ -1609,7 +1622,7 @@ export function SettingsView() {
                 </div>
               </div>
             )}
-            {/* W14 R-093①：删除账号确认（软删 purge=false 可恢复） */}
+            {/* 开发阶段 相关改进①：删除账号确认（软删 purge=false 可恢复） */}
             {deleteId != null && (
               <ConfirmDialog
                 title={t("settings.deleteTitle")}
@@ -1622,14 +1635,14 @@ export function SettingsView() {
                 onCancel={() => setDeleteId(null)}
               />
             )}
-            {/* R-20261204-099⑮：「删除/重新授权将于后续版本开放（M1-W3+）」占位
-                提示行已删除（删除/重新授权功能 W14 R-093① 已实装，提示过时） */}
+            {/* 相关改进⑮：「删除/重新授权将于后续版本开放（开发阶段+）」占位
+                提示行已删除（删除/重新授权功能 开发阶段 相关改进① 已实装，提示过时） */}
           </div>
         )}
 
         {tab === "rules" && <RulesView />}
 
-        {/* W26：安全 Tab = Hello 解锁 + OpenPGP 管理 + 设备绑定 三卡 */}
+        {/* 开发阶段：安全 Tab = Hello 解锁 + OpenPGP 管理 + 设备绑定 三卡 */}
         {tab === "security" && (
           <>
             <SecurityCard />
@@ -1674,7 +1687,7 @@ export function SettingsView() {
               <h3>{t("settings.tabAdvanced")}</h3>
               <div className="rowline">
                 <span className="label">{t("advanced.plainTextRead")}</span>
-                {/* W35 B3：统一开关形态（button.switch + knob，R-20261204-100⑫ 同款）——
+                {/* 开发阶段 B3：统一开关形态（button.switch + knob，相关改进⑫ 同款）——
                     ON = 阅读窗恒纯文本视图（htmlOffer/HTML 视图隐藏）；ui-config 记忆 */}
                 <button
                   className={`switch ${s.plainTextRead ? "on" : ""}`}
@@ -1692,7 +1705,7 @@ export function SettingsView() {
               </div>
               <div className="rowline">
                 <span className="label">{t("advanced.markReadOnView")}</span>
-                {/* R-20261204-100⑫：假开关（纯字符「开」）改真 toggle 控件——
+                {/* 相关改进⑫：假开关（纯字符「开」）改真 toggle 控件——
                     store markReadOnOpen 真状态；OFF = 打开邮件不再自动置已读 */}
                 <button
                   className={`switch ${s.markReadOnOpen ? "on" : ""}`}
@@ -1708,7 +1721,7 @@ export function SettingsView() {
                 </span>
               </div>
               <div className="rowline">
-                {/* R-20261221-003「会话聚合开关」：ON=同主题同人邮件归并会话行（现行为）；
+                {/* 相关改进「会话聚合开关」：ON=同主题同人邮件归并会话行（现行为）；
                     OFF（默认）= 每封邮件独立一行。区分于账户层「邮件聚合显示」。 */}
                 <span className="label">{t("advanced.threadGroup")}</span>
                 <button
@@ -1741,7 +1754,7 @@ export function SettingsView() {
 
 /** 2026-12-13：VIP 入口卡 —— 父级边界收口版。
  *
- * 2026-12-13 评审 评审结论：父级只带「能力探测 + 跳转」。
+ * 2026-12-13 评审 裁定：父级只带「能力探测 + 跳转」。
  * 2026-12-14 项目负责人 例外通道授权直接改：本卡内恢复**激活码输入认证**——
  * 入口=直接在卡片输入激活码，不再要求走账户向导。实现只复用壳侧既有
  * command（`api.activatePro` / `api.deactivatePro` → commands.rs activate_pro_cmd /

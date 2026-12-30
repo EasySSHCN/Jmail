@@ -1,4 +1,4 @@
-//! OAuth2 授权码 + PKCE（S256）+ 刷新（docs/07 §6 / docs/02 D-03 协议适配器）。
+//! OAuth2 授权码 + PKCE（S256）+ 刷新（docs/07 §6 / docs/02 协议栈 协议适配器）。
 //!
 //! 覆盖（07 §6.1 Gmail 内测 XOAUTH2 / §6.2 Outlook Entra 公共客户端 + PKCE）：
 //! - `authorize_url()`：系统浏览器授权页 URL（含 PKCE `code_challenge`、`state`）；
@@ -9,13 +9,13 @@
 //! - 生命周期：过期前 5 分钟主动刷新（`OAUTH_REFRESH_MARGIN_MS`）、刷新失败限 1 次
 //!   （07 §6「token 生命周期统一规则」）。
 //!
-//! 红线遵守：
-//! - **占位符纪律（AGENTS 红线 6）**：`client_id` / `client_secret` 一律由调用方
+//! 规范遵守：
+//! - **占位符纪律（AGENTS 规范 6）**：`client_id` / `client_secret` 一律由调用方
 //!   以占位符参数注入（`CLIENT_ID` / `CLIENT_SECRET`），本模块不内置任何真实值；
 //! - **token 不落日志**：`OAuthTokens` 的 `Debug` 全字段脱敏；一切错误文案先经
 //!   `redact()` 把已知 token 值替换为 `***` 再上浮（07 §6「DB 与日志零落地」）；
 //! - **TLS**：token 端点走 `jmail_crypto::tls`（rustls + ring + webpki-roots 强校验，
-//!   D-16 / ADR v0.1k）；明文 HTTP 仅在 `#[cfg(test)]` 的本地 fixture 入口可用。
+//!   传输安全 / ADR v0.1k）；明文 HTTP 仅在 `#[cfg(test)]` 的本地 fixture 入口可用。
 
 use crate::ProtocolError;
 use std::time::Duration;
@@ -432,7 +432,7 @@ fn redact_error(e: ProtocolError, secrets: &[&str]) -> ProtocolError {
     }
 }
 
-/// 生产入口：仅 https（D-16；明文不可用）。
+/// 生产入口：仅 https（传输安全；明文不可用）。
 async fn post_form(url: &str, form: &str, timeout: Duration) -> Result<(u16, Vec<u8>), ProtocolError> {
     post_form_with_policy(url, form, timeout, false).await
 }
@@ -459,7 +459,7 @@ async fn post_form_with_policy(
     } else if let Some(r) = url.strip_prefix("http://") {
         if !allow_plain_http {
             return Err(ProtocolError::Proto(
-                "token 端点必须 https（D-16：明文通道不可用）".into(),
+                "token 端点必须 https（传输安全：明文通道不可用）".into(),
             ));
         }
         ("http", r)
@@ -716,16 +716,16 @@ mod tests {
     #[test]
     fn debug_output_never_leaks_tokens() {
         let t = OAuthTokens {
-            access_token: "ACCESS_SECRET_VALUE".into(),
-            refresh_token: Some("REFRESH_SECRET_VALUE".into()),
+            access_token: "MOCK_ACCESS_TOKEN_VALUE".into(),
+            refresh_token: Some("MOCK_REFRESH_TOKEN_VALUE".into()),
             token_type: Some("Bearer".into()),
             scope: None,
             expires_in: Some(60),
             issued_at_ms: 0,
         };
         let dbg = format!("{t:?}");
-        assert!(!dbg.contains("ACCESS_SECRET_VALUE"), "{dbg}");
-        assert!(!dbg.contains("REFRESH_SECRET_VALUE"), "{dbg}");
+        assert!(!dbg.contains("MOCK_ACCESS_TOKEN_VALUE"), "{dbg}");
+        assert!(!dbg.contains("MOCK_REFRESH_TOKEN_VALUE"), "{dbg}");
         assert!(dbg.contains("redacted"));
         // redact() 直接调用：任意 secret 与 key=value 两种形态都打码
         let out = redact("failed for client_secret=abcdef123 and x", &["abcdef123"]);
@@ -753,7 +753,7 @@ mod tests {
     }
 
     /// 本地 token 端点 fixture（回环明文，仅测试入口放行）：证明 POST 表单 +
-    /// 状态/体解析全链可用；生产入口对 http:// 一律拒（D-16）。
+    /// 状态/体解析全链可用；生产入口对 http:// 一律拒（传输安全）。
     #[tokio::test]
     async fn token_endpoint_fixture_roundtrip_and_status_mapping() {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};

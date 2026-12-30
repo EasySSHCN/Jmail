@@ -1,4 +1,4 @@
-// R-20261204-100⑬：独立阅读窗页面（Foxmail 式双击列表行弹窗；项目负责人 新需求第 13 项）。
+// 相关改进⑬：独立阅读窗页面（Foxmail 式双击列表行弹窗；项目负责人 新需求第 13 项）。
 // 复用主前端 bundle（main.tsx 按 hash 路由 win=reader 进入本组件）——同一净化/
 // 拦截链（safeDocPrefix/withLinkIntercept/rewriteAnchorHref/LINK_INTERCEPT_SCRIPT）
 // 零分叉。子窗无主窗 store（独立 zustand 实例不共享），数据经 api 直取：
@@ -158,6 +158,8 @@ function ReaderWindowInner() {
     setBusy(true);
     try {
       await api.setMessageFlags(mv.record.id, flags);
+      // 相关改进：阅读窗标记已读成功 → 停止托盘闪烁（静态普通图标）
+      if ((flags & MsgFlags.SEEN) !== 0) void api.trayBlinkAck().catch(() => {});
       await notifyChanged();
       await load(mid);
     } catch (e) {
@@ -170,7 +172,12 @@ function ReaderWindowInner() {
     if (!mv || busy || !folderId) return;
     setBusy(true);
     try {
-      await api.moveMessage(mv.record.id, folderId);
+      // 2026-12-27 相关改进：本地先行移动（本地受理即返回，不等 IMAP）
+      await api.moveMessagesLocalFirst({
+        messageIds: [mv.record.id],
+        targetFolderId: folderId,
+        requestId: `winmove-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+      });
       await notifyChanged();
       await load(mid);
     } catch (e) {

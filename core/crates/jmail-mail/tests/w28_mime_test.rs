@@ -1,4 +1,4 @@
-//! M1-W28 / R-20261204-085：multipart/mixed 附件邮件编码集成测试——
+//! 开发阶段：multipart/mixed 附件邮件编码集成测试——
 //! 正文 part 可解析回读 + 附件 part 名称（RFC 2047）与字节（base64 解码）正确 + 无附件回落原口径。
 
 use base64::Engine as _;

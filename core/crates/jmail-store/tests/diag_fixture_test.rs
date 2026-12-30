@@ -1,7 +1,7 @@
-//! R-20261203-013 ② db 体积诊断（fixture 库模拟，一次性）：
+//! 相关改进 ② db 体积诊断（fixture 库模拟，一次性）：
 //! 真实库（340MB/17 封）不可在 CI 打开——用同构 fixture 库复现写入模式
 //! （首同步 INSERT + 正文补抓 UPDATE 重索引 ×N），输出各表行数 / 页占用 /
-//! fts_tokens 膨胀比 / WAL 演化与 checkpoint 收编，供 m1-w6-fix-report §诊断。
+//! fts_tokens 膨胀比 / WAL 演化与 checkpoint 收编，供 历史设计记录 §诊断。
 //! 断言只校验诊断口径本身；数值结论看 `cargo test -p jmail-store --test diag_fixture_test -- --nocapture` 输出。
 
 use jmail_model::{AuthType, FetchState, Provider, Security};

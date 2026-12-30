@@ -1,4 +1,4 @@
-// P0 2026-12-22（R-20261222-001）：0.8.22 移动链三路径行为验证。
+// P0 2026-12-22（相关改进）：0.8.22 移动链三路径行为验证。
 // 被测 = 真实 store.ts（脚本替换 api/event import 为 move_ctx_stub）+ 类型对齐桩。
 // 路径：① 单封右键转移到（未打开态，moveAskThreadId 优先）② 多选「转移所选」
 // ③ 拖拽批量（moveThreadsTo 单次批量 IPC）。
@@ -137,8 +137,15 @@ const fnCalls = (fn: string) => calls.filter((c) => c.fn === fn);
   check("①b 渲染门放行未打开态（message=null 多选=0 右键行在位）", moveGate(st), `msg=${st.message} multi=${st.multiSelectedIds.length}`);
   await useStore.getState().runMoveAsk(20);
   const st2 = useStore.getState();
-  const mm = fnCalls("moveMessage");
-  check("①c runMoveAsk 右键所指行优先：moveMessage(所指行 lastMessageId, 目标)", mm.length === 1 && mm[0]?.args?.[0] === 102 && mm[0]?.args?.[1] === 20, JSON.stringify(mm.map((c) => c.args)));
+  const mm = fnCalls("moveMessagesLocalFirst");
+  check(
+    "①c runMoveAsk 右键所指行优先：本地先行(所指行 lastMessageId, 目标)",
+    mm.length === 1 &&
+      JSON.stringify(mm[0]?.args?.[0]?.messageIds) === "[102]" &&
+      mm[0]?.args?.[0]?.targetFolderId === 20 &&
+      fnCalls("moveMessage").length === 0,
+    JSON.stringify(mm.map((c) => c.args)),
+  );
   check("①d 成功后 toast=folder.moved", st2.toast === "folder.moved", String(st2.toast));
   check("①e 对话框态复位（moveAsk/moveAskThreadId 清空）", st2.moveAsk === false && st2.moveAskThreadId === null);
   check("①f 列表刷新走 listThreadsFlat（平铺默认路径）", calls.some((c) => c.fn === "listThreadsFlat"));
@@ -149,10 +156,10 @@ const fnCalls = (fn: string) => calls.filter((c) => c.fn === fn);
   reset({ threads: all, multi: [1], message: msgView(101), selectedThreadId: 1 });
   useStore.getState().setMoveAsk(true, "move", 2);
   await useStore.getState().runMoveAsk(20);
-  const mm = fnCalls("moveMessage");
+  const mm = fnCalls("moveMessagesLocalFirst");
   check(
     "①g 右键所指行优先于多选集与打开件（只移所指行）",
-    mm.length === 1 && mm[0]?.args?.[0] === 102,
+    mm.length === 1 && JSON.stringify(mm[0]?.args?.[0]?.messageIds) === "[102]",
     JSON.stringify(mm.map((c) => c.args)),
   );
 }
@@ -170,7 +177,7 @@ const fnCalls = (fn: string) => calls.filter((c) => c.fn === fn);
   useStore.getState().setMoveAsk(true, "move", 99);
   await useStore.getState().runMoveAsk(20);
   const st = useStore.getState();
-  check("①i 所指行不可见：0 调用 + 对话框复位", fnCalls("moveMessage").length === 0 && st.moveAsk === false && st.moveAskThreadId === null);
+  check("①i 所指行不可见：0 调用 + 对话框复位", fnCalls("moveMessagesLocalFirst").length === 0 && fnCalls("moveMessage").length === 0 && st.moveAsk === false && st.moveAskThreadId === null);
 }
 
 // ①j P0 v5：多选集 >1 时集合优先——右键所指行不再收窄成单条（项目负责人 v4-r2 实测根因）
@@ -185,10 +192,10 @@ const fnCalls = (fn: string) => calls.filter((c) => c.fn === fn);
   // 右键落在多选集中的一行（自然手势）：仍必须整批 4 条
   useStore.getState().setMoveAsk(true, "move", 2);
   await useStore.getState().runMoveAsk(20);
-  const mm = fnCalls("moveMessage");
+  const mm = fnCalls("moveMessagesLocalFirst");
   check(
-    "①j 多选4封+右键所指行：整批 4 条 moveMessage（所指行不收窄）",
-    mm.length === 4 && JSON.stringify(mm.map((c) => c.args?.[0])) === JSON.stringify([101, 102, 103, 104]),
+    "①j 多选4封+右键所指行：单次本地先行批量含 4 条（所指行不收窄）",
+    mm.length === 1 && JSON.stringify(mm[0]?.args?.[0]?.messageIds) === JSON.stringify([101, 102, 103, 104]),
     JSON.stringify(mm.map((c) => c.args)),
   );
   const st = useStore.getState();
@@ -200,8 +207,12 @@ const fnCalls = (fn: string) => calls.filter((c) => c.fn === fn);
   reset({ threads: all, multi: [1, 2, 3, 99], message: null, selectedThreadId: null });
   useStore.getState().setMoveAsk(true, "move", 99);
   await useStore.getState().runMoveAsk(20);
-  const mm = fnCalls("moveMessage");
-  check("①k 多选含不可见行：只发可见 3 条（99 无 lastMessageId 被滤除）", mm.length === 3, JSON.stringify(mm.map((c) => c.args)));
+  const mm = fnCalls("moveMessagesLocalFirst");
+  check(
+    "①k 多选含不可见行：只发可见 3 条（99 无 lastMessageId 被滤除）",
+    mm.length === 1 && JSON.stringify(mm[0]?.args?.[0]?.messageIds) === JSON.stringify([101, 102, 103]),
+    JSON.stringify(mm.map((c) => c.args)),
+  );
 }
 
 // ── ② 多选「转移所选」─────────────────────────────────────────────────────────
@@ -214,11 +225,21 @@ const fnCalls = (fn: string) => calls.filter((c) => c.fn === fn);
   failures[102] = new Error("boom");
   await useStore.getState().runMoveAsk(20);
   st = useStore.getState();
-  const mm = fnCalls("moveMessage");
-  check("②b 逐封 moveMessage 调用数=N(2)", mm.length === 2, `n=${mm.length}`);
-  check("②c 各 mid=所选行 lastMessageId", mm[0]?.args?.[0] === 101 && mm[1]?.args?.[0] === 102 && mm[0]?.args?.[1] === 20, JSON.stringify(mm.map((c) => c.args)));
-  check("②d 失败项保留选中（成功项移除）", JSON.stringify(st.multiSelectedIds) === JSON.stringify([2]), JSON.stringify(st.multiSelectedIds));
-  check("②e 部分失败 toast=folder.movePartialDetail（R2 显错增强，携 err）", st.toast === "folder.movePartialDetail", String(st.toast));
+  const mm = fnCalls("moveMessagesLocalFirst");
+  check("②b 单次本地先行批量（N=2，不再逐封 moveMessage）", mm.length === 1, `n=${mm.length}`);
+  check(
+    "②c 各 mid=所选行 lastMessageId + 目标夹",
+    JSON.stringify(mm[0]?.args?.[0]?.messageIds) === JSON.stringify([101, 102]) &&
+      mm[0]?.args?.[0]?.targetFolderId === 20 &&
+      fnCalls("moveMessage").length === 0,
+    JSON.stringify(mm.map((c) => c.args)),
+  );
+  check("②d 受理期失败（全有或全无）：选中全部保留", JSON.stringify(st.multiSelectedIds) === JSON.stringify([1, 2]), JSON.stringify(st.multiSelectedIds));
+  check(
+    "②e 受理期失败 toast=folder.movePartialDetail（携 err）",
+    st.toast === "folder.movePartialDetail" && String(st.toastVars?.err ?? "").includes("boom"),
+    `${String(st.toast)} / ${String(st.toastVars?.err)}`,
+  );
 }
 
 // ── ③ 拖拽批量（moveThreadsTo 单次批量 IPC）──────────────────────────────────
@@ -227,9 +248,13 @@ const fnCalls = (fn: string) => calls.filter((c) => c.fn === fn);
   reset({ threads: all, multi: [1, 2], anchor: 1, message: msgView(101), selectedThreadId: 1 });
   await useStore.getState().moveThreadsTo([1, 2], 20);
   const st = useStore.getState();
-  const mb = fnCalls("moveMessages");
-  check("③a 拖拽批量=单次 moveMessages IPC（非逐封）", mb.length === 1, `n=${mb.length}`);
-  check("③b 批量参数=所选 lastMessageId 集 + 目标夹", JSON.stringify(mb[0]?.args?.[0]) === JSON.stringify([101, 102]) && mb[0]?.args?.[1] === 20, JSON.stringify(mb[0]?.args));
+  const mb = fnCalls("moveMessagesLocalFirst");
+  check("③a 拖拽批量=单次本地先行 IPC（非逐封）", mb.length === 1, `n=${mb.length}`);
+  check(
+    "③b 批量参数=所选 lastMessageId 集 + 目标夹",
+    JSON.stringify(mb[0]?.args?.[0]?.messageIds) === JSON.stringify([101, 102]) && mb[0]?.args?.[0]?.targetFolderId === 20,
+    JSON.stringify(mb[0]?.args),
+  );
   check("③c 成功后多选清空", st.multiSelectedIds.length === 0 && st.shiftAnchor === null);
   check("③d 成功后 toast=toast.moveDone", st.toast === "toast.moveDone", String(st.toast));
   check("③e 打开件在成功集 → 详情关闭", st.message === null && st.selectedThreadId === null);
@@ -267,8 +292,14 @@ const fnCalls = (fn: string) => calls.filter((c) => c.fn === fn);
   const all = [thread(1, 101, "A"), thread(2, 102, "B")];
   reset({ threads: all, multi: [], message: null, selectedThreadId: null });
   await useStore.getState().moveThreadsTo([2], 20);
-  const mb = fnCalls("moveMessages");
-  check("⑤g 单条拖拽：单次 moveMessages 只含该行 lastMessageId", mb.length === 1 && JSON.stringify(mb[0]?.args?.[0]) === JSON.stringify([102]) && mb[0]?.args?.[1] === 20, JSON.stringify(mb[0]?.args));
+  const mb = fnCalls("moveMessagesLocalFirst");
+  check(
+    "⑤g 单条拖拽：单次本地先行只含该行 lastMessageId",
+    mb.length === 1 &&
+      JSON.stringify(mb[0]?.args?.[0]?.messageIds) === JSON.stringify([102]) &&
+      mb[0]?.args?.[0]?.targetFolderId === 20,
+    JSON.stringify(mb[0]?.args),
+  );
 }
 
 console.log(results.join("\n"));

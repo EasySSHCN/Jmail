@@ -1,7 +1,7 @@
 /**
- * 匿名设备统计上报接线（R-20261214-004 · 0.8.22 批次）——鸿蒙侧。
+ * 匿名设备统计上报接线（相关改进 · 0.8.22 批次）——鸿蒙侧。
  *
- * 红线（Jmail/AGENTS.md §3.2）：UI/壳层零协议——本对象只调 NAPI 封装的
+ * 规范（Jmail/项目工程规范 §3.2）：UI/壳层零协议——本对象只调 NAPI 封装的
  * statsReportEvent / statsFlush / statsSetEnabled（core stats.rs 原语），网络、加密、
  * 退避、离线排队全部在 core 实现；fail-silent：任何异常吞掉只留 hilog。
  *

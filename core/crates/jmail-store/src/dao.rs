@@ -9,7 +9,7 @@ use jmail_model::*;
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::Path;
 
-/// 文件夹删除计划（R-20261204-091 两段式：plan 只读收集 → 远端 DELETE → execute
+/// 文件夹删除计划（相关改进 两段式：plan 只读收集 → 远端 DELETE → execute
 /// 事务级联）。folder_ids 与 remote_names 按序一一对应，父夹在首位。
 #[derive(Debug, Clone, PartialEq)]
 pub struct FolderDeletePlan {
@@ -40,13 +40,13 @@ pub struct ThreadSummary {
     pub is_muted: bool,
     /// 最新邮件位标志（已读/星标）。
     pub flags: i64,
-    /// W21 R-20261204-066：星标投影（flags & msg_flags::FLAGGED != 0，
+    /// 开发阶段 相关改进：星标投影（flags & msg_flags::FLAGGED != 0，
     /// IMAP \Flagged 对齐位；前端列表星标图标直接消费）。
     pub starred: bool,
-    /// 最新邮件附件标记（R-20261203-016 曲别针；W6 前 engine 硬编码 false，
-    /// W7 起入库/迁移双路径真值）。
+    /// 最新邮件附件标记（相关改进 曲别针；开发阶段 前 engine 硬编码 false，
+    /// 开发阶段 起入库/迁移双路径真值）。
     pub has_attachments: bool,
-    /// R-20261203-026：最新邮件总大小（解码后总字节 = 正文 UTF-8 字节 +
+    /// 相关改进：最新邮件总大小（解码后总字节 = 正文 UTF-8 字节 +
     /// 附件解码字节和；SQL 内联计算，列表项时间下一行展示）。
     pub total_size: i64,
 }
@@ -159,7 +159,7 @@ impl Store {
     }
 
     /// 打开加密库：SQLCipher 打开序列（07 §10.2）→ WAL → 迁移。
-    /// R-20261203-013 ②：打开时若存量 WAL 超 32MB 阈值 → TRUNCATE checkpoint
+    /// 相关改进 ②：打开时若存量 WAL 超 32MB 阈值 → TRUNCATE checkpoint
     /// （上次会话退出未合并的 WAL 立即收编，防 131MB 级 WAL 积压）。
     pub fn open(path: &Path, db_key_hex: &str) -> Result<Self, StoreError> {
         let conn = open_encrypted(path, db_key_hex)?;
@@ -170,7 +170,7 @@ impl Store {
         wal.push("-wal");
         let wal_path = std::path::PathBuf::from(wal);
         let store = Self { conn };
-        // W21 R-20261204-069：默认五夹缺失重建（P0 存量恢复）→ R-068 display 修复
+        // 开发阶段 相关改进：默认五夹缺失重建（P0 存量恢复）→ 相关改进 display 修复
         let _ = store.repair_default_folders();
         let _ = store.repair_folder_display_names();
         if let Ok(md) = std::fs::metadata(&wal_path) {
@@ -226,7 +226,7 @@ impl Store {
             .map_err(|e| StoreError::Io(e.to_string()))
     }
 
-    /// WAL TRUNCATE checkpoint（R-20261203-013 ②）：把 WAL 内容合并回主库并截断
+    /// WAL TRUNCATE checkpoint（相关改进 ②）：把 WAL 内容合并回主库并截断
     /// WAL 文件到 0。返回 (busy, log_pages, checkpointed_pages)。
     /// 调用时机：同步完成（写密集段收尾）与打开时超阈值（见 `open`）。
     pub fn checkpoint_wal_truncate(&self) -> Result<(i64, i64, i64), StoreError> {
@@ -280,17 +280,17 @@ impl Store {
         Ok((tok, body, ratio))
     }
 
-    /// 存量 MIME 源文正文批量重解析（R-20261203-006 ③ 首启一次性迁移；W7 升级）：
+    /// 存量 MIME 源文正文批量重解析（相关改进 ③ 首启一次性迁移；开发阶段 升级）：
     /// 逐行加载 body_text，命中 `looks_like_mime_body` 探测者 → `reparse_legacy_body`
     /// 二次展平 → `update_message_body` 重写正文并重算 snippet/fts_tokens（FTS
     /// 经 UPDATE 触发器重索引）。meta 键幂等；返回本次迁移行数。
     ///
-    /// W7（R-20261203-015 真实库实证）：幂等键 v2 → **v3**。v2 版迁移因
+    /// 开发阶段（相关改进 真实库实证）：幂等键 v2 → **v3**。v2 版迁移因
     /// `text_from_body_section` 一层拆分不递归（嵌套 multipart 走「拼全部部件」
     /// 兜底 → reparse 输出仍判源文）+ 防误伤条件拦截 → **0 行重写即锁定 v2**，
     /// 用户真实库 12 封源文永久未迁移（snippet 兜底同源失效）。v3：递归展平
     /// 修复后重跑——判据幂等（已迁移行 `looks_like_mime_body`=false 自动跳过，
-    /// 零成本），重写行顺带回填 `has_attachments`（R-016 曲别针存量修复），
+    /// 零成本），重写行顺带回填 `has_attachments`（相关改进 曲别针存量修复），
     /// 收尾 TRUNCATE checkpoint（27MB 级源文重写的 WAL 峰值立即收编）。
     pub fn migrate_legacy_bodies(&self) -> Result<usize, StoreError> {
         if self.meta_get("legacy_body_reparse")?.as_deref() == Some("v3") {
@@ -315,7 +315,7 @@ impl Store {
             // 只在解析确实消除了源文特征时才重写（防探测误伤破坏正文）
             if !jmail_mail::looks_like_mime_body(&rp.text) || rp.text.len() < body.len() / 2 {
                 self.update_message_body(id, &rp.text, "", jmail_model::FetchState::Full)?;
-                // 附件标记回填（R-20261203-016）：源文结构含附件部件 → 曲别针数据真值
+                // 附件标记回填（相关改进）：源文结构含附件部件 → 曲别针数据真值
                 if jmail_mail::detect_has_attachments(body.as_bytes()) {
                     let _ = self.conn.execute(
                         "UPDATE message SET has_attachments = 1 WHERE id = ?1",
@@ -331,11 +331,11 @@ impl Store {
         Ok(migrated)
     }
 
-    /// R-20261219（项目负责人 0.8.17 现场）：存量裸 base64 正文**启动离线自愈**。
+    /// 相关改进（项目负责人 0.8.17 现场）：存量裸 base64 正文**启动离线自愈**。
     ///
     /// `repair_legacy_base64_bodies` 只在 IMAP full_sync 收尾（用户点「收取」且本轮
     /// 走到收尾）执行；升级后仅打开应用查看旧邮件不会触发——项目负责人 0.8.17 实测两封旧邮件
-    /// 仍显示 base64（cto@6xm.net INBOX UID 626/627；库内无 `legacy_base64_body_repair`
+    /// 仍显示 base64（cto@example.test INBOX UID 626/627；库内无 `legacy_base64_body_repair`
     /// 令牌、account.last_sync_at 停在升级前）。本迁移在 core 打开时执行（与
     /// `migrate_legacy_bodies`/`migrate_css_residue` 同链路），不依赖网络与同步。
     ///
@@ -371,7 +371,7 @@ impl Store {
         Ok(migrated)
     }
 
-    /// W14 R-048：本地文件夹迁移（转移；远端 COPY+DELETE 由门面先行）。
+    /// 开发阶段 相关改进：本地文件夹迁移（转移；远端 COPY+DELETE 由门面先行）。
     pub fn move_message_to_folder(&self, message_id: i64, target_folder_id: i64) -> Result<(), StoreError> {
         self.conn.execute(
             "UPDATE message SET folder_id = ?2 WHERE id = ?1",
@@ -381,7 +381,7 @@ impl Store {
         Ok(())
     }
 
-    /// R-20261204-100⑦：MOVE 后回写目标夹真实 UID——远端 COPY 后邮件在目标夹
+    /// 相关改进⑦：MOVE 后回写目标夹真实 UID——远端 COPY 后邮件在目标夹
     /// 获得新 UID（与源夹 uid 无关）；原实现保留旧 uid → 后续对该邮件的远端
     /// 操作（取消垃圾/再转移/远端删）按旧 uid 寻址 = QQ「NONEXISTENT Mails not
     /// exist」（验收方实测「取消标记垃圾无反应」类缺陷根因）。新 uid 由门面经
@@ -395,7 +395,7 @@ impl Store {
         Ok(())
     }
 
-    /// R-20261204-103⑥：本地迁移 + uid 回写**同事务**（unchecked_transaction：
+    /// 相关改进⑥：本地迁移 + uid 回写**同事务**（unchecked_transaction：
     /// 单连接 Mutex 保护的 &self 场景，rusqlite 官方 &self 事务入口）。
     /// 旧路径两步独立 UPDATE：move 生效后 set uid 撞 UNIQUE(folder_id,uid,
     /// uidvalidity) 会留下「行已迁移、uid 未回写」半态——后续远端操作按旧 uid
@@ -419,10 +419,10 @@ impl Store {
         Ok(())
     }
 
-    /// W14 R-20261204-037：CSS 残留一次性清洗回写（meta 锁 `css_residue=v1` 幂等）——
-    /// 三轮失败根治方案：存量 CSS 形态 body_text（W9 旧 html_to_text「剥标签留子
+    /// 开发阶段 相关改进：CSS 残留一次性清洗回写（meta 锁 `css_residue=v1` 幂等）——
+    /// 三轮失败根治方案：存量 CSS 形态 body_text（开发阶段 旧 html_to_text「剥标签留子
     /// 文本」产物 + 剥标签粘连形态）投影自愈只覆盖读取路径，**列表 snippet 与
-    /// plain_html 生成链不经过投影**（用户 W13 终版实证泄漏面）。本迁移一次性把
+    /// plain_html 生成链不经过投影**（用户 开发阶段 终版实证泄漏面）。本迁移一次性把
     /// 存量脏行回写干净（body_text + snippet_text 同步重算），读取路径投影自愈
     /// 继续兜底增量。门面调用（core 初始化迁移链），非自动触发。
     pub fn migrate_css_residue(&self) -> Result<usize, StoreError> {
@@ -585,7 +585,7 @@ impl Store {
         Ok(out)
     }
 
-    /// 活跃（未软删）账户列表（W3：list_accounts 门面默认视图；is_enabled=0 不出）。
+    /// 活跃（未软删）账户列表（开发阶段：list_accounts 门面默认视图；is_enabled=0 不出）。
     pub fn list_enabled_accounts(&self) -> Result<Vec<Account>, StoreError> {
         Ok(self
             .list_accounts()?
@@ -594,7 +594,7 @@ impl Store {
             .collect())
     }
 
-    /// 活跃账户计数（免费档 5 账户上限校验，M1-W3 门面权威化）。
+    /// 活跃账户计数（免费档 5 账户上限校验，开发阶段 门面权威化）。
     pub fn count_enabled_accounts(&self) -> Result<i64, StoreError> {
         Ok(self
             .conn
@@ -643,7 +643,7 @@ impl Store {
             collect("SELECT a.blob_ref FROM attachment a JOIN message m ON a.message_id = m.id \
                      WHERE m.account_id = ?1 AND a.blob_ref != ''")?;
             collect("SELECT body_ref FROM draft WHERE account_id = ?1 AND body_ref IS NOT NULL")?;
-            // R-034：HTML 正文同走内容寻址 blobs，删除账号时须一并纳入引用集，
+            // 相关改进：HTML 正文同走内容寻址 blobs，删除账号时须一并纳入引用集，
             // 否则纯文本 ref 之外的 html blob 会被回收器误判为悬空。
             collect(
                 "SELECT body_html_ref FROM draft WHERE account_id = ?1 AND body_html_ref IS NOT NULL",
@@ -722,7 +722,7 @@ impl Store {
     // ── 文件夹 ──────────────────────────────────────────────
 
     /// 按 (account_id, remote_name) upsert；返回 rowid。
-    /// W21 R-20261204-068 字段写权分离：`display_name` 是本地展示列，**只有用户
+    /// 开发阶段 相关改进 字段写权分离：`display_name` 是本地展示列，**只有用户
     /// 显式操作（映射对话框 set_folder_special_use / 改名 rename_folder）可写**；
     /// 同步 upsert 属远端事实通道——UPDATE 列清单显式排除 display_name，用户映射
     /// 中文永不被远端解码名覆盖。display_name 参数仅用于 INSERT 新夹兜底。
@@ -748,7 +748,7 @@ impl Store {
         )
     }
 
-    /// R-20261216 层级文件夹补全：同步通道 upsert 同时写入 parent_id、LIST
+    /// 相关改进 层级文件夹补全：同步通道 upsert 同时写入 parent_id、LIST
     /// delimiter、`\Noselect`（is_selectable）与 `\Noinferiors`。
     ///
     /// display_name 仍是用户映射优先：仅当旧值为空/仍是远端全名解码形态/
@@ -803,7 +803,7 @@ impl Store {
             )
             .optional()?;
         if let Some(id) = existing {
-            // W21 R-20261204-069：special_use COALESCE——服务器未声明
+            // 开发阶段 相关改进：special_use COALESCE——服务器未声明
             // （LIST 无属性 → None）≠ 撤销既有绑定，NULL 保留旧值防默认夹
             // 从左栏默认组降级消失（前端按 special_use 分组渲染）。
             let decoded_full = jmail_mail::decode_modified_utf7(remote_name);
@@ -855,7 +855,7 @@ impl Store {
         }
     }
 
-    /// R-20261216：设置文件夹父节点（None = 根；同步时按 delimiter 解析后写入）。
+    /// 相关改进：设置文件夹父节点（None = 根；同步时按 delimiter 解析后写入）。
     pub fn set_folder_parent(
         &self,
         folder_id: i64,
@@ -873,10 +873,10 @@ impl Store {
         Ok(())
     }
 
-    /// W21 R-20261204-069：默认五文件夹缺失重建（存量恢复，幂等）。
+    /// 开发阶段 相关改进：默认五文件夹缺失重建（存量恢复，幂等）。
     /// 历史误合并删除的默认夹（INBOX/Drafts/Sent Messages/Deleted Messages/
     /// Junk）按标准 remote_name 重建行（is_protected=1 + 权威中文 display +
-    /// special_use）；旧代消息随下次收取按新行重拉恢复（D-13 换代语义）。
+    /// special_use）；旧代消息随下次收取按新行重拉恢复（增量同步 换代语义）。
     /// 每账号检查一轮，正常库零写入。返回重建行数。
     pub fn repair_default_folders(&self) -> Result<usize, StoreError> {
         const DEFAULTS: [(&str, &str, SpecialUse); 5] = [
@@ -915,7 +915,7 @@ impl Store {
         Ok(built)
     }
 
-    /// W21 R-20261204-068 + R-20261218：存量 display_name / parent_id 修复
+    /// 开发阶段 相关改进 + 相关改进：存量 display_name / parent_id 修复
     /// （幂等，Store::open 挂载）。
     ///
     /// ① 空白 / 编码残留 / display == remote_name → 解码；
@@ -1039,7 +1039,7 @@ impl Store {
         Ok(fixed)
     }
 
-    /// W21 R-20261204-061：合并重复文件夹（keep 保留、drop 并入后删除）。
+    /// 开发阶段 相关改进：合并重复文件夹（keep 保留、drop 并入后删除）。
     /// 消息按 (uid, uidvalidity) 冲突检测——drop 侧与 keep 侧同代同 uid 的旧行
     /// 置 orphaned，其余原样改绑（uidvalidity 保持，同步换代链路照常裁决）；
     /// sync_op 引用改绑；keep 无代际信息时继承 drop 的（uidvalidity/last_uid/
@@ -1049,7 +1049,7 @@ impl Store {
         if keep_id == drop_id {
             return Ok(0);
         }
-        // W21 R-20261204-069 保险丝：is_protected 默认五夹永不作为被吞方
+        // 开发阶段 相关改进 保险丝：is_protected 默认五夹永不作为被吞方
         //（白名单防御——上游误判也不允许删除默认夹；keep 侧允许正常归并）。
         let drop_protected: i64 = self.conn.query_row(
             "SELECT is_protected FROM folder WHERE id = ?1",
@@ -1120,13 +1120,13 @@ impl Store {
         // ⑦ 删除 drop 行（消息已改绑/置 orphaned——orphaned 行 folder_id 仍指 drop，
         // folder 删除不受 FK 影响：message.folder_id 无 ON DELETE 约束且 orphaned
         // 行本就不可见；为引用完整性此处保留 orphaned 行原 folder_id 悬挂——
-        // D-13 只读保留 30 天由清理任务连行删除）
+        // 增量同步 只读保留 30 天由清理任务连行删除）
         self.conn.execute("DELETE FROM folder WHERE id = ?1", [drop_id])?;
         Ok(moved)
     }
 
-    /// W21 R-20261204-061：同 special_use 多行去重（存量清理，幂等）。
-    /// **W21 R-20261204-069 白名单收窄：去重仅限 `archive`**——五默认夹
+    /// 开发阶段 相关改进：同 special_use 多行去重（存量清理，幂等）。
+    /// **开发阶段 相关改进 白名单收窄：去重仅限 `archive`**——五默认夹
     /// （inbox/sent/drafts/trash/junk）永不参与合并（P0 回归教训：任意
     /// special_use 分组去重存在误吞默认夹风险面）。保留序：is_synced=1
     /// 优先 → id 最小；其余行逐一并入保留行。返回合并删除的行数。
@@ -1152,7 +1152,7 @@ impl Store {
         Ok(merged)
     }
 
-    /// W21 R-20261204-061：同账号同 special_use 的其他行 id（upsert 后合并用；
+    /// 开发阶段 相关改进：同账号同 special_use 的其他行 id（upsert 后合并用；
     /// 排除当前行）。
     pub fn list_other_folder_ids_by_special_use(
         &self,
@@ -1228,7 +1228,7 @@ impl Store {
         }).optional()?)
     }
 
-    /// W12 R-20261204-011：创建自定义文件夹（可嵌套于 parent；parent 须属同账号）。
+    /// 开发阶段 相关改进：创建自定义文件夹（可嵌套于 parent；parent 须属同账号）。
     pub fn create_folder(
         &self,
         account_id: i64,
@@ -1258,7 +1258,7 @@ impl Store {
         Ok(self.conn.last_insert_rowid())
     }
 
-    /// W12 R-20261204-010：本地改名（显示名 + 可选远端名；保护夹禁改远端名）。
+    /// 开发阶段 相关改进：本地改名（显示名 + 可选远端名；保护夹禁改远端名）。
     pub fn rename_folder(
         &self,
         id: i64,
@@ -1286,9 +1286,9 @@ impl Store {
         Ok(())
     }
 
-    /// W12 R-20261204-010：本地删除（保护夹拒绝；含子文件夹一并删 + 消息级联）。
+    /// 开发阶段 相关改进：本地删除（保护夹拒绝；含子文件夹一并删 + 消息级联）。
     /// 返回删除的文件夹 id 列表（含子树；门面据此同步远端）。
-    /// R-20261204-091：内部改走 plan/execute 两段（FK 级联修复），本方法保留
+    /// 相关改进：内部改走 plan/execute 两段（FK 级联修复），本方法保留
     /// 既有签名（既有测试/调用零破坏）。
     pub fn delete_folder(&self, id: i64) -> Result<Vec<i64>, StoreError> {
         let plan = self.plan_folder_delete(id)?;
@@ -1296,9 +1296,9 @@ impl Store {
         Ok(plan.folder_ids)
     }
 
-    /// R-20261204-091 第①段：删除计划收集（只读，不落删除）。
+    /// 相关改进 第①段：删除计划收集（只读，不落删除）。
     /// 保护夹拒绝；子树 = parent_id BFS ∪ 路径式前缀补集（`parent/` 前缀的历史
-    /// 建链夹，W24 R-060 路径式子夹语义）——两路合并去重，父夹在首位。
+    /// 建链夹，开发阶段 相关改进 路径式子夹语义）——两路合并去重，父夹在首位。
     pub fn plan_folder_delete(&self, id: i64) -> Result<FolderDeletePlan, StoreError> {
         let f = self.get_folder(id)?.ok_or(StoreError::NotFound(format!("folder {id}")))?;
         if f.is_protected {
@@ -1346,7 +1346,7 @@ impl Store {
         })
     }
 
-    /// R-20261204-091 第②段：事务内级联删除（FK 依赖序）。
+    /// 相关改进 第②段：事务内级联删除（FK 依赖序）。
     /// 依赖序：sync_op → message_label → attachment → message → 孤儿 thread →
     /// folder。附件/正文/raw 的 blob_ref 收集返回（文件本体由调用方经
     /// BlobStore::remove 清理，DB 事务与文件系统操作解耦——delete_account_cascade
@@ -1435,7 +1435,7 @@ impl Store {
                 &format!("UPDATE folder SET parent_id = NULL WHERE id IN ({ph})"),
                 rusqlite::params_from_iter(params.iter()),
             )?;
-            // R-20261204-099④：级联补全——再解除**全部存活夹**对 doomed 集的
+            // 相关改进④：级联补全——再解除**全部存活夹**对 doomed 集的
             // parent_id 引用（plan BFS ∪ 路径前缀双路收集之外的盲区形态：历史
             // 改名/未建链悬挂引用——验收方真实库 333 FOREIGN KEY 残留场景兜底）。
             self.conn.execute(
@@ -1457,9 +1457,9 @@ impl Store {
         Ok(blob_refs)
     }
 
-    /// W12 R-20261204-011：special_use 映射编辑（账号级 special_use→remote_name
+    /// 开发阶段 相关改进：special_use 映射编辑（账号级 special_use→remote_name
     /// 绑定 = folder.special_use 列可编辑；remote_name 不变）。
-    /// W14 R-20261204-047：映射保存联动 display_name（中文显示名落库——
+    /// 开发阶段 相关改进：映射保存联动 display_name（中文显示名落库——
     /// UI 左栏显示 displayName，映射后中文即时可见）。
     pub fn set_folder_special_use(
         &self,
@@ -1484,7 +1484,7 @@ impl Store {
         Ok(())
     }
 
-    /// W12 R-20261204-010：文件夹全部已读（本地批量 SEEN）——返回受影响行数
+    /// 开发阶段 相关改进：文件夹全部已读（本地批量 SEEN）——返回受影响行数
     /// （sync_op 入队与远端 STORE 由门面编排）。
     pub fn mark_folder_read(&self, folder_id: i64) -> Result<i64, StoreError> {
         let n = self.conn.execute(
@@ -1492,15 +1492,15 @@ impl Store {
              WHERE folder_id = ?1 AND (flags & 1) = 0",
             [folder_id],
         )?;
-        // R-20261204-099⑨：批量后同步 thread.unread_count 投影列——原实现只改
+        // 相关改进⑨：批量后同步 thread.unread_count 投影列——原实现只改
         // message.flags，thread 表投影全旧（list_threads 读 t.unread_count）→
         // 列表徽章/未读态纹丝不动 = 验收方实测「文件夹全部已读无效」根因。
         self.refresh_thread_unread_projection(folder_id)?;
         Ok(n as i64)
     }
 
-    /// 文件夹全部未读（R-20261204-090⑤：下级自定义夹「全部未读」；清 SEEN 位）。
-    /// R-20261204-099⑨：同 mark_folder_read 补 thread.unread_count 投影同步。
+    /// 文件夹全部未读（相关改进⑤：下级自定义夹「全部未读」；清 SEEN 位）。
+    /// 相关改进⑨：同 mark_folder_read 补 thread.unread_count 投影同步。
     pub fn mark_folder_unread(&self, folder_id: i64) -> Result<i64, StoreError> {
         let n = self.conn.execute(
             "UPDATE message SET flags = flags & ~1 \
@@ -1511,7 +1511,7 @@ impl Store {
         Ok(n as i64)
     }
 
-    /// R-20261204-099⑨：按 folder 内消息重算会话未读投影（与单封 set_message_flags
+    /// 相关改进⑨：按 folder 内消息重算会话未读投影（与单封 set_message_flags
     /// 链的 `unread_count = (SELECT count(*) ...)` 同口径：orphaned=0 且 SEEN 位清零）。
     fn refresh_thread_unread_projection(&self, folder_id: i64) -> Result<(), StoreError> {
         self.conn.execute(
@@ -1526,7 +1526,7 @@ impl Store {
         Ok(())
     }
 
-    /// W12 R-20261204-010：邮件统计聚合——账号总数/库内占用（正文+附件解码字节）
+    /// 开发阶段 相关改进：邮件统计聚合——账号总数/库内占用（正文+附件解码字节）
     /// + 各文件夹 (id, 名称, 邮件数, 字节) 表格（blobs 另存占用不在本轮口径）。
     pub fn folder_stats(
         &self,
@@ -1555,9 +1555,9 @@ impl Store {
         Ok((total, bytes, rows))
     }
 
-    /// W12 R-20261204-010：导入 .eml 原文入库。
-    /// W14 R-20261204-053 修复：改走 insert_message 统一入口（原手写 INSERT 缺
-    /// thread_id → W13 加严 NOT NULL 约束必败；insert_message 经 thread_for 自动
+    /// 开发阶段 相关改进：导入 .eml 原文入库。
+    /// 开发阶段 相关改进 修复：改走 insert_message 统一入口（原手写 INSERT 缺
+    /// thread_id → 开发阶段 加严 NOT NULL 约束必败；insert_message 经 thread_for 自动
     /// 会话归并 + snippet/fts 派生）。导入即已读（SEEN）；APPEND 上行由门面编排
     /// sync_op。返回新 message id。
     pub fn insert_imported_eml(
@@ -1616,11 +1616,11 @@ impl Store {
         )?)
     }
 
-    /// R-20261204-103⑪（W35 追加）：只更新 is_synced 单列——sync_op 回放
+    /// 相关改进⑪（开发阶段 追加）：只更新 is_synced 单列——sync_op 回放
     /// create_folder/move/copy 成功（远端目标态已确认落地）后置位，无需覆盖
     /// uidvalidity/last_uid/highest_modseq（那些由收取轮 LIST/SELECT 权威回写）。
     /// 此前回放成功不动标志 → 本地先行夹在收取轮 LIST 未刷出的窗口里
-    /// is_synced 恒 false（W35 实证 L2/L3 两轮收取后仍未同步呈现）。
+    /// is_synced 恒 false（开发阶段 实证 L2/L3 两轮收取后仍未同步呈现）。
     pub fn set_folder_synced(&self, id: i64, synced: bool) -> Result<usize, StoreError> {
         Ok(self.conn.execute(
             "UPDATE folder SET is_synced = ?2 WHERE id = ?1",
@@ -1724,7 +1724,7 @@ impl Store {
     // ── 邮件 ────────────────────────────────────────────────
 
     /// 插入邮件（分词 + 摘要派生 + 会话归并 + 计数重算）；同代 (folder_id, uid) 命中 → 仅更新标志。
-    /// 谓词带 `uidvalidity` 且排除 orphaned：UIDVALIDITY 变更后的旧代行不拦截新代重拉（D-13）。
+    /// 谓词带 `uidvalidity` 且排除 orphaned：UIDVALIDITY 变更后的旧代行不拦截新代重拉（增量同步）。
     pub fn insert_message(&self, m: &NewMessage) -> Result<InsertOutcome, StoreError> {
         let existing: Option<i64> = self
             .conn
@@ -1815,7 +1815,7 @@ impl Store {
         Ok(InsertOutcome::Inserted(id))
     }
 
-    /// 该代（folder_id, uid, uidvalidity）是否已有邮件行（R-20261211-021 POP3 同步预检）。
+    /// 该代（folder_id, uid, uidvalidity）是否已有邮件行（相关改进 POP3 同步预检）。
     ///
     /// 与 `insert_message` 的去重谓词**逐字一致**（同代 + 非 orphaned）——POP3 链
     /// 用它避免对已入库邮件重复 `RETR`（07 §4：POP3 无按需正文，RETR 是全量下载）。
@@ -1834,7 +1834,7 @@ impl Store {
         Ok(n > 0)
     }
 
-    /// 账户内是否已有该 Message-ID 的邮件（R-20261211-021：POP3 `TOP n 0` 预检）。
+    /// 账户内是否已有该 Message-ID 的邮件（相关改进：POP3 `TOP n 0` 预检）。
     ///
     /// POP3 的邮件序号会随服务器侧删除整体前移，Message-ID 是跨会话最可靠的
     /// 「这封已经收过」信号（与 `insert_message` 的去重互补：后者按 uid 幂等）。
@@ -1917,7 +1917,7 @@ impl Store {
         Ok(n)
     }
 
-    /// 会话内邮件卡堆叠（01 §3.2 完整体）：时间正序，排除 orphaned（M1-W3 门面用例）。
+    /// 会话内邮件卡堆叠（01 §3.2 完整体）：时间正序，排除 orphaned（开发阶段 门面用例）。
     pub fn list_thread_messages(
         &self,
         thread_id: i64,
@@ -1933,7 +1933,7 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// HTML 正文引用落库（同步侧 HTML part 存 blobs 后回填，M1-W3）。
+    /// HTML 正文引用落库（同步侧 HTML part 存 blobs 后回填，开发阶段）。
     pub fn update_message_html_ref(&self, id: i64, html_ref: Option<&str>) -> Result<usize, StoreError> {
         Ok(self.conn.execute(
             "UPDATE message SET body_html_ref = ?2, updated_at = ?3 WHERE id = ?1",
@@ -1957,7 +1957,7 @@ impl Store {
         Ok(out)
     }
 
-    /// UIDVALIDITY 变更 → 旧代置 orphaned（D-13；只读保留 30 天由清理任务执行）。
+    /// UIDVALIDITY 变更 → 旧代置 orphaned（增量同步；只读保留 30 天由清理任务执行）。
     /// 返回 (受影响行数, 需重算的 thread 列表——已重算)。
     pub fn mark_orphaned_generation(
         &self,
@@ -1985,7 +1985,7 @@ impl Store {
         Ok((n, threads))
     }
 
-    /// R-20261203-018：写入附件元数据（part_path = IMAP BODY[part] 路径；
+    /// 相关改进：写入附件元数据（part_path = IMAP BODY[part] 路径；
     /// cte = 部件传输编码）。附件正文不落 blob（blob_ref=''），按需下载
     /// FETCH BODY[part] 后回填。
     pub fn insert_attachment(
@@ -2007,7 +2007,7 @@ impl Store {
         Ok(self.conn.last_insert_rowid())
     }
 
-    /// R-20261203-018：批量替换一封邮件的附件行（存量懒式补提取幂等：先清后插）。
+    /// 相关改进：批量替换一封邮件的附件行（存量懒式补提取幂等：先清后插）。
     pub fn replace_attachments(
         &self,
         message_id: i64,
@@ -2053,7 +2053,7 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// R-20261203-018：单附件行读取（download_attachment 用）。
+    /// 相关改进：单附件行读取（download_attachment 用）。
     pub fn get_attachment(&self, id: i64) -> Result<Option<Attachment>, StoreError> {
         let mut stmt = self.conn.prepare(
             "SELECT id, message_id, filename, mime_type, size, content_id, is_inline, blob_ref, part_path, cte \
@@ -2076,7 +2076,7 @@ impl Store {
         rows.next().transpose().map_err(StoreError::from)
     }
 
-    /// R-20261203-018：按需下载后回填 blob 引用（下次离线可直接读盘）。
+    /// 相关改进：按需下载后回填 blob 引用（下次离线可直接读盘）。
     pub fn update_attachment_blob_ref(&self, id: i64, blob_ref: &str) -> Result<usize, StoreError> {
         Ok(self.conn.execute(
             "UPDATE attachment SET blob_ref = ?2 WHERE id = ?1",
@@ -2086,13 +2086,13 @@ impl Store {
 
     // ── 会话列表 / 搜索 ─────────────────────────────────────
 
-    /// 会话归并列表（D-24 命名 thread）：置顶优先 → 最近活跃；每会话投影最新一封。
-    /// R-20261203-026：total_size 内联计算（LENGTH(CAST(body_text AS BLOB)) =
-    /// 解码正文 UTF-8 字节数；attachment.size 为 W8 起入库的解码字节，SUM 即附件
+    /// 会话归并列表（统一标识 命名 thread）：置顶优先 → 最近活跃；每会话投影最新一封。
+    /// 相关改进：total_size 内联计算（LENGTH(CAST(body_text AS BLOB)) =
+    /// 解码正文 UTF-8 字节数；attachment.size 为 开发阶段 起入库的解码字节，SUM 即附件
     /// 解码总字节；无正文行（LEFT JOIN 空）COALESCE 归零）。
-    /// W14 R-20261204-036：folder 过滤——folder_id Some = 仅含该文件夹邮件的会话
+    /// 开发阶段 相关改进：folder 过滤——folder_id Some = 仅含该文件夹邮件的会话
     ///（EXISTS 子查询；thread 为账号级聚合，一个会话可能跨文件夹）；None = 账号全量。
-    /// W35-F5（R-103① Bug B 真根因）：folder 过滤行的**投影列**（last_message_id/
+    /// 开发阶段-F5（相关改进① Bug B 真根因）：folder 过滤行的**投影列**（last_message_id/
     /// flags/subject/snippet/total_size…）原取账号级最新一封（跨文件夹）——垃圾夹
     /// 行点击 openThread 用该 id 调 set_message_flags，实际标的是收件箱副本，夹内
     /// 真未读邮件永不被置读（data-w35 冻结库取证：thread 25 账号级投影 mid=40
@@ -2179,8 +2179,8 @@ impl Store {
         })
     }
 
-    /// R-20261203-026：单封邮件总大小（解码后总字节）= 正文 UTF-8 字节 +
-    /// attachment.size 之和（size 列自 W8 起为解码字节）。search_threads ③ 投影用
+    /// 相关改进：单封邮件总大小（解码后总字节）= 正文 UTF-8 字节 +
+    /// attachment.size 之和（size 列自 开发阶段 起为解码字节）。search_threads ③ 投影用
     /// （list_threads 走 SQL 内联表达式，同口径）。
     fn message_total_size(&self, message_id: i64, body_len: i64) -> Result<i64, StoreError> {
         let mut stmt = self
@@ -2190,13 +2190,13 @@ impl Store {
         Ok(body_len + atts)
     }
 
-    /// 存量源文 snippet 修复（R-20261203-006 W6，列表投影兜底）：snippet 若仍是
-    /// MIME 源文形态（W4 入库派生 + 未跑首启迁移的场景），从最新邮件原文二次
+    /// 存量源文 snippet 修复（相关改进 开发阶段，列表投影兜底）：snippet 若仍是
+    /// MIME 源文形态（开发阶段 入库派生 + 未跑首启迁移的场景），从最新邮件原文二次
     /// 解析后重派生——列表摘要绝不出现 boundary/CTE 头。折叠单行的源文 snippet
     /// 无法直接解析（空格折叠破坏了结构），必须回原文 body_text 恢复。
     fn repair_legacy_snippets(&self, rows: &mut [ThreadSummary]) {
         for t in rows.iter_mut() {
-            // W14 R-037：CSS 残留 snippet 兜底——检测扩展后（粘连形态命中）
+            // 开发阶段 相关改进：CSS 残留 snippet 兜底——检测扩展后（粘连形态命中）
             // 从最新邮件 body_text 重派生（body_text 经投影自愈/本迁移已清洗）
             let css_dirty = jmail_mail::has_denied_blocks(&t.snippet);
             if !jmail_mail::looks_like_mime_body(&t.snippet) && !css_dirty {
@@ -2234,7 +2234,7 @@ impl Store {
         }
     }
 
-    /// W14 R-20261204-036：会话总数（list_threads 同口径；folder 过滤同步）。
+    /// 开发阶段 相关改进：会话总数（list_threads 同口径；folder 过滤同步）。
     pub fn count_threads(&self, account_id: i64, folder_id: Option<i64>) -> Result<i64, StoreError> {
         let folder_filter = if folder_id.is_some() {
             "AND EXISTS(SELECT 1 FROM message mm WHERE mm.thread_id = t.id AND mm.folder_id = ?2 AND mm.orphaned = 0)"
@@ -2257,7 +2257,7 @@ impl Store {
         }
     }
 
-    // ── 逐封平铺列表（R-20261221-003 · 0.8.22「会话聚合开关」off 态）──────────
+    // ── 逐封平铺列表（相关改进 · 0.8.22「会话聚合开关」off 态）──────────
     // 语义：不按 thread 归并，同主题同人邮件各占一行；行身份（thread_id 槽位）=
     // message.id、last_message_id = message.id —— 三端 UI 既有 openThread 路径
     // （getMessage(last_message_id)）零改动即打开单封；message_count 恒 1、
@@ -2371,13 +2371,13 @@ impl Store {
         Ok(self.search_candidates(q, account_id)?.len() as i64)
     }
 
-    /// W14 R-044：附件名命中流（从 match_expr 反拆词，filename LIKE 逐词 OR）——
+    /// 开发阶段 相关改进：附件名命中流（从 match_expr 反拆词，filename LIKE 逐词 OR）——
     /// 与 FTS 命中流并集（全字段覆盖：附件名参与匹配）。
     fn attachment_name_hits(&self, match_expr: &str) -> Vec<(i64, i64)> {
         let words: Vec<String> = match_expr
             .split(" AND ")
             .map(|s| {
-                // W21 R-063：match_expr 的 ASCII 词现为前缀短语 `"w"*`——
+                // 开发阶段 相关改进：match_expr 的 ASCII 词现为前缀短语 `"w"*`——
                 // 反拆词按集合剥两端引号与前缀星（顺序剥会停在 `"` 上）。
                 format!(
                     "%{}%",
@@ -2415,7 +2415,7 @@ impl Store {
         }
     }
 
-    /// W11 R-20261204-013：搜索命中会话数（search_threads ①②同口径：FTS 命中
+    /// 开发阶段 相关改进：搜索命中会话数（search_threads ①②同口径：FTS 命中
     /// → 会话去重 → 账户过滤后计数；上限 5000 与命中流一致，报告注明口径）。
     pub fn count_search_threads(
         &self,
@@ -2431,7 +2431,7 @@ impl Store {
         let mut hits: Vec<(i64, i64)> = stmt
             .query_map([match_expr], |r| Ok((r.get(0)?, r.get(1)?)))?
             .collect::<rusqlite::Result<_>>()?;
-        // W14 R-044：附件名命中并入（全字段）
+        // 开发阶段 相关改进：附件名命中并入（全字段）
         hits.extend(self.attachment_name_hits(match_expr));
         let mut seen = std::collections::HashSet::new();
         let mut n = 0i64;
@@ -2469,7 +2469,7 @@ impl Store {
         offset: i64,
         limit: i64,
     ) -> Result<Vec<ThreadSummary>, StoreError> {
-        // R-20261211-028（M2 硬指标「搜索 ≤200ms」）：旧实现在 Rust 侧去重后**逐条**
+        // 相关改进（开发阶段 硬指标「搜索 ≤200ms」）：旧实现在 Rust 侧去重后**逐条**
         // 执行 `SELECT account_id = ?2 FROM thread WHERE id = ?1`——最坏 5000 次 N+1
         // 查询，是实测 p95=382ms 的主因。改为：
         //   ① 账户过滤下推进 SQL（`idx_thread_account` 直接可用，JOIN 一次完成）；
@@ -2490,10 +2490,10 @@ impl Store {
                 Ok((r.get(0)?, r.get(1)?, r.get(2)?))
             })?
             .collect::<rusqlite::Result<_>>()?;
-        // W14 R-044：附件名命中并入（全字段；rat 用当前时间占位——去重序由 FTS 主流先行）
+        // 开发阶段 相关改进：附件名命中并入（全字段；rat 用当前时间占位——去重序由 FTS 主流先行）
         let now = jmail_model::now_epoch_ms();
         let mut merged: Vec<(i64, i64, i64)> = hits;
-        // R-20261211-028：`attachment_name_hits` 是 `LIKE '%词%'` 全表扫描（无法走索引），
+        // 相关改进：`attachment_name_hits` 是 `LIKE '%词%'` 全表扫描（无法走索引），
         // 仅在 FTS 命中不足以凑满一页时才补扫——常见场景不再为附件名付全表代价。
         let need_fill = merged.len() < ((offset + limit).max(1) as usize);
         for (mid, tid) in if need_fill {
@@ -2922,7 +2922,7 @@ impl Store {
         Ok(self.conn.execute("DELETE FROM draft WHERE id = ?1", [id])?)
     }
 
-    /// 草稿抄送/密送原始 JSON（R-20261211-008；`Draft` 模型只覆盖 v1 八列，
+    /// 草稿抄送/密送原始 JSON（相关改进；`Draft` 模型只覆盖 v1 八列，
     /// cc_json/bcc_json 是迁移 v8 追加列且**模型未含**）。
     ///
     /// 单查询取回整账号映射（`list_drafts` 之后按 draft.id 索引），避免逐行 N+1；
@@ -2938,7 +2938,7 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// R-034（HTML 撰写）：草稿 HTML 正文引用（`body_html_ref`，blobs 内容寻址）。
+    /// 相关改进（HTML 撰写）：草稿 HTML 正文引用（`body_html_ref`，blobs 内容寻址）。
     ///
     /// 与 `list_draft_cc_bcc` 同理由单查询整账号取回（`Draft` 模型只覆盖 v1 八列，
     /// 迁移 v10 追加列不进模型），返回 (draft_id, body_html_ref)；纯文本草稿为 None。
@@ -2953,7 +2953,7 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// R-034：写/清单份草稿的 HTML 正文引用（`None` = 切回纯文本 → 列置 NULL）。
+    /// 相关改进：写/清单份草稿的 HTML 正文引用（`None` = 切回纯文本 → 列置 NULL）。
     ///
     /// 独立于 `save_draft_full`/`update_draft_full`（两函数签名与 `@since v8`
     /// 调用点零改动：先整封覆盖纯文本，再补写 HTML ref），返回受影响行数。
@@ -3008,7 +3008,7 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// 发件队列分页（跨重启可见，07 §5 完整态；M1-W3 门面用例）。
+    /// 发件队列分页（跨重启可见，07 §5 完整态；开发阶段 门面用例）。
     pub fn list_outbox(&self, account_id: i64, offset: i64, limit: i64) -> Result<Vec<OutboxItem>, StoreError> {
         let mut stmt = self.conn.prepare(
             "SELECT id, account_id, identity_id, mime_ref, recipients_json, state, attempts, last_error, \
@@ -3019,7 +3019,7 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// W15 R-W4#3：发件队列总数（outbox 页分页条数据面；与 list_outbox 同域）。
+    /// 开发阶段 开发阶段#3：发件队列总数（outbox 页分页条数据面；与 list_outbox 同域）。
     pub fn count_outbox(&self, account_id: i64) -> Result<i64, StoreError> {
         self.conn
             .query_row(
@@ -3097,7 +3097,7 @@ impl Store {
         )?)
     }
 
-    // ── 规则 CRUD（R-052 P1②：过滤规则设置页 core 支撑；rule 表 v1 已有，DAO 此前缺位）──
+    // ── 规则 CRUD（相关改进 P1②：过滤规则设置页 core 支撑；rule 表 v1 已有，DAO 此前缺位）──
 
     /// 新建规则；返回 rowid。
     pub fn insert_rule(
@@ -3134,7 +3134,7 @@ impl Store {
     /// （`account_id IS NULL`）与各账号的规则一并计入。
     ///
     /// 口径说明：`list_rules(account_id)` 是**单账户**清单（含全局行），不能用于
-    /// "免费档规则总数上限"判界——多账户逐账户判界可被绕过（R-20261213-001）。
+    /// "免费档规则总数上限"判界——多账户逐账户判界可被绕过（相关改进）。
     /// 只读聚合，不改表结构；与 [`Self::count_conflicts`] 同风格。
     pub fn count_rules_all(&self) -> Result<i64, StoreError> {
         Ok(self.conn.query_row("SELECT COUNT(*) FROM rule", [], |r| r.get(0))?)
@@ -3176,7 +3176,7 @@ impl Store {
         Ok(self.conn.execute("DELETE FROM rule WHERE id = ?1", [id])?)
     }
 
-    // ── PGP 联系人公钥（R-052 P3⑦：迁移 v4 pgp_key 表；upsert = Autocrypt TOFU 更新口径；
+    // ── PGP 联系人公钥（相关改进 P3⑦：迁移 v4 pgp_key 表；upsert = Autocrypt TOFU 更新口径；
     //    v6 补 secret_armored 本账号私钥列——解密阅读通道）──
 
     /// 插入或更新联系人公钥（email UNIQUE；更新时刷新 armor/指纹/source，不清空私钥列）。
@@ -3239,7 +3239,7 @@ impl Store {
             .flatten())
     }
 
-    // ── 通讯录联系人（W25 v1.1：迁移 v6 contact 表——完整端到端链路）──
+    // ── 通讯录联系人（开发阶段 v1.1：迁移 v6 contact 表——完整端到端链路）──
 
     /// 插入或更新联系人（email 账号内 UNIQUE；更新时仅刷新 display_name，不动公钥列）。
     pub fn upsert_contact(
@@ -3321,7 +3321,7 @@ impl Store {
         Ok(from_keyring)
     }
 
-    // ── Pro 设备绑定（R-052 P3⑨：迁移 v5 device 表；上限/挤下线策略在门面层）──
+    // ── Pro 设备绑定（相关改进 P3⑨：迁移 v5 device 表；上限/挤下线策略在门面层）──
 
     /// 登记设备（upsert：已存在 → 刷新 name/last_seen 并复激活；新设备 → first_seen=now）。
     pub fn upsert_device(
@@ -3447,7 +3447,7 @@ impl Store {
         Ok(merged)
     }
 
-    // ── 标签（label / message_label；W2 起表已存在，DAO 此前缺位）────────────
+    // ── 标签（label / message_label；开发阶段 起表已存在，DAO 此前缺位）────────────
 
     /// 账号标签清单（名称升序；`list_labels`）。
     pub fn list_labels(&self, account_id: i64) -> Result<Vec<Label>, StoreError> {
@@ -3500,7 +3500,7 @@ impl Store {
 
     /// 整封覆写标签集（`set_message_labels`；空集 = 清空）。返回写入行数。
     ///
-    /// R-20261211-019（安全性）：写入前做**账号归属校验**——标签必须与邮件同账号。
+    /// 相关改进（安全性）：写入前做**账号归属校验**——标签必须与邮件同账号。
     /// 此前是「DELETE 全清 + 逐个 INSERT OR IGNORE」直插，跨账号 label id（多账号
     /// 场景下前端传错/接口被直接调用）会把 A 账号的标签挂到 B 账号的邮件上，
     /// 且列表按 label_id 反查（`list_messages_by_label` 不校验账号）会串号。
@@ -3630,7 +3630,7 @@ impl Store {
         )?)
     }
 
-    // ── 冲突出口（sync_op.state = 'conflict'；D-14 冲突表）────────────────────
+    // ── 冲突出口（sync_op.state = 'conflict'；冲突回放 冲突表）────────────────────
 
     /// 冲突操作清单（`list_conflicts`；按 id 升序分页）。
     pub fn list_conflicts(&self, offset: i64, limit: i64) -> Result<Vec<SyncOp>, StoreError> {
@@ -3801,7 +3801,7 @@ impl Store {
         Ok(self.conn.execute("DELETE FROM identity WHERE id = ?1", [id])?)
     }
 
-    // ── 定时发送（outbox.scheduled_at；R-052 P1①）─────────────────────────────
+    // ── 定时发送（outbox.scheduled_at；相关改进 P1①）─────────────────────────────
 
     /// 待投递的定时邮件（`list_scheduled`；state 未终结且 scheduled_at 非空）。
     pub fn list_scheduled(&self) -> Result<Vec<OutboxItem>, StoreError> {
@@ -3995,7 +3995,7 @@ pub struct NewAccountInput {
     pub smtp_host: Option<String>,
     pub smtp_port: Option<i64>,
     pub smtp_security: Option<Security>,
-    /// POP3 接收侧（schema v9，R-20261211-026）
+    /// POP3 接收侧（schema v9，相关改进）
     pub pop3_host: Option<String>,
     pub pop3_port: Option<i64>,
     pub pop3_security: Option<Security>,
@@ -4004,7 +4004,7 @@ pub struct NewAccountInput {
     pub last_sync_at: Option<i64>,
 }
 
-/// 内容寻址引用便捷封装（raw MIME 存 blobs/ 时使用，D-04）。
+/// 内容寻址引用便捷封装（raw MIME 存 blobs/ 时使用，本地存储）。
 pub fn blob_ref_for(account_id: i64, sha256_hex: &str) -> String {
     blob_rel_path(account_id, sha256_hex)
 }
@@ -4014,7 +4014,7 @@ mod r103_tx_tests {
     use super::*;
     use crate::NewMessage;
 
-    /// R-20261204-103⑥：迁移+uid 回写同事务——撞 UNIQUE(folder_id,uid,uidvalidity)
+    /// 相关改进⑥：迁移+uid 回写同事务——撞 UNIQUE(folder_id,uid,uidvalidity)
     /// 时整体回滚（源夹行原地不动）并返回明确错误；无撞键路径双向生效。
     #[test]
     fn r103_move_and_uid_atomic_rollback_on_unique_conflict() {

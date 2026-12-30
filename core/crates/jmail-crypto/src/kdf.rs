@@ -1,4 +1,4 @@
-//! 主密码 KDF（D-15 / 07 §9.2）：Argon2id，标准参数 m=64MB / t=3 / p=1（安装-便携档）。
+//! 主密码 KDF（凭据保管 / 07 §9.2）：Argon2id，标准参数 m=64MB / t=3 / p=1（安装-便携档）。
 //! KEK = Argon2id(master_password, salt)，用于包装 db_key 与凭据条目（07 §9.1 wrap 设计）。
 
 use crate::CryptoError;
@@ -7,16 +7,16 @@ use argon2::{Algorithm, Argon2, Params, Version};
 /// 主密码 KDF 参数（与 `secrets.enc` 头一起落盘，向后可调）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MasterPasswordParams {
-    /// 内存开销 KiB（D-15：64MB = 65536）。
+    /// 内存开销 KiB（凭据保管：64MB = 65536）。
     pub m_cost_kib: u32,
-    /// 迭代次数（D-15：3）。
+    /// 迭代次数（凭据保管：3）。
     pub t_cost: u32,
-    /// 并行度（D-15：1）。
+    /// 并行度（凭据保管：1）。
     pub p_cost: u32,
 }
 
 impl MasterPasswordParams {
-    /// 标准档（D-15：64MB / 3 迭代 / p=1）。
+    /// 标准档（凭据保管：64MB / 3 迭代 / p=1）。
     pub fn standard() -> Self {
         Self { m_cost_kib: 64 * 1024, t_cost: 3, p_cost: 1 }
     }

@@ -3,7 +3,7 @@ name = "jmail-search"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Jmail FTS5 查询语法与搜索入口（D-04：jmail 分词器 M1 注册，07 §12）"
+description = "Jmail FTS5 查询语法与搜索入口（设计决策：jmail 分词器 开发阶段 注册，07 §12）"
 
 [dependencies]
 jmail-model.workspace = true

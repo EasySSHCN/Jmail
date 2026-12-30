@@ -1,2 +1,2 @@
-# 机密隔离：用户 真实库快照（含真实邮件内容与 DPAPI 包装密钥），禁止入库
-tests/fixtures/real-snapshot/
+# local encrypted regression snapshots (not part of source)
+tests/fixtures/local-snapshot/

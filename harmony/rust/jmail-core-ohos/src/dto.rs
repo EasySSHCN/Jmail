@@ -331,7 +331,7 @@ pub struct AccountConfigJson {
     pub smtp_port: Option<i64>,
     #[serde(default)]
     pub smtp_security: Option<String>,
-    /// R-20261211-026 schema v9：POP3 接收侧（非 POP3 账户为 None）
+    /// 相关改进 schema v9：POP3 接收侧（非 POP3 账户为 None）
     #[serde(default)]
     pub pop3_host: Option<String>,
     #[serde(default)]
@@ -396,10 +396,10 @@ pub struct ComposeInputJson {
     pub subject: Option<String>,
     #[serde(default)]
     pub body_text: String,
-    /// R-034：HTML 正文（Some 且非空白 → core multipart/alternative 发送）
+    /// 相关改进：HTML 正文（Some 且非空白 → core multipart/alternative 发送）
     #[serde(default)]
     pub body_html: Option<String>,
-    /// UTC epoch ms；None = 立即发送（R-052 P1① 定时发送）
+    /// UTC epoch ms；None = 立即发送（相关改进 P1① 定时发送）
     #[serde(default)]
     pub scheduled_at: Option<i64>,
     #[serde(default)]

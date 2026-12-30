@@ -10,7 +10,7 @@ import java.util.Locale
  *
  * - 存储：SharedPreferences `jmail_prefs`（单进程、小体积、写少读多；DataStore 迁移留后续波）。
  * - 分层纪律：本文件只存**值**（枚举/布尔/整数），不引用 ui 包类型——`data → ui` 反依赖会踩
- *   AGENTS.md 架构红线 2；UI 侧按 `name` 还原枚举（`JmailThemeMode.valueOf` 等）。
+ *   项目工程规范 架构规范 2；UI 侧按 `name` 还原枚举（`JmailThemeMode.valueOf` 等）。
  * - 语言偏好：AppLanguage 五档，attachBaseContext 包装生效（四语波既有机制）。
  */
 object PrefsStore {
@@ -238,7 +238,7 @@ object PrefsStore {
         prefs(context).edit().putBoolean(KEY_PRIVACY_ACCEPTED, value).apply()
     }
 
-    // ===== 会话聚合开关（R-20261221-003 · 0.8.22） =====
+    // ===== 会话聚合开关（相关改进 · 0.8.22） =====
 
     private const val KEY_THREAD_GROUP = "thread_group_enabled"
 
@@ -276,7 +276,28 @@ object PrefsStore {
         prefs(context).edit().putLong(KEY_SYNC_WINDOW_PREFIX + accountId, days).apply()
     }
 
-    // ===== OTA（0.8.20 M2：应用内更新） =====
+    // ===== 账号抽屉顺序（0.8.25：长按拖拽排序） =====
+
+    /** 账号顺序 key：`account_order_v1`，值为逗号分隔的 accountId（见 [AccountOrder]）。 */
+    private const val KEY_ACCOUNT_ORDER = AccountOrder.STORAGE_KEY
+
+    /** 读取已保存的账号顺序（无记录/脏数据容错为空列表；空列表 = 使用 core 返回顺序）。 */
+    fun accountOrder(context: Context): List<Long> =
+        AccountOrder.decode(prefs(context).getString(KEY_ACCOUNT_ORDER, null))
+
+    /** 整体写回账号顺序（拖动落定 / 刷新合并回写共用）。 */
+    fun setAccountOrder(context: Context, ids: List<Long>) {
+        prefs(context).edit().putString(KEY_ACCOUNT_ORDER, AccountOrder.encode(ids)).apply()
+    }
+
+    /** 删除账号时从持久化顺序中清理该 id（refreshAll 的合并清理是另一道保险）。 */
+    fun removeAccountFromOrder(context: Context, accountId: Long) {
+        val current = accountOrder(context)
+        val next = AccountOrder.remove(current, accountId)
+        if (next != current) setAccountOrder(context, next)
+    }
+
+    // ===== OTA（0.8.20 开发阶段：应用内更新） =====
 
     private const val KEY_OTA_AUTO_CHECK = "ota_auto_check_mode"
     private const val KEY_OTA_BETA = "ota_beta_channel"

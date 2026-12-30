@@ -1,7 +1,7 @@
 package com.jmail.app.data
 
 /**
- * 隐私同意硬门禁（R-20261211-022「同意前零联网」）。
+ * 隐私同意硬门禁（相关改进「同意前零联网」）。
  *
  * ## 缺陷（审计确认）
  * 首帧 `JmailApp` 无条件 `SyncScheduler.schedule` 注册了周期同步 Worker；IdleService 只靠

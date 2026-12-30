@@ -29,7 +29,7 @@ type BannerState = {
   checking: boolean;
   /** 0.8.15：auto 开关的共享状态（设置页读取，切换即时启停调度） */
   autoUpdate: boolean;
-  /** R-20261214-008：升级进度共享状态（横幅关闭不销毁，重开恢复进度态） */
+  /** 相关改进：升级进度共享状态（横幅关闭不销毁，重开恢复进度态） */
   upgrade: UpgradeUiState;
 };
 
@@ -118,8 +118,8 @@ export async function checkForUpdateShared(opts?: { auto?: boolean }): Promise<U
 }
 
 /** 关闭横幅：普通版本写「忽略此版本」记忆并隐藏；forced 不可关（升级动线不可
- * 关闭，W42 D-08）——调用方不渲染关闭钮，这里再兜底拒绝。
- * R-20261214-008：升级进行中关闭 = 仅隐藏（不写忽略记忆，避免后台升级完成后
+ * 关闭，开发阶段 设计决策）——调用方不渲染关闭钮，这里再兜底拒绝。
+ * 相关改进：升级进行中关闭 = 仅隐藏（不写忽略记忆，避免后台升级完成后
  * 横幅被忽略记忆压住）；进度/终态事件会把 show 置回 true，重开即恢复进度态。 */
 export function dismissBanner(): void {
   if (!state.info || state.info.forced) return;
@@ -135,7 +135,7 @@ export function dismissBanner(): void {
   setState({ show: false });
 }
 
-// ── R-20261214-008：横幅内嵌升级（perform_update → update-progress/-result）──
+// ── 相关改进：横幅内嵌升级（perform_update → update-progress/-result）──
 let eventsAttached = false;
 let lastStartToken = 0;
 

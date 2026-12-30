@@ -52,7 +52,7 @@ import com.jmail.app.ui.theme.JmailTokens
 import java.util.Locale
 
 /**
- * 设置→关于「更新」区块（0.8.20 OTA M2）：
+ * 设置→关于「更新」区块（0.8.20 OTA 开发阶段）：
  * 检查更新（手动）/ 自动检查频率（每次启动·每天·每周·关闭）/ Beta 渠道 /
  * 新版弹窗 / 下载进度 / 校验中 / 等待安装或权限引导 / 结果 + 重试 + 官网下载。
  * 强制更新（minVersion/forced）弹窗不可关闭、不可忽略。

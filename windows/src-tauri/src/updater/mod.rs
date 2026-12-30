@@ -1,4 +1,4 @@
-// W42 D-08 updater · mod.rs —— 升级编排（04 §6.2 时序唯一实现）：
+// 开发阶段 设计决策 updater · mod.rs —— 升级编排（04 §6.2 时序唯一实现）：
 //   check（清单拉取+语义比较+min_version 判定）→ verify(manifest 签名) → guard(url 白名单
 //   +防降级复查) → download(.part→原子落位) → verify(file sha256 + Authenticode 宽序)
 //   → swap(rename-swap+分离重启) → 每步 emit update-progress / 失败清临时物并上抛结构化错误。
@@ -14,7 +14,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
 /// 更新清单（docs/04 §6.1 七字段；notes 宽容解析——字符串/对象双形态，
-/// XDownload R-20261128-017 教训：形状漂移导致旧客户端静默「无更新」）。
+/// XDownload 相关改进 教训：形状漂移导致旧客户端静默「无更新」）。
 #[derive(Debug, Clone, Serialize)]
 pub struct UpdateManifest {
     pub version: String,
@@ -70,7 +70,7 @@ pub struct UpdateCheckResult {
 /// 检查更新（经 jmail-api 门面拉清单 → guard 语义比较；**不做**清单验签——
 /// 04 §6.2 时序验签在下载前的安装动线（perform_update）执行；check 仅提示）。
 /// `current`：当前版本号（command 层经 AppHandle package_info 注入——版本号唯一来源
-/// tauri.conf.json，AGENTS.md §3-5）。
+/// tauri.conf.json，项目工程规范 §3-5）。
 pub async fn check(state: &crate::AppState, current: &str) -> Result<Option<UpdateCheckResult>, String> {
     let manifest = fetch_manifest(state).await?;
     if !guard::needs_update(current, &manifest.version) {
@@ -364,7 +364,7 @@ mod tests {
 
     #[test]
     fn w42_manifest_notes_object_tolerated() {
-        // R-20261128-017 同款场景：notes 从字符串漂移为对象 → 解析不得整体失败
+        // 相关改进 同款场景：notes 从字符串漂移为对象 → 解析不得整体失败
         let body = r#"{"version":"1.0.1","notes":{"zh":"a","en":"b"}}"#;
         let m = UpdateManifest::parse(body).unwrap();
         assert!(m.notes.contains("zh"));

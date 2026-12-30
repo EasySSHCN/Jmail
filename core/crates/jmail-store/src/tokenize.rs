@@ -1,4 +1,4 @@
-//! `jmail` 分词器（D-04 / 07 §12 分词方案，M1-W1 落地为**入库前预分词**）：
+//! `jmail` 分词器（本地存储 / 07 §12 分词方案，开发阶段 落地为**入库前预分词**）：
 //!
 //! - **索引侧** `tokenize_index`：ASCII 连续字母数字词（小写）+ CJK jieba 切词 + 相邻二元
 //!   bigram（子串召回兜底）；
@@ -117,7 +117,7 @@ pub fn build_fts_tokens(fields: &[&str]) -> String {
 }
 
 /// 用户查询 → FTS5 MATCH 表达式：token 短语引号包裹 AND 组合。
-/// W21 R-20261204-063：ASCII token 加 FTS5 前缀限定 `"tok"*`——索引侧英文按
+/// 开发阶段 相关改进：ASCII token 加 FTS5 前缀限定 `"tok"*`——索引侧英文按
 /// 连续字母数字整词切（namepool 是一个 token），精确短语 `"name"` 永不命中；
 /// 前缀语义（以 name 开头的 token）补齐英文子串召回（name→namepool/namespace），
 /// 走 FTS 索引不破 P95 门禁（LIKE '%name%' 是全表扫正文，弃用）。CJK token
@@ -420,7 +420,7 @@ mod tests {
         assert!(s.split(' ').count() >= 3, "{s:?}");
     }
 
-    // ── W21（R-20261204-063）：英文前缀查询 ─────────────────────────────────
+    // ── 开发阶段（相关改进）：英文前缀查询 ─────────────────────────────────
 
     /// ASCII token → 前缀短语；CJK token → 精确短语；多词 AND 保持。
     #[test]

@@ -1,4 +1,4 @@
-// W11 R-20261204-010：通用确认对话框（标题 + 正文 + 确认/取消；Esc=取消、Enter=确认）。
+// 开发阶段 相关改进：通用确认对话框（标题 + 正文 + 确认/取消；Esc=取消、Enter=确认）。
 // 与 ErrorDialog 同 overlay 风格；默认焦点 = 取消（防 Enter 误触破坏性操作）。
 import React from "react";
 import { useT } from "../i18n";

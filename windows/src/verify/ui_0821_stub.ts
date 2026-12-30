@@ -5,7 +5,7 @@
 //   listen       : typeof @tauri-apps/api/event listen
 // Runtime: only methods explicitly overridden by the test have behavior; any other api method
 // resolves to undefined (the store paths exercised here do not call them). This avoids the
-// "stub shape drift -> false green" failure mode documented in AGENTS.md (2026-12-13).
+// "stub shape drift -> false green" failure mode documented in 项目工程规范 (2026-12-13).
 type ClientModule = typeof import("../src/api/client");
 type EventModule = typeof import("@tauri-apps/api/event");
 
@@ -28,6 +28,10 @@ export const fmtError: ClientModule["fmtError"] = (e: unknown): { user: string; 
 };
 
 export const onSyncEvent: ClientModule["onSyncEvent"] = async () => () => {};
+// 2026-12-30 R8：store.ts 新增的两个 client 事件订阅（F4 mail-alert-hidden 回执 /
+// 相关改进 win-move-async-result）补桩——否则 stage store 的 runner tsc 失败。
+export const onMailAlertHidden: ClientModule["onMailAlertHidden"] = async () => () => {};
+export const onWinMoveAsyncResult: ClientModule["onWinMoveAsyncResult"] = async () => () => {};
 
 // Generic listen<T>(event, handler) -> Promise<UnlistenFn>, same shape as the real Tauri API.
 export const listen = (async <T>(_event: string, _handler: (event: { payload: T }) => void) => () => {}) as unknown as EventModule["listen"];

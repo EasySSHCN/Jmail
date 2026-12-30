@@ -1,6 +1,6 @@
-// W42 D-08 updater · swap.rs —— 0.8.18 结构加固：独立 updater 进程（校验/替换/回滚/启动/健康确认）。
+// 开发阶段 设计决策 updater · swap.rs —— 0.8.18 结构加固：独立 updater 进程（校验/替换/回滚/启动/健康确认）。
 //
-// 契约（项目协调 2026-12-18 19:41 评审结论第 3 条；AGENTS.md 发布闸门判据红线）：
+// 契约（协调方 2026-12-18 19:41 裁定第 3 条；项目工程规范 发布闸门判据规范）：
 //   · 主进程（旧运行进程）只做：下载 → 写状态（updater/state.rs）→ 派发独立 updater → 退出。
 //   · 独立 updater（本文件 DEFER_TEMPLATE 生成的 defer-upgrade.ps1，独立 PowerShell 进程）：
 //       ① 载荷 SHA256 复核（主判据；缺失/不符直接拒绝替换，fail-closed）
@@ -293,7 +293,7 @@ fn ps_quote(s: &str) -> String {
 }
 
 /// 脚本模板。占位符替换而非 format!，避免 PS 花括号转义噪音。
-/// 红线：不得出现全局/局部吞错语义；SHA256 为主判据；PE 版本仅辅助且由本独立进程在落位后读取。
+/// 规范：不得出现全局/局部吞错语义；SHA256 为主判据；PE 版本仅辅助且由本独立进程在落位后读取。
 const DEFER_TEMPLATE: &str = r#"param(
     [int]$OldPid = 0,
     [switch]$Elevated,

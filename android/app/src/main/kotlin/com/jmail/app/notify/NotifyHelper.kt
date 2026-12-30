@@ -89,7 +89,7 @@ object NotifyHelper {
     }
 
     /**
-     * 通知动作 PendingIntent（R-20261111-011 ①）：显式广播到 [NotifyActionReceiver]。
+     * 通知动作 PendingIntent（相关改进 ①）：显式广播到 [NotifyActionReceiver]。
      * requestCode 用 threadId 二次取模 + action 偏移，保证同会话的「已读」「归档」互不覆盖。
      */
     private fun actionIntent(
@@ -129,7 +129,7 @@ object NotifyHelper {
         val body = if (lockPreview) subject else context.getString(R.string.notify_new_mail_body, count.toInt())
         val groupKey = "jmail_thread_$threadId"
 
-        // 通知内联动作（R-20261111-011 ①）：标记已读 / 归档 —— 不打开 App 就能处理掉，
+        // 通知内联动作（相关改进 ①）：标记已读 / 归档 —— 不打开 App 就能处理掉，
         // 与桌面端通知动作语义对齐；失败在 [NotifyActionReceiver] 内落诊断日志。
         val childId = (threadId % 100_000).toInt() + 1000
         val child = NotificationCompat.Builder(context, NotifyChannels.MAIL_NEW)
@@ -185,7 +185,7 @@ object NotifyHelper {
             .setContentText(context.getString(R.string.notify_new_mail_body, count.toInt()))
             .build()
 
-    /** 发件失败（重试耗尽，D-14 failed 队列）。 */
+    /** 发件失败（重试耗尽，设计决策 failed 队列）。 */
     fun sendFailed(context: Context, failed: Long, detail: String) {
         if (!allowed(context, null)) return
         val notif = NotificationCompat.Builder(context, NotifyChannels.SEND_FAILED)
@@ -202,7 +202,7 @@ object NotifyHelper {
 
     /** 安全提醒（TOFU 证书变更 / 反钓鱼高危）。
      *
-     *  R-20261111-011 ③：本方法此前**无任何调用方**（渠道空转）。现在有两个真实生产者：
+     *  相关改进 ③：本方法此前**无任何调用方**（渠道空转）。现在有两个真实生产者：
      *  1. [com.jmail.app.work.SyncWorker] 同步失败且错误文本命中 TLS/证书关键词 → TOFU/证书异常；
      *  2. 阅读页遇到高危 riskFlags（SPF/DKIM/DMARC fail 或仿冒位）→ [notifyRiskOnce]（同一会话只发一次）。
      */

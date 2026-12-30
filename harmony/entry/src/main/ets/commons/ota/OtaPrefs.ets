@@ -1,5 +1,5 @@
 /**
- * Jmail Harmony OTA 偏好持久化（0.8.20 M3）。
+ * Jmail Harmony OTA 偏好持久化（0.8.20 开发阶段）。
  *
  * 存储：与 ThemePrefs/NotifyPrefs/PrivacyGate 同一 Preferences 文件 `jmail_prefs`（键空间共池），
  * 本类只占 OTA 专用键：

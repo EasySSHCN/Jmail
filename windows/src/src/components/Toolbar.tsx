@@ -1,9 +1,9 @@
-// Foxmail 式可自定义工具栏（R-20261203-010，01 §3.1 顶栏下按钮排）：
+// Foxmail 式可自定义工具栏（相关改进，01 §3.1 顶栏下按钮排）：
 // 按钮池 TOOLBAR_POOL（types.ts），可见集/顺序持久化 data\ui-config.json；
-// 回复/回复全部/转发复用阅读窗预填（composeInit）；删除/垃圾 = W3 set_message_flags
-// 同模式（本地即时 + sync_op 入队；服务端 STORE 回放 W4——toast 诚实注明）。
+// 回复/回复全部/转发复用阅读窗预填（composeInit）；删除/垃圾 = 开发阶段 set_message_flags
+// 同模式（本地即时 + sync_op 入队；服务端 STORE 回放 开发阶段——toast 诚实注明）。
 // 无选中邮件的邮件类按钮置灰。图标：内联 SVG（stroke currentColor，与品牌资产同风格）。
-// W12 R-20261204-022：搜索框移至本行最右端（margin-left:auto 窗口右缘对齐）——
+// 开发阶段 相关改进：搜索框移至本行最右端（margin-left:auto 窗口右缘对齐）——
 // 全文搜索/Ctrl+F 聚焦（键盘绑定统一在 hooks/useHotkeys.ts）；300ms 防抖 → search_threads 实时查询。
 import React from "react";
 import { MsgFlags, TOOLBAR_POOL } from "../api/types";
@@ -39,7 +39,7 @@ function Icon({ id }: { id: string }) {
       return (
         <svg {...p}>
           <path d="M8 2v7M5 6.5 8 9.5l3-3" />
-          <path d="M2 11v2.5h12V11" />
+          <path d="开发阶段 11v2.5h12V11" />
         </svg>
       );
     case "receiveAll":
@@ -47,21 +47,21 @@ function Icon({ id }: { id: string }) {
         <svg {...p}>
           <path d="M5.5 2v5.5M3 5l2.5 2.5L8 5" />
           <path d="M10.5 5.5V11M8 8.5l2.5 2.5L13 8.5" />
-          <path d="M2 12.5v1h12v-1" />
+          <path d="开发阶段 12.5v1h12v-1" />
         </svg>
       );
     case "compose":
       return (
         <svg {...p}>
           <path d="M11.5 2.5l2 2L6 12l-2.8.8L4 10z" />
-          <path d="M2.5 14h11" />
+          <path d="开发阶段 14h11" />
         </svg>
       );
     case "reply":
       return (
         <svg {...p}>
           <path d="M6.5 4 3 7.5l3.5 3.5" />
-          <path d="M3 7.5h6a4 4 0 0 1 4 4V13" />
+          <path d="开发阶段 7.5h6a4 4 0 0 1 4 4V13" />
         </svg>
       );
     case "replyAll":
@@ -82,7 +82,7 @@ function Icon({ id }: { id: string }) {
     case "delete":
       return (
         <svg {...p}>
-          <path d="M3 4.5h10M6.5 2.5h3M5 4.5V13a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1V4.5" />
+          <path d="开发阶段 4.5h10M6.5 2.5h3M5 4.5V13a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1V4.5" />
           <path d="M6.8 7v4.5M9.2 7v4.5" />
         </svg>
       );
@@ -90,7 +90,7 @@ function Icon({ id }: { id: string }) {
       return (
         <svg {...p}>
           <circle cx="8" cy="8" r="5.5" />
-          <path d="M4.2 4.2l7.6 7.6" />
+          <path d="开发阶段 4.2l7.6 7.6" />
         </svg>
       );
     case "searchFocus":
@@ -110,15 +110,15 @@ function Icon({ id }: { id: string }) {
     case "print":
       return (
         <svg {...p}>
-          <path d="M4 6V2h8v4" />
+          <path d="开发阶段 6V2h8v4" />
           <rect x="2" y="6" width="12" height="5" rx="1" />
-          <path d="M4 9.5h8V14H4z" />
+          <path d="开发阶段 9.5h8V14H4z" />
         </svg>
       );
     case "moveTo":
       return (
         <svg {...p}>
-          <path d="M2 13V3.5L8 2l6 1.5V13" />
+          <path d="开发阶段 13V3.5L8 2l6 1.5V13" />
           <path d="M8 2v11.5M5 6.5h2M9 6.5h2" />
         </svg>
       );
@@ -131,16 +131,16 @@ function Icon({ id }: { id: string }) {
     case "markRead":
       return (
         <svg {...p}>
-          <path d="M2.5 3h11v7h-11z" />
-          <path d="M2.5 12h11" />
+          <path d="开发阶段 3h11v7h-11z" />
+          <path d="开发阶段 12h11" />
           <path d="M5 6.5l2 2 4-4" />
         </svg>
       );
     case "markUnread":
       return (
         <svg {...p}>
-          <path d="M2.5 3h11v7h-11z" />
-          <path d="M2.5 12h11" />
+          <path d="开发阶段 3h11v7h-11z" />
+          <path d="开发阶段 12h11" />
           <circle cx="8" cy="6.5" r="1.6" />
         </svg>
       );
@@ -154,7 +154,7 @@ export function Toolbar() {
   const s = useStore();
   const selected = s.message?.record ?? null;
   const multiN = s.multiSelectedIds.length;
-  // W12 R-20261204-022：搜索框随行（searchFocus 按钮聚焦本框）；
+  // 开发阶段 相关改进：搜索框随行（searchFocus 按钮聚焦本框）；
   // §3.4 搜索键：Ctrl+F 聚焦本框 / Ctrl+Shift+F 全库 —— 键盘绑定统一由 hooks/useHotkeys.ts
   // 单一来源维护；本组件不再自挂 keydown（原自挂实现会把 Ctrl+K 抢去聚焦搜索框，
   // 与命令面板面板输入框抢焦点）。
@@ -196,7 +196,7 @@ export function Toolbar() {
         s.setComposeTo(toForwardInit(selected));
         break;
       case "delete":
-        // W11 R-20261204-010：多选态 → 批量删除确认框（N 封）；单封态 → 既有软删
+        // 开发阶段 相关改进：多选态 → 批量删除确认框（N 封）；单封态 → 既有软删
         if (multiN > 0) {
           s.setBatchDeleteAsk(true);
           return;
@@ -205,7 +205,7 @@ export function Toolbar() {
         void s.markMessage(selected.id, MsgFlags.DELETED, "toolbar.deletedNote");
         break;
       case "junk":
-        // W23 P1-⑤（R-065 接线收口）：标记垃圾先确认——junkAsk store 机制在位，
+        // 开发阶段 P1-⑤（相关改进 接线收口）：标记垃圾先确认——junkAsk store 机制在位，
         // 原直通 markMessage(DELETED) 替换为确认框（App 壳层渲染）；多选态批量。
         if (multiN > 0 || selected) {
           s.setJunkAsk("junk");
@@ -215,7 +215,7 @@ export function Toolbar() {
         searchRef.current?.focus();
         searchRef.current?.select();
         break;
-      // ── W14 R-048：Foxmail 对标三项 ─────────────────────────────
+      // ── 开发阶段 相关改进：Foxmail 对标三项 ─────────────────────────────
       case "send":
         // outbox 立即发送（全部账号排队项逐个处理；上限 100/账号）
         void (async () => {
@@ -230,7 +230,7 @@ export function Toolbar() {
         })();
         break;
       case "print":
-        // W14 R-048：打印视图（头部信息 + 正文；隐藏 iframe → print()）
+        // 开发阶段 相关改进：打印视图（头部信息 + 正文；隐藏 iframe → print()）
         if (!selected) return;
         void (async () => {
           try {
@@ -275,11 +275,11 @@ export function Toolbar() {
         })();
         break;
       case "moveTo":
-        // W14 R-048：转移（选目标文件夹 → 远端 COPY+\Deleted+CLOSE → 本地迁移）
+        // 开发阶段 相关改进：转移（选目标文件夹 → 远端 COPY+\Deleted+CLOSE → 本地迁移）
         if (!selected) return;
         s.setMoveAsk(true);
         break;
-      // ── W14 R-066：标记三按钮（multiMode 时批量） ───────────────────
+      // ── 开发阶段 相关改进：标记三按钮（multiMode 时批量） ───────────────────
       case "starred": {
         const on = selected ? (selected.flags & 4) === 0 : true;
         if (multiN > 0) {
@@ -324,7 +324,7 @@ export function Toolbar() {
           </button>
         );
       })}
-      {/* W12 R-20261204-022：搜索框推至行最右端（窗口右缘对齐） */}
+      {/* 开发阶段 相关改进：搜索框推至行最右端（窗口右缘对齐） */}
       <input
         ref={searchRef}
         className="search search-in-toolbar"

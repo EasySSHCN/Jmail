@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""M1-W34（R-20261204-102）行为实测辅助：本地最小代理进程（SOCKS5 + HTTP CONNECT）。
+"""开发阶段（相关改进）行为实测辅助：本地最小代理进程（SOCKS5 + HTTP CONNECT）。
 
 - SOCKS5：RFC 1928 方法协商（仅 NO_AUTH）+ CONNECT，转发任意目标；
 - HTTP CONNECT：RFC 7231 隧道（无认证）；

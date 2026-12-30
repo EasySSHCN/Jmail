@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 草稿 draftId 复用判定单测（R-20261211-008 ②：同一封信堆 N 行的根因）。
+ * 草稿 draftId 复用判定单测（相关改进 ②：同一封信堆 N 行的根因）。
  *
  * 关键断言：
  * 1. 首次保存必须 INSERT（拿到 draftId）；

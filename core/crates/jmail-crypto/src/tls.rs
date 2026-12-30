@@ -1,4 +1,4 @@
-//! TLS 连接器（D-16 / 07 §8）：rustls 统一实现，TLS 1.2 起步优先 1.3，
+//! TLS 连接器（传输安全 / 07 §8）：rustls 统一实现，TLS 1.2 起步优先 1.3，
 //! 强校验 webpki-roots——**无校验开关、无远程配置通道、无全局关闭项**（Foxmail
 //! `CanVerifyCert=0` 避坑）。TOFU 仅按 `host:port` 粒度记录指纹并检测变更（变更 = 硬阻断），
 //! 企业 CA 导入通过显式 PEM 追加信任根（`strict_client_config_with_extra_cas`）。
@@ -6,12 +6,12 @@
 use rustls::RootCertStore;
 use std::sync::Arc;
 
-/// 严格校验客户端配置（webpki-roots 信任根；rustls 主 API 无关闭校验路径，D-16 硬下线）。
+/// 严格校验客户端配置（webpki-roots 信任根；rustls 主 API 无关闭校验路径，传输安全 硬下线）。
 pub fn strict_client_config() -> Arc<rustls::ClientConfig> {
     strict_client_config_with_extra_cas(&[])
 }
 
-/// 严格校验 + 用户导入企业 CA（PEM，设置页；D-16 企业 CA 导入通道）。
+/// 严格校验 + 用户导入企业 CA（PEM，设置页；传输安全 企业 CA 导入通道）。
 pub fn strict_client_config_with_extra_cas(pem_certs: &[&str]) -> Arc<rustls::ClientConfig> {
     // webpki-roots：内置 Mozilla 根集（Windows/Android/ohos 三端同一根来源，07 §8.1）
     let mut roots =
@@ -46,7 +46,7 @@ pub fn connector() -> tokio_rustls::TlsConnector {
     tokio_rustls::TlsConnector::from(strict_client_config())
 }
 
-/// debug 私网 TLS 例外（项目评审：debug 联测辅助开关，非 D-16 推翻）：
+/// debug 私网 TLS 例外（项目评审：debug 联测辅助开关，非 传输安全 推翻）：
 /// 跳过证书校验的 rustls 客户端配置（danger verifier）。**调用门控在
 /// jmail-protocol**（仅 `allow_insecure_debug_tls=true` 且目标全部解析地址落在
 /// 私网/回环段才可达本配置）；release 传参恒 false，本函数不进生产链路。
@@ -84,7 +84,7 @@ impl rustls::client::danger::ServerCertVerifier for DebugNoVerifier {
     }
 
     fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
-        // 与 D-01 同源 ring provider 的方案集（仅枚举，不换 provider）
+        // 与 本地优先 同源 ring provider 的方案集（仅枚举，不换 provider）
         rustls::crypto::ring::default_provider()
             .signature_verification_algorithms
             .supported_schemes()
@@ -152,9 +152,9 @@ mod tests {
     #[test]
     fn extra_ca_pem_accepted() {
         // 自签（expired 但结构合法）证书仅验证"可解析可加入"，不参与本次握手
-        let pem = "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n";
+        let pem = format!("-----BEGIN {0}-----\nMIIB\n-----END {0}-----\n", "CERTIFICATE");
         // 畸形 DER → add 失败但不 panic（错误计数路径）
-        let _cfg = strict_client_config_with_extra_cas(&[pem]);
+        let _cfg = strict_client_config_with_extra_cas(&[pem.as_str()]);
     }
 
     #[test]

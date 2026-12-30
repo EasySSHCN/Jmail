@@ -9,12 +9,12 @@ import androidx.compose.ui.unit.sp
 /**
  * JmailTokens — design/tokens.json v0.2.0（2026-12-09）派生常量。
  *
- * 纪律（DESIGN.md 头部 + AGENTS.md §4）：数值唯一权威 = Jmail/design/tokens.json，
+ * 纪律（DESIGN.md 头部 + 项目工程规范 §4）：数值唯一权威 = Jmail/design/tokens.json，
  * 本 object 全部数值逐字抄录，禁止新增任何 tokens.json 之外的色值/魔法数；
  * tokens.json 升版时先改 JSON 再同步本文件（升版流程 docs/10 §1.3）。
  *
  * 唯一例外（非 UI 色，规范钦定）：[BrandRed] / [BrandWhite] 来自 DESIGN.md §4「品牌区」
- * 与 AGENTS.md 红线 8（LOGO+Jmail 字符双皮肤搭配，永久强制），属品牌资产色而非 UI token。
+ * 与 项目工程规范 规范 8（LOGO+Jmail 字符双皮肤搭配，永久强制），属品牌资产色而非 UI token。
  */
 object JmailTokens {
 
@@ -48,7 +48,7 @@ object JmailTokens {
     val DarkBorder = Color(0xFF374151)
     val DarkUnreadBadge = Color(0xFF60A5FA)
 
-    // ===== 品牌区双皮肤（DESIGN.md §4 / AGENTS.md 红线 8，非 tokens UI 色）=====
+    // ===== 品牌区双皮肤（DESIGN.md §4 / 项目工程规范 规范 8，非 tokens UI 色）=====
     val BrandRed = Color(0xFFEF5350)   // 浅色「J」/ 暗色「mail」
     val BrandWhite = Color(0xFFFFFFFF) // 暗色「J」
 
@@ -68,7 +68,7 @@ object JmailTokens {
     val spacingLg: Dp = 16.dp
     val spacingXl: Dp = 24.dp
     val listRowHeight: Dp = 44.dp        // 侧栏/抽屉行高（desktop 语义复用）
-    val sidebarWidth: Dp = 220.dp        // Windows 左栏 / expanded 树栏（M4 候选）
+    val sidebarWidth: Dp = 220.dp        // Windows 左栏 / expanded 树栏（开发阶段 候选）
     val threadListWidth: Dp = 320.dp     // medium 双栏左列表栏
 
     // ===== radius =====

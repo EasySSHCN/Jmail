@@ -1,5 +1,5 @@
 /**
- * Jmail Harmony 「检查更新」设置子页（0.8.20 M3 阶段 A）。
+ * Jmail Harmony 「检查更新」设置子页（0.8.20 开发阶段 阶段 A）。
  *
  * 内容：当前版本 / 最新版本 / 更新说明 / 检查按钮 / 检查状态与失败原因 / 官网下载
  *      / 忽略此版本（仅非强制）/ 自动检查四档（每次启动·每天默认·每周·关闭）
@@ -750,7 +750,7 @@ export struct OtaUpdatePane {
           }
 
           GroupTitle({ label: $r('app.string.ota_auto_check_title') })
-          // R-20261221-007（项目负责人 0.8.22 实测）：自动检查四档改单行排布（旧两行两档）；
+          // 相关改进（项目负责人 0.8.22 实测）：自动检查四档改单行排布（旧两行两档）；
           // 每档 layoutWeight(1) + compact 缩 padding，窄屏自适应不换行。
           Row({ space: 6 }) {
             OptionChip({

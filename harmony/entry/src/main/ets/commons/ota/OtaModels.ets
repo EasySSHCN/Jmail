@@ -1,5 +1,5 @@
 /**
- * Jmail Harmony 移动端 OTA 数据模型（0.8.20 M3 · 项目协调 评审结论② 阶段 A 精简）。
+ * Jmail Harmony 移动端 OTA 数据模型（0.8.20 开发阶段 · 协调方 裁定② 阶段 A 精简）。
  *
  * 阶段 A 范围：应用内检查**已签名**的移动清单 → raw Ed25519 验签 → 版本/平台/渠道/灰度比较
  * → 提示新版本 → `openLink` 官网下载页（https://jmail.cn/download.html）。
@@ -48,7 +48,7 @@ export class OtaErrorCode {
   static readonly PRIVACY: string = 'privacy';
   static readonly INTERNAL: string = 'internal';
 
-  // ── M3b：应用内下载 / 校验 / 交付 ──────────────────────────────────
+  // ── 开发阶段：应用内下载 / 校验 / 交付 ──────────────────────────────────
   /** request.agent 任务失败、自动重试用尽、或分片大小不符合预期。 */
   static readonly DOWNLOAD: string = 'download';
   /** 存储空间不足（free < size + 32 MiB 余量）或落盘失败。 */
@@ -100,7 +100,7 @@ export class OtaVariant {
 }
 
 /**
- * 应用内下载/校验/交付阶段（0.8.20 M3b）。
+ * 应用内下载/校验/交付阶段（0.8.20 开发阶段）。
  *
  *   idle → downloading → paused ↔ downloading → verifying → ready
  *   ready → delivering → awaiting_user_confirm
@@ -167,6 +167,6 @@ export class OtaCheckState {
   currentVersionName: string = '';
   currentVersionCode: number = 0;
   checkedAt: number = 0;
-  /** M3b：当前下载/校验/交付状态（始终非空；空闲时 phase=idle）。 */
+  /** 开发阶段：当前下载/校验/交付状态（始终非空；空闲时 phase=idle）。 */
   download: OtaDownloadState = new OtaDownloadState();
 }

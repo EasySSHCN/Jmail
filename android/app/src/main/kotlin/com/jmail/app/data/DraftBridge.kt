@@ -17,7 +17,7 @@ data class DraftItem(
     val subject: String?,
     val bodyText: String,
     /**
-     * R-034：HTML 正文（core `DraftRecord.bodyHtml`；null = 纯文本草稿）。
+     * 相关改进：HTML 正文（core `DraftRecord.bodyHtml`；null = 纯文本草稿）。
      * 撰写页据此还原「HTML / 纯文本」模式并回填 HTML 源码。
      */
     val bodyHtml: String? = null,
@@ -26,7 +26,7 @@ data class DraftItem(
 )
 
 /**
- * 草稿门面适配层（R-20261211-008 / R-20261211-022 配套）。
+ * 草稿门面适配层（相关改进 配套）。
  *
  * ## 为什么需要这一层（而不是直接 `core.listDrafts(...)`）
  *
@@ -36,13 +36,13 @@ data class DraftItem(
  * 此刻直接写 `c.listDrafts(...)` 会编译失败。
  *
  * 纪律约束：
- * - AGENTS 红线 2：UI 不得绕过 core 直接读 SQL/文件；草稿只能经 core 门面拿；
+ * - AGENTS 规范 2：UI 不得绕过 core 直接读 SQL/文件；草稿只能经 core 门面拿；
  * - 绑定文件是 UniFFI 生成物（05 §3.1「提交仓库，禁手改」）——本 worker 不改它。
  *
  * 因此本层用**运行时能力探测 + 反射调用**做过渡：
  * - 绑定已再生（方法存在）→ 反射直连 core，功能完整；
  * - 绑定未再生（方法缺失）→ [available] = false，调用方走**明确降级**（不静默、不伪造数据、
- *   不在本地另建第二份草稿存储——那会变成第二个数据真源，违反红线）。
+ *   不在本地另建第二份草稿存储——那会变成第二个数据真源，违反规范）。
  *
  * ## 绑定再生后怎么收尾
  *
@@ -111,7 +111,7 @@ internal object DraftBridge {
             identityId = getter("getIdentityId") as? Long,
             subject = getter("getSubject") as? String,
             bodyText = (getter("getBodyText") as? String).orEmpty(),
-            // R-034：绑定再生前没有 getBodyHtml → getter 返回 null → 按纯文本草稿处理
+            // 相关改进：绑定再生前没有 getBodyHtml → getter 返回 null → 按纯文本草稿处理
             bodyHtml = getter("getBodyHtml") as? String,
             to = recipients,
             updatedAt = (getter("getUpdatedAt") as? Long) ?: 0L,

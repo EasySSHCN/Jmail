@@ -1751,7 +1751,7 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_jmail_api_checksum_func_api_version() != 23113.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_jmail_api_checksum_func_schema_version() != 51108.toShort()) {
+    if (lib.uniffi_jmail_api_checksum_func_schema_version() != 61432.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_activate_pro_ffi() != 3089.toShort()) {
@@ -1787,7 +1787,7 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_copy_message() != 55267.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_jmail_api_checksum_method_jmailcore_create_folder() != 12590.toShort()) {
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_create_folder() != 63807.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_create_label() != 20342.toShort()) {
@@ -1838,7 +1838,7 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_effective_account_limit_ffi() != 55616.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_jmail_api_checksum_method_jmailcore_effective_rule_limit() != 65531.toShort()) {
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_effective_rule_limit() != 7741.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_export_eml() != 39874.toShort()) {
@@ -1850,7 +1850,7 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_fetch_latest_update_json() != 53141.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_jmail_api_checksum_method_jmailcore_fetch_latest_update_json_debug_tls() != 59069.toShort()) {
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_fetch_latest_update_json_debug_tls() != 22945.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_fetch_remote_image() != 3907.toShort()) {
@@ -1907,7 +1907,7 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_list_devices() != 18855.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_jmail_api_checksum_method_jmailcore_list_drafts() != 20611.toShort()) {
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_list_drafts() != 18808.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_list_folders() != 55863.toShort()) {
@@ -2057,7 +2057,7 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_retry_outbox_item() != 55710.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_jmail_api_checksum_method_jmailcore_save_draft() != 52221.toShort()) {
+    if (lib.uniffi_jmail_api_checksum_method_jmailcore_save_draft() != 4038.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_schedule_send() != 23185.toShort()) {
@@ -2159,7 +2159,7 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_jmail_api_checksum_method_jmailcore_verify_ota_signature() != 65472.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_jmail_api_checksum_constructor_jmailcore_new() != 4964.toShort()) {
+    if (lib.uniffi_jmail_api_checksum_constructor_jmailcore_new() != 1472.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_jmail_api_checksum_constructor_jmailcore_new_ephemeral() != 9171.toShort()) {
@@ -2641,7 +2641,7 @@ public interface JmailCoreInterface {
     suspend fun `backup`(`dir`: kotlin.String, `masterPassword`: kotlin.String?): kotlin.String
     
     /**
-     * W15 R-W4#3：单条取消（queued/retrying → failed「用户取消」；已发送/
+     * 开发阶段 开发阶段#3：单条取消（queued/retrying → failed「用户取消」；已发送/
      * 发送中/终态不可取消——SMTP 已投递不可撤回）。
      */
     suspend fun `cancelOutboxItem`(`outboxId`: kotlin.Long)
@@ -2657,13 +2657,13 @@ public interface JmailCoreInterface {
     suspend fun `cancelScheduled`(`draftId`: kotlin.Long): kotlin.Boolean
     
     /**
-     * W12 R-020：请求取消进行中的同步（安全终止：已拉取数据一致落库）。
+     * 开发阶段 相关改进：请求取消进行中的同步（安全终止：已拉取数据一致落库）。
      * 返回是否确实有进行中的同步被置位（无则 false——未在跑/已完成）。
      */
     fun `cancelSync`(`accountId`: kotlin.Long): kotlin.Boolean
     
     /**
-     * W15 R-W4#2：修改便携主密码（旧密码验证 → 同 db_key 重包装）。
+     * 开发阶段 开发阶段#2：修改便携主密码（旧密码验证 → 同 db_key 重包装）。
      * 旧密码错误 → Crypto("主密码错误")，零写盘。
      */
     suspend fun `changeMasterPassword`(`oldPassword`: kotlin.String, `newPassword`: kotlin.String)
@@ -2674,17 +2674,17 @@ public interface JmailCoreInterface {
     suspend fun `checkRecipientsEncryptable`(`accountId`: kotlin.Long, `recipients`: List<kotlin.String>): PgpRecipientCheck
     
     /**
-     * W14 R-081：复制邮件到目标文件夹（远端 UID COPY **不删源**——与 move 的
+     * 开发阶段 相关改进：复制邮件到目标文件夹（远端 UID COPY **不删源**——与 move 的
      * 唯一差别 = 无 \Deleted/CLOSE；本地插入目标夹副本行（新 uid=max+1，原
      * flags 保持）列表立即可见，后续同步按 message_id 去重收敛。最小侵入：
-     * protocol copy_uid 复用（R-048 已有），零 protocol 改动。
+     * protocol copy_uid 复用（相关改进 已有），零 protocol 改动。
      */
     suspend fun `copyMessage`(`messageId`: kotlin.Long, `targetFolderId`: kotlin.Long)
     
     /**
-     * W12 R-20261204-010/011：新建文件夹。
+     * 开发阶段 相关改进：新建文件夹。
      * ADR v0.1o（离线容错操作模式）：**本地先行落库 + 远端 CREATE 尽力而为**——
-     * 远端不可达/凭据缺失/OAuth 暂不支持时**不再阻断**（D-01 本地优先：离线场景
+     * 远端不可达/凭据缺失/OAuth 暂不支持时**不再阻断**（本地优先 本地优先：离线场景
      * 本地操作全功能可用），改将远端 CREATE 意图入 sync_op 队列（复用 Append
      * 类型 + `{"op":"create_folder",…}` 专用载荷；回放器对未知载荷安全跳过），
      * 待可达波次统一回放（推广计划见 ADR 草案）。远端可达时仍先行成功（原语义
@@ -2736,7 +2736,7 @@ public interface JmailCoreInterface {
     suspend fun `deleteContact`(`contactId`: kotlin.Long)
     
     /**
-     * 删除草稿（R-20261211-008 core 侧）。
+     * 删除草稿（相关改进 core 侧）。
      *
      * 幂等：草稿已不存在时返回 Ok（双端列表删除与同步清理存在天然竞态，重复删除
      * 不该给用户报错）。正文 blob 按内容寻址共享（同正文可能被多份草稿/已发邮件
@@ -2745,8 +2745,8 @@ public interface JmailCoreInterface {
     suspend fun `deleteDraft`(`draftId`: kotlin.Long)
     
     /**
-     * W12 R-20261204-010：删除文件夹（远端 DELETE 先行 → 本地级联；保护夹拒绝）。
-     * R-20261204-091 重排：①plan 只读收集子树（parent_id BFS ∪ 路径前缀补集）；
+     * 开发阶段 相关改进：删除文件夹（远端 DELETE 先行 → 本地级联；保护夹拒绝）。
+     * 相关改进 重排：①plan 只读收集子树（parent_id BFS ∪ 路径前缀补集）；
      * ②远端逐夹 DELETE（父夹必须成功；子夹尽力而为——服务器常随父级联删除，
      * 子夹已不存在时失败仅记录不阻断）；③本地事务级联（sync_op/message_label/
      * attachment/message/孤儿 thread/folder 依赖序——FOREIGN KEY 真根因闭环）；
@@ -2770,7 +2770,7 @@ public interface JmailCoreInterface {
     suspend fun `deleteRule`(`ruleId`: kotlin.Long)
     
     /**
-     * 发送核心（R-085 拆分）：send_mail / send_mail_with_attachments 共用。
+     * 发送核心（相关改进 拆分）：send_mail / send_mail_with_attachments 共用。
      */
     suspend fun `doSendMail`(`compose`: ComposeInput, `attachments`: List<MailAttachment>): SendReceipt
     
@@ -2788,7 +2788,7 @@ public interface JmailCoreInterface {
     /**
      * 有效**规则**上限：与账户上限同源（VIP → -1 不限），否则 01 §4.1 的免费档 10 条。
      *
-     * 口径 = **全局（跨账户累计）**：判界用 `count_rules_all()`（R-20261213-001 已实施，
+     * 口径 = **全局（跨账户累计）**：判界用 `count_rules_all()`（相关改进 已实施，
      * 见 `docs/方案逐条核实-20261213.md` §4.1-规则上限）。不再使用 `list_rules(account_id)`
      * 的按账户计数——那是设置页清单口径，不是商业边界口径。
      * 本函数与常量只做"边界判定"，**不含任何计费/激活/签发逻辑**（项目评审结论）。
@@ -2807,7 +2807,7 @@ public interface JmailCoreInterface {
     suspend fun `exportMbox`(`folderId`: kotlin.Long, `path`: kotlin.String): kotlin.Long
     
     /**
-     * W12 R-20261204-025：升级清单拉取（https GET latest.json 原文；
+     * 开发阶段 相关改进：升级清单拉取（https GET latest.json 原文；
      * 解析与版本比较在壳侧——版本号来源 tauri package_info）。
      */
     suspend fun `fetchLatestUpdateJson`(`url`: kotlin.String): kotlin.String
@@ -2817,7 +2817,7 @@ public interface JmailCoreInterface {
      * `fetch_latest_update_json` 同链路，仅多传 `allow_insecure_debug_tls`——
      * true 且目标全部解析地址为私网/回环时跳过证书校验（jmail-protocol 内门控，
      * 公网目标即使 true 也拒）。**release/既有调用恒传 false（或走旧方法），
-     * 字节语义零变化**；D-16/v0.1k（rustls 锁 ring + webpki-roots only）不推翻。
+     * 字节语义零变化**；传输安全/v0.1k（rustls 锁 ring + webpki-roots only）不推翻。
      */
     suspend fun `fetchLatestUpdateJsonDebugTls`(`url`: kotlin.String, `allowInsecureDebugTls`: kotlin.Boolean): kotlin.String
     
@@ -2830,12 +2830,12 @@ public interface JmailCoreInterface {
     suspend fun `fetchRemoteImage`(`url`: kotlin.String): kotlin.ByteArray
     
     /**
-     * W12 R-20261204-010：邮件统计（账号总数/库内字节 + 各文件夹表格）。
+     * 开发阶段 相关改进：邮件统计（账号总数/库内字节 + 各文件夹表格）。
      */
     suspend fun `folderStats`(`accountId`: kotlin.Long): FolderStatsRecord
     
     /**
-     * 文件夹同步状态 JSON（W2 UI 进度展示钩子）。
+     * 文件夹同步状态 JSON（开发阶段 UI 进度展示钩子）。
      */
     suspend fun `folderSyncState`(`folderId`: kotlin.Long): kotlin.String
     
@@ -2856,7 +2856,7 @@ public interface JmailCoreInterface {
     suspend fun `getAttachmentBase64`(`messageId`: kotlin.Long, `attachmentId`: kotlin.Long): kotlin.String
     
     /**
-     * 读原邮件附件字节（R-20261204-085③：回复/转发「带原邮件附件」）。
+     * 读原邮件附件字节（相关改进③：回复/转发「带原邮件附件」）。
      * blob 直读优先（已回填/已落盘）；未落盘 → 联网 FETCH BODY[part] → CTE 解码
      * （**只读语义**：不回填 blob、不落盘，与 download_attachment 的写路径区分）。
      * 离线时错误文案明确「需联网」。
@@ -2865,7 +2865,7 @@ public interface JmailCoreInterface {
     
     /**
      * 邮件详情（正文 + 附件清单 + 净化后 HTML）。原始 HTML 不出 FFI：
-     * body_html_ref → blobs 读出 → ammonia 白名单净化 → `safe_html`（M1-W3 缺口 #8）。
+     * body_html_ref → blobs 读出 → ammonia 白名单净化 → `safe_html`（开发阶段 缺口 #8）。
      */
     suspend fun `getMessage`(`messageId`: kotlin.Long): MessageRecord
     
@@ -2883,7 +2883,7 @@ public interface JmailCoreInterface {
     suspend fun `getPgpMissingKeyPolicy`(): kotlin.String
     
     /**
-     * W12 R-20261204-010：导入 .eml 文件（本地入库 INBOX + APPEND sync_op 入队；
+     * 开发阶段 相关改进：导入 .eml 文件（本地入库 INBOX + APPEND sync_op 入队；
      * 附件部件暂不导入——报告注明）。
      */
     suspend fun `importEmls`(`accountId`: kotlin.Long, `files`: List<ImportEmlFile>): ImportEmlsRecord
@@ -2894,12 +2894,12 @@ public interface JmailCoreInterface {
     suspend fun `isIdleRunning`(`accountId`: kotlin.Long): kotlin.Boolean
     
     /**
-     * W12 R-020：当前是否有该账号的同步在进行。
+     * 开发阶段 相关改进：当前是否有该账号的同步在进行。
      */
     fun `isSyncing`(`accountId`: kotlin.Long): kotlin.Boolean
     
     /**
-     * 凭据库模式（诊断用；W15 亦为设置页「当前模式」数据面）。
+     * 凭据库模式（诊断用；开发阶段 亦为设置页「当前模式」数据面）。
      */
     suspend fun `keystoreKind`(): kotlin.String
     
@@ -2925,9 +2925,9 @@ public interface JmailCoreInterface {
     suspend fun `listDevices`(`accountId`: kotlin.Long): List<DeviceRecord>
     
     /**
-     * 草稿清单（R-20261211-008 core 侧；`updated_at` 倒序 = store 口径）。
+     * 草稿清单（相关改进 core 侧；`updated_at` 倒序 = store 口径）。
      *
-     * 组装语义：draft 表只存 `body_ref`（正文在 blobs，D-04a）与 `recipients_json`
+     * 组装语义：draft 表只存 `body_ref`（正文在 blobs，分级加密）与 `recipients_json`
      * /`cc_json`/`bcc_json`，故正文在此从 blob 读回、收件人三态反序列化
      * （`save_draft`/`update_draft` 的写入侧同源）。正文 blob 缺失/损坏 → 空串，
      * **不因此丢整行**（列表仍需主题/收件人/时间）；cc/bcc 未写过（v8 前老草稿）
@@ -2936,7 +2936,7 @@ public interface JmailCoreInterface {
     suspend fun `listDrafts`(`accountId`: kotlin.Long): List<DraftRecord>
     
     /**
-     * 文件夹列表。display_name 兜底解码 modified UTF-7（R-20261203-014 存量行；
+     * 文件夹列表。display_name 兜底解码 modified UTF-7（相关改进 存量行；
      * remote_name 永远保留服务器原编码，SELECT/EXAMINE 协议操作不受影响）。
      */
     suspend fun `listFolders`(`accountId`: kotlin.Long): List<FolderRecord>
@@ -2967,7 +2967,7 @@ public interface JmailCoreInterface {
     suspend fun `listOutbox`(`accountId`: kotlin.Long, `offset`: kotlin.Long, `limit`: kotlin.Long): List<OutboxRecord>
     
     /**
-     * W15 R-W4#3：发件队列总数（outbox 页分页条「共 Z 条」数据面）。
+     * 开发阶段 开发阶段#3：发件队列总数（outbox 页分页条「共 Z 条」数据面）。
      */
     suspend fun `listOutboxCount`(`accountId`: kotlin.Long): kotlin.Long
     
@@ -2993,12 +2993,12 @@ public interface JmailCoreInterface {
     
     /**
      * 会话列表（分页；置顶优先 → 最近活跃）。
-     * W14 R-20261204-036：folder 过滤（Some = 仅含该文件夹邮件的会话；None = 账号全量）。
+     * 开发阶段 相关改进：folder 过滤（Some = 仅含该文件夹邮件的会话；None = 账号全量）。
      */
     suspend fun `listThreads`(`accountId`: kotlin.Long, `folderId`: kotlin.Long?, `offset`: kotlin.Long, `limit`: kotlin.Long): List<ThreadSummaryRecord>
     
     /**
-     * W11 R-20261204-013：会话总数（分页条「共 Z 条」数据面；W14 folder 过滤同步）。
+     * 开发阶段 相关改进：会话总数（分页条「共 Z 条」数据面；开发阶段 folder 过滤同步）。
      */
     suspend fun `listThreadsCount`(`accountId`: kotlin.Long, `folderId`: kotlin.Long?): kotlin.Long
     
@@ -3013,15 +3013,15 @@ public interface JmailCoreInterface {
     suspend fun `listThreadsFlat`(`accountId`: kotlin.Long, `folderId`: kotlin.Long?, `offset`: kotlin.Long, `limit`: kotlin.Long): List<ThreadSummaryRecord>
     
     /**
-     * W12 R-20261204-010：文件夹全部已读——本地批量 UPDATE（SEEN）+ 逐封
-     * sync_op 入队（与单封删除同模式；远端 UID STORE 批量直发留 W4 回放
+     * 开发阶段 相关改进：文件夹全部已读——本地批量 UPDATE（SEEN）+ 逐封
+     * sync_op 入队（与单封删除同模式；远端 UID STORE 批量直发留 开发阶段 回放
      * 上线后切换，避免半同步状态——报告说明）。
      * 返回受影响行数与远端同步标记。
      */
     suspend fun `markFolderRead`(`folderId`: kotlin.Long): MarkFolderReadRecord
     
     /**
-     * 文件夹全部未读（R-20261204-090⑤：下级自定义夹右键「全部未读」）。
+     * 文件夹全部未读（相关改进⑤：下级自定义夹右键「全部未读」）。
      * 同 mark_folder_read 模式：本地批量清 SEEN + 逐封 sync_op 入队
      * （payload 携带完整 folder_id/uid/uidvalidity/flags 新值——回放侧
      * set 语义可正确还原；远端 UID STORE 由回放链消费）。
@@ -3029,7 +3029,7 @@ public interface JmailCoreInterface {
     suspend fun `markFolderUnread`(`folderId`: kotlin.Long): MarkFolderReadRecord
     
     /**
-     * W15 R-W4#2：当前凭据库模式（"windows-dpapi" | "portable-master-password" | "ephemeral"）。
+     * 开发阶段 开发阶段#2：当前凭据库模式（"windows-dpapi" | "portable-master-password" | "ephemeral"）。
      */
     suspend fun `masterPasswordMode`(): kotlin.String
     
@@ -3039,7 +3039,7 @@ public interface JmailCoreInterface {
     suspend fun `messageLabels`(`messageId`: kotlin.Long): List<kotlin.Long>
     
     /**
-     * W14 R-048：转移邮件到目标文件夹（远端 UID COPY + 源 \Deleted 标记先行 →
+     * 开发阶段 相关改进：转移邮件到目标文件夹（远端 UID COPY + 源 \Deleted 标记先行 →
      * 本地 folder 迁移；目标须同账号。OAuth 账户远端操作暂未支持）。
      */
     suspend fun `moveMessage`(`messageId`: kotlin.Long, `targetFolderId`: kotlin.Long)
@@ -3161,8 +3161,8 @@ public interface JmailCoreInterface {
     suspend fun `proxyStatus`(): kotlin.String
     
     /**
-     * 存量邮件附件清单补提取（懒式）：W8 前入库邮件 body_text 已被 W7 迁移重写为
-     * 解码文本、attachment 表无行——has_attachments=1（W7 结构检测已回填）但表空时，
+     * 存量邮件附件清单补提取（懒式）：开发阶段 前入库邮件 body_text 已被 开发阶段 迁移重写为
+     * 解码文本、attachment 表无行——has_attachments=1（开发阶段 结构检测已回填）但表空时，
      * 联网重拉一次 BODY[TEXT] 全段 → 现场提取元数据入库 → 返回附件清单。
      * 已有附件行直接返回（幂等）；离线报错明确。
      */
@@ -3174,13 +3174,13 @@ public interface JmailCoreInterface {
     suspend fun `registerDevice`(`accountId`: kotlin.Long, `deviceId`: kotlin.String, `deviceName`: kotlin.String): DeviceRegisterReport
     
     /**
-     * W15 R-W4#2：切回安装模式（portable → DPAPI；仅 Windows）。旧密码验证
+     * 开发阶段 开发阶段#2：切回安装模式（portable → DPAPI；仅 Windows）。旧密码验证
      * 通过后 secrets.enc 重包装为 DPAPI 档，凭据全量搬回 DpapiStore。
      */
     suspend fun `removeMasterPassword`(`password`: kotlin.String)
     
     /**
-     * W12 R-20261204-010：重命名（远端 RENAME 先行 → 本地落库；保护夹只改显示名）。
+     * 开发阶段 相关改进：重命名（远端 RENAME 先行 → 本地落库；保护夹只改显示名）。
      */
     suspend fun `renameFolder`(`folderId`: kotlin.Long, `displayName`: kotlin.String)
     
@@ -3201,13 +3201,13 @@ public interface JmailCoreInterface {
     suspend fun `restore`(`zipPath`: kotlin.String, `masterPassword`: kotlin.String?): RestoreReport
     
     /**
-     * W15 R-W4#3：单条重试（queued/retrying → 立即 attempt_send 一轮；
+     * 开发阶段 开发阶段#3：单条重试（queued/retrying → 立即 attempt_send 一轮；
      * attempts 语义与既有退避同源：成功 sent / 失败按退避回 retrying）。
      */
     suspend fun `retryOutboxItem`(`outboxId`: kotlin.Long): SendReceipt
     
     /**
-     * 保存草稿（正文 seal 进 blobs，D-04a；草稿态不入 outbox 发送路径）。
+     * 保存草稿（正文 seal 进 blobs，分级加密；草稿态不入 outbox 发送路径）。
      *
      * 注意：本方法是**纯 INSERT**（每次调用新增一行）。编辑已有草稿请走
      * [`Self::update_draft`]——双端撰写页的防抖保存必须用后者，否则发件箱里
@@ -3216,7 +3216,7 @@ public interface JmailCoreInterface {
     suspend fun `saveDraft`(`compose`: ComposeInput): kotlin.Long
     
     /**
-     * 定时发送（R-052 P1① 显式用例；语义等价 send_mail + scheduled_at）。
+     * 定时发送（相关改进 P1① 显式用例；语义等价 send_mail + scheduled_at）。
      * `scheduled_at` 为 UTC epoch ms；过去的时刻 = 立即排队（下轮 process_outbox 即投递）。
      */
     suspend fun `scheduleSend`(`compose`: ComposeInput, `scheduledAt`: kotlin.Long): SendReceipt
@@ -3229,7 +3229,7 @@ public interface JmailCoreInterface {
     suspend fun `searchThreads`(`query`: kotlin.String, `accountId`: kotlin.Long?, `offset`: kotlin.Long, `limit`: kotlin.Long): List<ThreadSummaryRecord>
     
     /**
-     * W11 R-20261204-013：搜索命中会话数（search_threads 同口径；上限 5000）。
+     * 开发阶段 相关改进：搜索命中会话数（search_threads 同口径；上限 5000）。
      */
     suspend fun `searchThreadsCount`(`query`: kotlin.String, `accountId`: kotlin.Long?): kotlin.Long
     
@@ -3245,13 +3245,13 @@ public interface JmailCoreInterface {
     
     /**
      * 发送邮件（07 §5 outbox 状态机：queued → sending → sent / retrying→failed）。
-     * R-052 P1①：`compose.scheduled_at = Some(epoch ms)` 时**只入队不投递**
+     * 相关改进 P1①：`compose.scheduled_at = Some(epoch ms)` 时**只入队不投递**
      * （定时发送：process_outbox 到点才发；send_receipt.state="queued"）。
      */
     suspend fun `sendMail`(`compose`: ComposeInput): SendReceipt
     
     /**
-     * 带附件发送（R-20261204-085）：attachments 非空 → multipart/mixed 编码
+     * 带附件发送（相关改进）：attachments 非空 → multipart/mixed 编码
      * （jmail_mail::build_mime_with_attachments）；定时发送同样支持
      * （附件字节随 MIME 落 outbox.mime_ref，到点投递含附件）。
      * FFI 面新增方法，既有 send_mail 签名零改动（绑定 checksum 不受影响）。
@@ -3265,12 +3265,12 @@ public interface JmailCoreInterface {
     suspend fun `setContactPgpKey`(`contactId`: kotlin.Long, `armored`: kotlin.String): ContactRecord
     
     /**
-     * W12 R-20261204-010：special_use 映射编辑（folder.special_use 列）。
+     * 开发阶段 相关改进：special_use 映射编辑（folder.special_use 列）。
      */
     suspend fun `setFolderMapping`(`folderId`: kotlin.Long, `specialUse`: SpecialUse?, `displayName`: kotlin.String?)
     
     /**
-     * W15 R-W4#2：设置便携主密码（DPAPI 安装模式 → portable 三选一切换）。
+     * 开发阶段 开发阶段#2：设置便携主密码（DPAPI 安装模式 → portable 三选一切换）。
      * db_key 不变（jmail.db 永不重 key）；secrets.enc 就地重包装为 Argon2id
      * 口令档；全部凭据（含软删账户）搬入 portable。**下次启动需输入主密码**
      * （壳侧 credMode=portable + 解锁窗）。旧 DPAPI per-cred 文件残留磁盘
@@ -3287,7 +3287,7 @@ public interface JmailCoreInterface {
     /**
      * 整封覆写标签集（空集 = 清空）。返回写入关联行数。
      *
-     * R-20261211-019：store 侧新增**账号归属校验**（标签必须与邮件同账号）。
+     * 相关改进：store 侧新增**账号归属校验**（标签必须与邮件同账号）。
      * 拒绝原因属用户可理解语义 → [`friendly_store_err`] 原文上浮（不套
      * 「存储层: config:」双层前缀）；其余存储故障照旧透传。
      */
@@ -3325,7 +3325,7 @@ public interface JmailCoreInterface {
     fun `statsAnonId`(): kotlin.String
     
     /**
-     * ── 匿名设备统计上报原语（R-20261214-004 · stats.rs）────────────────
+     * ── 匿名设备统计上报原语（相关改进 · stats.rs）────────────────
      * fail-silent：以下方法绝不抛错、绝不 panic；失败静默并计入退避。
      * 统计开关当前状态（默认见 `stats::STATS_DEFAULT_ENABLED`）。
      */
@@ -3358,7 +3358,7 @@ public interface JmailCoreInterface {
     
     /**
      * 全量首同步（folders + 最近 N=500 封 + FTS 索引），进度经回调**实时**推送
-     * （M1-W3 缺口 #7：W1 为完成后回放，现改 mpsc → 转发任务即时回调）。
+     * （开发阶段 缺口 #7：开发阶段 为完成后回放，现改 mpsc → 转发任务即时回调）。
      */
     suspend fun `syncAccount`(`accountId`: kotlin.Long, `cb`: SyncProgressCallback): SyncReport
     
@@ -3373,7 +3373,7 @@ public interface JmailCoreInterface {
     /**
      * 测试连接（缺口 #2：壳侧桥接升为门面正规用例。IMAP/SMTP **分探**，各 20s 超时；
      * 单边失败不影响另一边，结果互不掩盖——向导在账户入库前调用）。
-     * M1-W34（R-20261204-102）：全走当前代理配置（None=直连；System=WinINET 探测；
+     * 开发阶段（相关改进）：全走当前代理配置（None=直连；System=WinINET 探测；
      * Custom=SOCKS5/HTTP 隧道），结果明细注明「经代理/直连」与代理错误原样上抛。
      */
     suspend fun `testConnection`(`cfg`: AccountConfig, `secret`: kotlin.String): ConnectionTestRecord
@@ -3385,8 +3385,8 @@ public interface JmailCoreInterface {
     
     /**
      * 添加账户（手动 IMAP/SMTP 配置 + 口令/授权码；凭据经 KeyStore 落盘）。返回 account_id。
-     * 免费档上限 5 账户在 core 权威校验（01 §2.1；M1-W3 缺口 #10 从 UI 上移）。
-     * W14 R-093①：重新授权（密码重验证）——读库配置 + 新凭据 test_connection
+     * 免费档上限 5 账户在 core 权威校验（01 §2.1；开发阶段 缺口 #10 从 UI 上移）。
+     * 开发阶段 相关改进①：重新授权（密码重验证）——读库配置 + 新凭据 test_connection
      * 复用（IMAP/SMTP 分探）→ **成功才**覆盖 KeyStore（失败旧凭据保留）。
      */
     suspend fun `updateAccountSecret`(`accountId`: kotlin.Long, `newSecret`: kotlin.String)
@@ -3461,7 +3461,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
     /**
      * 打开（或创建）核心：data_dir 下 `secrets.enc`（凭据/db_key 包装）+ `jmail.db`（SQLCipher）。
      *
-     * 凭据库选择（D-15 / 04 §4.3 三选一）：
+     * 凭据库选择（凭据保管 / 04 §4.3 三选一）：
      * - `master_password = Some` → 便携主密码模式（Argon2id + XChaCha20，任意平台）；
      * - `None` + Windows → DPAPI 安装模式；
      * - `None` + 非 Windows → 内存档"不保存凭据"（库走内存，重启即弃；开发/降级口径）。
@@ -3652,7 +3652,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * W15 R-W4#3：单条取消（queued/retrying → failed「用户取消」；已发送/
+     * 开发阶段 开发阶段#3：单条取消（queued/retrying → failed「用户取消」；已发送/
      * 发送中/终态不可取消——SMTP 已投递不可撤回）。
      */
     @Throws(JmailException::class)
@@ -3707,7 +3707,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * W12 R-020：请求取消进行中的同步（安全终止：已拉取数据一致落库）。
+     * 开发阶段 相关改进：请求取消进行中的同步（安全终止：已拉取数据一致落库）。
      * 返回是否确实有进行中的同步被置位（无则 false——未在跑/已完成）。
      */override fun `cancelSync`(`accountId`: kotlin.Long): kotlin.Boolean {
             return FfiConverterBoolean.lift(
@@ -3723,7 +3723,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * W15 R-W4#2：修改便携主密码（旧密码验证 → 同 db_key 重包装）。
+     * 开发阶段 开发阶段#2：修改便携主密码（旧密码验证 → 同 db_key 重包装）。
      * 旧密码错误 → Crypto("主密码错误")，零写盘。
      */
     @Throws(JmailException::class)
@@ -3773,10 +3773,10 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * W14 R-081：复制邮件到目标文件夹（远端 UID COPY **不删源**——与 move 的
+     * 开发阶段 相关改进：复制邮件到目标文件夹（远端 UID COPY **不删源**——与 move 的
      * 唯一差别 = 无 \Deleted/CLOSE；本地插入目标夹副本行（新 uid=max+1，原
      * flags 保持）列表立即可见，后续同步按 message_id 去重收敛。最小侵入：
-     * protocol copy_uid 复用（R-048 已有），零 protocol 改动。
+     * protocol copy_uid 复用（相关改进 已有），零 protocol 改动。
      */
     @Throws(JmailException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
@@ -3801,9 +3801,9 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * W12 R-20261204-010/011：新建文件夹。
+     * 开发阶段 相关改进：新建文件夹。
      * ADR v0.1o（离线容错操作模式）：**本地先行落库 + 远端 CREATE 尽力而为**——
-     * 远端不可达/凭据缺失/OAuth 暂不支持时**不再阻断**（D-01 本地优先：离线场景
+     * 远端不可达/凭据缺失/OAuth 暂不支持时**不再阻断**（本地优先 本地优先：离线场景
      * 本地操作全功能可用），改将远端 CREATE 意图入 sync_op 队列（复用 Append
      * 类型 + `{"op":"create_folder",…}` 专用载荷；回放器对未知载荷安全跳过），
      * 待可达波次统一回放（推广计划见 ADR 草案）。远端可达时仍先行成功（原语义
@@ -4029,7 +4029,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * 删除草稿（R-20261211-008 core 侧）。
+     * 删除草稿（相关改进 core 侧）。
      *
      * 幂等：草稿已不存在时返回 Ok（双端列表删除与同步清理存在天然竞态，重复删除
      * 不该给用户报错）。正文 blob 按内容寻址共享（同正文可能被多份草稿/已发邮件
@@ -4058,8 +4058,8 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * W12 R-20261204-010：删除文件夹（远端 DELETE 先行 → 本地级联；保护夹拒绝）。
-     * R-20261204-091 重排：①plan 只读收集子树（parent_id BFS ∪ 路径前缀补集）；
+     * 开发阶段 相关改进：删除文件夹（远端 DELETE 先行 → 本地级联；保护夹拒绝）。
+     * 相关改进 重排：①plan 只读收集子树（parent_id BFS ∪ 路径前缀补集）；
      * ②远端逐夹 DELETE（父夹必须成功；子夹尽力而为——服务器常随父级联删除，
      * 子夹已不存在时失败仅记录不阻断）；③本地事务级联（sync_op/message_label/
      * attachment/message/孤儿 thread/folder 依赖序——FOREIGN KEY 真根因闭环）；
@@ -4161,7 +4161,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * 发送核心（R-085 拆分）：send_mail / send_mail_with_attachments 共用。
+     * 发送核心（相关改进 拆分）：send_mail / send_mail_with_attachments 共用。
      */
     @Throws(JmailException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
@@ -4235,7 +4235,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
     /**
      * 有效**规则**上限：与账户上限同源（VIP → -1 不限），否则 01 §4.1 的免费档 10 条。
      *
-     * 口径 = **全局（跨账户累计）**：判界用 `count_rules_all()`（R-20261213-001 已实施，
+     * 口径 = **全局（跨账户累计）**：判界用 `count_rules_all()`（相关改进 已实施，
      * 见 `docs/方案逐条核实-20261213.md` §4.1-规则上限）。不再使用 `list_rules(account_id)`
      * 的按账户计数——那是设置页清单口径，不是商业边界口径。
      * 本函数与常量只做"边界判定"，**不含任何计费/激活/签发逻辑**（项目评审结论）。
@@ -4310,7 +4310,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * W12 R-20261204-025：升级清单拉取（https GET latest.json 原文；
+     * 开发阶段 相关改进：升级清单拉取（https GET latest.json 原文；
      * 解析与版本比较在壳侧——版本号来源 tauri package_info）。
      */
     @Throws(JmailException::class)
@@ -4339,7 +4339,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
      * `fetch_latest_update_json` 同链路，仅多传 `allow_insecure_debug_tls`——
      * true 且目标全部解析地址为私网/回环时跳过证书校验（jmail-protocol 内门控，
      * 公网目标即使 true 也拒）。**release/既有调用恒传 false（或走旧方法），
-     * 字节语义零变化**；D-16/v0.1k（rustls 锁 ring + webpki-roots only）不推翻。
+     * 字节语义零变化**；传输安全/v0.1k（rustls 锁 ring + webpki-roots only）不推翻。
      */
     @Throws(JmailException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
@@ -4390,7 +4390,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * W12 R-20261204-010：邮件统计（账号总数/库内字节 + 各文件夹表格）。
+     * 开发阶段 相关改进：邮件统计（账号总数/库内字节 + 各文件夹表格）。
      */
     @Throws(JmailException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
@@ -4414,7 +4414,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * 文件夹同步状态 JSON（W2 UI 进度展示钩子）。
+     * 文件夹同步状态 JSON（开发阶段 UI 进度展示钩子）。
      */
     @Throws(JmailException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
@@ -4491,7 +4491,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * 读原邮件附件字节（R-20261204-085③：回复/转发「带原邮件附件」）。
+     * 读原邮件附件字节（相关改进③：回复/转发「带原邮件附件」）。
      * blob 直读优先（已回填/已落盘）；未落盘 → 联网 FETCH BODY[part] → CTE 解码
      * （**只读语义**：不回填 blob、不落盘，与 download_attachment 的写路径区分）。
      * 离线时错误文案明确「需联网」。
@@ -4519,7 +4519,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
     
     /**
      * 邮件详情（正文 + 附件清单 + 净化后 HTML）。原始 HTML 不出 FFI：
-     * body_html_ref → blobs 读出 → ammonia 白名单净化 → `safe_html`（M1-W3 缺口 #8）。
+     * body_html_ref → blobs 读出 → ammonia 白名单净化 → `safe_html`（开发阶段 缺口 #8）。
      */
     @Throws(JmailException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
@@ -4613,7 +4613,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * W12 R-20261204-010：导入 .eml 文件（本地入库 INBOX + APPEND sync_op 入队；
+     * 开发阶段 相关改进：导入 .eml 文件（本地入库 INBOX + APPEND sync_op 入队；
      * 附件部件暂不导入——报告注明）。
      */
     @Throws(JmailException::class)
@@ -4662,7 +4662,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * W12 R-020：当前是否有该账号的同步在进行。
+     * 开发阶段 相关改进：当前是否有该账号的同步在进行。
      */override fun `isSyncing`(`accountId`: kotlin.Long): kotlin.Boolean {
             return FfiConverterBoolean.lift(
     callWithPointer {
@@ -4677,7 +4677,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * 凭据库模式（诊断用；W15 亦为设置页「当前模式」数据面）。
+     * 凭据库模式（诊断用；开发阶段 亦为设置页「当前模式」数据面）。
      */
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
     override suspend fun `keystoreKind`() : kotlin.String {
@@ -4797,9 +4797,9 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * 草稿清单（R-20261211-008 core 侧；`updated_at` 倒序 = store 口径）。
+     * 草稿清单（相关改进 core 侧；`updated_at` 倒序 = store 口径）。
      *
-     * 组装语义：draft 表只存 `body_ref`（正文在 blobs，D-04a）与 `recipients_json`
+     * 组装语义：draft 表只存 `body_ref`（正文在 blobs，分级加密）与 `recipients_json`
      * /`cc_json`/`bcc_json`，故正文在此从 blob 读回、收件人三态反序列化
      * （`save_draft`/`update_draft` 的写入侧同源）。正文 blob 缺失/损坏 → 空串，
      * **不因此丢整行**（列表仍需主题/收件人/时间）；cc/bcc 未写过（v8 前老草稿）
@@ -4827,7 +4827,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * 文件夹列表。display_name 兜底解码 modified UTF-7（R-20261203-014 存量行；
+     * 文件夹列表。display_name 兜底解码 modified UTF-7（相关改进 存量行；
      * remote_name 永远保留服务器原编码，SELECT/EXAMINE 协议操作不受影响）。
      */
     @Throws(JmailException::class)
@@ -4972,7 +4972,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * W15 R-W4#3：发件队列总数（outbox 页分页条「共 Z 条」数据面）。
+     * 开发阶段 开发阶段#3：发件队列总数（outbox 页分页条「共 Z 条」数据面）。
      */
     @Throws(JmailException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
@@ -5093,7 +5093,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
     
     /**
      * 会话列表（分页；置顶优先 → 最近活跃）。
-     * W14 R-20261204-036：folder 过滤（Some = 仅含该文件夹邮件的会话；None = 账号全量）。
+     * 开发阶段 相关改进：folder 过滤（Some = 仅含该文件夹邮件的会话；None = 账号全量）。
      */
     @Throws(JmailException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
@@ -5117,7 +5117,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * W11 R-20261204-013：会话总数（分页条「共 Z 条」数据面；W14 folder 过滤同步）。
+     * 开发阶段 相关改进：会话总数（分页条「共 Z 条」数据面；开发阶段 folder 过滤同步）。
      */
     @Throws(JmailException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
@@ -5189,8 +5189,8 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * W12 R-20261204-010：文件夹全部已读——本地批量 UPDATE（SEEN）+ 逐封
-     * sync_op 入队（与单封删除同模式；远端 UID STORE 批量直发留 W4 回放
+     * 开发阶段 相关改进：文件夹全部已读——本地批量 UPDATE（SEEN）+ 逐封
+     * sync_op 入队（与单封删除同模式；远端 UID STORE 批量直发留 开发阶段 回放
      * 上线后切换，避免半同步状态——报告说明）。
      * 返回受影响行数与远端同步标记。
      */
@@ -5216,7 +5216,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * 文件夹全部未读（R-20261204-090⑤：下级自定义夹右键「全部未读」）。
+     * 文件夹全部未读（相关改进⑤：下级自定义夹右键「全部未读」）。
      * 同 mark_folder_read 模式：本地批量清 SEEN + 逐封 sync_op 入队
      * （payload 携带完整 folder_id/uid/uidvalidity/flags 新值——回放侧
      * set 语义可正确还原；远端 UID STORE 由回放链消费）。
@@ -5243,7 +5243,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * W15 R-W4#2：当前凭据库模式（"windows-dpapi" | "portable-master-password" | "ephemeral"）。
+     * 开发阶段 开发阶段#2：当前凭据库模式（"windows-dpapi" | "portable-master-password" | "ephemeral"）。
      */
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
     override suspend fun `masterPasswordMode`() : kotlin.String {
@@ -5290,7 +5290,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * W14 R-048：转移邮件到目标文件夹（远端 UID COPY + 源 \Deleted 标记先行 →
+     * 开发阶段 相关改进：转移邮件到目标文件夹（远端 UID COPY + 源 \Deleted 标记先行 →
      * 本地 folder 迁移；目标须同账号。OAuth 账户远端操作暂未支持）。
      */
     @Throws(JmailException::class)
@@ -5747,8 +5747,8 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * 存量邮件附件清单补提取（懒式）：W8 前入库邮件 body_text 已被 W7 迁移重写为
-     * 解码文本、attachment 表无行——has_attachments=1（W7 结构检测已回填）但表空时，
+     * 存量邮件附件清单补提取（懒式）：开发阶段 前入库邮件 body_text 已被 开发阶段 迁移重写为
+     * 解码文本、attachment 表无行——has_attachments=1（开发阶段 结构检测已回填）但表空时，
      * 联网重拉一次 BODY[TEXT] 全段 → 现场提取元数据入库 → 返回附件清单。
      * 已有附件行直接返回（幂等）；离线报错明确。
      */
@@ -5798,7 +5798,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * W15 R-W4#2：切回安装模式（portable → DPAPI；仅 Windows）。旧密码验证
+     * 开发阶段 开发阶段#2：切回安装模式（portable → DPAPI；仅 Windows）。旧密码验证
      * 通过后 secrets.enc 重包装为 DPAPI 档，凭据全量搬回 DpapiStore。
      */
     @Throws(JmailException::class)
@@ -5824,7 +5824,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * W12 R-20261204-010：重命名（远端 RENAME 先行 → 本地落库；保护夹只改显示名）。
+     * 开发阶段 相关改进：重命名（远端 RENAME 先行 → 本地落库；保护夹只改显示名）。
      */
     @Throws(JmailException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
@@ -5912,7 +5912,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * W15 R-W4#3：单条重试（queued/retrying → 立即 attempt_send 一轮；
+     * 开发阶段 开发阶段#3：单条重试（queued/retrying → 立即 attempt_send 一轮；
      * attempts 语义与既有退避同源：成功 sent / 失败按退避回 retrying）。
      */
     @Throws(JmailException::class)
@@ -5937,7 +5937,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * 保存草稿（正文 seal 进 blobs，D-04a；草稿态不入 outbox 发送路径）。
+     * 保存草稿（正文 seal 进 blobs，分级加密；草稿态不入 outbox 发送路径）。
      *
      * 注意：本方法是**纯 INSERT**（每次调用新增一行）。编辑已有草稿请走
      * [`Self::update_draft`]——双端撰写页的防抖保存必须用后者，否则发件箱里
@@ -5965,7 +5965,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * 定时发送（R-052 P1① 显式用例；语义等价 send_mail + scheduled_at）。
+     * 定时发送（相关改进 P1① 显式用例；语义等价 send_mail + scheduled_at）。
      * `scheduled_at` 为 UTC epoch ms；过去的时刻 = 立即排队（下轮 process_outbox 即投递）。
      */
     @Throws(JmailException::class)
@@ -6016,7 +6016,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * W11 R-20261204-013：搜索命中会话数（search_threads 同口径；上限 5000）。
+     * 开发阶段 相关改进：搜索命中会话数（search_threads 同口径；上限 5000）。
      */
     @Throws(JmailException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
@@ -6089,7 +6089,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
     
     /**
      * 发送邮件（07 §5 outbox 状态机：queued → sending → sent / retrying→failed）。
-     * R-052 P1①：`compose.scheduled_at = Some(epoch ms)` 时**只入队不投递**
+     * 相关改进 P1①：`compose.scheduled_at = Some(epoch ms)` 时**只入队不投递**
      * （定时发送：process_outbox 到点才发；send_receipt.state="queued"）。
      */
     @Throws(JmailException::class)
@@ -6114,7 +6114,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * 带附件发送（R-20261204-085）：attachments 非空 → multipart/mixed 编码
+     * 带附件发送（相关改进）：attachments 非空 → multipart/mixed 编码
      * （jmail_mail::build_mime_with_attachments）；定时发送同样支持
      * （附件字节随 MIME 落 outbox.mime_ref，到点投递含附件）。
      * FFI 面新增方法，既有 send_mail 签名零改动（绑定 checksum 不受影响）。
@@ -6166,7 +6166,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * W12 R-20261204-010：special_use 映射编辑（folder.special_use 列）。
+     * 开发阶段 相关改进：special_use 映射编辑（folder.special_use 列）。
      */
     @Throws(JmailException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
@@ -6191,7 +6191,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * W15 R-W4#2：设置便携主密码（DPAPI 安装模式 → portable 三选一切换）。
+     * 开发阶段 开发阶段#2：设置便携主密码（DPAPI 安装模式 → portable 三选一切换）。
      * db_key 不变（jmail.db 永不重 key）；secrets.enc 就地重包装为 Argon2id
      * 口令档；全部凭据（含软删账户）搬入 portable。**下次启动需输入主密码**
      * （壳侧 credMode=portable + 解锁窗）。旧 DPAPI per-cred 文件残留磁盘
@@ -6248,7 +6248,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
     /**
      * 整封覆写标签集（空集 = 清空）。返回写入关联行数。
      *
-     * R-20261211-019：store 侧新增**账号归属校验**（标签必须与邮件同账号）。
+     * 相关改进：store 侧新增**账号归属校验**（标签必须与邮件同账号）。
      * 拒绝原因属用户可理解语义 → [`friendly_store_err`] 原文上浮（不套
      * 「存储层: config:」双层前缀）；其余存储故障照旧透传。
      */
@@ -6394,7 +6394,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
 
     
     /**
-     * ── 匿名设备统计上报原语（R-20261214-004 · stats.rs）────────────────
+     * ── 匿名设备统计上报原语（相关改进 · stats.rs）────────────────
      * fail-silent：以下方法绝不抛错、绝不 panic；失败静默并计入退避。
      * 统计开关当前状态（默认见 `stats::STATS_DEFAULT_ENABLED`）。
      */override fun `statsEnabled`(): kotlin.Boolean {
@@ -6493,7 +6493,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
     
     /**
      * 全量首同步（folders + 最近 N=500 封 + FTS 索引），进度经回调**实时**推送
-     * （M1-W3 缺口 #7：W1 为完成后回放，现改 mpsc → 转发任务即时回调）。
+     * （开发阶段 缺口 #7：开发阶段 为完成后回放，现改 mpsc → 转发任务即时回调）。
      */
     @Throws(JmailException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
@@ -6546,7 +6546,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
     /**
      * 测试连接（缺口 #2：壳侧桥接升为门面正规用例。IMAP/SMTP **分探**，各 20s 超时；
      * 单边失败不影响另一边，结果互不掩盖——向导在账户入库前调用）。
-     * M1-W34（R-20261204-102）：全走当前代理配置（None=直连；System=WinINET 探测；
+     * 开发阶段（相关改进）：全走当前代理配置（None=直连；System=WinINET 探测；
      * Custom=SOCKS5/HTTP 隧道），结果明细注明「经代理/直连」与代理错误原样上抛。
      */
     @Throws(JmailException::class)
@@ -6597,8 +6597,8 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
     
     /**
      * 添加账户（手动 IMAP/SMTP 配置 + 口令/授权码；凭据经 KeyStore 落盘）。返回 account_id。
-     * 免费档上限 5 账户在 core 权威校验（01 §2.1；M1-W3 缺口 #10 从 UI 上移）。
-     * W14 R-093①：重新授权（密码重验证）——读库配置 + 新凭据 test_connection
+     * 免费档上限 5 账户在 core 权威校验（01 §2.1；开发阶段 缺口 #10 从 UI 上移）。
+     * 开发阶段 相关改进①：重新授权（密码重验证）——读库配置 + 新凭据 test_connection
      * 复用（IMAP/SMTP 分探）→ **成功才**覆盖 KeyStore（失败旧凭据保留）。
      */
     @Throws(JmailException::class)
@@ -6768,7 +6768,7 @@ open class JmailCore: Disposable, AutoCloseable, JmailCoreInterface {
     companion object {
         
     /**
-     * W15 R-W4#2：「不保存凭据」档构造（04 §4.3 三选一，全平台可用——
+     * 开发阶段 开发阶段#2：「不保存凭据」档构造（04 §4.3 三选一，全平台可用——
      * Windows 亦可显式选择）。凭据内存档 + 库**内存**（重启即弃）；blob 走
      * `blobs-ephemeral` 独立根（运行期随机 db_key 派生 KEK，旧文件不可解，
      * 与持久模式 blobs 互不污染）。
@@ -6819,7 +6819,7 @@ public object FfiConverterTypeJmailCore: FfiConverter<JmailCore, Pointer> {
 
 
 /**
- * 添加账户入参（手动 IMAP/SMTP 配置；OAuth 填 auth_type=oauth2 + 占位 host 由 providers 表 W2 接管）。
+ * 添加账户入参（手动 IMAP/SMTP 配置；OAuth 填 auth_type=oauth2 + 占位 host 由 providers 表 开发阶段 接管）。
  */
 data class AccountConfig (
     var `provider`: Provider, 
@@ -6834,7 +6834,7 @@ data class AccountConfig (
     var `smtpPort`: kotlin.Long?, 
     var `smtpSecurity`: Security?, 
     /**
-     * POP3 接收侧（schema v9，R-20261211-026）：`provider = POP3` 时必填；
+     * POP3 接收侧（schema v9，相关改进）：`provider = POP3` 时必填；
      * 其余提供方留 `None`。与 imap/smtp 独立，避免端口混用。
      */
     var `pop3Host`: kotlin.String?, 
@@ -6910,7 +6910,7 @@ public object FfiConverterTypeAccountConfig: FfiConverterRustBuffer<AccountConfi
 
 
 /**
- * 账户删除回执（delete_account；默认软删可恢复，purge=true 级联清理，M1-W3 缺口 #5）。
+ * 账户删除回执（delete_account；默认软删可恢复，purge=true 级联清理，开发阶段 缺口 #5）。
  */
 data class AccountDeleteReport (
     /**
@@ -6951,7 +6951,7 @@ public object FfiConverterTypeAccountDeleteReport: FfiConverterRustBuffer<Accoun
 
 
 /**
- * 账户摘要（list_accounts 门面投影；M1-W3 缺口 #1）。
+ * 账户摘要（list_accounts 门面投影；开发阶段 缺口 #1）。
  */
 data class AccountSummaryRecord (
     var `id`: kotlin.Long, 
@@ -7057,7 +7057,7 @@ public object FfiConverterTypeAttachmentRecord: FfiConverterRustBuffer<Attachmen
 
 
 /**
- * 附件下载回执（R-20261203-018）。
+ * 附件下载回执（相关改进）。
  */
 data class AttachmentSaved (
     var `savedPath`: kotlin.String, 
@@ -7249,19 +7249,19 @@ data class ComposeInput (
     var `subject`: kotlin.String?, 
     var `bodyText`: kotlin.String, 
     /**
-     * **HTML 正文（R-034）**：`Some` 且非空白 → 发送走 `multipart/alternative`
+     * **HTML 正文（相关改进）**：`Some` 且非空白 → 发送走 `multipart/alternative`
      * （text/plain = `body_text` 兜底，text/html = 本字段）；`None`/空白 = 纯文本
      * 发送（原字节口径不变）。草稿同存（draft.body_html_ref → blobs）。
      * 注：撰写页切 HTML 模式时 `body_text` 仍必须给（去标签兜底），core 不做反向填充。
      */
     var `bodyHtml`: kotlin.String?, 
     /**
-     * 定时发送（R-052 P1①）：UTC epoch ms；None = 立即发送（原语义）。
+     * 定时发送（相关改进 P1①）：UTC epoch ms；None = 立即发送（原语义）。
      * Some(t) 时 send_mail 只入队不投递（process_outbox 到点才发）。
      */
     var `scheduledAt`: kotlin.Long?, 
     /**
-     * 端到端加密（W25 v1.1）：true = 逐收件人匹配联系人/钥匙环公钥（contact.pgp_pubkey
+     * 端到端加密（开发阶段 v1.1）：true = 逐收件人匹配联系人/钥匙环公钥（contact.pgp_pubkey
      * 优先，pgp_key.key_armored 兜底）→ RFC 3156 multipart/encrypted 发送；
      * 有收件人无公钥时按 pgp 缺钥策略（默认明文发送，可设 reject 拒绝）。
      */
@@ -7388,7 +7388,7 @@ public object FfiConverterTypeConflictRecord: FfiConverterRustBuffer<ConflictRec
 
 
 /**
- * 连接测试结果（test_connection 门面用例；IMAP/SMTP 分探 + 20s 超时，M1-W3 缺口 #2）。
+ * 连接测试结果（test_connection 门面用例；IMAP/SMTP 分探 + 20s 超时，开发阶段 缺口 #2）。
  */
 data class ConnectionTestRecord (
     var `imapOk`: kotlin.Boolean, 
@@ -7431,7 +7431,7 @@ public object FfiConverterTypeConnectionTestRecord: FfiConverterRustBuffer<Conne
 
 
 /**
- * 通讯录联系人投影（W25 v1.1：contact 表；前端通讯录 Tab / 联系人编辑）。
+ * 通讯录联系人投影（开发阶段 v1.1：contact 表；前端通讯录 Tab / 联系人编辑）。
  */
 data class ContactRecord (
     var `id`: kotlin.Long, 
@@ -7606,9 +7606,9 @@ public object FfiConverterTypeDeviceRegisterReport: FfiConverterRustBuffer<Devic
 
 
 /**
- * 草稿投影（`list_drafts`，R-20261211-008 core 侧）。
+ * 草稿投影（`list_drafts`，相关改进 core 侧）。
  *
- * draft 表只存 `body_ref`（正文在 blobs，逐文件 AEAD，D-04a）与
+ * draft 表只存 `body_ref`（正文在 blobs，逐文件 AEAD，分级加密）与
  * `recipients_json`/`cc_json`/`bcc_json`（地址数组的 JSON 串）——没有正文字段。
  * 因此本投影由门面组装：`body_text` 从 blob 读回（与 `get_message` 的
  * `body_html_ref` 读法同源）、收件人三态从 JSON 反序列化（与 `save_draft` /
@@ -7627,7 +7627,7 @@ data class DraftRecord (
      */
     var `bodyText`: kotlin.String, 
     /**
-     * HTML 正文（R-034；draft.body_html_ref → blobs 读出；None = 纯文本草稿）。
+     * HTML 正文（相关改进；draft.body_html_ref → blobs 读出；None = 纯文本草稿）。
      */
     var `bodyHtml`: kotlin.String?, 
     var `to`: List<kotlin.String>, 
@@ -7707,23 +7707,23 @@ data class FolderRecord (
     var `lastUid`: kotlin.Long, 
     var `isSynced`: kotlin.Boolean, 
     /**
-     * W12 R-20261204-011：父文件夹（嵌套树；None = 顶层）。
+     * 开发阶段 相关改进：父文件夹（嵌套树；None = 顶层）。
      */
     var `parentId`: kotlin.Long?, 
     /**
-     * W12 R-20261204-011：默认五文件夹保护（不可删/不可改远端名）。
+     * 开发阶段 相关改进：默认五文件夹保护（不可删/不可改远端名）。
      */
     var `isProtected`: kotlin.Boolean, 
     /**
-     * R-20261216：LIST 分隔符（None = NIL 无层级）。
+     * 相关改进：LIST 分隔符（None = NIL 无层级）。
      */
     var `delimiter`: kotlin.String?, 
     /**
-     * R-20261216：false = `\Noselect`/虚拟容器（不可 SELECT，仅作容器）。
+     * 相关改进：false = `\Noselect`/虚拟容器（不可 SELECT，仅作容器）。
      */
     var `isSelectable`: kotlin.Boolean, 
     /**
-     * R-20261216：`\Noinferiors`（不得再有子文件夹）。
+     * 相关改进：`\Noinferiors`（不得再有子文件夹）。
      */
     var `isNoInferiors`: kotlin.Boolean
 ) {
@@ -7789,7 +7789,7 @@ public object FfiConverterTypeFolderRecord: FfiConverterRustBuffer<FolderRecord>
 
 
 /**
- * W12 R-20261204-010：邮件统计（账号级聚合 + 各文件夹表格行）。
+ * 开发阶段 相关改进：邮件统计（账号级聚合 + 各文件夹表格行）。
  */
 data class FolderStatRow (
     var `folderId`: kotlin.Long, 
@@ -8002,7 +8002,7 @@ public object FfiConverterTypeIdentityRecord: FfiConverterRustBuffer<IdentityRec
 
 
 /**
- * W12 R-20261204-010：导入 .eml 单文件载荷（文件名 + 原始字节）。
+ * 开发阶段 相关改进：导入 .eml 单文件载荷（文件名 + 原始字节）。
  */
 data class ImportEmlFile (
     var `name`: kotlin.String, 
@@ -8037,7 +8037,7 @@ public object FfiConverterTypeImportEmlFile: FfiConverterRustBuffer<ImportEmlFil
 
 
 /**
- * W12 R-20261204-010：导入回执。
+ * 开发阶段 相关改进：导入回执。
  */
 data class ImportEmlsRecord (
     /**
@@ -8234,7 +8234,7 @@ public object FfiConverterTypeLicenseVerifyResult: FfiConverterRustBuffer<Licens
 
 
 /**
- * 外发附件（R-20261204-085）：base64 编码字节随门面入参传递（Windows 壳侧
+ * 外发附件（相关改进）：base64 编码字节随门面入参传递（Windows 壳侧
  * rfd 读文件后 b64；解码在门面内完成）。**FFI 面新增 Record，不改既有
  * ComposeInput 签名**——既有方法 checksum 不变，Android 绑定（jmail_api.kt）
  * 待下波移动端波次重生成（本波 Windows 直链 Rust 零影响）。
@@ -8276,7 +8276,7 @@ public object FfiConverterTypeMailAttachment: FfiConverterRustBuffer<MailAttachm
 
 
 /**
- * W12 R-20261204-010：全部已读回执。
+ * 开发阶段 相关改进：全部已读回执。
  */
 data class MarkFolderReadRecord (
     /**
@@ -8284,7 +8284,7 @@ data class MarkFolderReadRecord (
      */
     var `affected`: kotlin.Long, 
     /**
-     * 是否已同步远端（本轮 = false，UID STORE 批量直发留 W4 回放后切换）。
+     * 是否已同步远端（本轮 = false，UID STORE 批量直发留 开发阶段 回放后切换）。
      */
     var `remoteSynced`: kotlin.Boolean
 ) {
@@ -8338,11 +8338,11 @@ data class MessageRecord (
     var `orphaned`: kotlin.Boolean, 
     /**
      * 净化后 HTML 正文（body_html_ref 读出经 ammonia 白名单净化；无 HTML part = None；
-     * 原始 HTML 不出 FFI 面，M1-W3 缺口 #8）
+     * 原始 HTML 不出 FFI 面，开发阶段 缺口 #8）
      */
     var `safeHtml`: kotlin.String?, 
     /**
-     * 反钓鱼风险位（R-20261203-019：整封级风险标记随详情出 FFI，前端链接确认框警示）。
+     * 反钓鱼风险位（相关改进：整封级风险标记随详情出 FFI，前端链接确认框警示）。
      */
     var `riskFlags`: kotlin.Long, 
     /**
@@ -8350,14 +8350,14 @@ data class MessageRecord (
      */
     var `authResults`: kotlin.String?, 
     /**
-     * R-20261203-026：邮件总大小（解码后总字节 = 正文 UTF-8 字节 + 附件解码字节和；
+     * 相关改进：邮件总大小（解码后总字节 = 正文 UTF-8 字节 + 附件解码字节和；
      * message_record_from 投影为正文字节，get_message 叠加附件 size——阅读窗/
      * 原文按钮左侧与附件区标题右侧展示口径）。
      */
     var `totalSize`: kotlin.Long, 
     var `attachments`: List<AttachmentRecord>, 
     /**
-     * 端到端加密标记（W25 v1.1；get_message 详情级检测 RFC 3156/inline PGP MESSAGE）。
+     * 端到端加密标记（开发阶段 v1.1；get_message 详情级检测 RFC 3156/inline PGP MESSAGE）。
      */
     var `isEncrypted`: kotlin.Boolean, 
     /**
@@ -8690,7 +8690,7 @@ public object FfiConverterTypeOAuth2TokenRequest: FfiConverterRustBuffer<OAuth2T
 
 
 /**
- * 发件队列项投影（list_outbox / get_outbox_item，M1-W3 缺口 #6/#7）。
+ * 发件队列项投影（list_outbox / get_outbox_item，开发阶段 缺口 #6/#7）。
  */
 data class OutboxRecord (
     var `id`: kotlin.Long, 
@@ -9433,7 +9433,7 @@ data class SanitizedBody (
      */
     var `fetchState`: FetchState, 
     /**
-     * 邮件总大小（正文字节 + 附件解码字节和，R-026 同口径）。
+     * 邮件总大小（正文字节 + 附件解码字节和，相关改进 同口径）。
      */
     var `totalSize`: kotlin.Long
 ) {
@@ -9755,16 +9755,16 @@ data class ThreadSummaryRecord (
     var `isMuted`: kotlin.Boolean, 
     var `flags`: kotlin.Long, 
     /**
-     * W21 R-20261204-066：星标（flags & msg_flags::FLAGGED，IMAP \Flagged 对齐；
+     * 开发阶段 相关改进：星标（flags & msg_flags::FLAGGED，IMAP \Flagged 对齐；
      * 前端列表星标图标 / 右键菜单开关 / 「仅看星标」过滤直接消费）。
      */
     var `starred`: kotlin.Boolean, 
     /**
-     * 最新邮件附件标记（R-20261203-016 曲别针）。
+     * 最新邮件附件标记（相关改进 曲别针）。
      */
     var `hasAttachments`: kotlin.Boolean, 
     /**
-     * R-20261203-026：最新邮件总大小（解码后总字节 = 正文 + 附件；列表项展示）。
+     * 相关改进：最新邮件总大小（解码后总字节 = 正文 + 附件；列表项展示）。
      */
     var `totalSize`: kotlin.Long
 ) {
@@ -11095,7 +11095,7 @@ public object FfiConverterSequenceTypeThreadSummaryRecord: FfiConverterRustBuffe
     
 
         /**
-         * 三端同一 schema_version（D-23；启动时与 UI 侧校验，不匹配 fail-fast）。
+         * 三端同一 schema_version（三端同库；启动时与 UI 侧校验，不匹配 fail-fast）。
          */ fun `schemaVersion`(): kotlin.Long {
             return FfiConverterLong.lift(
     uniffiRustCall() { _status ->

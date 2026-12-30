@@ -1,5 +1,5 @@
 // Jmail Windows UI 入口（React 19 + Vite + zustand，02 §2.2）
-// W13 诊断基建：全局错误捕获（window.onerror/unhandledrejection）+ React ErrorBoundary
+// 开发阶段 诊断基建：全局错误捕获（window.onerror/unhandledrejection）+ React ErrorBoundary
 //   → invoke write_error_log 落盘 data\error-log.txt（白屏/崩溃不再无迹可循）。
 import React from "react";
 import { createRoot } from "react-dom/client";
@@ -69,7 +69,7 @@ if (!root) {
   throw new Error("Jmail: #root 节点缺失");
 }
 
-// R-20261204-100⑬：独立阅读窗路由——主 bundle 复用；hash 含 win=reader 时渲染
+// 相关改进⑬：独立阅读窗路由——主 bundle 复用；hash 含 win=reader 时渲染
 // 阅读子窗组件（否则主界面）。Tauri 主窗无 hash，零影响。
 const isReaderWin = (window.location.hash || "").includes("win=reader");
 

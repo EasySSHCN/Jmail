@@ -1,12 +1,12 @@
-//! DPAPI 平台注入（D-02 红线修正，M1-W3）：`CryptProtectData`/`CryptUnprotectData`
+//! DPAPI 平台注入（分层架构 规范修正，开发阶段）：`CryptProtectData`/`CryptUnprotectData`
 //! （用户范围，CRYPTPROTECT_UI_FORBIDDEN）FFI 绑定与默认实现**归位本平台 crate**——
 //! jmail-crypto 只经 `DpapiProvider` trait 注入调用，核心 crate 内零平台 API/平台分支。
 //!
 //! 手写 extern（零额外依赖，"最小依赖"路径，brief 明确允许）：仅 DPAPI 两函数 + LocalFree；
 //! CRYPTPROTECT_PROMPTSTRUCT 传 null。DPAPI 绑定用户配置文件，U 盘换机不可解密
-//! → 便携模式必须主密码（D-15 / 04 §4.3）。
+//! → 便携模式必须主密码（凭据保管 / 04 §4.3）。
 
-/// DPAPI 注入 trait（D-02 注入点）：实现方保证 protect 输出绑定当前用户配置文件。
+/// DPAPI 注入 trait（分层架构 注入点）：实现方保证 protect 输出绑定当前用户配置文件。
 /// 错误统一 String（本 crate 不依赖 jmail-crypto，依赖单向 crypto → platform）。
 pub trait DpapiProvider: Send + Sync {
     /// 保护（用户范围）。`description` 供 DPAPI 数据描述（CryptUnprotectData 可回读）。
@@ -58,7 +58,7 @@ extern "system" {
 }
 
 /// Windows 默认实现（jmail-crypto `DpapiStore` 的出厂注入档）。
-/// 类型本身全平台可见（便于门面引用）；FFI 实现仅 Windows 编译（D-02：平台代码只在本 crate）。
+/// 类型本身全平台可见（便于门面引用）；FFI 实现仅 Windows 编译（分层架构：平台代码只在本 crate）。
 #[derive(Debug, Clone, Copy, Default)]
 pub struct WindowsDpapiProvider;
 

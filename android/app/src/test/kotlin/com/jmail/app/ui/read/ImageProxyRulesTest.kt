@@ -8,7 +8,7 @@ import org.junit.Test
 import kotlinx.coroutines.runBlocking
 
 /**
- * 图片代理纯规则 + 取图编排单测（R-20261211-012）。
+ * 图片代理纯规则 + 取图编排单测（相关改进）。
  *
  * 覆盖审计要求的「图片 URL 改写规则」：收集 / 规范化 / srcset 剥除 / 内联改写 /
  * 取不到时清空（绝不保留远程 URL 让 WebView 直连）/ MIME 嗅探 / CSP 口径。

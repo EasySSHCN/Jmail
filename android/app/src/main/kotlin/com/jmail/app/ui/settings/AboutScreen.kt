@@ -37,7 +37,7 @@ import kotlinx.coroutines.launch
  * （构建类型 / flavor / 最小与目标 SDK）、MIT 许可（仓库根 LICENSE，Copyright (c) 2026 EasySSHCN ·
  * Jmail）、官网链接（https://jmail.cn）、检查更新。
  *
- * 检查更新（0.8.20 OTA M2）：迁至统一 [com.jmail.app.ota.OtaManager]（签名清单→下载→校验→系统安装器），
+ * 检查更新（0.8.20 OTA 开发阶段）：迁至统一 [com.jmail.app.ota.OtaManager]（签名清单→下载→校验→系统安装器），
  * 入口区块见 [OtaUpdateSection]；手动检查时仍顺带触发撤销清单同步（repo.syncRevokeManifest）。
  */
 @Composable
@@ -101,7 +101,7 @@ fun AboutScreen(repo: com.jmail.app.data.MailRepository, onBack: () -> Unit) {
         JmailSettingDivider()
 
         JmailGroupHeader(stringResource(R.string.about_group_links))
-        // 0.8.20 OTA M2：检查更新 / 自动检查频率 / Beta 渠道 / 下载-校验-安装全流程
+        // 0.8.20 OTA 开发阶段：检查更新 / 自动检查频率 / Beta 渠道 / 下载-校验-安装全流程
         OtaUpdateSection(
             onBeforeManualCheck = {
                 // S11 §11.5④：撤销清单同步随更新检查触发（非阻塞，失败静默保留旧表）

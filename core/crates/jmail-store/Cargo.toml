@@ -3,7 +3,7 @@ name = "jmail-store"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Jmail 本地库层：SQLCipher 加密 + 迁移框架 + 12 表 DDL + FTS5 外部内容表 + 分词器 + DAO（D-04/D-04a）"
+description = "Jmail 本地库层：SQLCipher 加密 + 迁移框架 + 12 表 DDL + FTS5 外部内容表 + 分词器 + DAO（相关设计决策）"
 
 [dependencies]
 jmail-model.workspace = true

@@ -17,7 +17,7 @@ import com.jmail.app.R
 import com.jmail.app.ui.theme.JmailTokens
 
 /**
- * 空态体系四类（docs/10 §4 #21 / 用例4，W5-W6）：
+ * 空态体系四类（docs/10 §4 #21 / 设计项，开发阶段）：
  * 文件夹空 / 搜索无结果 / 无账户（primary 添加按钮→向导）/ 无网络（重试按钮）。
  * 插画位 = 品牌 logo 灰阶（"Jmail" 字符 onSurfaceVariant 色即灰阶语义）+ 引导按钮。
  */

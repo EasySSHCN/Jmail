@@ -1,6 +1,6 @@
 //! NAPI 导出方法实现（brief 绑定子集 19 方法，camelCase）。
 //! 每方法：JS 线程解析参数 → pending Promise + 自管 runtime spawn → tsfn 回投结果。
-//! ID 全部 i64（同源 SQLite rowid，D-24）；错误统一 Error(String) reject。
+//! ID 全部 i64（同源 SQLite rowid，设计决策）；错误统一 Error(String) reject。
 
 use std::future::Future;
 use std::sync::Arc;
@@ -241,7 +241,7 @@ pub(crate) unsafe extern "C" fn list_accounts_impl(env: napi_env, cbinfo: napi_c
 }
 
 // ── deleteAccount(accountId: number, purge?: boolean): Promise<string AccountDeleteReport JSON> ──
-// R-20261214-002：门面 jmail_api::JmailCore::delete_account 已有真实实现（lib.rs:3049），
+// 相关改进：门面 jmail_api::JmailCore::delete_account 已有真实实现（lib.rs:3049），
 // 此处补 NAPI 导出面。purge=true 硬删（级联清 12 表 + blob + 凭据）；默认 false 软删（对齐
 // Windows SettingsView.tsx:971 的 purge=false 口径）。回执 JSON 与门面 AccountDeleteReport
 // 同形（mode / blobFilesRemoved），供 ArkTS 如实上浮。
@@ -363,7 +363,7 @@ pub(crate) unsafe extern "C" fn search_threads_count_impl(env: napi_env, cbinfo:
     })
 }
 
-// ── 逐封平铺（R-20261221-003「会话聚合开关」off 态；每封邮件独立一行）──
+// ── 逐封平铺（相关改进「会话聚合开关」off 态；每封邮件独立一行）──
 
 // listThreadsFlat(accountId, folderId?: number, offset: number, limit: number): Promise<string>
 pub(crate) unsafe extern "C" fn list_threads_flat_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
@@ -460,7 +460,7 @@ pub(crate) unsafe extern "C" fn update_draft_impl(env: napi_env, cbinfo: napi_ca
     })
 }
 
-// ── listDrafts(accountId): Promise<string DraftRecord[] JSON>（R-20261211-008）──
+// ── listDrafts(accountId): Promise<string DraftRecord[] JSON>（相关改进）──
 // 正文由核心自 blob 读回、to/cc/bcc 由 recipients_json/cc_json/bcc_json 还原，
 // ArkTS 侧零 blob/JSON 处理（与 listLabels 同款 json_list 口径）。
 pub(crate) unsafe extern "C" fn list_drafts_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
@@ -501,7 +501,7 @@ pub(crate) unsafe extern "C" fn send_mail_impl(env: napi_env, cbinfo: napi_callb
         let compose = dto::parse_compose(&json)?;
         let core = core()?;
         let receipt = match attachments_json {
-            // 附件非空 → multipart/mixed（R-20261204-085）
+            // 附件非空 → multipart/mixed（相关改进）
             Some(a) if !a.trim().is_empty() && a.trim() != "[]" => {
                 let atts = dto::parse_attachments(&a)?;
                 core.send_mail_with_attachments(compose, atts).await.map_err(|e| e.to_string())?
@@ -528,7 +528,7 @@ pub(crate) unsafe extern "C" fn process_outbox_impl(env: napi_env, cbinfo: napi_
 }
 
 // ── syncAccount(accountId, callback: (progressJson: string) => void): Promise<string SyncReport> ──
-// 进度经 threadsafe function 实时投递（门面 mpsc → 回调即时转发，M1-W3 缺口 #7 口径）。
+// 进度经 threadsafe function 实时投递（门面 mpsc → 回调即时转发，开发阶段 缺口 #7 口径）。
 pub(crate) unsafe extern "C" fn sync_account_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
     let args = read_args(env, cbinfo, 2);
     let account_id = match arg_optional_i64(env, &args, 0) {
@@ -588,7 +588,7 @@ pub(crate) unsafe extern "C" fn move_message_impl(env: napi_env, cbinfo: napi_ca
     })
 }
 
-// ── markFolderRead(folderId): Promise<string MarkFolderReadRecord>（W12 R-010 口径）──
+// ── markFolderRead(folderId): Promise<string MarkFolderReadRecord>（开发阶段 相关改进 口径）──
 pub(crate) unsafe extern "C" fn mark_folder_read_impl(env: napi_env, cbinfo: napi_callback_info) -> napi_value {
     let args = read_args(env, cbinfo, 1);
     let folder_id = match arg_optional_i64(env, &args, 0) {
@@ -1083,7 +1083,7 @@ pub(crate) unsafe extern "C" fn jprobe_run_impl(env: napi_env, cbinfo: napi_call
     i64_to_value(env, crate::napi_jprobe_run() as i64)
 }
 
-// ── 匿名设备统计上报（R-20261214-004 · 0.8.22 批次）——core stats.rs 原语的 NAPI 面 ──
+// ── 匿名设备统计上报（相关改进 · 0.8.22 批次）——core stats.rs 原语的 NAPI 面 ──
 // fail-silent：实现层零错误外抛，逻辑/退避/排队全在 core stats.rs。
 
 /// statsSetEnabled(enabled: boolean): Promise<void> —— 开关；关 ⇒ core 清空队列零外发。

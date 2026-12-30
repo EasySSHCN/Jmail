@@ -64,7 +64,7 @@ object StorageBridge {
 
     /**
      * SAF 写入失败时的兜底落地点：写入公共「下载/Jmail/」目录（MediaStore Downloads，
-     * API 29+；本工程 minSdk 29 ✓）。R-20261215-007：用户所选 SAF 目录可能因机型/授权
+     * API 29+；本工程 minSdk 29 ✓）。相关改进：用户所选 SAF 目录可能因机型/授权
      * 拒绝写入（EPERM），此时功能仍应可用——落到用户可见的下载目录并如实报告位置。
      * @return 新建文档的 Uri；失败 null。
      */

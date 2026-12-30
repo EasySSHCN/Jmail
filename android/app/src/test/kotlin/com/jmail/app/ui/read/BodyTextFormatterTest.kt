@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * R-20261215-006（用例2）回归：纯文本正文显示前规范化（无空格长串场景 + 畸形控制字符）。
+ * 相关改进（设计项）回归：纯文本正文显示前规范化（无空格长串场景 + 畸形控制字符）。
  */
 class BodyTextFormatterTest {
 

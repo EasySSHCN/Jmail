@@ -45,16 +45,16 @@ import uniffi.jmail_api.AccountSummaryRecord
 import uniffi.jmail_model.AuthType
 
 /**
- * 账户管理子页（R-20261214-001：Android「删除账户 / 重新授权」入口接线）。
+ * 账户管理子页（相关改进：Android「删除账户 / 重新授权」入口接线）。
  *
- * 三端一致性专项（与 Windows SettingsView W14 R-093① 同口径、鸿蒙 R-20261214-002 同批）：
+ * 三端一致性专项（与 Windows SettingsView 开发阶段 相关改进① 同口径、鸿蒙 相关改进 同批）：
  * - 删除账户：全账户类型可用（core delete_account purge=false，软删 + 本机缓存清除，
  *   服务器邮件不受影响）；二次确认对话框 + 后果文案；
  * - 重新授权：新凭据覆盖（core update_account_secret，core 内连通性分探 → 落盘）。
  *   仅 PASSWORD / APP_PASSWORD 账户显示——O_AUTH2 需浏览器授权流程，Android 端 core
  *   尚未接入（wizard_preset_oauth2_hint 同口径），按需求「无该能力的账户类型只显示适用项」隐藏。
  *
- * 数据面全部走 core 门面（红线 2）：repo.deleteAccount / repo.updateAccountSecret。
+ * 数据面全部走 core 门面（规范 2）：repo.deleteAccount / repo.updateAccountSecret。
  * 结果反馈走 repo.notify（UiEvent.Notice → 全局 Snackbar）；失败经 emitFailure 上报。
  * 无障碍：每个动作挂 testTag + contentDescription 在可点击节点上（案例库判据）。
  */

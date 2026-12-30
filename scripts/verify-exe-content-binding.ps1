@@ -1,4 +1,4 @@
-﻿# verify-exe-content-binding.ps1 —— P0 2026-12-22（R-20261222-001）
+﻿# verify-exe-content-binding.ps1 —— P0 2026-12-22
 # 发布件前端内容绑定门禁：解包 Tauri 发布 exe 内嵌前端资产（brotli/gzip），
 # 断言关键前端串命中（x-jmail-threads / threadGroupOn / move 相关串），
 # 并用对照词（raw Rust 串 + 解包 JS 必现串）证明扫描方法有效。

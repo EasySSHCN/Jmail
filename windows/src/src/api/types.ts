@@ -51,9 +51,9 @@ export interface ThreadSummaryDto {
   isPinned: boolean;
   isMuted: boolean;
   flags: number;
-  /** 最新邮件附件标记（R-20261203-016 曲别针） */
+  /** 最新邮件附件标记（相关改进 曲别针） */
   hasAttachments: boolean;
-  /** R-026：最新邮件总大小（解码后总字节 = 正文 + 附件；列表项时间下一行展示） */
+  /** 相关改进：最新邮件总大小（解码后总字节 = 正文 + 附件；列表项时间下一行展示） */
   totalSize: number;
 }
 
@@ -66,19 +66,19 @@ export interface FolderDto {
   uidvalidity: number;
   lastUid: number;
   isSynced: boolean;
-  /** W12 R-011：父文件夹（嵌套树；null = 顶层） */
+  /** 开发阶段 相关改进：父文件夹（嵌套树；null = 顶层） */
   parentId: number | null;
-  /** W12 R-011：默认五文件夹保护（不可删/不可改远端名） */
+  /** 开发阶段 相关改进：默认五文件夹保护（不可删/不可改远端名） */
   isProtected: boolean;
-  /** R-20261216：LIST 分隔符（null = NIL 无层级） */
+  /** 相关改进：LIST 分隔符（null = NIL 无层级） */
   delimiter: string | null;
-  /** R-20261216：false = \Noselect/虚拟容器（不可选，仅作容器） */
+  /** 相关改进：false = \Noselect/虚拟容器（不可选，仅作容器） */
   isSelectable: boolean;
-  /** R-20261216：\Noinferiors（不得再有子文件夹） */
+  /** 相关改进：\Noinferiors（不得再有子文件夹） */
   isNoInferiors: boolean;
 }
 
-/** W12 R-010：邮件统计行（各文件夹） */
+/** 开发阶段 相关改进：邮件统计行（各文件夹） */
 export interface FolderStatRow {
   folderId: number;
   name: string;
@@ -129,7 +129,7 @@ export const RiskFlags = {
   DANGEROUS_ATTACHMENT: 1 << 4,
 } as const;
 
-/** 链接投影行（R-019：url 真实地址 / text 锚文本 / risky 显示与实际不一致） */
+/** 链接投影行（相关改进：url 真实地址 / text 锚文本 / risky 显示与实际不一致） */
 export interface LinkItem {
   url: string;
   text: string;
@@ -154,18 +154,18 @@ export interface MessageDto {
   receivedAt: number;
   orphaned: boolean;
   riskFlags: number;
-  /** W14 R-094③：PGP 阅读三态（core 自动解密/签名核验投影） */
+  /** 开发阶段 相关改进③：PGP 阅读三态（core 自动解密/签名核验投影） */
   isEncrypted: boolean;
   pgpSignatureState: string | null;
   pgpLocked: boolean;
-  /** R-026：邮件总大小（解码后总字节 = 正文 + 附件；阅读窗原文按钮左侧/附件标题右侧口径） */
+  /** 相关改进：邮件总大小（解码后总字节 = 正文 + 附件；阅读窗原文按钮左侧/附件标题右侧口径） */
   totalSize: number;
   attachments: AttachmentDto[];
 }
 
 export interface MessageView {
   record: MessageDto;
-  /** 纯文本形态安全 HTML（默认视图，R-20261203-017 评审细化） */
+  /** 纯文本形态安全 HTML（默认视图，相关改进 评审细化） */
   plainHtml: string;
   /** 净化 HTML（仅 HTML 邮件存在；确认「显示 HTML」后使用） */
   safeHtml: string | null;
@@ -174,13 +174,13 @@ export interface MessageView {
 
 export interface SendReceiptDto {
   outboxId: number;
-  /** queued = 已定时入队（W26 R-052 P1①；到点由 process_outbox 投递） */
+  /** queued = 已定时入队（开发阶段 相关改进 P1①；到点由 process_outbox 投递） */
   state: "queued" | "sent" | "retrying" | "failed";
   messageRowId: number;
   detail: string;
 }
 
-/** W15 R-W4#3：发件队列项（core OutboxRecord 镜像；跨重启完整态） */
+/** 开发阶段 开发阶段#3：发件队列项（core OutboxRecord 镜像；跨重启完整态） */
 export interface OutboxItemDto {
   id: number;
   accountId: number;
@@ -193,7 +193,7 @@ export interface OutboxItemDto {
   recipients: string[];
 }
 
-/** W15 R-W4#4：远程图片拉取回执（hash = sha256(url) hex；jmail-img:// 缓存键） */
+/** 开发阶段 开发阶段#4：远程图片拉取回执（hash = sha256(url) hex；jmail-img:// 缓存键） */
 export interface ImageFetchedDto {
   hash: string;
   size: number;
@@ -220,13 +220,13 @@ export interface ComposeDto {
   bcc: string[];
   subject: string | null;
   bodyText: string;
-  /** W26 R-052 P1①：定时发送 UTC epoch ms；null/缺省 = 立即发送 */
+  /** 开发阶段 相关改进 P1①：定时发送 UTC epoch ms；null/缺省 = 立即发送 */
   scheduledAt?: number | null;
-  /** W28 R-085：附件（缺省/空 = 原纯文本口径；非空 = multipart/mixed 编码发送） */
+  /** 开发阶段 相关改进：附件（缺省/空 = 原纯文本口径；非空 = multipart/mixed 编码发送） */
   attachments?: ComposeAttachment[];
 }
 
-/** W28 R-085：外发附件（壳侧 rfd 读文件后 b64；core 解码编码 multipart part） */
+/** 开发阶段 相关改进：外发附件（壳侧 rfd 读文件后 b64；core 解码编码 multipart part） */
 export interface ComposeAttachment {
   filename: string;
   mimeType: string;
@@ -269,7 +269,7 @@ export interface LicenseVerifyResult {
 export interface AppInfo {
   dataDir: string;
   portable: boolean;
-  /** 数据根模式（R-20261203-008）：portable | explicit | fallback */
+  /** 数据根模式（相关改进）：portable | explicit | fallback */
   dataMode: string;
   /** %APPDATA% → 便携目录迁移来源（null = 未迁移） */
   migratedFrom: string | null;
@@ -280,13 +280,13 @@ export interface AppInfo {
   schemaVersion: number;
 }
 
-/** 工具栏配置（R-20261203-010；持久化 data\ui-config.json，随数据根便携）
- *  W10 R-20261204-006：扩展 attPerPage（附件分页每页条数记忆，缺省 10）。 */
+/** 工具栏配置（相关改进；持久化 data\ui-config.json，随数据根便携）
+ *  开发阶段 相关改进：扩展 attPerPage（附件分页每页条数记忆，缺省 10）。 */
 export interface ToolbarConfig {
   version: 1;
   /** 可见按钮的有序 id 列表（顺序即展示顺序） */
   buttons: string[];
-  /** 附件分页每页条数（10/20/50；缺省 10，W10 R-006 记忆项） */
+  /** 附件分页每页条数（10/20/50；缺省 10，开发阶段 相关改进 记忆项） */
   attPerPage?: number;
 }
 
@@ -327,9 +327,9 @@ export const MsgFlags = {
   DRAFT: 1 << 4,
 } as const;
 
-// ── W26 接线（R-052）：过滤规则（core 门面 DTO 镜像——records.rs 一一对应）──
+// ── 开发阶段 接线（相关改进）：过滤规则（core 门面 DTO 镜像——records.rs 一一对应）──
 // 数据面 = jmail-api 门面五用例（rules_list/create/update/delete/toggle 壳命令），
-// W25 的 ui-config mock 规则模型退役（MailRule → RuleRecord，引擎 = core jmail-rules）。
+// 开发阶段 的 ui-config mock 规则模型退役（MailRule → RuleRecord，引擎 = core jmail-rules）。
 
 export type RuleCondField =
   | "subject"
@@ -381,7 +381,7 @@ export interface RuleRecord {
   stopProcessing: boolean;
 }
 
-// ── W26 接线（R-052 P3⑦）：OpenPGP 门面 DTO 镜像 ────────────────────────────
+// ── 开发阶段 接线（相关改进 P3⑦）：OpenPGP 门面 DTO 镜像 ────────────────────────────
 
 export interface PgpKeypairGenerated {
   email: string;
@@ -408,7 +408,7 @@ export interface PgpKeyRecord {
   updatedAt: number;
 }
 
-// ── W26 接线（R-052 P3⑨）：Pro 设备绑定门面 DTO 镜像 ───────────────────────
+// ── 开发阶段 接线（相关改进 P3⑨）：Pro 设备绑定门面 DTO 镜像 ───────────────────────
 
 export interface DeviceRecord {
   id: number;
@@ -427,13 +427,13 @@ export interface DeviceRegisterReport {
   revokedAny: boolean;
 }
 
-/** Windows 0.8.21（R-20261220-006）：批量移动单封失败项（core MoveBatchFailure 镜像）。 */
+/** Windows 0.8.21（相关改进）：批量移动单封失败项（core MoveBatchFailure 镜像）。 */
 export interface MoveBatchFailure {
   messageId: number;
   error: string;
 }
 
-/** Windows 0.8.21（R-20261220-006）：批量移动结果（core MoveBatchResult 镜像，camelCase）。 */
+/** Windows 0.8.21（相关改进）：批量移动结果（core MoveBatchResult 镜像，camelCase）。 */
 export interface MoveBatchResult {
   moved: number[];
   failed: MoveBatchFailure[];
@@ -442,7 +442,48 @@ export interface MoveBatchResult {
   resynced?: number[];
 }
 
-/** W26：壳侧 sync-all-state 事件（智能通知精确计数 pulledNew 来源） */
+/** 2026-12-27 相关改进：Windows 同账号本地先行移动受理回执（本地迁移已提交）。 */
+export interface WinMoveAccepted {
+  batchId: string;
+  moved: number[];
+  alreadyInTarget: number[];
+}
+
+/** 2026-12-27 相关改进：win-move-async-result 事件（仅后台失败时发送一次）。 */
+export interface WinMoveAsyncEvent {
+  batchId: string;
+  accountId: number;
+  targetFolderId: number;
+  state: "failed_rolled_back" | "rollback_partial";
+  failed: MoveBatchFailure[];
+  rolledBack: number[];
+  rollbackFailed: MoveBatchFailure[];
+  movedCount: number;
+  cleanupErrors: string[];
+  message: string;
+}
+
+/** 2026-12-27 相关改进：move_messages_local_first_status 查询结果。 */
+export interface WinMoveBatchStatus {
+  batchId: string;
+  state: "pending" | "succeeded" | "failed_rolled_back" | "rollback_partial" | string;
+  moved: number[];
+  failed: MoveBatchFailure[];
+  rolledBack: number[];
+  rollbackFailed?: MoveBatchFailure[];
+  message?: string;
+}
+
+/** 2026-12-27 相关改进：跨账号复制结果（copied/skipped/failed 逐项）。 */
+export interface CrossAccountCopyResult {
+  targetAccountId: number;
+  targetFolderId: number;
+  copied: number[];
+  skipped: number[];
+  failed: MoveBatchFailure[];
+}
+
+/** 开发阶段：壳侧 sync-all-state 事件（智能通知精确计数 pulledNew 来源） */
 export interface SyncAllStateDto {
   accountId: number;
   email: string;
@@ -451,7 +492,7 @@ export interface SyncAllStateDto {
   state: "running" | "done" | "cancelled" | "failed" | "all_done";
   pulledNew: number;
   detail: string;
-  /** R-20261221-008：done 态携带本次到达 message rowid 集合（壳侧经既有
+  /** 相关改进：done 态携带本次到达 message rowid 集合（壳侧经既有
    *  SyncProgressCallback 事件流聚合；failed/cancelled 恒空数组） */
   newMailIds?: number[];
 }

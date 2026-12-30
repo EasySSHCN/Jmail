@@ -1,6 +1,6 @@
 // Jmail Android — settings.gradle.kts
 // 对齐 docs/05-android.md §2 工程结构（jmail-android）。
-// M4 骨架阶段仅挂 :app；后续模块按 05 §2 分批落地（core / data / feature/* / push/* / service / design）。
+// 开发阶段 骨架阶段仅挂 :app；后续模块按 05 §2 分批落地（core / data / feature/* / push/* / service / design）。
 pluginManagement {
     repositories {
         google {
@@ -19,7 +19,7 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        // TODO(M2, 05 §7.3): cn flavor 打包时评估接入国内镜像（阿里云 maven 占位坐标，禁静默偏离 05 文档口径）：
+        // TODO(开发阶段, 05 §7.3): cn flavor 打包时评估接入国内镜像（阿里云 maven 占位坐标，禁静默偏离 05 文档口径）：
         // maven("https://maven.aliyun.com/repository/public")
     }
 }

@@ -1,4 +1,4 @@
-//! R-20261221-003「邮件聚合显示开关（会话线程聚合）」store 层判据（0.8.22）。
+//! 相关改进「邮件聚合显示开关（会话线程聚合）」store 层判据（0.8.22）。
 //!
 //! 覆盖：`list_threads_flat` / `count_threads_flat`（逐封平铺列表与计数）、
 //! `search_threads_flat_q` / `count_search_threads_flat_q`（平铺搜索无去重）。

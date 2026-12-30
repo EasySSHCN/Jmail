@@ -1,4 +1,4 @@
-// R-20261221-001 项目协调 16:37 补充指令：向导首同步进度条——确定性进度计算纯函数（三端同口径）。
+// 相关改进 协调方 16:37 补充指令：向导首同步进度条——确定性进度计算纯函数（三端同口径）。
 // done = 已完成文件夹数（FolderSynced 逐夹计数），total = 账户文件夹总数（添加成功后
 // api.listFolders 取得）；total 取不到（null/<=0）或 done 越界 → 半确定条（indeterminate=true），
 // UI 退「已收 N 封」文案 + 滚动条。percent 恒在 [0,100]，determinate 时 = done/total*100。

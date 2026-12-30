@@ -1,4 +1,4 @@
-//! 验证①：SQLCipher 与 FTS5 共存（M0-2 建立并保留，M1-W1 对齐新 DDL：第 5 列 `snippet_text`
+//! 验证①：SQLCipher 与 FTS5 共存（M0-2 建立并保留，开发阶段 对齐新 DDL：第 5 列 `snippet_text`
 //! （ADR 改名）+ 第 6 列 `fts_tokens`（预分词 token 列））。
 //!
 //! 断言链：
@@ -46,7 +46,7 @@ fn fts5_virtual_table_works_inside_encrypted_db() {
     )
     .expect("建表");
 
-    // 2) FTS5 外部内容表（M1 形状：第 5 列 snippet_text + 第 6 列 fts_tokens）
+    // 2) FTS5 外部内容表（开发阶段 形状：第 5 列 snippet_text + 第 6 列 fts_tokens）
     conn.execute_batch(MESSAGE_FTS_DDL).expect("FTS5 虚拟表必须可在 SQLCipher 构建中创建");
     conn.execute_batch(
         "CREATE TRIGGER message_ai AFTER INSERT ON message BEGIN

@@ -1,19 +1,19 @@
 # Jmail（捷妹儿）Windows 单文件绿色版技术方案（04）
 
-> 版本 v0.1 · 2026-12-03 · 执行档（GLM-5.3-Flash）· 上游输入：brief.md、01-产品方案.md、02-技术架构.md（选型权威）、03-foxmail-rea-analysis.md
-> 权威服从：02 §9.1 Windows 端约束 = D-05～D-08、D-16、D-19；本文仅做落地细化，冲突时以 02 为准（差异见 §12）。
+> 版本 v0.1 · 2026-12-03 · 执行档（独立评审）· 上游输入：brief.md、01-产品方案.md、02-技术架构.md（选型权威）、03-foxmail-rea-analysis.md
+> 权威服从：02 §9.1 Windows 端约束 = 相关设计决策、设计决策、设计决策；本文仅做落地细化，冲突时以 02 为准（差异见 §12）。
 
 ## 0. 结论先行
 
-1. **壳选型确认 = Tauri2 + WebView2（D-05）**：单 exe 裸产物即绿色；Rust 核心 `jmail-api` 以 staticlib 形式**同进程直链**进主程序（Windows 无需 cdylib），零 FFI。
+1. **壳选型确认 = Tauri2 + WebView2（设计决策）**：单 exe 裸产物即绿色；Rust 核心 `jmail-api` 以 staticlib 形式**同进程直链**进主程序（Windows 无需 cdylib），零 FFI。
 2. **产物目标**：`target/release/Jmail.exe` ≤25MB（前端 dist + 图标全内嵌资源，`bundle.targets=["none"]`，不产 NSIS/MSI）。
-3. **数据目录（D-07）**：`exe 同级 data\` 优先（`portable.flag` / `data\jmail.db` / 可移动盘自动判定）；便携模式**零注册表、零 AppData**，WebView2 用户数据目录强制 `data\webview2\`。
-4. **WebView2（D-06）**：启动早期自检 → 失败弹原生 `MessageBoxW` 三选一 → 在线 Bootstrapper / 离线 Fixed Version（`runtime\` + `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER`）/ 企业说明页 jmail.cn/webview2。
-5. **自更新（D-08）**：清单 `https://jmail.cn/update/latest.json`（version + sha256 + Ed25519 minisign 签名 + min_version）；校验链 = Ed25519 → SHA256 → `WinVerifyTrust` Authenticode；替换用 **rename-swap**（`jmail.old.exe` 留存回滚）。
-6. **代码签名（D-20）**：EV 证书（SmartScreen 信誉即时建立），私钥按 CA/B 论坛新规入 HSM/云签名服务；CI 经托管机密签名，RFC 3161 时间戳。
-7. **崩溃上报（D-19）**：自建接收端 jmail.cn/crash，minidump 生成于本地 `data\crash\`，**opt-in 默认关**，上传经用户确认；禁国内第三方 SDK。
+3. **数据目录（设计决策）**：`exe 同级 data\` 优先（`portable.flag` / `data\jmail.db` / 可移动盘自动判定）；便携模式**零注册表、零 AppData**，WebView2 用户数据目录强制 `data\webview2\`。
+4. **WebView2（设计决策）**：启动早期自检 → 失败弹原生 `MessageBoxW` 三选一 → 在线 Bootstrapper / 离线 Fixed Version（`runtime\` + `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER`）/ 企业说明页 jmail.cn/webview2。
+5. **自更新（设计决策）**：清单 `https://jmail.cn/update/latest.json`（version + sha256 + Ed25519 minisign 签名 + min_version）；校验链 = Ed25519 → SHA256 → `WinVerifyTrust` Authenticode；替换用 **rename-swap**（`jmail.old.exe` 留存回滚）。
+6. **代码签名（设计决策）**：EV 证书（SmartScreen 信誉即时建立），私钥按 CA/B 论坛新规入 HSM/云签名服务；CI 经托管机密签名，RFC 3161 时间戳。
+7. **崩溃上报（设计决策）**：自建接收端 jmail.cn/crash，minidump 生成于本地 `data\crash\`，**opt-in 默认关**，上传经用户确认；禁国内第三方 SDK。
 8. **SmartScreen/杀软**：EV 签名 + 时间戳 + 官网直下 + SHA256 公示；更新写 `data\update\` 再 rename-swap（不原地覆写自身）降低误报；预留微软误报门户与国产杀软白名单提交通道。
-9. **里程碑**：Windows 线在 M0（3 周）完成 4 项 POC，M1（12 周）按 W1–W12 拆分推进；验收门禁 = 01 §2.2 M1 硬指标 + 本文 §10.3 专项补充项。
+9. **里程碑**：Windows 线在 M0（3 周）完成 4 项 POC，（12 周）按 拆分推进；验收门禁 = 01 §2.2 硬指标 + 本文 §10.3 专项补充项。
 10. **不推翻架构**：本文与 02 无选型级冲突；4 处实现级澄清（updater 插件边界、webviewInstallMode=skip、mailto 关联禁用、前端栈确认）记录于 §12。
 
 ---
@@ -22,14 +22,14 @@
 
 | D-ID | 决策 | 本文确认与细化落点 |
 |---|---|---|
-| D-05 | Tauri2 + WebView2；TS + React + Vite + TanStack Virtual；sandbox iframe + Rust 图片代理 | §2.3 工程结构、§3 配置、§3.3 自定义协议 `jmail-mail://` 与 `jmail-img://` |
-| D-06 | WebView2 缺失三级引导 | §5 检测 API、三选一弹窗、Fixed Version 旁路细节 |
-| D-07 | 便携数据策略：`--data-dir` > `JmailData` env > exe 旁 `data\` > 可移动盘自动 > `%APPDATA%\Jmail` | §4 判定顺序代码化 + 零残留保证清单 |
-| D-08 | 自更新三重校验（Ed25519 minisign + SHA256 + Authenticode）+ rename-swap + 上一版回滚 | §6 清单格式、校验时序、回滚与失败延迟 |
-| D-15 | Win 便携模式凭据 = 主密码 Argon2id → XChaCha20-Poly1305（`secrets.enc`） | §4.3 便携首启三选一交互约束 |
-| D-16 | rustls 强校验硬下线，不可远程关闭 | 客户端侧无任何校验开关代码路径（CI 断言，§10.3） |
-| D-19 | 崩溃统计 opt-in 默认关、自建接收端、地址脱敏、禁第三方 SDK | §8 crashpad 式 minidump 方案与隐私约束 |
-| D-20 | EV 代码签名 + 时间戳 + 签名密钥离线 | §7 证书申请、云签名/HSM、CI 流程 |
+| 设计决策 | Tauri2 + WebView2；TS + React + Vite + TanStack Virtual；sandbox iframe + Rust 图片代理 | §2.3 工程结构、§3 配置、§3.3 自定义协议 `jmail-mail://` 与 `jmail-img://` |
+| 设计决策 | WebView2 缺失三级引导 | §5 检测 API、三选一弹窗、Fixed Version 旁路细节 |
+| 设计决策 | 便携数据策略：`--data-dir` > `JmailData` env > exe 旁 `data\` > 可移动盘自动 > `%APPDATA%\Jmail` | §4 判定顺序代码化 + 零残留保证清单 |
+| 设计决策 | 自更新三重校验（Ed25519 minisign + SHA256 + Authenticode）+ rename-swap + 上一版回滚 | §6 清单格式、校验时序、回滚与失败延迟 |
+| 设计决策 | Win 便携模式凭据 = 主密码 Argon2id → XChaCha20-Poly1305（`secrets.enc`） | §4.3 便携首启三选一交互约束 |
+| 设计决策 | rustls 强校验硬下线，不可远程关闭 | 客户端侧无任何校验开关代码路径（CI 断言，§10.3） |
+| 设计决策 | 崩溃统计 opt-in 默认关、自建接收端、地址脱敏、禁第三方 SDK | §8 crashpad 式 minidump 方案与隐私约束 |
+| 设计决策 | EV 代码签名 + 时间戳 + 签名密钥离线 | §7 证书申请、云签名/HSM、CI 流程 |
 
 ---
 
@@ -50,8 +50,8 @@ Jmail.exe                          # 唯一分发物，≤25MB，x64，UTF-8 man
    └─ minidump 写入器（崩溃捕获，§8）
 ```
 
-- 关键点：**Windows 目标 `jmail-core` 以 `crate-type=["staticlib"]` 链入主程序**（Android/鸿蒙才用 cdylib/NAPI），符合 D-01"共享核心 + 三端各自 UI"且省去 DLL 分发。
-- 全量依赖静态链（rusqlite bundled（+ SQLCipher feature，D-04a 全库加密）、zstd、argon2、chacha20poly1305（blobs 逐文件 AEAD 原语）、ring（rustls 加密后端 provider，02 §9.2 ADR v0.1h）、rpgp），**无任何运行时 DLL**；MSVC CRT 以 `/MT` 静态化（避坑 03⑦-2 CRT 混杂）。
+- 关键点：**Windows 目标 `jmail-core` 以 `crate-type=["staticlib"]` 链入主程序**（Android/鸿蒙才用 cdylib/NAPI），符合 设计决策"共享核心 + 三端各自 UI"且省去 DLL 分发。
+- 全量依赖静态链（rusqlite bundled（+ SQLCipher feature，设计决策 全库加密）、zstd、argon2、chacha20poly1305（blobs 逐文件 AEAD 原语）、ring（rustls 加密后端 provider，02 §9.2 ADR v0.1h）、rpgp），**无任何运行时 DLL**；MSVC CRT 以 `/MT` 静态化（避坑 03⑦-2 CRT 混杂）。
 
 ### 2.2 运行时数据目录（exe 同级）
 
@@ -61,9 +61,9 @@ data\                          # 数据根（判定见 §4；不可写时回退 
 ├─ portable.flag               # 便携显式标记（空文件，首次判定后落盘）
 ├─ jmail.db / jmail.db-wal / -shm
 ├─ blobs\<account>\<aa>\<bb>\<sha256>.zst   # raw MIME 内容寻址（02 §5.1）
-├─ secrets.enc                 # 便携模式主密码加密凭据（D-15）
+├─ secrets.enc                 # 便携模式主密码加密凭据（设计决策）
 ├─ webview2\                   # WebView2 User Data Folder（强制重定向，零 %LOCALAPPDATA%）
-├─ logs\                       # 子系统分文件日志（imap/smtp/sync/ui/crash，脱敏，D-19）
+├─ logs\                       # 子系统分文件日志（imap/smtp/sync/ui/crash，脱敏，设计决策）
 ├─ update\                     # jmail.new.exe 下载与校验暂存（§6）
 ├─ crash\                      # 待上报 .dmp（用户可导出诊断包）
 └─ runtime\                    # 可选：离线 Fixed Version 解压处（§5.3，官网包提供）
@@ -80,10 +80,10 @@ apps/win/                      # Tauri2 壳工程
 │  ├─ capabilities/default.json# §3.2 最小权限
 │  └─ src/
 │     ├─ main.rs               # 数据目录判定 → WebView2 检测 → Builder
-│     ├─ portable.rs           # D-07 判定逻辑（§4）
-│     ├─ webview2_boot.rs      # D-06 引导（§5）
-│     ├─ updater.rs            # D-08 下载/校验/rename-swap（§6）
-│     ├─ crash.rs              # D-19 minidump（§8）
+│     ├─ portable.rs           # 设计决策 判定逻辑（§4）
+│     ├─ webview2_boot.rs      # 设计决策 引导（§5）
+│     ├─ updater.rs            # 设计决策 下载/校验/rename-swap（§6）
+│     ├─ crash.rs              # 设计决策 minidump（§8）
 │     └─ protocols.rs          # jmail-mail:// 与 jmail-img://（§3.3）
 ├─ src/                        # React 19 + Vite + TanStack Virtual（02 §2.2）
 └─ dist/                       # 构建产物，被 tauri 内嵌
@@ -128,7 +128,7 @@ scripts/ci/                    # build → sign → verify → publish 流水线
     "targets": ["none"],             // 绿色版核心配置：不产 NSIS/MSI，取 target/release 单 exe
     "icon": ["icons/jmail.ico"],
     "windows": {
-      "webviewInstallMode": { "type": "skip" },  // 关闭 Tauri 内置引导，由 D-06 自研三级引导接管（§12 澄清 b）
+      "webviewInstallMode": { "type": "skip" },  // 关闭 Tauri 内置引导，由 设计决策 自研三级引导接管（§12 澄清 b）
       "digestAlgorithm": "sha256",
       "timestampUrl": "http://timestamp.digicert.com",
       "nsis": null, "wix": null
@@ -157,7 +157,7 @@ scripts/ci/                    # build → sign → verify → publish 流水线
 
 - 明确**不授予**：`fs` 全量、`http`（前端直连网络——一切出站走 Rust 核心，满足 P1 本地优先审计）、`shell:execute`。
 
-### 3.3 邮件正文自定义协议（D-05 落地）
+### 3.3 邮件正文自定义协议（设计决策 落地）
 
 ```rust
 // protocols.rs：jmail-mail://<uuid> 返回 ammonia 净化后的 HTML，带响应头级 CSP
@@ -177,7 +177,7 @@ register_uri_scheme_protocol("jmail-mail", move |_app, request| {
 
 ---
 
-## 4. 绿色便携数据目录策略（D-07 细化）
+## 4. 绿色便携数据目录策略（设计决策 细化）
 
 ### 4.1 数据根判定（main.rs 早期执行，先于 Builder 创建窗口）
 
@@ -215,17 +215,17 @@ pub fn resolve_data_dir() -> (PathBuf, bool) {   // 返回 (data_dir, portable)�
 | 3 | 单实例锁不占注册表 | 锁文件 `data\jmail.lock`（退出即删）；`plugin-single-instance` 的命名内核对象非注册表项，允许 |
 | 4 | 日志/缓存/更新暂存全部收敛 | §2.2 目录树；无 Temp 散落（崩溃 dmp 也在 `data\crash\`） |
 | 5 | 相对路径可迁移 | DB 内不存绝对路径；`blobs` 引用相对 data 根；换盘/换机整目录复制即迁移 |
-| 6 | 验收度量 | Regshot 前/后 diff 注册表写入 = 0；AppData 目录 diff = 0（01 M1 硬指标） |
+| 6 | 验收度量 | Regshot 前/后 diff 注册表写入 = 0；AppData 目录 diff = 0（01 硬指标） |
 
 ### 4.3 便携模式行为约束
 
 - 可移动盘自动便携时：首启弹窗告知"检测到可移动磁盘，将以便携模式运行（数据存于 exe 旁 data\）"，用户可改存 `%APPDATA%`。
-- 便携模式凭据走**主密码**（D-15：DPAPI 绑定本机用户，U 盘换机不可解密）：首启三选一——①设置主密码 ②不保存凭据（每次输入）③切回安装模式（数据迁移到 %APPDATA% 后用 DPAPI）。
+- 便携模式凭据走**主密码**（设计决策：DPAPI 绑定本机用户，U 盘换机不可解密）：首启三选一——①设置主密码 ②不保存凭据（每次输入）③切回安装模式（数据迁移到 %APPDATA% 后用 DPAPI）。
 - 退出流程：停 IDLE → flush WAL checkpoint → 删 `.lock` → 托盘退出才真正退出（防 U 盘拔出丢数据：写路径全部先 WAL）。
 
 ---
 
-## 5. WebView2 检测与引导安装（D-06 细化）
+## 5. WebView2 检测与引导安装（设计决策 细化）
 
 ### 5.1 启动早期自检（任何 UI 创建之前）
 
@@ -254,12 +254,12 @@ fn detect() -> Option<String> { tauri::webview_version().ok() }
 
 ### 5.3 离线 Fixed Version（官网"离线包"路线）
 
-- Fixed Version 运行时（约 180–300MB，随版本）**不内嵌** exe（体积红线），官网单独提供 `jmail-runtime.zip`：解压到 exe 旁 `runtime\` 即被 §5.1 ② 自动识别。
+- Fixed Version 运行时（约 180–300MB，随版本）**不内嵌** exe（体积规范），官网单独提供 `jmail-runtime.zip`：解压到 exe 旁 `runtime\` 即被 §5.1 ② 自动识别。
 - 官网下载页按 WebView2 版本 → Jmail 版本兼容矩阵给出对应运行时版本（Tauri/wry 对运行时版本有最低要求，发布说明固化）。
 
 ---
 
-## 6. 更新 API 与签名校验（D-08 细化）
+## 6. 更新 API 与签名校验（设计决策 细化）
 
 ### 6.1 清单格式（02 §2.5 权威格式，服务端静态文件）
 
@@ -283,7 +283,7 @@ fn detect() -> Option<String> { tauri::webview_version().ok() }
 1. GET latest.json（reqwest + rustls，走系统代理；无任何设备指纹头）
 2. version 比较当前；< min_version → 强制提示不可跳过
 3. 下载到 data\update\jmail.new.exe（断点续传；失败重试 ≤3，指数退避）
-4. 校验① minisign Ed25519（公钥编译进 exe；私钥离线保管，D-20）
+4. 校验① minisign Ed25519（公钥编译进 exe；私钥离线保管，设计决策）
 5. 校验② SHA-256 与清单比对（防 CDN 篡改）
 6. 校验③ WinVerifyTrust 校验新 exe Authenticode：签名有效 + 主体 = 我方 EV 主体 + 时间戳在有效链
    （借鉴 03① Foxmail 自校验 wintrust 导入；任何一步失败 → 删除暂存 + 记日志 + 通知）
@@ -292,7 +292,7 @@ fn detect() -> Option<String> { tauri::webview_version().ok() }
 8. 新版首启校验自身签名通过后删除 jmail.old.exe；
    删除失败（占用）→ MoveFileEx(MOVE_DELAY_UNTIL_REBOOT) 延迟删除
 9. 失败回滚：新 exe 启动即崩（连续 3 次异常退出）→ 自动用 jmail.old.exe 还原 + 通知
-设置页提供"回滚到上一版"手动入口（D-08）。
+设置页提供"回滚到上一版"手动入口（设计决策）。
 ```
 
 ### 6.3 服务端要求
@@ -302,7 +302,7 @@ fn detect() -> Option<String> { tauri::webview_version().ok() }
 
 ---
 
-## 7. 代码签名证书申请与 CI 签名流程（D-20 细化）
+## 7. 代码签名证书申请与 CI 签名流程（设计决策 细化）
 
 ### 7.1 证书选型
 
@@ -312,7 +312,7 @@ fn detect() -> Option<String> { tauri::webview_version().ok() }
 | 主体 | 公司/个体工商户全称，与 PE VERSIONINFO `CompanyName`、官网 ICP 主体**三者一致** |
 | 私钥托管 | 遵循 CA/B Forum（2023-06 起）代码签名私钥必须 HSM：首选**云签名服务**（DigiCert KeyLocker / SSL.com eSigner / Azure Trusted Signing 国内可用性择优），备选本地签名机 + USB 令牌（FIPS 140-2 Level 2+，如 YubiKey FIPS / SafeNet eToken） |
 | 时间戳 | RFC 3161（DigiCert/GlobalSign TSA），双时间戳冗余；证书过期后签名仍被信任 |
-| 周期与预算 | 申请 1–2 周（含主体资质核验）；约 ¥6k–1 万/年（02 §8）；**M1 中段（约 W7）启动申请**，留 M1.5 前缓冲 |
+| 周期与预算 | 申请 1–2 周（含主体资质核验）；约 ¥6k–1 万/年（02 §8）；** 中段（约）启动申请**，留 前缓冲 |
 
 ### 7.2 CI 签名流水线（scripts/ci/release.yml）
 
@@ -335,15 +335,15 @@ fn detect() -> Option<String> { tauri::webview_version().ok() }
 
 ---
 
-## 8. 崩溃上报（D-19 细化）
+## 8. 崩溃上报（设计决策 细化）
 
 | 项 | 方案 |
 |---|---|
 | 捕获层 | Rust 侧 `crash-handler` + `minidump-writer` 挂 SEH 矢量异常处理器 → 写 `data\crash\<ts>.dmp`；前端 JS 错误经 tauri command 汇总到 `data\crash\js-<ts>.json`；panic hook 记 Rust panic 栈到 `logs\crash.log` |
 | 符号化 | CI 构建产出 `.pdb` 上传**私有符号服务**（jmail.cn 内网），服务端 `minidump-stackwalk` 离线解析；客户端永不上传符号 |
-| 上报策略 | **opt-in 默认关**（D-19；PIPL §13）：首次崩溃弹窗"上传匿名崩溃报告帮助改进"（勾选"总是"记忆）；上传前展示 dmp 内字符串抽样摘要（用户知情） |
-| 隐私红线 | dmp 含进程内存可能带邮件正文片段（WebView2 渲染进程）——因此：①opt-in 硬约束 ②上传走 jmail.cn/crash 自建端（无第三方）③报告绑定**随机匿名安装 ID**（可在设置重置），无设备指纹 ④日志地址脱敏（D-19）⑤设置页可"清除全部崩溃数据" |
-| 禁用项 | 禁 Bugly/腾讯 TMF/友盟等国内第三方崩溃 SDK（D-19 + 03⑥ 对照：Foxmail 用 Bugly，Jmail 明确差异化） |
+| 上报策略 | **opt-in 默认关**（设计决策；PIPL §13）：首次崩溃弹窗"上传匿名崩溃报告帮助改进"（勾选"总是"记忆）；上传前展示 dmp 内字符串抽样摘要（用户知情） |
+| 隐私规范 | dmp 含进程内存可能带邮件正文片段（WebView2 渲染进程）——因此：①opt-in 硬约束 ②上传走 jmail.cn/crash 自建端（无第三方）③报告绑定**随机匿名安装 ID**（可在设置重置），无设备指纹 ④日志地址脱敏（设计决策）⑤设置页可"清除全部崩溃数据" |
+| 禁用项 | 禁 Bugly/腾讯 TMF/友盟等国内第三方崩溃 SDK（设计决策 + 03⑥ 对照：Foxmail 用 Bugly，Jmail 明确差异化） |
 | 诊断包 | 设置页"导出诊断包"= zip(logs 脱敏 + 崩溃列表 + 版本信息)，用户主动提交客服，不经网络自动外发 |
 
 ---
@@ -358,7 +358,7 @@ fn detect() -> Option<String> { tauri::webview_version().ok() }
 ### 9.2 国产杀软（360/腾讯管家/火绒/金山）
 
 - 高发误报原因对照本方案：加壳/压缩（→**禁用 UPX**，Tauri 体积本可控）、原地覆写自身（→ rename-swap，新 exe 先落 `data\update\`）、无签名（→ EV）、写注册表驻留（→ 零注册表，行为天然干净）。
-- 提交通道：360 开放平台白名单申请、腾讯电脑管家误报申诉、火绒空中吊唁（提交样本）——**M1.5 期间集中提交**（公测前 4 周），全版本同主体同签名路径积累信任。
+- 提交通道：360 开放平台白名单申请、腾讯电脑管家误报申诉、火绒空中吊唁（提交样本）——** 期间集中提交**（公测前 4 周），全版本同主体同签名路径积累信任。
 - 行为纪律：更新器仅做"下载→校验→重命名→重启"，无进程注入、无驱动加载、无计划任务驻留（后台收信是应用内托盘常驻，非系统服务）；这些设计从源头压低误报面。
 
 ---
@@ -369,18 +369,18 @@ fn detect() -> Option<String> { tauri::webview_version().ok() }
 
 | 阶段 | 周 | Windows 线交付 |
 |---|---|---|
-| M0-W1 | 1 | Tauri2 骨架 + 便携判定 POC（Regshot 验证零残留）+ 单 exe ≤25MB 基线 |
-| M0-W2 | 2 | WebView2 三级引导 POC（干净 LTSC 虚机实测）；更新 rename-swap POC（自签测试证书） |
-| M0-W3 | 3 | CI 签名通路打通（测试证书）；冷启动 ≤1.5s 空库基线；启动 EV 证书主体资质办理 |
-| M1-W1–2 | 2 | 壳完备：三栏窗口、托盘常驻、单实例、深浅主题、三语切换 |
-| M1-W3–4 | 2 | data 目录与核心接入：jmail-api staticlib 直链、主密码三选一、secrets.enc |
-| M1-W5–6 | 2 | 搜索/列表/阅读/撰写主流程 + `jmail-mail://` 净化管线 + 图片代理 |
-| M1-W7–8 | 2 | 更新闭环联调（真证书）；**EV 证书提交申请**（周期缓冲） |
-| M1-W9–10 | 2 | 崩溃上报 + 日志子系统 + 性能专项（冷启动 ≤2.5s/10 万封、搜索 P95 ≤100ms、60fps） |
-| M1-W11 | 1 | 签名生效版构建；微软误报门户预审提交；杀软白名单提交 |
-| M1-W12 | 1 | 全量验收（§10.2/10.3）+ 回滚演练 + 发布候选 RC |
+| M0- | 1 | Tauri2 骨架 + 便携判定 POC（Regshot 验证零残留）+ 单 exe ≤25MB 基线 |
+| M0- | 2 | WebView2 三级引导 POC（干净 LTSC 虚机实测）；更新 rename-swap POC（自签测试证书） |
+| M0- | 3 | CI 签名通路打通（测试证书）；冷启动 ≤1.5s 空库基线；启动 EV 证书主体资质办理 |
+| –2 | 2 | 壳完备：三栏窗口、托盘常驻、单实例、深浅主题、三语切换 |
+| –4 | 2 | data 目录与核心接入：jmail-api staticlib 直链、主密码三选一、secrets.enc |
+| –6 | 2 | 搜索/列表/阅读/撰写主流程 + `jmail-mail://` 净化管线 + 图片代理 |
+| –8 | 2 | 更新闭环联调（真证书）；**EV 证书提交申请**（周期缓冲） |
+| –10 | 2 | 崩溃上报 + 日志子系统 + 性能专项（冷启动 ≤2.5s/10 万封、搜索 P95 ≤100ms、60fps） |
+| | 1 | 签名生效版构建；微软误报门户预审提交；杀软白名单提交 |
+| | 1 | 全量验收（§10.2/10.3）+ 回滚演练 + 发布候选 RC |
 
-### 10.2 验收门禁（引用 01 §2.2 M1 硬指标，全部 Go/No-Go）
+### 10.2 验收门禁（引用 01 §2.2 硬指标，全部 Go/No-Go）
 
 单文件 ≤25MB；Regshot 注册表/AppData diff = 0；双击到首屏 ≤1.5s（空库）；10 万封冷启动 ≤2.5s；搜索 P95 ≤100ms；60fps 滚动；空闲内存 ≤250MB；IDLE 新邮件 ≤5s；1 万封首同步 ≤10 分钟；崩溃率 <0.5%；更新成功率 ≥99%；WAL + 自动备份下库损坏 0；data 明文口令扫描 = 0；TLS 校验无关闭开关；Authenticode 签名有效。
 
@@ -404,11 +404,11 @@ fn detect() -> Option<String> { tauri::webview_version().ok() }
 |---|---|---|---|
 | LTSC/老机 WebView2 缺失且无法联网安装 | 中 | 中 | §5 Fixed Version 官网离线包 + 企业页；`runtime\` 旁路零配置识别 |
 | Fixed Version 与 Tauri 运行时版本不匹配 | 低 | 高 | 兼容矩阵固化进发布说明；CI 用对应运行时冒烟（§10.3 A2） |
-| EV 证书申请延期（主体资质/核验慢） | 中 | 中 | M1-W7 提前启动（早于 02 的 M1.5 时点）；期间测试证书走内测渠道 |
+| EV 证书申请延期（主体资质/核验慢） | 中 | 中 | 提前启动（早于 02 的 时点）；期间测试证书走内测渠道 |
 | 更新时 exe 被杀软锁定导致 rename 失败 | 中 | 中 | 重试 + `MOVE_DELAY_UNTIL_REBOOT` 兜底 + 用户提示；更新前若检测杀软占用先请求退出 |
 | SmartScreen 缓存期拦截（EV 未生效/主体变更） | 低 | 中 | 官网引导文案；误报门户申诉；主体永不变更纪律 |
 | 杀软误报爆发 | 中 | 中 | §9.2 白名单预提交 + 禁 UPX + rename-swap 行为纪律 + 版本回滚 |
-| 崩溃 dmp 隐私争议（PIPL） | 低 | 高 | opt-in 默认关 + 摘要展示 + 匿名 ID + 一键清除（§8 红线五条） |
+| 崩溃 dmp 隐私争议（PIPL） | 低 | 高 | opt-in 默认关 + 摘要展示 + 匿名 ID + 一键清除（§8 规范五条） |
 | Tauri2 大版本 breaking change | 中 | 中 | Cargo 锁定 + 升级走独立分支 + CI 全量冒烟后才合入 |
 | 单 exe 更新下载中断产生半包 | 低 | 低 | 断点续传 + sha256 校验前置 + 暂存区隔离（`data\update\`） |
 | 可移动盘 FAT32 4GB 文件限制（大库迁移） | 低 | 低 | blobs 内容寻址天然分片；备份 zip 分卷提示 |
@@ -419,9 +419,9 @@ fn detect() -> Option<String> { tauri::webview_version().ok() }
 
 本文**无选型级推翻**，以下为实现级澄清，均在 02 语义内，建议 02 §9.2 下轮 ADR 时收编：
 
-1. **D-08 "Tauri updater" 的实现边界**：tauri-plugin-updater 在 Windows 的默认更新物是 NSIS/MSI 安装器，且其原生清单格式（`platforms.<target>` + 裸 minisign signature）与 02 §2.5 权威清单字段（含 `min_version`、`sha256`、规范化签名串）不一致。故**清单/下载/三重校验/rename-swap 按本文 §6 自研实现**（Ed25519 minisign 算法族与 updater 插件相同），不引入 NSIS 安装器路径。D-08 的三重校验 + rename-swap + 回滚语义原样保留。
-2. **`bundle.windows.webviewInstallMode` 必须设为 `skip`**：Tauri 默认 `downloadBootstrapper` 会在缺 WebView2 时静默联网下载，违反 D-06"检测→用户三选一知情决策"的交互约束，故关闭内置引导，由自研 §5 接管。
-3. **mailto: 协议关联在便携模式禁用**：注册协议关联必须写注册表，与 D-07 便携模式"零注册表"互斥；安装模式（未来如有，需 ADR）方可开启。
+1. **设计决策 "Tauri updater" 的实现边界**：tauri-plugin-updater 在 Windows 的默认更新物是 NSIS/MSI 安装器，且其原生清单格式（`platforms.<target>` + 裸 minisign signature）与 02 §2.5 权威清单字段（含 `min_version`、`sha256`、规范化签名串）不一致。故**清单/下载/三重校验/rename-swap 按本文 §6 自研实现**（Ed25519 minisign 算法族与 updater 插件相同），不引入 NSIS 安装器路径。设计决策 的三重校验 + rename-swap + 回滚语义原样保留。
+2. **`bundle.windows.webviewInstallMode` 必须设为 `skip`**：Tauri 默认 `downloadBootstrapper` 会在缺 WebView2 时静默联网下载，违反 设计决策"检测→用户三选一知情决策"的交互约束，故关闭内置引导，由自研 §5 接管。
+3. **mailto: 协议关联在便携模式禁用**：注册协议关联必须写注册表，与 设计决策 便携模式"零注册表"互斥；安装模式（未来如有，需 ADR）方可开启。
 4. **前端栈确认服从 02 §2.2**（React 19 + Vite + Tailwind + TanStack Virtual + Zustand），无偏离；本文 §2.3 工程结构为其落位。
 
 ——以上，04-windows.md 完。

@@ -74,7 +74,7 @@
     },
     {
       "name": "compose_note",
-      "value": "작성 페이지 스켈레톤 자리표시자 (M3-W3+ 전체 화면 푸시 실현: 신원/칩 입력/초안 버퍼)"
+      "value": "작성 페이지 스켈레톤 자리표시자 (开发阶段+ 전체 화면 푸시 실현: 신원/칩 입력/초안 버퍼)"
     },
     {
       "name": "drawer_aggregate",
@@ -122,7 +122,7 @@
     },
     {
       "name": "search_note",
-      "value": "검색 페이지 스켈레톤 자리표시자 (M3-W3+ FTS 전문 검색 연결)"
+      "value": "검색 페이지 스켈레톤 자리표시자 (开发阶段+ FTS 전문 검색 연결)"
     },
     {
       "name": "settings_title",
@@ -166,7 +166,7 @@
     },
     {
       "name": "settings_note",
-      "value": "설정 센터 스켈레톤 자리표시자 (M3-W5+ 실제 그룹 착지)"
+      "value": "설정 센터 스켈레톤 자리표시자 (开发阶段+ 실제 그룹 착지)"
     },
     {
       "name": "read_thread_bar",
@@ -1895,6 +1895,18 @@
     {
       "name": "ota_err_open",
       "value": "설치 화면을 열 수 없습니다"
+    },
+    {
+      "name": "drawer_account_drag_hint",
+      "value": "계정을 길게 눌러 끌어서 순서 변경"
+    },
+    {
+      "name": "drawer_account_drag_active",
+      "value": "계정을 이동 중입니다. 손을 떼어 놓으세요"
+    },
+    {
+      "name": "drawer_account_moved_fmt",
+      "value": "%1$s번째로 이동했습니다"
     }
   ]
 }

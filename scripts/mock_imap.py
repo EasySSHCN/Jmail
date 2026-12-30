@@ -6,7 +6,8 @@ read-view actions (reply/forward/star/mark-unread/delete) and gestures.
 
 Plain IMAP (no TLS) so the app can be configured as "no encryption".
 Bound to 127.0.0.1 only -- the phone reaches it through `adb reverse`,
-never over the LAN (project red line: do not connect to <LAN_HOST_X>).
+never over the LAN. The mock server is a local test helper and does not
+initiate outbound LAN connections.
 
 Usage:
     python scripts/mock_imap.py [--port 1143] [--user test@example.invalid] [--pass test123]
@@ -497,7 +498,7 @@ class Session(threading.Thread):
     def handle_idle(self, tag, line):
         """IDLE: announce idling and HOLD until the client sends DONE.
 
-        2026-12-12（项目协调 纠正）：超时值必须是"远大于 App 的 29 分钟预算"，
+        2026-12-12（协调方 纠正）：超时值必须是"远大于 App 的 29 分钟预算"，
         否则 mock 每 30 秒 timeout 会强制结束 IDLE，客户端被迫重连，
         App 侧 29 分钟主动重发那条判据就永远观察不到。
         """
@@ -508,7 +509,7 @@ class Session(threading.Thread):
         # 造成秒级重连（实测 A0290-A0293 四次命令在一秒内完成）与日志爆炸。
         # 现在改为：IDLE 保持住，只有到达 deadline 时才推一次 EXISTS。
         # 需要"空闲期来新邮件"场景时，用 --idle-push-after 参数控制秒数。
-        # 2026-12-12（项目协调 纠正）：IDLE 期间**绝不主动推 EXISTS**。
+        # 2026-12-12（协调方 纠正）：IDLE 期间**绝不主动推 EXISTS**。
         # 推 EXISTS 会让客户端立刻 DONE -> SELECT -> FETCH -> 再 IDLE，
         # 连接永远是新的，App 侧的 29 分钟预算永远触发不了 —— 那个判据就废了。
         # 正确做法：纯保持连接，让客户端自己数到 29 分钟后主动重发。

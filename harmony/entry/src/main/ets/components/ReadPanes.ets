@@ -1,10 +1,10 @@
 /**
  * 阅读窗格（medium 双栏右窗格 / lg 三栏右列 / compact 推栈阅读页复用，docs/10 §3/§4 #8）。
- * M3 W1~W2 接真数据：listThreadMessages → MessageDto[] 堆叠渲染（最新在下简化为线性卡列）。
+ * 开发阶段 开发阶段 接真数据：listThreadMessages → MessageDto[] 堆叠渲染（最新在下简化为线性卡列）。
  * 正文双通道（docs/10 §7-1 禁用清单全开 + 06 §8）：
- *   - safeHtml 存在 → Web 组件渲染（javaScriptAccess(false)/fileAccess(false)/domStorageAccess(false)/
+ *   - safeHtml 存在 → Web 组件经 WebviewController.loadData 注入正文（src 仅初始 about:blank；javaScriptAccess(false)/fileAccess(false)/domStorageAccess(false)/
  *     databaseAccess(false)/onlineImageAccess(false)/mixedMode(None)/onLoadIntercept 拦外链——
- *     原始 HTML 不出 FFI 面（v0.1u 净化语义），远程图片默认不加载（§4-19，"显示图片"随 W3+）。
+ *     原始 HTML 不出 FFI 面（v0.1u 净化语义），远程图片默认不加载（§4-19，"显示图片"随 开发阶段+）。
  *   - 否则 body_text 纯文本渲染（16px/行距 1.6 口径）。
  * 空态：品牌 logo 灰阶 + 「选择一封邮件阅读」。
  */
@@ -15,14 +15,15 @@ import { webview } from '@kit.ArkWeb';
 
 import { JmailRepository } from '../commons/core/JmailRepository';
 import { AttachmentDto, MessageDto } from '../commons/core/JmailDtos';
+import { shouldBlockDocNavigation } from '../commons/reader/ReaderHtmlLogic';
 
-// ArkUI `Text.lineHeight()` 参数是 fp 绝对值，禁倍率（R-20261221-002 根因）：
+// ArkUI `Text.lineHeight()` 参数是 fp 绝对值，禁倍率（相关改进 根因）：
 // 0.8.11 Android Compose 修复的 lineHeight=1.6（合法倍率）移植到 ArkTS 后行高仅 1.6fp，
 // 多行正文逐行叠画成"乱码块"。修复：按字号 16fp × 1.6 = 26fp 落绝对值常量。
 const BODY_FONT_SIZE: number = 16;    // 与 float.json reader_body_size=16.0 对齐
 const BODY_LINE_HEIGHT: number = 26;  // ArkUI lineHeight 为 fp 绝对值，禁倍率；= BODY_FONT_SIZE × 1.6
 
-// ── 反钓鱼风险位（H2 / R-20261211-013）──────────────────────────────────────
+// ── 反钓鱼风险位（H2 / 相关改进）──────────────────────────────────────
 // 位定义与 core/crates/jmail-mail/src/lib.rs:16-26 `pub mod risk` 逐位一致：
 //   SPOOFED_DISPLAY=1<<0（显示名仿冒/域名仿冒/punycode 域）
 //   REPLYTO_MISMATCH=1<<1  AUTH_RESULTS_FAIL=1<<2  LINK_TEXT_MISMATCH=1<<3
@@ -226,14 +227,23 @@ export struct MailBodyView {
   @Param allowImages: boolean = false;
   @Local docHtml: string = '';
   private controller: webview.WebviewController = new webview.WebviewController();
+  /** Web 控制器已绑定（只有 onControllerAttached 之后才允许调用 loadData）。 */
+  private controllerAttached: boolean = false;
+  /** 初始 about:blank 已结束：等首帧 onPageEnd 后再 loadData，避免被初始导航覆盖。 */
+  private initialPageReady: boolean = false;
+  /** 主文档加载失败回落纯文本（子资源错误不触发）。 */
+  @Local fallbackToText: boolean = false;
   @Local imagesBusy: boolean = false;
   @Local imageError: string = '';
+
+  /** 图片加载世代：切换邮件/关闭图片后丢弃在途 loadImages 的收尾重载。 */
+  private loadGen: number = 0;
 
   /** url → data: URI（放行后经核心代理填充）。 */
   private imageCache: Map<string, string> = new Map<string, string>();
 
   aboutToAppear(): void {
-    this.docHtml = this.composeDoc(false);
+    this.applyDoc(this.composeDoc(false));
     if (this.allowImages) {
       this.loadImages();
     }
@@ -244,18 +254,48 @@ export struct MailBodyView {
     if (this.allowImages) {
       this.loadImages();
     } else {
+      this.loadGen++;
+      this.imagesBusy = false;
       this.imageCache.clear();
-      this.docHtml = this.composeDoc(false);
+      this.applyDoc(this.composeDoc(false));
     }
   }
 
   @Monitor('message')
   onMessageChanged(): void {
+    this.loadGen++;
+    this.imagesBusy = false;
     this.imageCache.clear();
     this.imageError = '';
-    this.docHtml = this.composeDoc(this.allowImages);
+    this.applyDoc(this.composeDoc(this.allowImages));
     if (this.allowImages) {
       this.loadImages();
+    }
+  }
+
+  /** 统一文档入口：更新 docHtml（并清回落标志），控制器绑定后立即重载。 */
+  private applyDoc(html: string): void {
+    this.docHtml = html;
+    this.fallbackToText = false;
+    this.loadDoc();
+  }
+
+  /**
+   * 通过 WebviewController.loadData 注入 HTML 原文。
+   * Web({ src }) 只接受资源地址（URL），直接把 HTML 原文塞进 src 会加载不到文档。
+   * baseUrl 用 'data'，使主文档 URL 落在 onLoadIntercept 放行的 data: 协议内。
+   */
+  private loadDoc(): void {
+    if (!this.controllerAttached || this.docHtml === '') {
+      return;
+    }
+    try {
+      this.controller.loadData(this.docHtml, 'text/html', 'UTF-8', 'data');
+    } catch (e) {
+      hilog.warn(0x0000, 'MailBodyView', 'loadData failed: %{public}s', (e as Error).message);
+      this.fallbackToText = true;
+      this.controllerAttached = false;
+      this.initialPageReady = false;
     }
   }
 
@@ -296,9 +336,11 @@ export struct MailBodyView {
 
   /** 逐张经核心代理取图（失败只留痕 + 页内提示，不阻塞正文）。 */
   private async loadImages(): Promise<void> {
+    const gen = ++this.loadGen;
     const urls = this.imageUrls();
     if (urls.length === 0) {
-      this.docHtml = this.composeDoc(false);
+      this.imagesBusy = false;
+      this.applyDoc(this.composeDoc(false));
       return;
     }
     this.imagesBusy = true;
@@ -310,24 +352,34 @@ export struct MailBodyView {
       }
       try {
         const b64 = await JmailRepository.fetchRemoteImage(url);
+        if (gen !== this.loadGen) {
+          return;
+        }
         if (b64 !== '') {
           this.imageCache.set(url, `data:image/*;base64,${b64}`);
         }
       } catch (e) {
+        if (gen !== this.loadGen) {
+          return;
+        }
         failed++;
         hilog.warn(0x0000, 'MailBodyView', 'fetchRemoteImage failed: %{public}s', (e as Error).message);
       }
+    }
+    if (gen !== this.loadGen) {
+      return;
     }
     this.imagesBusy = false;
     if (failed > 0) {
       this.imageError = `${failed}`;
     }
-    this.docHtml = this.composeDoc(true);
+    this.applyDoc(this.composeDoc(true));
   }
 
   build() {
     Column() {
-      if (this.message !== null && this.message.safeHtml !== null && this.message.safeHtml !== '') {
+      if (this.message !== null && this.message.safeHtml !== null && this.message.safeHtml !== ''
+        && !this.fallbackToText) {
         if (this.imagesBusy) {
           Row({ space: 6 }) {
             LoadingProgress()
@@ -348,26 +400,48 @@ export struct MailBodyView {
             .padding({ left: $r('app.float.mobile_gutter_edge'), top: 4, bottom: 4 })
         }
         // docs/10 §7-1 禁用清单：javaScriptAccess(false) 等属性链 + onLoadIntercept 拦外链
-        // R-20261221-004（项目负责人 0.8.22 实测「聚合展开内嵌小页、正文不完整」）：Web 改
+        // 相关改进（项目负责人 0.8.22 实测「聚合展开内嵌小页、正文不完整」）：Web 改
         // SYNC_RENDER + FIT_CONTENT 自适应内容高度——去掉固定视口高度，正文完整展开、
         // 由外层 List 统一滚动，不再是内嵌小页（华为官方口径：FIT_CONTENT 需配 SYNC_RENDER
         // 规避 ASYNC_RENDER 7680px 视口上限）。
-        Web({ src: this.docHtml, controller: this.controller, renderMode: RenderMode.SYNC_RENDER })
+        Web({ src: 'about:blank', controller: this.controller, renderMode: RenderMode.SYNC_RENDER })
           .javaScriptAccess(false)
           .fileAccess(false)
           .databaseAccess(false)
           .domStorageAccess(false)
           .onlineImageAccess(false)
           .mixedMode(MixedMode.None)
+          .onControllerAttached(() => {
+            // 控制器绑定成功后才允许调用 Web API；初始文档等 about:blank 首帧结束再加载
+            this.controllerAttached = true;
+          })
+          .onPageEnd(() => {
+            // 初始 about:blank 加载完成后注入正文；后续切邮件/图片重载走 applyDoc→loadDoc
+            if (!this.initialPageReady) {
+              this.initialPageReady = true;
+              this.loadDoc();
+            }
+          })
           .onLoadIntercept((event) => {
-            // 外链/子资源全部拦截（正文内不应有外联；防御性兜底）
-            return true;
+            // 仅放行本文档（about:blank 占位 / data: 内联文档）；外链等一律拦截
+            return shouldBlockDocNavigation(event.data.getRequestUrl());
+          })
+          .onErrorReceive((event) => {
+            // 仅主文档加载失败回落纯文本；图片等子资源错误不触发，避免正文被误伤
+            if (!event.request.isMainFrame()) {
+              return;
+            }
+            hilog.warn(0x0000, 'MailBodyView', 'html main frame load failed: %{public}s',
+              event.error.getErrorInfo());
+            this.fallbackToText = true;
+            this.controllerAttached = false;
+            this.initialPageReady = false;
           })
           .width('100%')
           .layoutMode(WebLayoutMode.FIT_CONTENT)
           .backgroundColor($r('app.color.c_surface'))
       } else if (this.message !== null) {
-        // R-20261221-004：纯文本正文去掉内嵌 Scroll 固定高容器，直接自适应高度展开，
+        // 相关改进：纯文本正文去掉内嵌 Scroll 固定高容器，直接自适应高度展开，
         // 完整渲染（外层 List 统一滚动）；行高口径不变（BODY_LINE_HEIGHT fp 绝对值）。
         Text(this.message.pgpBodyText !== null ? this.message.pgpBodyText : this.message.bodyText)
           .fontSize($r('app.float.reader_body_size'))
@@ -463,7 +537,7 @@ export struct MailThreadView {
   build() {
     Column() {
       if (this.subject !== '') {
-        // R-20261221-004：标题区（主题）底色 = c_surface_alt，与正文区（c_surface / c_bg）
+        // 相关改进：标题区（主题）底色 = c_surface_alt，与正文区（c_surface / c_bg）
         // 区分；色值全部取 design/tokens.json 既有层级 token，零新色值。
         Column() {
           Text(this.subject)
@@ -506,11 +580,11 @@ export struct MailThreadView {
           ForEach(this.messages, (m: MessageDto) => {
             ListItem() {
               Column() {
-                // R-20261221-004：来信人/时间头部块底色 = c_surface_alt（与正文区 c_surface 区分）
+                // 相关改进：来信人/时间头部块底色 = c_surface_alt（与正文区 c_surface 区分）
                 Column({ space: 8 }) {
                   mailCardHeader(m)
                   if (m.riskFlags !== 0) {
-                    // 反钓鱼横幅三态（H2 / R-20261211-013）：按 riskFlags 位聚合 高/中/低，
+                    // 反钓鱼横幅三态（H2 / 相关改进）：按 riskFlags 位聚合 高/中/低，
                     // 横幅内可点开展开具体命中项列表（旧实现二态单横幅、无级别、无明细）
                     RiskBanner({ flags: m.riskFlags })
                   }
@@ -549,7 +623,7 @@ export struct MailThreadView {
                   .scrollBar(BarState.Off)
                   .width('100%')
                 }
-                // R-20261221-004：正文不再固定高度（estimateBodyHeight 钳 120~600/320 造成
+                // 相关改进：正文不再固定高度（estimateBodyHeight 钳 120~600/320 造成
                 // 内嵌小页截断），MailBodyView 自适应内容高度完整展开，外层 List 统一滚动。
                 MailBodyView({ message: m, allowImages: this.allowImages })
               }
@@ -571,7 +645,7 @@ export struct MailThreadView {
 }
 
 /**
- * 纯文本/HTML 正文卡片估高（纯函数，供单测；R-20261221-002 联动）。
+ * 纯文本/HTML 正文卡片估高（纯函数，供单测；相关改进 联动）。
  * 纯文本行距与渲染常量 BODY_LINE_HEIGHT=26fp（=字号16fp×1.6）一致：
  *   每行约 40 字 → 行数 = floor(len/40)，行高 26，基础高度 120，区间钳 120~600。
  */

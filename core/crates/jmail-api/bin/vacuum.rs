@@ -1,6 +1,6 @@
-//! R-20261204-008：VACUUM 瘦身维护工具（vacuum.ps1 调用，Windows 专用）。
+//! 相关改进：VACUUM 瘦身维护工具（vacuum.ps1 调用，Windows 专用）。
 //!
-//! 真实库 = SQLCipher 加密（D-04a）——better-sqlite3 等外部工具打不开，
+//! 真实库 = SQLCipher 加密（分级加密）——better-sqlite3 等外部工具打不开，
 //! 本 bin 经 jmail-platform DPAPI 解同目录 secrets.enc 的 db_key 后
 //! Store::open 执行 wal_checkpoint(TRUNCATE) → VACUUM → wal_checkpoint(TRUNCATE)，
 //! 输出 JSON 统计（前后 page_count/freelist_count/page_size；零正文输出）。

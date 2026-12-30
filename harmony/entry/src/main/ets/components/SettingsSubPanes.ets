@@ -1,10 +1,10 @@
 /**
- * 设置中心四个子页（M3-W3 真实化：docs/10 §4 #13 设置中心子页推栈 / §4 #22 发件箱子页 用例10）。
+ * 设置中心四个子页（开发阶段 真实化：docs/10 §4 #13 设置中心子页推栈 / §4 #22 发件箱子页 设计项）。
  *
  * 背景（项目负责人 鸿蒙 7 真机实测缺陷）：设置页五行里只有「语言」行接了 onSelectRow，
  * 账户管理 / 外观 / 发件箱 / 关于 四行点了毫无反应。本文件即这四行的真实落点：
  *   - AccountsPane    账户管理：listAccounts 真数据 + 进入添加账户（复用 AccountWizardPane）
- *                     + 删除账户（R-20261214-002 实装：行内二次确认 → 核心软删
+ *                     + 删除账户（相关改进 实装：行内二次确认 → 核心软删
  *                     purge=false，删账户配置；邮件数据保留可恢复；
  *                     成功 toast+刷新，失败原文上浮）+ 空态。
  *   - AppearancePane  外观：主题三态（跟随系统/浅色/深色）+ 字号档（标准/大）+ 列表密度；
@@ -24,7 +24,7 @@ import { pasteboard } from '@kit.BasicServicesKit';
 import { JmailRepository } from '../commons/core/JmailRepository';
 import { AccountDto, FolderDto, LicenseVerifyDto, MessageDto, ScheduledDto, ThreadDto } from '../commons/core/JmailDtos';
 import { ThemePrefs, ThemeSettings } from '../commons/ThemePrefs';
-import { SpecialUse, resolveSpecialFolder } from '../commons/MailActions';
+import { SpecialUse, invalidateFolders, resolveSpecialFolder } from '../commons/MailActions';
 import {
   VIP_STATE_ACTIVE, VIP_STATE_EXPIRED, VIP_STATE_LOADING, VIP_STATE_NONE, VIP_STATE_REVOKED,
   VIP_REVOKED_PREFIX, atAccountLimit, formatExpiryDate, vipStateOf
@@ -33,10 +33,10 @@ import { toast } from '../commons/Toast';
 import { formatMailTime } from './ReadPanes';
 
 /** 关于页构建标记（发版流水线可替换为构建时间戳常量；与 AppScope/app.json5 版本号互补）。 */
-const BUILD_STAMP: string = '2026-12-11 · M3-W3';
-/** 官网地址（占位域名按 AGENTS.md §1：jmail.cn 主站）。 */
+const BUILD_STAMP: string = '2026-12-11 · 开发阶段';
+/** 官网地址（占位域名按 项目工程规范 §1：jmail.cn 主站）。 */
 const WEBSITE_URL: string = 'https://jmail.cn';
-/** VIP 续费页（方案 §5.2「已于 X 过期 → /renew.html 一键续费」；域名按 AGENTS.md §1 的 jmail.vip）。 */
+/** VIP 续费页（方案 §5.2「已于 X 过期 → /renew.html 一键续费」；域名按 项目工程规范 §1 的 jmail.vip）。 */
 const RENEW_URL: string = 'https://jmail.vip/renew.html';
 /** 子页列表拉取上限（发件箱/草稿箱视窗）。 */
 const SUBPAGE_LIMIT: number = 50;
@@ -95,7 +95,7 @@ export struct SubPageHeader {
 }
 
 /** 分段/选项 chip（选中 = primary 底白字，未选 = surfaceAlt 底正文色；胶囊圆角走 r_pill）。
- *  compact = 四钮同行档（R-20261221-007）：缩 padding/字号，保证四档一行不换行。 */
+ *  compact = 四钮同行档（相关改进）：缩 padding/字号，保证四档一行不换行。 */
 @ComponentV2
 export struct OptionChip {
   @Param label: ResourceStr = '';
@@ -145,6 +145,9 @@ export struct AccountsPane {
   /** 进入添加账户（宿主推 wizard 全屏流，复用 AccountWizardPane）。 */
   @Param onAddAccount: () => void = () => {
   };
+  /** 账户增删后通知宿主刷新账户/文件夹分组（Index 重载 accounts + foldersByAccount）。 */
+  @Param onAccountsChanged: () => void = () => {
+  };
   /** 宿主账户列表变更计数（向导完成后 +1 → 本页重载）。 */
   @Param refreshTick: number = 0;
   /** 有效账户上限（-1 = 不限；VIP 激活后由宿主刷新）。 */
@@ -192,7 +195,7 @@ export struct AccountsPane {
   }
 
   /**
-   * 删除账户（R-20261214-002 实装）：核心 deleteAccount(accountId, purge=false) 软删——
+   * 删除账户（相关改进 实装）：核心 deleteAccount(accountId, purge=false) 软删——
    * 删本机账户配置；邮件数据保留可恢复，重新添加账户可恢复访问（三端统一口径，对齐 Windows SettingsView）。
    */
   private async removeAccount(a: AccountDto): Promise<void> {
@@ -203,6 +206,8 @@ export struct AccountsPane {
     this.busyId = a.id;
     try {
       await JmailRepository.deleteAccount(a.id);
+      invalidateFolders(a.id); // 删除账户后清除该账户的 folder 缓存
+      this.onAccountsChanged(); // 宿主同步移除已删除账户的文件夹分组
       toast(this.resStr($r('app.string.accounts_deleted')));
       await this.refresh();
     } catch (e) {
@@ -600,7 +605,7 @@ export struct AppearancePane {
 }
 
 // ─────────────────────────────────────────────────────────────
-// 发件箱 / 草稿箱（用例10）
+// 发件箱 / 草稿箱（设计项）
 // ─────────────────────────────────────────────────────────────
 
 @ComponentV2
@@ -999,12 +1004,12 @@ export struct AboutPane {
   @Local version: string = '-';
   @Local buildStamp: string = BUILD_STAMP;
   @Local openError: string = '';
-  /** 凭据库形态真实值（H1 / R-20261211-004：core keystoreKind() 实值，不再隐藏）。 */
+  /** 凭据库形态真实值（H1 / 相关改进：core keystoreKind() 实值，不再隐藏）。 */
   @Local keystoreKind: string = '-';
 
   aboutToAppear(): void {
     try {
-      // 版本号运行时真值（AppScope/app.json5 versionName 编进 bundle，与 AGENTS.md 红线 5 同源）
+      // 版本号运行时真值（AppScope/app.json5 versionName 编进 bundle，与 项目工程规范 规范 5 同源）
       const info = bundleManager.getBundleInfoForSelfSync(bundleManager.BundleFlag.GET_BUNDLE_INFO_DEFAULT);
       this.version = info.versionName;
     } catch (e) {
@@ -1082,7 +1087,7 @@ export struct AboutPane {
 
       Scroll() {
         Column() {
-          // 品牌区（红线 8：LOGO 图 + 「J」红 + 「mail」正文色双 Text，不得整串拼接）
+          // 品牌区（规范 8：LOGO 图 + 「J」红 + 「mail」正文色双 Text，不得整串拼接）
           Row({ space: 6 }) {
             Image($r('app.media.logo_plate'))
               .width(40)
@@ -1127,7 +1132,7 @@ export struct AboutPane {
             .strokeWidth(1)
           this.infoLine($r('app.string.about_license'), this.resStr($r('app.string.about_license_value')))
 
-          // 0.8.20 OTA M3：检查更新入口（设置 → 关于 → 检查更新；独立子页含当前/最新/notes/自动检查/beta）
+          // 0.8.20 OTA 开发阶段：检查更新入口（设置 → 关于 → 检查更新；独立子页含当前/最新/notes/自动检查/beta）
           Row({ space: 8 }) {
             Text($r('app.string.settings_row_update'))
               .fontSize(14)

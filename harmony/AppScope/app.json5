@@ -1,32 +1,12 @@
-{
+﻿{
   "app": {
     "bundleName": "com.jmail.app",
     "vendor": "jmail",
-    // R-20261216-002 hotfix（harmony 单端特例）：versionName 0.8.11 → 0.8.12。
-    // versionCode 依据（<维护手册>「三端 versionCode 体系不同」）：
-    // versionCode 各端自成体系、只对齐 versionName ⇒ 鸿蒙沿用自身序列递增 20 → 21
-    // （不取 Android 的 80112 口径；Windows/Android 版本源本次不动）。
-    // 二次修复（13:2x 回调链接线）vc 21 → 22：vc21（c16e6fb5…）已装过真机并被 bm dump
-    // 取证绑定，递增 vc 以区分"首次修复件"与"二次修复件"，设备侧可识别覆盖安装。
-    // 三次修复（13:5x）vc 22 → 23：区分三修件。
-    // 四次修复（14:1x widget 输入面失焦）vc 23 → 24：区分四修件（发起延迟 300ms）。
-    // 五次修复（17:3x 应用锁根因修复）vc 24 → 25：区分五修件——官方 UserAuthResultCode
-    // SUCCESS=12500000（不是 0）、GENERAL_ERROR=12500002；旧代码把 12500000 误判为 general，
-    // 导致真成功被判失败并触发降级重试；本版按 SDK d.ts 完整枚举重映射并以 12500000 判解锁。
-    // 0.8.13 三端统一（R-20261216-004 + R-20261216-003）：0.8.12 鸿蒙单端特例归零；
-    // versionName 0.8.12 → 0.8.13，鸿蒙 versionCode 沿用自身序列 25 → 26。
-    // 0.8.14（R-20261217-003 base64 正文修复批）：versionName 0.8.13 → 0.8.14，
-    // 鸿蒙 versionCode 沿用自身序列 26 → 27（不取 Android 80140 口径）。
-    // 0.8.15（updater 自动检查/进度条 + 存量 base64 + 升级假成功批）：versionName 0.8.14 → 0.8.15，
-    // 鸿蒙 versionCode 沿用自身序列 27 → 28（不取 Android 80150 口径）。
-    // 0.8.20（移动端 OTA M1+M2+M3）：versionName 0.8.19 → 0.8.20，
-    // 鸿蒙 versionCode 沿用自身序列 32 → 33（不取 Android 80200 口径）。
-    // 0.8.21（P0 hotfix）：versionName 0.8.20 → 0.8.21，
-    // 鸿蒙 versionCode 沿用自身序列 33 → 34（不取 Android 80201 口径）。
-    // 0.8.22（发布批）：versionName 0.8.21 → 0.8.22，
-    // 鸿蒙 versionCode 沿用自身序列 34 → 35（不取 Android 80202 口径）。
-    "versionCode": 36,
-    "versionName": "0.8.23",
+    // 相关改进 hotfix锛坔armony 鍗曠鐗逛緥锛夛細versionName 0.8.11 鈫?0.8.12銆?    // versionCode 渚濇嵁锛坉ocs/AGENTS-妗堜緥搴?jmail.md銆屼笁绔?versionCode 浣撶郴涓嶅悓銆嶏級锛?    // versionCode 鍚勭鑷垚浣撶郴銆佸彧瀵归綈 versionName 鈬?楦胯挋娌跨敤鑷韩搴忓垪閫掑 20 鈫?21
+    // 锛堜笉鍙?Android 鐨?80112 鍙ｅ緞锛沇indows/Android 鐗堟湰婧愭湰娆′笉鍔級銆?    // 浜屾淇锛?3:2x 鍥炶皟閾炬帴绾匡級vc 21 鈫?22锛歷c21锛坈16e6fb5鈥︼級宸茶杩囩湡鏈哄苟琚?bm dump
+    // 鍙栬瘉缁戝畾锛岄€掑 vc 浠ュ尯鍒?棣栨淇浠?涓?浜屾淇浠?锛岃澶囦晶鍙瘑鍒鐩栧畨瑁呫€?    // 涓夋淇锛?3:5x锛塿c 22 鈫?23锛氬尯鍒嗕笁淇欢銆?    // 鍥涙淇锛?4:1x widget 杈撳叆闈㈠け鐒︼級vc 23 鈫?24锛氬尯鍒嗗洓淇欢锛堝彂璧峰欢杩?300ms锛夈€?    // 浜旀淇锛?7:3x 搴旂敤閿佹牴鍥犱慨澶嶏級vc 24 鈫?25锛氬尯鍒嗕簲淇欢鈥斺€斿畼鏂?UserAuthResultCode
+    // SUCCESS=12500000锛堜笉鏄?0锛夈€丟ENERAL_ERROR=12500002锛涙棫浠ｇ爜鎶?12500000 璇垽涓?general锛?    // 瀵艰嚧鐪熸垚鍔熻鍒ゅけ璐ュ苟瑙﹀彂闄嶇骇閲嶈瘯锛涙湰鐗堟寜 SDK d.ts 瀹屾暣鏋氫妇閲嶆槧灏勫苟浠?12500000 鍒よВ閿併€?    // 0.8.13 涓夌缁熶竴锛圧-20261216-004 + 相关改进锛夛細0.8.12 楦胯挋鍗曠鐗逛緥褰掗浂锛?    // versionName 0.8.12 鈫?0.8.13锛岄缚钂?versionCode 娌跨敤鑷韩搴忓垪 25 鈫?26銆?    // 0.8.14锛圧-20261217-003 base64 姝ｆ枃淇鎵癸級锛歷ersionName 0.8.13 鈫?0.8.14锛?    // 楦胯挋 versionCode 娌跨敤鑷韩搴忓垪 26 鈫?27锛堜笉鍙?Android 80140 鍙ｅ緞锛夈€?    // 0.8.15锛坲pdater 鑷姩妫€鏌?杩涘害鏉?+ 瀛橀噺 base64 + 鍗囩骇鍋囨垚鍔熸壒锛夛細versionName 0.8.14 鈫?0.8.15锛?    // 楦胯挋 versionCode 娌跨敤鑷韩搴忓垪 27 鈫?28锛堜笉鍙?Android 80150 鍙ｅ緞锛夈€?    // 0.8.20锛堢Щ鍔ㄧ OTA 开发阶段+开发阶段+开发阶段锛夛細versionName 0.8.19 鈫?0.8.20锛?    // 楦胯挋 versionCode 娌跨敤鑷韩搴忓垪 32 鈫?33锛堜笉鍙?Android 80200 鍙ｅ緞锛夈€?    // 0.8.21锛圥0 hotfix锛夛細versionName 0.8.20 鈫?0.8.21锛?    // 楦胯挋 versionCode 娌跨敤鑷韩搴忓垪 33 鈫?34锛堜笉鍙?Android 80201 鍙ｅ緞锛夈€?    // 0.8.22锛堝彂甯冩壒锛夛細versionName 0.8.21 鈫?0.8.22锛?    // 楦胯挋 versionCode 娌跨敤鑷韩搴忓垪 34 鈫?35锛堜笉鍙?Android 80202 鍙ｅ緞锛夈€?    // 0.8.24 璺宠繃鏈彂甯冿紙浠呭唴閮ㄥ€欓€夐獙璇侊級锛?.8.25 涓烘枃浠跺す甯冨眬淇鍚庨涓€欓€夊彂甯冪増锛?    // 0.8.25锛堝彂甯冩壒 相关改进锛夛細versionName 0.8.25 鈫?0.8.25锛岄缚钂?versionCode 娌跨敤鑷韩搴忓垪 38 鈫?39銆?    "versionCode": 38,
+    "versionName": "0.8.25",
     "icon": "$media:app_icon",
     "label": "$string:app_name"
   }

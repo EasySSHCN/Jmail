@@ -1,8 +1,8 @@
-// W15 R-W4#3：发件箱独立页（R-20261204-024-W4 / m1-w3-fix §7.3 前端跟随）。
-// 列表口径与主列表一致（R-010 多选同源规范）：状态列 queued/sending/sent/
+// 开发阶段 开发阶段#3：发件箱独立页（开发阶段 / m1-w3-fix §7.3 前端跟随）。
+// 列表口径与主列表一致（相关改进 多选同源规范）：状态列 queued/sending/sent/
 // failed/retrying + 单条重试/取消 + 分页 20/页（共享 PagerBar）。
 // 数据面 = 门面 list_outbox/list_outbox_count/retry_outbox_item/cancel_outbox_item
-// （UI 零 SQL 零协议，红线 2）。色值全部 var(--c-*) tokens（红线 4）。
+// （UI 零 SQL 零协议，规范 2）。色值全部 var(--c-*) tokens（规范 4）。
 import React from "react";
 import { useT } from "../i18n";
 import { useStore } from "../store";
@@ -49,7 +49,7 @@ export function OutboxView() {
             return (
               <div className="outbox-row" key={o.id}>
                 <span className={`receipt-chip ${o.state}`}>{t(`state.${o.state}`)}</span>
-                {/* W26：定时项徽标（OutboxRecord.scheduledAt 非空即显示，§7.1 消费点） */}
+                {/* 开发阶段：定时项徽标（OutboxRecord.scheduledAt 非空即显示，§7.1 消费点） */}
                 {o.scheduledAt != null && (
                   <span className="muted" title={t("compose.schedAt")}>
                     ⏰ {new Date(o.scheduledAt).toLocaleString()}
@@ -93,7 +93,7 @@ export function OutboxView() {
             perPage={PER}
             perOptions={[PER]}
             onPerPage={() => {
-              /* 固定 20/页（R-010 口径单值）；下拉保 PagerBar 契约 */
+              /* 固定 20/页（相关改进 口径单值）；下拉保 PagerBar 契约 */
             }}
             showingKey="outbox.showing"
             perLabelKey="outbox.perLabel"

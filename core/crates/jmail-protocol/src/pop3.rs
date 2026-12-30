@@ -1,7 +1,7 @@
 //! 自建 POP3 客户端（RFC 1939 基本命令 + RFC 2449 CAPA + RFC 2595 STLS +
 //! RFC 5034 AUTH XOAUTH2）。
 //!
-//! 定位（docs/02 D-03「IMAP/POP3/SMTP 现有」+ docs/07 §4）：POP3 是**兼容通道**，
+//! 定位（docs/02 协议栈「IMAP/POP3/SMTP 现有」+ docs/07 §4）：POP3 是**兼容通道**，
 //! 只有 INBOX 一个夹、无标志上推、无按需正文——语义落点为「TOP 0 头占位 /
 //! RETR 全文」两态（07 §4）。同步编排见 `jmail-sync::engine::Pop3SyncEngine`。
 //!
@@ -9,7 +9,7 @@
 //! - 隐式 TLS（995，`Security::Tls`）：先 rustls 握手再读问候；
 //! - 明文 + STLS（110，`Security::Starttls`）：问候 → CAPA 断言 STLS 能力 →
 //!   `STLS` → `+OK` → 在**同一 TCP 之上**升级 rustls → 二次 CAPA（断言无降级剥离）；
-//! - 证书源 webpki-roots only、强校验硬下线（ADR v0.1k / D-16，复用
+//! - 证书源 webpki-roots only、强校验硬下线（ADR v0.1k / 传输安全，复用
 //!   `jmail_crypto::tls::connector`）；
 //! - 代理隧道先建、TLS 后握（07 §8.3）：复用 `proxy_tunnel::dial_with_proxy`。
 //!
@@ -831,7 +831,7 @@ pub fn uidl_diff(remote: &[String], local: &[String]) -> (Vec<String>, Vec<Strin
     (added, gone)
 }
 
-// ── MailProvider 适配（D-03 抽象；门面 test_connection / 统一口令通道可复用）──
+// ── MailProvider 适配（协议栈 抽象；门面 test_connection / 统一口令通道可复用）──
 
 #[async_trait]
 impl MailProvider for Pop3Client {

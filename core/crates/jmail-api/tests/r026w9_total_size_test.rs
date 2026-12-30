@@ -1,4 +1,4 @@
-//! R-20261203-026 邮件总大小三处显示的数据面校准测试：
+//! 相关改进 邮件总大小三处显示的数据面校准测试：
 //! total_size 口径 = 原始 MIME 解码后总字节（正文 UTF-8 字节 + 附件解码字节和）。
 //! 覆盖两条投影路径：get_message（阅读窗/原文按钮左侧）与 list_threads（列表项
 //! 时间下一行）；与实际解码体积（正文真实字节 + apk 原始字节）逐字节对齐。
@@ -19,7 +19,7 @@ fn temp_dir(tag: &str) -> String {
     d.to_string_lossy().into_owned()
 }
 
-/// NamePool/DelFiles 同构 multipart fixture（W10 R-20261204-002 扩至 3 附件）：
+/// NamePool/DelFiles 同构 multipart fixture（开发阶段 相关改进 扩至 3 附件）：
 /// alternative(plain+html) + apk part 2 + pdf part 3 + jpg part 4。
 /// 返回（TEXT 段源文, 三个附件原始字节 vec）。
 fn multi_attachment_fixture() -> (String, Vec<Vec<u8>>) {
@@ -99,7 +99,7 @@ fn account_cfg(imap_port: u16) -> AccountConfig {
     }
 }
 
-/// 数据与实际一致校准（W10 R-20261204-002 扩 3 附件）：get_message.total_size ==
+/// 数据与实际一致校准（开发阶段 相关改进 扩 3 附件）：get_message.total_size ==
 /// 解码正文字节 + 3 附件原始字节和；list_threads.total_size（最新邮件投影）同值；
 /// 无附件纯文本邮件 = 正文字节。
 #[tokio::test(flavor = "multi_thread")]

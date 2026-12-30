@@ -7,7 +7,7 @@ import uniffi.jmail_api.JmailException
 /**
  * core 门面错误 → UI 可展示错误的分型映射（05 §3.2：JmailException 六分型直出）。
  *
- * UI 层只消费 [CoreError]（标题资源 + 原文 detail），不触碰协议/SQL 语义（AGENTS.md 红线 2）。
+ * UI 层只消费 [CoreError]（标题资源 + 原文 detail），不触碰协议/SQL 语义（项目工程规范 规范 2）。
  * 文案三语走 string 资源（values / values-zh-rTW / values-en）。
  */
 data class CoreError(

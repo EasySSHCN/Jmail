@@ -1,4 +1,4 @@
-//! R-034（HTML 撰写）端到端集成测试。
+//! 相关改进（HTML 撰写）端到端集成测试。
 //!
 //! 覆盖点（对齐 `docs/audit-android-m2.md` P0-3「HTML 撰写」D 档）：
 //! 1. `ComposeInput.body_html = Some(..)` → **SMTP 实际收到的 DATA 是

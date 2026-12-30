@@ -1,9 +1,9 @@
-//! UniFFI Record / 回调接口定义（绑定层契约，D-24 口径）。
+//! UniFFI Record / 回调接口定义（绑定层契约，统一标识 口径）。
 
 use jmail_model::{AuthType, FetchState, Provider, Security, SpecialUse};
 use serde::{Deserialize, Serialize};
 
-/// 添加账户入参（手动 IMAP/SMTP 配置；OAuth 填 auth_type=oauth2 + 占位 host 由 providers 表 W2 接管）。
+/// 添加账户入参（手动 IMAP/SMTP 配置；OAuth 填 auth_type=oauth2 + 占位 host 由 providers 表 开发阶段 接管）。
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct AccountConfig {
     pub provider: Provider,
@@ -17,7 +17,7 @@ pub struct AccountConfig {
     pub smtp_host: Option<String>,
     pub smtp_port: Option<i64>,
     pub smtp_security: Option<Security>,
-    /// POP3 接收侧（schema v9，R-20261211-026）：`provider = POP3` 时必填；
+    /// POP3 接收侧（schema v9，相关改进）：`provider = POP3` 时必填；
     /// 其余提供方留 `None`。与 imap/smtp 独立，避免端口混用。
     pub pop3_host: Option<String>,
     pub pop3_port: Option<i64>,
@@ -40,12 +40,12 @@ pub struct ThreadSummaryRecord {
     pub is_pinned: bool,
     pub is_muted: bool,
     pub flags: i64,
-    /// W21 R-20261204-066：星标（flags & msg_flags::FLAGGED，IMAP \Flagged 对齐；
+    /// 开发阶段 相关改进：星标（flags & msg_flags::FLAGGED，IMAP \Flagged 对齐；
     /// 前端列表星标图标 / 右键菜单开关 / 「仅看星标」过滤直接消费）。
     pub starred: bool,
-    /// 最新邮件附件标记（R-20261203-016 曲别针）。
+    /// 最新邮件附件标记（相关改进 曲别针）。
     pub has_attachments: bool,
-    /// R-20261203-026：最新邮件总大小（解码后总字节 = 正文 + 附件；列表项展示）。
+    /// 相关改进：最新邮件总大小（解码后总字节 = 正文 + 附件；列表项展示）。
     pub total_size: i64,
 
 }
@@ -61,16 +61,38 @@ pub struct FolderRecord {
     pub uidvalidity: i64,
     pub last_uid: i64,
     pub is_synced: bool,
-    /// W12 R-20261204-011：父文件夹（嵌套树；None = 顶层）。
+    /// 开发阶段 相关改进：父文件夹（嵌套树；None = 顶层）。
     pub parent_id: Option<i64>,
-    /// W12 R-20261204-011：默认五文件夹保护（不可删/不可改远端名）。
+    /// 开发阶段 相关改进：默认五文件夹保护（不可删/不可改远端名）。
     pub is_protected: bool,
-    /// R-20261216：LIST 分隔符（None = NIL 无层级）。
+    /// 相关改进：LIST 分隔符（None = NIL 无层级）。
     pub delimiter: Option<String>,
-    /// R-20261216：false = `\Noselect`/虚拟容器（不可 SELECT，仅作容器）。
+    /// 相关改进：false = `\Noselect`/虚拟容器（不可 SELECT，仅作容器）。
     pub is_selectable: bool,
-    /// R-20261216：`\Noinferiors`（不得再有子文件夹）。
+    /// 相关改进：`\Noinferiors`（不得再有子文件夹）。
     pub is_no_inferiors: bool,
+}
+
+/// 全端统一文件夹排序 rank（语义角色驱动，不看本地化名称）：
+/// 收件箱 0 → 草稿箱 1 → 已发送 2 → 已删除 3 → 垃圾箱 4 → 其他 5。
+///
+/// 其余 special-use（Archive/All/Flagged/Important）与普通自定义夹同为 rank 5；
+/// 同 rank 保持输入顺序（= store 的 `ORDER BY sort_order, id`，即服务器 LIST 原序）。
+pub fn folder_sort_rank(special_use: Option<SpecialUse>) -> u8 {
+    match special_use {
+        Some(SpecialUse::Inbox) => 0,
+        Some(SpecialUse::Drafts) => 1,
+        Some(SpecialUse::Sent) => 2,
+        Some(SpecialUse::Trash) => 3,
+        Some(SpecialUse::Junk) => 4,
+        Some(SpecialUse::Archive | SpecialUse::All | SpecialUse::Flagged | SpecialUse::Important) | None => 5,
+    }
+}
+
+/// 共享稳定排序：按 [`folder_sort_rank`] 重排，同 rank 保持原相对顺序。
+/// 仅调整 Vec 中元素位置，不改任何字段（id/remote_name/parent_id 等原样保留）。
+pub fn sort_folder_records(folders: &mut [FolderRecord]) {
+    folders.sort_by_key(|f| folder_sort_rank(f.special_use));
 }
 
 /// 附件投影（id = attachment 表 rowid，download_attachment 定位用）。
@@ -84,7 +106,7 @@ pub struct AttachmentRecord {
     pub is_inline: bool,
 }
 
-/// 附件下载回执（R-20261203-018）。
+/// 附件下载回执（相关改进）。
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct AttachmentSaved {
     pub saved_path: String,
@@ -104,7 +126,7 @@ pub fn attachment_record_from(a: jmail_model::Attachment) -> AttachmentRecord {
     }
 }
 
-/// 账户摘要（list_accounts 门面投影；M1-W3 缺口 #1）。
+/// 账户摘要（list_accounts 门面投影；开发阶段 缺口 #1）。
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct AccountSummaryRecord {
     pub id: i64,
@@ -116,7 +138,7 @@ pub struct AccountSummaryRecord {
     pub is_enabled: bool,
 }
 
-/// 连接测试结果（test_connection 门面用例；IMAP/SMTP 分探 + 20s 超时，M1-W3 缺口 #2）。
+/// 连接测试结果（test_connection 门面用例；IMAP/SMTP 分探 + 20s 超时，开发阶段 缺口 #2）。
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct ConnectionTestRecord {
     pub imap_ok: bool,
@@ -125,7 +147,7 @@ pub struct ConnectionTestRecord {
     pub smtp_detail: String,
 }
 
-/// 发件队列项投影（list_outbox / get_outbox_item，M1-W3 缺口 #6/#7）。
+/// 发件队列项投影（list_outbox / get_outbox_item，开发阶段 缺口 #6/#7）。
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct OutboxRecord {
     pub id: i64,
@@ -139,7 +161,7 @@ pub struct OutboxRecord {
     pub recipients: Vec<String>,
 }
 
-/// W12 R-20261204-010：邮件统计（账号级聚合 + 各文件夹表格行）。
+/// 开发阶段 相关改进：邮件统计（账号级聚合 + 各文件夹表格行）。
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct FolderStatRow {
     pub folder_id: i64,
@@ -159,23 +181,23 @@ pub struct FolderStatsRecord {
     pub folders: Vec<FolderStatRow>,
 }
 
-/// W12 R-20261204-010：全部已读回执。
+/// 开发阶段 相关改进：全部已读回执。
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct MarkFolderReadRecord {
     /// 本地批量置 SEEN 的行数。
     pub affected: i64,
-    /// 是否已同步远端（本轮 = false，UID STORE 批量直发留 W4 回放后切换）。
+    /// 是否已同步远端（本轮 = false，UID STORE 批量直发留 开发阶段 回放后切换）。
     pub remote_synced: bool,
 }
 
-/// W12 R-20261204-010：导入 .eml 单文件载荷（文件名 + 原始字节）。
+/// 开发阶段 相关改进：导入 .eml 单文件载荷（文件名 + 原始字节）。
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct ImportEmlFile {
     pub name: String,
     pub raw: Vec<u8>,
 }
 
-/// W12 R-20261204-010：导入回执。
+/// 开发阶段 相关改进：导入回执。
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct ImportEmlsRecord {
     /// 成功入库条数。
@@ -184,7 +206,7 @@ pub struct ImportEmlsRecord {
     pub failed: Vec<String>,
 }
 
-/// 账户删除回执（delete_account；默认软删可恢复，purge=true 级联清理，M1-W3 缺口 #5）。
+/// 账户删除回执（delete_account；默认软删可恢复，purge=true 级联清理，开发阶段 缺口 #5）。
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct AccountDeleteReport {
     /// soft_deleted | purged | not_found
@@ -213,18 +235,18 @@ pub struct MessageRecord {
     pub received_at: i64,
     pub orphaned: bool,
     /// 净化后 HTML 正文（body_html_ref 读出经 ammonia 白名单净化；无 HTML part = None；
-    /// 原始 HTML 不出 FFI 面，M1-W3 缺口 #8）
+    /// 原始 HTML 不出 FFI 面，开发阶段 缺口 #8）
     pub safe_html: Option<String>,
-    /// 反钓鱼风险位（R-20261203-019：整封级风险标记随详情出 FFI，前端链接确认框警示）。
+    /// 反钓鱼风险位（相关改进：整封级风险标记随详情出 FFI，前端链接确认框警示）。
     pub risk_flags: i64,
     /// `Authentication-Results` 头原文（core-cap：反钓鱼判定依据出 FFI，前端「验证详情」可展示）。
     pub auth_results: Option<String>,
-    /// R-20261203-026：邮件总大小（解码后总字节 = 正文 UTF-8 字节 + 附件解码字节和；
+    /// 相关改进：邮件总大小（解码后总字节 = 正文 UTF-8 字节 + 附件解码字节和；
     /// message_record_from 投影为正文字节，get_message 叠加附件 size——阅读窗/
     /// 原文按钮左侧与附件区标题右侧展示口径）。
     pub total_size: i64,
     pub attachments: Vec<AttachmentRecord>,
-    /// 端到端加密标记（W25 v1.1；get_message 详情级检测 RFC 3156/inline PGP MESSAGE）。
+    /// 端到端加密标记（开发阶段 v1.1；get_message 详情级检测 RFC 3156/inline PGP MESSAGE）。
     pub is_encrypted: bool,
     /// 自动解密正文（本账号私钥已在钥匙环且无口令时 get_message 即解；口令保护 = None，
     /// 前端提示输入口令后走 decrypt_message）。
@@ -247,15 +269,15 @@ pub struct ComposeInput {
     pub bcc: Vec<String>,
     pub subject: Option<String>,
     pub body_text: String,
-    /// **HTML 正文（R-034）**：`Some` 且非空白 → 发送走 `multipart/alternative`
+    /// **HTML 正文（相关改进）**：`Some` 且非空白 → 发送走 `multipart/alternative`
     /// （text/plain = `body_text` 兜底，text/html = 本字段）；`None`/空白 = 纯文本
     /// 发送（原字节口径不变）。草稿同存（draft.body_html_ref → blobs）。
     /// 注：撰写页切 HTML 模式时 `body_text` 仍必须给（去标签兜底），core 不做反向填充。
     pub body_html: Option<String>,
-    /// 定时发送（R-052 P1①）：UTC epoch ms；None = 立即发送（原语义）。
+    /// 定时发送（相关改进 P1①）：UTC epoch ms；None = 立即发送（原语义）。
     /// Some(t) 时 send_mail 只入队不投递（process_outbox 到点才发）。
     pub scheduled_at: Option<i64>,
-    /// 端到端加密（W25 v1.1）：true = 逐收件人匹配联系人/钥匙环公钥（contact.pgp_pubkey
+    /// 端到端加密（开发阶段 v1.1）：true = 逐收件人匹配联系人/钥匙环公钥（contact.pgp_pubkey
     /// 优先，pgp_key.key_armored 兜底）→ RFC 3156 multipart/encrypted 发送；
     /// 有收件人无公钥时按 pgp 缺钥策略（默认明文发送，可设 reject 拒绝）。
     pub encrypt: bool,
@@ -272,7 +294,7 @@ pub struct SendReceipt {
     pub detail: String,
 }
 
-/// 外发附件（R-20261204-085）：base64 编码字节随门面入参传递（Windows 壳侧
+/// 外发附件（相关改进）：base64 编码字节随门面入参传递（Windows 壳侧
 /// rfd 读文件后 b64；解码在门面内完成）。**FFI 面新增 Record，不改既有
 /// ComposeInput 签名**——既有方法 checksum 不变，Android 绑定（jmail_api.kt）
 /// 待下波移动端波次重生成（本波 Windows 直链 Rust 零影响）。
@@ -310,7 +332,7 @@ pub trait SyncProgressCallback: Send + Sync {
     fn on_event(&self, event: SyncEventRecord);
 }
 
-// ── R-052（M1-W25）：规则 / PGP / 设备 DTO ────────────────────────────────
+// ── 相关改进（开发阶段）：规则 / PGP / 设备 DTO ────────────────────────────────
 
 /// 规则条件（设置页入参；落库序列化为 conditions_json 数组）。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
@@ -448,7 +470,7 @@ pub struct DeviceRegisterReport {
     pub revoked_any: bool,
 }
 
-/// 通讯录联系人投影（W25 v1.1：contact 表；前端通讯录 Tab / 联系人编辑）。
+/// 通讯录联系人投影（开发阶段 v1.1：contact 表；前端通讯录 Tab / 联系人编辑）。
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct ContactRecord {
     pub id: i64,
@@ -500,7 +522,7 @@ pub struct SanitizedBody {
     pub safe_html: Option<String>,
     /// 拉取后的抓取状态（full = 已补拉成功；header_only = 仅头部）。
     pub fetch_state: FetchState,
-    /// 邮件总大小（正文字节 + 附件解码字节和，R-026 同口径）。
+    /// 邮件总大小（正文字节 + 附件解码字节和，相关改进 同口径）。
     pub total_size: i64,
 }
 
@@ -599,9 +621,9 @@ pub struct ScheduledRecord {
     pub attempts: i64,
 }
 
-/// 草稿投影（`list_drafts`，R-20261211-008 core 侧）。
+/// 草稿投影（`list_drafts`，相关改进 core 侧）。
 ///
-/// draft 表只存 `body_ref`（正文在 blobs，逐文件 AEAD，D-04a）与
+/// draft 表只存 `body_ref`（正文在 blobs，逐文件 AEAD，分级加密）与
 /// `recipients_json`/`cc_json`/`bcc_json`（地址数组的 JSON 串）——没有正文字段。
 /// 因此本投影由门面组装：`body_text` 从 blob 读回（与 `get_message` 的
 /// `body_html_ref` 读法同源）、收件人三态从 JSON 反序列化（与 `save_draft` /
@@ -616,7 +638,7 @@ pub struct DraftRecord {
     pub subject: Option<String>,
     /// 纯文本正文（body_ref → blobs 读出；无正文或 blob 缺失/损坏 = 空串）。
     pub body_text: String,
-    /// HTML 正文（R-034；draft.body_html_ref → blobs 读出；None = 纯文本草稿）。
+    /// HTML 正文（相关改进；draft.body_html_ref → blobs 读出；None = 纯文本草稿）。
     #[serde(default)]
     pub body_html: Option<String>,
     pub to: Vec<String>,
@@ -674,7 +696,7 @@ pub struct RestoreReport {
 
 // ── 转换 ────────────────────────────────────────────────
 
-/// 存量数据读取兜底（R-20261203-006 ③）：W5 修复前入库的 encoded-word 原文
+/// 存量数据读取兜底（相关改进 ③）：开发阶段 修复前入库的 encoded-word 原文
 /// 在读取投影时二次解码（新数据已解码，decode 为幂等恒等变换之外仅在含
 /// encoded-word 骨架时触发）。
 fn maybe_decode_legacy(s: String) -> String {
@@ -685,10 +707,10 @@ fn maybe_decode_legacy(s: String) -> String {
     }
 }
 
-/// 存量 MIME 源文 body_text 读取兜底（R-20261203-006 W6 返工）：
+/// 存量 MIME 源文 body_text 读取兜底（相关改进 开发阶段 返工）：
 /// `looks_like_mime_body` 命中（TEXT 段原文 / 完整 RFC822 误存）→ 完整二次
 /// 解析（剥外层头 + multipart 展平 + base64/QP + charset）。纯文本幂等原样。
-/// W5 只在 get_message 单点兜底且探测窗口过窄（用户 实测回归根因）——W6 收敛到
+/// 开发阶段 只在 get_message 单点兜底且探测窗口过窄（验收方 实测回归根因）——开发阶段 收敛到
 /// `message_record_from` 单点，get_message/list_messages/list_thread_messages
 /// 三条投影路径全覆盖。
 fn maybe_reparse_body(body_text: String) -> String {
@@ -699,7 +721,7 @@ fn maybe_reparse_body(body_text: String) -> String {
     }
 }
 
-/// 存量 snippet 读取兜底（列表/搜索投影）：snippet 若仍是源文形态（W4 入库
+/// 存量 snippet 读取兜底（列表/搜索投影）：snippet 若仍是源文形态（开发阶段 入库
 /// 派生），从解析后正文重截取——列表摘要绝不出现 boundary/CTE 头。
 /// `fallback_body` 为已知已解析正文（可为空：snippet 自身即源文时直接二次解析）。
 fn maybe_repair_snippet(snippet: String, fallback_body: &str) -> String {
@@ -714,8 +736,8 @@ fn maybe_repair_snippet(snippet: String, fallback_body: &str) -> String {
     jmail_store::dao::derive_snippet(&source)
 }
 
-/// 文件夹 display_name 兜底（R-20261203-014）：存量行 display_name 仍是
-/// modified UTF-7 原编码（W6 前入库）→ 读取时解码；remote_name 永不改动。
+/// 文件夹 display_name 兜底（相关改进）：存量行 display_name 仍是
+/// modified UTF-7 原编码（开发阶段 前入库）→ 读取时解码；remote_name 永不改动。
 pub(crate) fn maybe_decode_folder_display(display_name: String) -> String {
     if jmail_mail::looks_like_modified_utf7(&display_name) {
         jmail_mail::decode_modified_utf7(&display_name)
@@ -731,7 +753,7 @@ pub fn thread_record_from(t: jmail_store::ThreadSummary) -> ThreadSummaryRecord 
         last_message_id: t.last_message_id,
         subject: t.subject.map(|s| maybe_decode_legacy(s)),
         from_text: maybe_decode_legacy(t.from_text),
-        // W6：源文 snippet 修复在 DAO 投影层完成（repair_legacy_snippets——
+        // 开发阶段：源文 snippet 修复在 DAO 投影层完成（repair_legacy_snippets——
         // 折叠单行 snippet 无法直接解析，必须回原文恢复），此处直传。
         snippet: t.snippet,
         last_at: t.last_at,
@@ -740,18 +762,18 @@ pub fn thread_record_from(t: jmail_store::ThreadSummary) -> ThreadSummaryRecord 
         is_pinned: t.is_pinned,
         is_muted: t.is_muted,
         flags: t.flags,
-        // W21 R-20261204-066：星标投影（DAO 层已按 FLAGGED 位判好）
+        // 开发阶段 相关改进：星标投影（DAO 层已按 FLAGGED 位判好）
         starred: t.starred,
-        // R-20261203-016：曲别针数据字段（列表投影补齐）
+        // 相关改进：曲别针数据字段（列表投影补齐）
         has_attachments: t.has_attachments,
-        // R-20261203-026：总大小（DAO 投影：正文解码字节 + 附件解码字节和）
+        // 相关改进：总大小（DAO 投影：正文解码字节 + 附件解码字节和）
         total_size: t.total_size,
     }
 }
 
 pub fn message_record_from(m: jmail_model::Message) -> MessageRecord {
     let body_text = maybe_reparse_body(m.body_text);
-    // R-20261203-026：正文字节先算（move 前取 len）
+    // 相关改进：正文字节先算（move 前取 len）
     let body_bytes = body_text.len() as i64;
     MessageRecord {
         id: m.id,
@@ -773,11 +795,11 @@ pub fn message_record_from(m: jmail_model::Message) -> MessageRecord {
         safe_html: None,
         risk_flags: m.risk_flags,
         auth_results: m.auth_results,
-        // R-20261203-026：列表级投影附件为空 → 此处为正文字节；get_message
+        // 相关改进：列表级投影附件为空 → 此处为正文字节；get_message
         // 在填入 attachments 后叠加附件 size 得全量口径。
         total_size: body_bytes,
         attachments: Vec::new(),
-        // W25 v1.1：列表投影不读 blob → 加密检测在 get_message 详情级覆写
+        // 开发阶段 v1.1：列表投影不读 blob → 加密检测在 get_message 详情级覆写
         is_encrypted: false,
         pgp_body_text: None,
         pgp_signature_state: None,
@@ -790,21 +812,21 @@ pub fn message_record_from(m: jmail_model::Message) -> MessageRecord {
 mod tests {
     use super::*;
 
-    /// R-20261203-006 ③：存量 encoded-word 原文读取投影解码（投影函数直测）。
+    /// 相关改进 ③：存量 encoded-word 原文读取投影解码（投影函数直测）。
     #[test]
     fn legacy_encoded_words_decoded_on_read_projection() {
         use base64::Engine as _;
         let b64 = base64::engine::general_purpose::STANDARD.encode("腾讯成功助手".as_bytes());
         assert_eq!(maybe_decode_legacy(format!("=?utf-8?B?{b64}?=")), "腾讯成功助手");
         assert_eq!(
-            maybe_decode_legacy("=?utf-8?B?VGVuY2VudA==?= <info8@qq.com>".into()),
-            "Tencent <info8@qq.com>"
+            maybe_decode_legacy("=?utf-8?B?VGVuY2VudA==?= <info8@example.test>".into()),
+            "Tencent <info8@example.test>"
         );
         // 已解码数据幂等不变
         assert_eq!(maybe_decode_legacy("普通中文主题".into()), "普通中文主题");
     }
 
-    /// R-20261203-006 ③：存量 MIME 源文 body 读取兜底展平。
+    /// 相关改进 ③：存量 MIME 源文 body 读取兜底展平。
     #[test]
     fn legacy_mime_source_body_reparsed_shape() {
         let src = "--B\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n正文A\r\n--B--\r\n";
@@ -813,10 +835,10 @@ mod tests {
         assert!(!jmail_mail::looks_like_mime_body("普通正文，非 MIME"));
     }
 
-    // ── W6（R-20261203-006 返工 / R-20261203-014）────────────────────────────
+    // ── 开发阶段（相关改进 返工 / 相关改进）────────────────────────────
 
-    /// W6 ④：源文 body + 源文 snippet → message_record_from 投影后正文可读、
-    /// snippet 无 boundary（用户 实测回归锁定：列表 snippet 是 boundary 源文）。
+    /// 开发阶段 ④：源文 body + 源文 snippet → message_record_from 投影后正文可读、
+    /// snippet 无 boundary（验收方 实测回归锁定：列表 snippet 是 boundary 源文）。
     #[test]
     fn w6_message_record_reparses_body_and_repairs_snippet() {
         use base64::Engine as _;
@@ -826,12 +848,12 @@ mod tests {
              Content-Type: text/plain; charset=\"utf-8\"\r\n\
              Content-Transfer-Encoding: base64\r\n\r\n{0}\r\n\
              --NextPart_62ED1830_124192C8_3B325958--\r\n",
-            b64("W6 阅读窗正文：这是解析后的纯文本内容。")
+            b64("开发阶段 阅读窗正文：这是解析后的纯文本内容。")
         );
         let mut msg = jmail_model::Message::default();
         msg.id = 1;
         msg.body_text = section.clone();
-        // 模拟 W4 存量：snippet = 源文空白折叠截取（含 boundary）
+        // 模拟 开发阶段 存量：snippet = 源文空白折叠截取（含 boundary）
         msg.snippet_text = section.split_whitespace().collect::<Vec<_>>().join(" ");
         let rec = message_record_from(msg);
         assert!(rec.body_text.contains("解析后的纯文本内容"), "body: {}", rec.body_text);
@@ -849,7 +871,7 @@ mod tests {
         assert_eq!(rec2.snippet, "已是干净正文");
     }
 
-    /// W6：thread 投影 snippet 兜底在 DAO 层（repair_legacy_snippets，
+    /// 开发阶段：thread 投影 snippet 兜底在 DAO 层（repair_legacy_snippets，
     /// 折叠单行 snippet 必须回原文恢复）——测试见 jmail-store
     /// `r006w6_list_threads_repairs_legacy_source_snippet`。
     #[test]
@@ -874,11 +896,11 @@ mod tests {
         };
         let rec = thread_record_from(t);
         assert!(rec.snippet.contains("会话摘要正文示例"));
-        assert!(rec.has_attachments, "R-016：列表投影透传附件标记");
-        assert_eq!(rec.total_size, 2048, "R-026：列表投影透传总大小");
+        assert!(rec.has_attachments, "相关改进：列表投影透传附件标记");
+        assert_eq!(rec.total_size, 2048, "相关改进：列表投影透传总大小");
     }
 
-    /// W21 R-20261204-066：starred 投影契约锁定（flags & FLAGGED 位 → 布尔
+    /// 开发阶段 相关改进：starred 投影契约锁定（flags & FLAGGED 位 → 布尔
     /// 直传前端；两态 + 组合位）。
     #[test]
     fn w21_thread_record_starred_projection() {
@@ -910,15 +932,180 @@ mod tests {
         assert!(rec_mix.starred, "组合位下 FLAGGED 命中");
     }
 
-    /// W6（R-014）：display_name modified UTF-7 兜底解码 + remote_name 不动。
+    /// 开发阶段（相关改进）：display_name modified UTF-7 兜底解码 + remote_name 不动。
     #[test]
     fn w6_folder_display_decoded_remote_untouched() {
         assert_eq!(
             maybe_decode_folder_display("&UXZO1mWHTvZZOQ-".into()),
             "其他文件夹",
-            "用户 截图同款乱码解码"
+            "验收方 截图同款乱码解码"
         );
         assert_eq!(maybe_decode_folder_display("Sent Messages".into()), "Sent Messages");
         assert_eq!(maybe_decode_folder_display("收件箱".into()), "收件箱");
+    }
+}
+
+#[cfg(test)]
+mod folder_sort_shared_tests {
+    use super::*;
+
+    fn f(id: i64, account_id: i64, remote_name: &str, su: Option<SpecialUse>) -> FolderRecord {
+        FolderRecord {
+            id,
+            account_id,
+            remote_name: remote_name.to_string(),
+            display_name: remote_name.to_string(),
+            special_use: su,
+            uidvalidity: 1,
+            last_uid: 0,
+            is_synced: false,
+            parent_id: None,
+            is_protected: su.is_some(),
+            delimiter: Some("/".into()),
+            is_selectable: true,
+            is_no_inferiors: false,
+        }
+    }
+
+    fn names(v: &[FolderRecord]) -> Vec<&str> {
+        v.iter().map(|x| x.remote_name.as_str()).collect()
+    }
+
+    /// 标准五顺序固定：收件箱 → 草稿箱 → 已发送 → 已删除 → 垃圾箱（语义角色驱动）。
+    #[test]
+    fn five_standards_fixed_order() {
+        let mut v = vec![
+            f(1, 1, "垃圾", Some(SpecialUse::Junk)),
+            f(2, 1, "已删除", Some(SpecialUse::Trash)),
+            f(3, 1, "已发送", Some(SpecialUse::Sent)),
+            f(4, 1, "草稿箱", Some(SpecialUse::Drafts)),
+            f(5, 1, "收件箱", Some(SpecialUse::Inbox)),
+        ];
+        sort_folder_records(&mut v);
+        assert_eq!(
+            v.iter().map(|x| x.special_use).collect::<Vec<_>>(),
+            vec![
+                Some(SpecialUse::Inbox),
+                Some(SpecialUse::Drafts),
+                Some(SpecialUse::Sent),
+                Some(SpecialUse::Trash),
+                Some(SpecialUse::Junk),
+            ]
+        );
+    }
+
+    /// 缺标准夹跳过、不补假项。
+    #[test]
+    fn missing_standards_skipped_no_fakes() {
+        let mut v = vec![
+            f(1, 1, "已发送", Some(SpecialUse::Sent)),
+            f(2, 1, "收件箱", Some(SpecialUse::Inbox)),
+            f(3, 1, "自定义", None),
+        ];
+        sort_folder_records(&mut v);
+        assert_eq!(v.len(), 3, "条目数不变、不补假项");
+        assert_eq!(
+            names(&v),
+            vec!["收件箱", "已发送", "自定义"],
+            "缺草稿/已删除/垃圾箱时直接跳过"
+        );
+    }
+
+    /// 额外 special-use（Archive/All/Flagged/Important）与自定义同处 rank 5，
+    /// 按输入（服务器 LIST）原序，不额外前移、不按字母排。
+    #[test]
+    fn extra_special_use_stays_in_server_order_tail() {
+        let mut v = vec![
+            f(1, 1, "Archive", Some(SpecialUse::Archive)),
+            f(2, 1, "Zeta", None),
+            f(3, 1, "Alpha", None),
+            f(4, 1, "All", Some(SpecialUse::All)),
+            f(5, 1, "Important", Some(SpecialUse::Important)),
+            f(6, 1, "Flagged", Some(SpecialUse::Flagged)),
+            f(7, 1, "Junk", Some(SpecialUse::Junk)),
+            f(8, 1, "INBOX", Some(SpecialUse::Inbox)),
+        ];
+        sort_folder_records(&mut v);
+        assert_eq!(
+            names(&v),
+            vec![
+                "INBOX", "Junk", "Archive", "Zeta", "Alpha", "All", "Important", "Flagged"
+            ]
+        );
+    }
+
+    /// 两账号各自保持自己的服务器原序，不跨账号套用。
+    #[test]
+    fn custom_order_is_per_account() {
+        let mut a = vec![
+            f(1, 1, "A-custom-1", None),
+            f(2, 1, "INBOX", Some(SpecialUse::Inbox)),
+            f(3, 1, "A-custom-2", None),
+        ];
+        let mut b = vec![
+            f(4, 2, "B-custom-2", None),
+            f(5, 2, "B-custom-1", None),
+            f(6, 2, "INBOX", Some(SpecialUse::Inbox)),
+        ];
+        sort_folder_records(&mut a);
+        sort_folder_records(&mut b);
+        assert_eq!(names(&a), vec!["INBOX", "A-custom-1", "A-custom-2"]);
+        assert_eq!(names(&b), vec!["INBOX", "B-custom-2", "B-custom-1"]);
+        assert_ne!(names(&a)[1..], names(&b)[1..], "账号间自定义顺序互不影响");
+    }
+
+    /// 重复标准角色 / 未知角色（None）不丢行、不稳定破坏，同 rank 保持原序。
+    #[test]
+    fn duplicate_and_unknown_roles_stable_no_loss() {
+        let mut v = vec![
+            f(10, 1, "INBOX", Some(SpecialUse::Inbox)),
+            f(11, 1, "INBOX-dup", Some(SpecialUse::Inbox)),
+            f(12, 1, "?", None),
+            f(13, 1, "Sent", Some(SpecialUse::Sent)),
+            f(14, 1, "weird", None),
+        ];
+        let before: Vec<FolderRecord> = v.clone();
+        sort_folder_records(&mut v);
+        assert_eq!(v.len(), 5, "不丢行");
+        assert_eq!(names(&v), vec!["INBOX", "INBOX-dup", "Sent", "?", "weird"]);
+        // 同 rank 相对顺序保持
+        let unknown_after: Vec<i64> = v
+            .iter()
+            .filter(|x| x.special_use.is_none())
+            .map(|x| x.id)
+            .collect();
+        assert_eq!(unknown_after, vec![12, 14]);
+        // 字段（id/remote_name/parent_id 等）逐个不变，仅位置变化
+        for orig in &before {
+            let now = v.iter().find(|x| x.id == orig.id).expect("id 保留");
+            assert_eq!(now, orig, "绝不改动文件夹字段");
+        }
+    }
+
+    /// 稳定排序：rank 5 内部相对顺序严格不变（含 id/remote_name 不变）。
+    #[test]
+    fn stable_within_rank_and_fields_unchanged() {
+        let mut v = vec![
+            f(21, 1, "b", None),
+            f(22, 1, "Junk", Some(SpecialUse::Junk)),
+            f(23, 1, "a", None),
+            f(24, 1, "Trash", Some(SpecialUse::Trash)),
+            f(25, 1, "c", None),
+            f(26, 1, "Inbox", Some(SpecialUse::Inbox)),
+        ];
+        let snapshot: Vec<(i64, String, Option<i64>)> = v
+            .iter()
+            .map(|x| (x.id, x.remote_name.clone(), x.parent_id))
+            .collect();
+        sort_folder_records(&mut v);
+        assert_eq!(names(&v), vec!["Inbox", "Trash", "Junk", "b", "a", "c"]);
+        let after: Vec<(i64, String, Option<i64>)> = v
+            .iter()
+            .map(|x| (x.id, x.remote_name.clone(), x.parent_id))
+            .collect();
+        assert_eq!(after.len(), snapshot.len());
+        for item in &snapshot {
+            assert!(after.contains(item), "id/remote_name/parent_id 不变");
+        }
     }
 }

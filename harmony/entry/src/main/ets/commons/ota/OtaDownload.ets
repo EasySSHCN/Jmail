@@ -1,5 +1,5 @@
 /**
- * Jmail Harmony OTA 应用内下载 + 校验核心（0.8.20 M3b）。
+ * Jmail Harmony OTA 应用内下载 + 校验核心（0.8.20 开发阶段）。
  *
  * 方案权威：docs/0.8.20-harmony-ota-download-plan.md（§2.2 / §3）。
  *

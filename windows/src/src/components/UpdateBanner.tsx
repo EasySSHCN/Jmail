@@ -2,10 +2,10 @@
 // 横幅 + 下载动作；品牌区规范不适用——无 LOGO 场景）。渲染位置 = TopBar 之下
 // 全宽一行；跟随深/浅主题（样式全部走 tokens 派生 CSS 变量，无新色值）。
 //
-// R-20261214-008（项目负责人 截图实证缺陷修正）——参照 XDownload 横幅升级 UX（见
+// 相关改进（项目负责人 截图实证缺陷修正）——参照 XDownload 横幅升级 UX（见
 // updateLogic.ts 顶部注释要点）：
 // ① 移除「查看更新」按钮（原 onClick 无行为项）；
-// ② 「前往下载」→「点击升级」：点击走 api.performUpdate 全链升级（W42 六模块），
+// ② 「前往下载」→「点击升级」：点击走 api.performUpdate 全链升级（开发阶段 六模块），
 //    横幅内嵌进度条——percent 有值=确定进度，null=不定态滚动条（XDownload 同款）；
 // ③ 阶段文案 CHECK/VERIFY_MANIFEST/DOWNLOAD/VERIFY_FILE/SWAP → 三语短文案；
 // ④ 终态 ok →「升级完成，重启后生效」；失败 → 失败短文案 + 「去官网手动下载」

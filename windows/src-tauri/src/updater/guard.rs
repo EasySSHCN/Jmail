@@ -1,7 +1,7 @@
-// W42 D-08 updater · guard.rs —— 语义化版本比较 + min_version 强更线 + 下载面白名单。
+// 开发阶段 设计决策 updater · guard.rs —— 语义化版本比较 + min_version 强更线 + 下载面白名单。
 //
 // 版本比较修复 commands.rs 旧实现 `version <= current` 字符串序隐患（1.1.10 < 1.1.9
-// 字典序误判——XDownload R-20261129-006 同款病灶，updater-research.md §2.3）。
+// 字典序误判——XDownload 相关改进 同款病灶，updater-research.md §2.3）。
 // 三规则（对齐 XDownload compareVersion + 04 §6.2）：v 前缀容忍、逐段数值、缺段补 0、
 // 非数字段截断到前导数字。防降级 = 严格 Greater 才提示（DEPLOY-UPDATE.md §4-3）。
 use std::cmp::Ordering;

@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 隐私同意硬门禁单测（R-20261211-022）。
+ * 隐私同意硬门禁单测（相关改进）。
  *
  * 审计核心要求：**未同意时任何联网入口都必须关**，而且这条判定不能靠「通知权限」
  * 间接达成（通知权限在 Android 12 以下恒真）。

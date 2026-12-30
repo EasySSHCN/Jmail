@@ -1,9 +1,9 @@
 /**
- * 账户向导页（M3 W1~W2 内测；docs/10 §5.8 首启流 compact 全屏推栈形态）。
+ * 账户向导页（开发阶段 开发阶段 内测；docs/10 §5.8 首启流 compact 全屏推栈形态）。
  * 流：表单（QQ/163 授权码预设 | 其他 IMAP 手填）→ testConnection（IMAP/SMTP 分探结果展示）
  * → addAccount → syncAccount（进度实时经 threadsafe function 芯片）→ 完成回调。
  * 表单页恒 L3 全屏（docs/10 §6 判定：文本输入+多步骤）。
- * token 全核销（$r 资源，零魔法色值；品牌区外零新色值红线）。
+ * token 全核销（$r 资源，零魔法色值；品牌区外零新色值规范）。
  * i18n（终审 P1 必改）：全部文案走 string.json 四语（术语对齐 Android wizard_* 同语义键）；
  * 字段路由按 field 键名（绝不能按 label 文案路由——国际化即断，评审已点名）。
  */
@@ -59,8 +59,8 @@ const AUTH_OAUTH2: string = 'oauth2';
 /** Radio 分组名（同组才能互斥；固定字面量，不随语言变化）。 */
 const AUTH_RADIO_GROUP: string = 'wizardAuthType';
 
-/** R-20261223-004：加密方式取值（与 core `Security::from_db` JSON 字面量一致：tls/none）。
- *  两态起步：SSL/TLS（默认，不改变现行为）/ 无加密明文（明文 mock/自建服务器，D-16 用户显式开启）。
+/** 相关改进：加密方式取值（与 core `Security::from_db` JSON 字面量一致：tls/none）。
+ *  两态起步：SSL/TLS（默认，不改变现行为）/ 无加密明文（明文 mock/自建服务器，设计决策 用户显式开启）。
  *  Windows AccountWizard.tsx 与门面（jmail-core-ohos dto.rs security_from）同语义对齐。 */
 const SEC_TLS: string = 'tls';
 const SEC_NONE: string = 'none';
@@ -72,13 +72,13 @@ const PORT_HINT_NONE_SMTP: string = '25';
 
 @ComponentV2
 export struct AccountWizardPane {
-  /** 完成回调（账户已入库 + 首同步完成/跳过）→ 宿主刷新账户列表。 */
-  @Param onFinished: () => void = () => {
+  /** 完成回调（账户已入库 + 首同步完成/跳过）→ 宿主刷新账户列表并选中新账户。 */
+  @Param onFinished: (accountId: number) => void = (accountId: number) => {
   };
   /** 返回回调（左上 ← / 放弃填写确认后）→ 宿主 pop 本页。 */
   @Param onBack: () => void = () => {
   };
-  /** 放弃填写二次确认（M3-W3：全屏推栈页此前无返回按钮，填一半无可见出口）。 */
+  /** 放弃填写二次确认（开发阶段：全屏推栈页此前无返回按钮，填一半无可见出口）。 */
   @Local confirmDiscard: boolean = false;
   @Local presetIdx: number = 0;
   /** 认证方式（应用专用密码 / OAuth2）：决定 buildConfig().authType，并决定密码框是否出现。 */
@@ -89,7 +89,7 @@ export struct AccountWizardPane {
   @Local imapPort: string = '993';
   @Local smtpHost: string = '';
   @Local smtpPort: string = '465';
-  /** R-20261223-004：加密方式（IMAP/SMTP 各自独立选择；默认 SSL/TLS 不改变现行为）。 */
+  /** 相关改进：加密方式（IMAP/SMTP 各自独立选择；默认 SSL/TLS 不改变现行为）。 */
   @Local imapSecurity: string = SEC_TLS;
   @Local smtpSecurity: string = SEC_TLS;
   @Local testing: boolean = false;
@@ -98,13 +98,13 @@ export struct AccountWizardPane {
   @Local adding: boolean = false;
   @Local syncProgress: string = '';
   @Local errorText: string = '';
-  /** R-20261221-001：首同步阶段反馈——阶段事件复用既有 SyncEvent 流（core Started/
+  /** 相关改进：首同步阶段反馈——阶段事件复用既有 SyncEvent 流（core Started/
    *  FolderSynced/MessageFetched/Cancelled 经 JmailRepository.syncAccount 进度回调投递），
    *  取消复用既有 cancel_sync 语义（安全终止、保留已拉取数据、账户可重试不残留幽灵态）。 */
   @Local syncingAccountId: number = -1;
   @Local fetchedCount: number = 0;
   @Local cancelRequested: boolean = false;
-  /** 项目协调 16:37 补充指令：夹级进度（FolderSynced 逐夹计数 / listFolders 总夹数快照）；
+  /** 协调方 16:37 补充指令：夹级进度（FolderSynced 逐夹计数 / listFolders 总夹数快照）；
    *  foldersTotal <= 0（取不到）→ 半确定指示 + 「已收 N 封」文案兜底。 */
   @Local foldersDone: number = 0;
   @Local foldersTotal: number = -1;
@@ -128,14 +128,14 @@ export struct AccountWizardPane {
     this.presetIdx = idx;
     const p = PRESETS[idx];
     this.imapHost = p.imapHost;
-    // R-20261221-009（hint 化）：「其他 IMAP」端口初始值空 → TextInput placeholder '993'
+    // 相关改进（hint 化）：「其他 IMAP」端口初始值空 → TextInput placeholder '993'
     // 作 hint 占位（用户可直填 1143 等非标端口）；QQ/163 预填 993 不变（产品语义）。
-    // R-20261221-009（hint 化）：「其他 IMAP/SMTP」端口初始值空 → TextInput placeholder 作 hint
+    // 相关改进（hint 化）：「其他 IMAP/SMTP」端口初始值空 → TextInput placeholder 作 hint
     // （用户可直填非标端口）；QQ/163 预填 993/465 不变（产品语义）。
     this.imapPort = (p.id === 'other' ? '' : p.imapPort.toString());
     this.smtpHost = p.smtpHost;
     this.smtpPort = (p.id === 'other' ? '' : p.smtpPort.toString());
-    // R-20261223-004：预设切回默认 SSL/TLS（QQ/163 及其他预设行为不变），并清旧测试结论
+    // 相关改进：预设切回默认 SSL/TLS（QQ/163 及其他预设行为不变），并清旧测试结论
     this.imapSecurity = SEC_TLS;
     this.smtpSecurity = SEC_TLS;
     this.testResult = '';
@@ -151,7 +151,7 @@ export struct AccountWizardPane {
       color: undefined,
       imapHost: this.imapHost,
       imapPort: Number(this.imapPort),
-      // R-20261223-004：表单值透传账户配置加密字段（门面 security_from 已支持 tls/none）
+      // 相关改进：表单值透传账户配置加密字段（门面 security_from 已支持 tls/none）
       imapSecurity: this.imapSecurity,
       smtpHost: this.smtpHost,
       smtpPort: Number(this.smtpPort),
@@ -182,7 +182,7 @@ export struct AccountWizardPane {
     return this.resStr($r('app.string.wizard_oauth2_hint'));
   }
 
-  /** R-20261223-004：切加密方式——清旧测试结论（跨档结论不继承）；明文档端口 hint 动态切换。 */
+  /** 相关改进：切加密方式——清旧测试结论（跨档结论不继承）；明文档端口 hint 动态切换。 */
   private setSecurity(target: 'imap' | 'smtp', next: string): void {
     if (target === 'imap') {
       if (this.imapSecurity === next) {
@@ -199,7 +199,7 @@ export struct AccountWizardPane {
     this.testOk = false;
   }
 
-  /** R-20261223-004：端口 hint（placeholder）随加密档变化：明文建议 143/25，SSL/TLS 维持 993/465。 */
+  /** 相关改进：端口 hint（placeholder）随加密档变化：明文建议 143/25，SSL/TLS 维持 993/465。 */
   private portHint(target: 'imap' | 'smtp'): string {
     if (target === 'smtp') {
       return this.smtpSecurity === SEC_NONE ? PORT_HINT_NONE_SMTP : PORT_HINT_SMTP_TLS;
@@ -211,7 +211,7 @@ export struct AccountWizardPane {
     // OAuth2 档无密码可填（凭据来自浏览器授权换取的 token），只校验地址与服务器；
     // 应用专用密码档保持原口径（密码必填）。
     const secretOk = this.isOauth2() ? true : this.secret.length > 0;
-    // R-20261221-009：端口 hint 化后空串合法存在于输入框（placeholder 语义）——
+    // 相关改进：端口 hint 化后空串合法存在于输入框（placeholder 语义）——
     // Number('') === 0 且 !isNaN，必须显式 >0 才算有效（防 0 端口入库）。
     return this.email.includes('@') && secretOk && this.imapHost.length > 0
       && this.smtpHost.length > 0 && Number(this.imapPort) > 0 && Number(this.smtpPort) > 0;
@@ -276,7 +276,7 @@ export struct AccountWizardPane {
           this.syncProgress = this.resStr($r('app.string.wizard_stage_syncing_n'),
             String(this.fetchedCount));
         } else if (ev.kind === 'FolderSynced') {
-          // 项目协调 16:37 补充指令：逐夹完成计数 → 进度条分子（事件/快照竞态由纯函数钳满格兜底）
+          // 协调方 16:37 补充指令：逐夹完成计数 → 进度条分子（事件/快照竞态由纯函数钳满格兜底）
           this.foldersDone += 1;
           if (this.syncProgress === '') {
             this.syncProgress = this.resStr($r('app.string.wizard_stage_syncing_n'), '0');
@@ -289,7 +289,7 @@ export struct AccountWizardPane {
         String(report.pulledNew), String(report.flagsUpdated));
       this.adding = false;
       this.syncingAccountId = -1;
-      this.onFinished();
+      this.onFinished(accountId);
     } catch (e) {
       this.errorText = (e as Error).message;
       this.adding = false;
@@ -437,7 +437,7 @@ export struct AccountWizardPane {
     .width('100%')
   }
 
-  /** R-20261223-004：加密方式行（OptionChip 同款形态：选中 primary 底白字/未选 surfaceAlt 底正文色，
+  /** 相关改进：加密方式行（OptionChip 同款形态：选中 primary 底白字/未选 surfaceAlt 底正文色，
    *  胶囊圆角；两态 SSL/TLS 默认 + 无加密明文）。文案走 tokens/资源，无新色值。 */
   @Builder
   securityRow(label: ResourceStr, target: 'imap' | 'smtp', current: string) {
@@ -565,11 +565,11 @@ export struct AccountWizardPane {
             this.fieldRow($r('app.string.wizard_secret'), $r('app.string.wizard_secret_hint'), FIELD_SECRET, false)
           }
           this.fieldRow($r('app.string.wizard_imap'), 'imap.example.com', FIELD_IMAP_HOST, false)
-          // R-20261223-004：IMAP 加密选择器（SSL/TLS 默认 | 无加密明文）
+          // 相关改进：IMAP 加密选择器（SSL/TLS 默认 | 无加密明文）
           this.securityRow($r('app.string.wizard_imap_security'), 'imap', this.imapSecurity)
           this.fieldRow($r('app.string.wizard_imap_port'), this.portHint('imap'), FIELD_IMAP_PORT, true)
           this.fieldRow($r('app.string.wizard_smtp'), 'smtp.example.com', FIELD_SMTP_HOST, false)
-          // R-20261223-004：SMTP 加密选择器（同款两态）
+          // 相关改进：SMTP 加密选择器（同款两态）
           this.securityRow($r('app.string.wizard_smtp_security'), 'smtp', this.smtpSecurity)
           this.fieldRow($r('app.string.wizard_smtp_port'), this.portHint('smtp'), FIELD_SMTP_PORT, true)
 
@@ -597,7 +597,7 @@ export struct AccountWizardPane {
               .width('100%')
           }
 
-          // R-20261221-001 项目协调 16:37 补充指令：首同步真进度条——夹级确定条
+          // 相关改进 协调方 16:37 补充指令：首同步真进度条——夹级确定条
           // （Progress Linear，token 色；OtaUpdatePane:427 同款形态），foldersTotal 取不到
           // 退 LoadingProgress 半确定指示（Index.ets 同款组件）。「已收 N 封」文案照旧兜底。
           if (this.adding) {
@@ -618,7 +618,7 @@ export struct AccountWizardPane {
             }
           }
 
-          // R-20261221-001：首同步可取消（cancel_sync 安全终止；令牌零新色值）
+          // 相关改进：首同步可取消（cancel_sync 安全终止；令牌零新色值）
           if (this.adding && this.syncingAccountId >= 0 && !this.cancelRequested) {
             Button($r('app.string.wizard_cancel_sync'))
               .width('100%')

@@ -46,7 +46,7 @@ import uniffi.jmail_model.SpecialUse
 
 /**
  * 撤销清单唯一拉取点（S11 §11.3.1：父级站点托管，同 latest.json 目录，HTTPS 裸 GET）。
- * debug 联测覆盖开关（项目协调 2026-12-15 10:29 评审结论）：debug 构建读 BuildConfig.JMAIL_REVOKE_URL_DEBUG
+ * debug 联测覆盖开关（协调方 2026-12-15 10:29 裁定）：debug 构建读 BuildConfig.JMAIL_REVOKE_URL_DEBUG
  * （由 build.gradle.kts debug 块 buildConfigField 生成，可 -PjmailDebugRevokeHost 覆盖）；
  * release 走原硬编码常量——BuildConfig.DEBUG 恒 false，R8 静态折叠，字节语义不变。
  */
@@ -61,7 +61,7 @@ private val revokeManifestUrl: String
  * 去重排序（分页 cursor = 每账户 offset，聚合页序在账户间不严格全局有序——内测可接受，
  * 正式聚合查询留 core 侧后置）；单账户（内测常态）即标准分页。
  *
- * 附件口径：ComposeScreen 内测波 attachments 恒空列表（SAF 选择器后置 W6+），
+ * 附件口径：ComposeScreen 内测波 attachments 恒空列表（SAF 选择器后置 开发阶段+），
  * 但发送链路走 sendMailWithAttachments 保持接口接线。
  */
 class MailRepository(
@@ -98,7 +98,7 @@ class MailRepository(
     // ===== UiState =====
     sealed interface SyncUiState {
         data object Idle : SyncUiState
-        /** 项目协调 16:37 补充指令：foldersDone/FoldersTotal = 夹级进度（FolderSynced 计数 / listFolders 快照）；
+        /** 协调方 16:37 补充指令：foldersDone/FoldersTotal = 夹级进度（FolderSynced 计数 / listFolders 快照）；
          *  foldersTotal <= 0（未知）→ UI 退半确定条 + 「已收 N 封」文案。 */
         data class Syncing(
             val detail: String,
@@ -139,7 +139,7 @@ class MailRepository(
     private val offsets = HashMap<Long, Int>()
 
     /**
-     * 会话聚合开关（R-20261221-003 · 0.8.22）：**默认 false = 逐封平铺**（每封邮件独立
+     * 会话聚合开关（相关改进 · 0.8.22）：**默认 false = 逐封平铺**（每封邮件独立
      * 一行，行身份 = message.id）；true = 会话聚合（同主题归并，原行为）。每次读偏好
      * 即时生效于下一次列表/搜索/动作展开。
      */
@@ -147,7 +147,7 @@ class MailRepository(
         appContext?.let { PrefsStore.threadGroupEnabled(it) } ?: false
 
     /**
-     * 联网门禁（R-20261211-022：同意前零联网）。
+     * 联网门禁（相关改进：同意前零联网）。
      *
      * 为什么在 data 层收口：联网动作全在本类（同步/发信/取图/连通性测试），若各 UI 页各判一次，
      * 迟早漏一个入口；这里一次性短路，被拦时**发一条可见提示并写诊断**（不静默失败——
@@ -164,16 +164,51 @@ class MailRepository(
 
     /** 启动/刷新：账户 → 文件夹 → 有效账户上限 → 线程首页。core 未初始化抛 IllegalState 由 UI 降级。 */
     suspend fun refreshAll() {
-        val accounts = CoreRuntime.call { it.listAccounts() }
+        val rawAccounts = CoreRuntime.call { it.listAccounts() }
+        // 0.8.25 账号抽屉顺序：按本地保存的 account_order_v1 投影（新账号追加末尾/删除清理）
+        val accounts = applySavedAccountOrder(rawAccounts)
         val folders = accounts.flatMap { acc ->
             runCatching { CoreRuntime.call { c -> c.listFolders(acc.id) } }.getOrDefault(emptyList())
         }
-        // R-20261215-005：同 special_use 双行（protected 默认夹 + 服务器自报夹）投影层去重
+        // 相关改进：同 special_use 双行（protected 默认夹 + 服务器自报夹）投影层去重
         _state.update { it.copy(accounts = accounts, folders = FolderListDeduper.dedupe(folders)) }
         // 上限与账户数同屏判定（设置页「已用/上限」、抽屉添加入口、向导门禁三处共读），
         // 故与账户列表在同一次刷新里取——保证两个值不会一新一旧。
         refreshVipState()
         reloadThreads()
+    }
+
+    /**
+     * 0.8.25：按 `account_order_v1` 保存顺序给账户投影排序。
+     * - 首次（无保存记录）→ 保存 core 当前顺序；
+     * - 新账号（core 有、保存里无）→ 追加末尾并回写；
+     * - 已删除账号（保存里有、core 无）→ 合并时丢弃并回写（删除清理的第二道保险）；
+     * - appContext 为空（纯单测/无 Context）→ 原样返回。
+     */
+    private fun applySavedAccountOrder(raw: List<AccountSummaryRecord>): List<AccountSummaryRecord> {
+        val ctx = appContext ?: return raw
+        val currentIds = raw.map { it.id }
+        val saved = PrefsStore.accountOrder(ctx)
+        val merged = AccountOrder.merge(saved, currentIds)
+        if (merged != saved) PrefsStore.setAccountOrder(ctx, merged)
+        if (merged == currentIds) return raw
+        val byId = raw.associateBy { it.id }
+        return merged.mapNotNull { byId[it] }
+    }
+
+    /**
+     * 0.8.25 抽屉账号拖拽排序提交：按 [orderedIds] 重排 [UiState.accounts] 并落盘 `account_order_v1`。
+     * 幂等；未出现在 [orderedIds] 中的当前账号追加末尾（不丢账号）；只动账户顺序，
+     * 不触碰 [UiState.currentFolderId]/[UiState.currentFolderAccountId]/folders 展开快照。
+     */
+    fun reorderAccounts(orderedIds: List<Long>) {
+        val current = _state.value.accounts
+        val currentIds = current.map { it.id }
+        val merged = AccountOrder.applyUserOrder(currentIds, orderedIds)
+        if (merged == currentIds) return
+        val byId = current.associateBy { it.id }
+        _state.update { it.copy(accounts = merged.mapNotNull { id -> byId[id] }) }
+        appContext?.let { PrefsStore.setAccountOrder(it, merged) }
     }
 
     /** 切换文件夹（null = 聚合收件箱）。 */
@@ -217,7 +252,7 @@ class MailRepository(
             val off = (offsets[acc.id] ?: 0)
             val page = runCatching {
                 CoreRuntime.call { c ->
-                    // R-20261221-003：平铺口径（默认）= listThreadsFlat 每封独立一行；聚合口径 = thread 归并
+                    // 相关改进：平铺口径（默认）= listThreadsFlat 每封独立一行；聚合口径 = thread 归并
                     if (threadGroupEnabled()) {
                         c.listThreads(
                             accountId = acc.id,
@@ -249,7 +284,7 @@ class MailRepository(
     }
 
     /** 阅读页：会话内邮件列表（时间正序，05 §3.2 缺口 #3）。
-     *  R-20261221-003：平铺口径（默认）= 行身份 message.id → 单封阅读。 */
+     *  相关改进：平铺口径（默认）= 行身份 message.id → 单封阅读。 */
     suspend fun threadMessages(threadId: Long): List<MessageRecord> =
         if (threadGroupEnabled()) {
             CoreRuntime.call { c -> c.listThreadMessages(threadId, 0, 200) }
@@ -274,7 +309,7 @@ class MailRepository(
     // ===== 搜索 =====
 
     /** 全库搜索（accountId=null=全账户；CJK bigram 召回）。失败返回空列表并 emit 事件。
-     *  R-20261221-003：平铺口径（默认）= searchThreadsFlat 命中邮件各占一行（无会话去重）。 */
+     *  相关改进：平铺口径（默认）= searchThreadsFlat 命中邮件各占一行（无会话去重）。 */
     suspend fun searchThreads(query: String, limit: Long = 50): List<ThreadSummaryRecord> =
         if (threadGroupEnabled()) {
             runCatching {
@@ -319,7 +354,7 @@ class MailRepository(
         val accounts = _state.value.accounts
         if (accounts.isEmpty()) return
         scope.launch {
-            // R-20261211-022：同意前不发同步（首帧 auto-sync 路径同样走这里）
+            // 相关改进：同意前不发同步（首帧 auto-sync 路径同样走这里）
             if (!networkAllowed("手动同步")) return@launch
             var totalPulled = 0L
             var totalFlags = 0L
@@ -350,7 +385,7 @@ class MailRepository(
                 _events.emit(UiEvent.Notice(R.string.sync_done_toast, "$totalPulled"))
             }
             reloadThreads()
-            // 同步可能新建成服务器文件夹：完成后刷新 folders 快照（W5-W6 实证补强）
+            // 同步可能新建成服务器文件夹：完成后刷新 folders 快照（开发阶段 实证补强）
             refreshFoldersIntoState()
             // 完成态停留后回 Idle（UI 芯片行消失语义，docs/10 §4 #12）
             kotlinx.coroutines.delay(1500)
@@ -359,8 +394,8 @@ class MailRepository(
     }
 
     /** uniffi 回调仅单线程调用：实现内立即 post 到协程（05 §3.2 约定）。
-     *  R-20261221-001：MessageFetched 计数（向导「已收 N 封」阶段文案数据面）；
-     *  项目协调 16:37 补充：FolderSynced 逐夹完成计数（进度条分子）。 */
+     *  相关改进：MessageFetched 计数（向导「已收 N 封」阶段文案数据面）；
+     *  协调方 16:37 补充：FolderSynced 逐夹完成计数（进度条分子）。 */
     private var syncFetchedCount: Int = 0
     private var syncFoldersDone: Int = 0
 
@@ -387,7 +422,7 @@ class MailRepository(
     }
 
     /**
-     * R-20261221-001：取消同步（core cancel_sync 语义——安全终止、保留已拉取数据、
+     * 相关改进：取消同步（core cancel_sync 语义——安全终止、保留已拉取数据、
      * 账户不落幽灵态可重试）。向导首同步取消入口。
      */
     suspend fun cancelSyncNow(accountId: Long): Boolean =
@@ -417,7 +452,7 @@ class MailRepository(
             .isSuccess
     }
 
-    // ===== 批量操作 + 撤销体系（W5-W6 交互波，docs/10 §5.2/§5.6）=====
+    // ===== 批量操作 + 撤销体系（开发阶段 交互波，docs/10 §5.2/§5.6）=====
 
     /**
      * 撤销条目：一次归档/删除/移动产生的反向移动表。
@@ -445,7 +480,7 @@ class MailRepository(
         val folders = accounts.flatMap { acc ->
             runCatching { CoreRuntime.call { c -> c.listFolders(acc.id) } }.getOrDefault(emptyList())
         }
-        // R-20261215-005：同 special_use 双行投影层去重（与 refreshAll 同口径）
+        // 相关改进：同 special_use 双行投影层去重（与 refreshAll 同口径）
         _state.update { it.copy(folders = FolderListDeduper.dedupe(folders)) }
     }
 
@@ -461,7 +496,7 @@ class MailRepository(
     }
 
     /** 会话内全部邮件（列表/批量单位 = 会话，操作单位 = 邮件 moveMessage）。
-     *  R-20261221-003：平铺口径（默认）= 行身份 message.id → 动作只作用该封。 */
+     *  相关改进：平铺口径（默认）= 行身份 message.id → 动作只作用该封。 */
     private suspend fun threadMessagesFor(threadId: Long): List<MessageRecord> =
         if (threadGroupEnabled()) {
             runCatching { CoreRuntime.call { c -> c.listThreadMessages(threadId, 0, 500) } }
@@ -471,7 +506,7 @@ class MailRepository(
                 .getOrElse { emptyList() }
         }
 
-    /** 批量归档/删除/垃圾（special_use 路由）→ 记撤销条目。folders 先实时刷新（防快照滞后，W5-W6 实证）。 */
+    /** 批量归档/删除/垃圾（special_use 路由）→ 记撤销条目。folders 先实时刷新（防快照滞后，开发阶段 实证）。 */
     suspend fun moveThreads(threadIds: List<Long>, use: SpecialUse, @StringRes labelRes: Int): Boolean {
         refreshFoldersIntoState()
         val folder = _state.value.folders.firstOrNull { it.specialUse == use }
@@ -554,12 +589,12 @@ class MailRepository(
         return CoreRuntime.call { c -> c.testConnection(cfg, secret) }
     }
 
-    /** 内测简化口径：secret 明文直传 core（core 内 secrets.enc v1 落盘）；Keystore 桥 W7。 */
+    /** 内测简化口径：secret 明文直传 core（core 内 secrets.enc v1 落盘）；Keystore 桥 开发阶段。 */
     suspend fun addAccount(cfg: AccountConfig, secret: String): Long {
         // 添加账户 = 提交服务器地址 + 凭据（等于联网授权），未同意隐私一律拦下
         if (!networkAllowed("添加账户")) throw JmailException.Config("隐私条款未同意")
         val id = CoreRuntime.call { c -> c.addAccount(cfg, secret) }
-        // R-20261211-026 可验证性（仅 debug）：把落库后的接收侧配置打到 logcat，
+        // 相关改进 可验证性（仅 debug）：把落库后的接收侧配置打到 logcat，
         // 使「POP3 账户写的是 pop3_* 而非 imap_*」可在真机上直接取证
         //（SQLCipher 库无法用 adb 直读，run-as 也拿不到 db_key，日志是最小侵入路径）。
         if (com.jmail.app.BuildConfig.DEBUG) {
@@ -574,7 +609,7 @@ class MailRepository(
         return id
     }
 
-    // ===== 账户管理（R-20261214-001：删除/重新授权接线，与 Windows W14 R-093① 同口径） =====
+    // ===== 账户管理（相关改进：删除/重新授权接线，与 Windows 开发阶段 相关改进① 同口径） =====
 
     /**
      * 删除单个账户（core `delete_account(id, purge=false)`，软删 + 本机缓存清除；
@@ -587,6 +622,8 @@ class MailRepository(
             CoreRuntime.call { c -> c.deleteAccount(accountId, false) }
         }.onSuccess { report ->
             DiagLog.add("Account", "账户 $accountId 已删除 mode=${report.mode} blobs=${report.blobFilesRemoved}")
+            // 0.8.25：账号顺序持久化里同步清理该 id（refreshAll 的合并也会再清一遍）
+            appContext?.let { PrefsStore.removeAccountFromOrder(it, accountId) }
             refreshAll()
         }.onFailure { emitFailure(it) }.getOrNull()
 
@@ -612,7 +649,7 @@ class MailRepository(
         if (!networkAllowed("单账户同步")) return false
         syncFetchedCount = 0
         syncFoldersDone = 0
-        // 项目协调 16:37 补充指令：进度条分母 = 账户总夹数快照（添加成功后已落库）；
+        // 协调方 16:37 补充指令：进度条分母 = 账户总夹数快照（添加成功后已落库）；
         // 取失败退半确定条（fetched 文案兜底），不阻断主流程。
         syncFoldersTotal = runCatching {
             CoreRuntime.call { c -> c.listFolders(accountId) }.size
@@ -673,7 +710,7 @@ class MailRepository(
      */
     // ===== VIP 授权（VIP 方案 §9.4 Android 项 / §3.6 到期软降级 / §5.2 异常路径）=====
     //
-    // 为什么收口在 data 层：① AGENTS 红线 2（UI 只经门面，零协议零 SQL）；
+    // 为什么收口在 data 层：① AGENTS 规范 2（UI 只经门面，零协议零 SQL）；
     // ② 「有效账户上限」是设置页 / 抽屉入口 / 向导入口**三处共用**的判据，各页各调一次
     //    core 必然漂移（Windows 侧已吃过「只改向导、左栏仍硬编码」的亏），故这里缓存一份
     //    StateFlow 供三处同读。
@@ -713,7 +750,7 @@ class MailRepository(
     suspend fun syncRevokeManifest(
         /** 拉取原文（默认=真实 GET revoke.json；单测注入桩，形状与 [CoreRuntime] 同路径返回 String）。 */
         fetch: suspend () -> String = {
-            // debug 私网 TLS 例外（2026-12-15 项目协调 评审结论）：debug 走 DebugTls 变体
+            // debug 私网 TLS 例外（2026-12-15 协调方 裁定）：debug 走 DebugTls 变体
             // （core 内限私网/回环）；release 走原方法，BuildConfig.DEBUG 恒 false，
             // R8 静态折叠，字节语义不变。
             CoreRuntime.call { c ->
@@ -770,7 +807,7 @@ class MailRepository(
             .onFailure { emitFailure(it) }
             .getOrDefault(emptyList())
 
-    // ===== 规则（listRules/createRule/deleteRule/setRuleEnabled；R-20261211-019 零 UI 补齐） =====
+    // ===== 规则（listRules/createRule/deleteRule/setRuleEnabled；相关改进 零 UI 补齐） =====
     //
     // 为什么必须有 UI：core 侧规则引擎（jmail-rules）早已落地并被同步管线调用，但三端只有
     // Windows 有规则界面 —— Android 用户既看不到"哪条规则在动我的邮件"，也无法关掉一条
@@ -797,7 +834,7 @@ class MailRepository(
             .onFailure { emitFailure(it) }
             .isSuccess
 
-    // ===== 发件身份 CRUD（listIdentities/upsertIdentity/deleteIdentity；R-20261211-021 ①） =====
+    // ===== 发件身份 CRUD（listIdentities/upsertIdentity/deleteIdentity；相关改进 ①） =====
 
     /** 新建或更新身份（`input.id = null` → 新建；返回 null = core 报错）。 */
     suspend fun upsertIdentity(input: IdentityInput): IdentityRecord? =
@@ -836,7 +873,7 @@ class MailRepository(
                 .getOrDefault(0L)
         }
         if (sent > 0) _events.emit(UiEvent.Notice(R.string.outbox_sent_toast, "$sent"))
-        // R-20261111-011 ②：`send_failed` 渠道原先**没有任何生产者**（渠道建了却不发）。
+        // 相关改进 ②：`send_failed` 渠道原先**没有任何生产者**（渠道建了却不发）。
         // 处理队列后按真实结果产出：失败项计数 + 最后一条错误原文 → 系统通知（可点进发件箱）。
         notifySendFailures()
         return sent
@@ -869,7 +906,7 @@ class MailRepository(
             .onFailure { emitFailure(it) }
             .isSuccess
 
-    // ===== 草稿表（R-20261211-008：数据源从「IMAP DRAFTS 会话」纠偏为 core drafts 表）=====
+    // ===== 草稿表（相关改进：数据源从「IMAP DRAFTS 会话」纠偏为 core drafts 表）=====
     //
     // 旧的 `draftThreads()`（读 IMAP DRAFTS 文件夹会话投影）已**删除**而不是留着标记废弃：
     // 它读错了数据源且有调用方就会被again误用，删掉是唯一的"防回退"手段。
@@ -938,7 +975,7 @@ class MailRepository(
      * `Jmail/1.0 (+https://jmail.cn)`、10MB/15s、重定向 ≤3）。
      *
      * 为什么必须经 core：07 §13 图片代理是 core 的能力；UI 自建 HTTP 客户端会变成
-     * 第二条协议栈（AGENTS 红线 2），且会把 WebView 的 cookie/Referer 语义带进图片请求。
+     * 第二条协议栈（AGENTS 规范 2），且会把 WebView 的 cookie/Referer 语义带进图片请求。
      */
     suspend fun fetchRemoteImage(url: String): ByteArray? {
         // 取图 = 出站请求（追踪像素回连面），同样受隐私门禁约束

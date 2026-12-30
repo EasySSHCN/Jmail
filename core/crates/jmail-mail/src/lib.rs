@@ -2,9 +2,9 @@
 //!
 //! MIME 解析/编码、HTML 净化、会话归并（norm_subject + References）、反钓鱼信号
 //! （07 §12：显示名仿冒 / Reply-To 不一致 / Authentication-Results / 链接不一致 / 危险附件）。
-//! M1 接入 `mail-parser`（解析）与 `ammonia`（净化，02 §1.1）；M0 骨架固化信号位与净化契约。
+//! 开发阶段 接入 `mail-parser`（解析）与 `ammonia`（净化，02 §1.1）；M0 骨架固化信号位与净化契约。
 //!
-//! 净化契约（D-05 / 02 §2.2 / 04 §3.3）：净化后的 HTML 仅进 `sandbox` iframe
+//! 净化契约（桌面壳 / 02 §2.2 / 04 §3.3）：净化后的 HTML 仅进 `sandbox` iframe
 //! （无 allow-scripts / allow-same-origin），远程图片默认不加载（追踪像素，07 §13）。
 
 /// 危险附件扩展名（07 §12 风险信号；小写比较）。
@@ -43,7 +43,7 @@ pub fn normalize_subject(subject: &str) -> String {
     s
 }
 
-/// W12 R-20261204-010：完整 EML 导入投影（parse_eml 产物；入库字段面）。
+/// 开发阶段 相关改进：完整 EML 导入投影（parse_eml 产物；入库字段面）。
 #[derive(Debug, Clone)]
 pub struct ImportedEml {
     pub message_id: String,
@@ -57,7 +57,7 @@ pub struct ImportedEml {
     pub received_at: i64,
 }
 
-/// W12 R-20261204-010：完整 RFC822 EML → 导入投影（mail-parser 全量解析）。
+/// 开发阶段 相关改进：完整 RFC822 EML → 导入投影（mail-parser 全量解析）。
 /// 附件部件暂不导入（后续波补部件抽取入库）。解析失败（非合法 RFC822 / 空
 /// 消息）→ None。
 pub fn parse_eml(raw: &[u8]) -> Option<ImportedEml> {
@@ -121,6 +121,34 @@ pub fn parse_eml(raw: &[u8]) -> Option<ImportedEml> {
         body_text,
         received_at,
     })
+}
+
+/// Bug①（时间显示修复）：RFC5322 `Date:` 头 → epoch 毫秒。
+/// 复用 [`parse_eml`] 同一 mail-parser 口径（含时区解析），输入为头段原始
+/// 字节（IMAP BODY[HEADER] / POP3 原文头段均可）；无 Date 头 / 解析失败 → None。
+pub fn date_from_header(header: &[u8]) -> Option<i64> {
+    let text = String::from_utf8_lossy(header);
+    // 抽出首个 Date: 字段值（含 RFC 5322 折行续接）。
+    let mut value: Option<String> = None;
+    for line in text.lines() {
+        if value.is_none() {
+            let lower = line.to_ascii_lowercase();
+            if let Some(_) = lower.strip_prefix("date:") {
+                value = Some(line[5..].trim().to_string());
+            }
+        } else if line.starts_with(' ') || line.starts_with('\t') {
+            let v = value.as_mut().unwrap();
+            v.push(' ');
+            v.push_str(line.trim());
+        } else {
+            break;
+        }
+    }
+    let value = value?;
+    let raw = format!("Date: {value}\r\n\r\n");
+    let msg = mail_parser::MessageParser::default().parse(raw.as_bytes())?;
+    let d = msg.date()?;
+    Some(i64::from(*d) * 1000) // s → epoch ms（与 parse_eml 同口径）
 }
 
 /// 附件扩展名风险判定。
@@ -526,9 +554,9 @@ pub fn trusted_auth_results(raw: &[u8], receiver_domains: &[String]) -> Option<S
     }
 }
 
-/// R-20261203-017：Deny 块预剥离（净化前预处理）。
+/// 相关改进：Deny 块预剥离（净化前预处理）。
 ///
-/// 根因（用户 W7 包 NamePool 邮件实测）：ammonia 对 Deny 标签是 **unwrap 语义**——
+/// 根因（验收方 开发阶段 包 NamePool 邮件实测）：ammonia 对 Deny 标签是 **unwrap 语义**——
 /// `<style>`/`<script>` 标签本身剥除，但 **CSS/JS 文本子节点保留**，整块泄漏为
 /// 可见正文（上半屏样式源码 + 下半屏正文的直接原因）。树操作修复首选 html5ever，
 /// 但 ammonia 不暴露解析树，引入 markup5ever_rcdom 属新增依赖——故采用
@@ -547,7 +575,7 @@ fn strip_denied_blocks(input: &str) -> String {
     let n = b.len();
     let mut out = String::with_capacity(n);
     let mut i = 0usize;
-    // R-20261204-103④：三态状态机（文本 / 标签内 / 标签内引号值）——旧字节级扫描
+    // 相关改进④：三态状态机（文本 / 标签内 / 标签内引号值）——旧字节级扫描
     // 不认属性值上下文，`face="<script>"` 对抗样本中的字面量被误判为真块开始，
     // 找不到闭合 → 从该点截断到 EOF，破相残片经 ammonia 丢弃整封正文（实证
     // r103w35_font_attr_drops_dangerous_values 失败）。引号值内的 `<script>`
@@ -657,7 +685,7 @@ fn tag_at(rb: &[u8], name: &[u8]) -> bool {
         && !rb[1 + nl].is_ascii_alphabetic()
 }
 
-/// R-20261204-100④：内联 style **安全子集白名单**——项目负责人 实测红色文字 HTML 视图
+/// 相关改进④：内联 style **安全子集白名单**——项目负责人 实测红色文字 HTML 视图
 /// 无颜色（原 tag_attributes 全量替换语义把 style 属性剥光）。本函数对 style
 /// 值做声明级过滤：仅放行视觉呈现类属性（颜色/字重/对齐等），声明值含危险
 /// 载荷（url()/expression/javascript/@import/behavior/-moz-binding 等）整条
@@ -702,7 +730,7 @@ fn style_decl_allowed(prop: &str, value: &str) -> bool {
     !STYLE_VALUE_DENY.iter().any(|d| v.contains(d))
 }
 
-/// R-20261204-103④（W35）：`<font>` 属性值校验——传统邮件（尤其 QQ/Outlook
+/// 相关改进④（开发阶段）：`<font>` 属性值校验——传统邮件（尤其 QQ/Outlook
 /// 系）用 `<font color="red">` 表达颜色；ammonia 默认标签表**无 font**，标签被
 /// unwrap 剥色（项目负责人 实测红色丢失真身）。font 纳入标签白名单后，其 color/face/
 /// size 值须经本函数字符集校验（颜色：#hex/命名色/rgb()；face：字体名字符；
@@ -720,7 +748,7 @@ fn font_attr_allowed(attr: &str, value: &str) -> bool {
                 && hexpart.len() <= 8
                 && hexpart.chars().all(|c| c.is_ascii_hexdigit());
         }
-        // W35 缺口2修复：rgb()/rgba() 前缀判断与字符集校验大小写不敏感
+        // 开发阶段 缺口2修复：rgb()/rgba() 前缀判断与字符集校验大小写不敏感
         // （`RGB(255,0,0)` 大写形态此前落不进 rgb 分支；且旧字符集校验漏了
         // 前缀字母 r/g/b/a，连小写 rgb() 形态也一直被误剥）。改为剥掉前缀后
         // 仅校验括号内字符——大写/小写 RGB 形态均正确放行，载荷照拒。
@@ -744,7 +772,7 @@ fn font_attr_allowed(attr: &str, value: &str) -> bool {
     }
 }
 
-/// R-20261204-100④：style 属性声明级净化——返回保留声明重组的 style 值；
+/// 相关改进④：style 属性声明级净化——返回保留声明重组的 style 值；
 /// 无任何合法声明 → None（调用方移除该属性）。
 fn sanitize_style_value(value: &str) -> Option<String> {
     let kept: Vec<String> = value
@@ -770,7 +798,7 @@ fn sanitize_style_value(value: &str) -> Option<String> {
 }
 
 /// ammonia attribute_filter 钩子：style 属性走声明级白名单；`<font>` 的
-/// color/face/size 走字符集校验（R-20261204-103④）；其余属性原样放行
+/// color/face/size 走字符集校验（相关改进④）；其余属性原样放行
 /// （是否保留仍由 generic/tag attributes 白名单决定）。
 fn style_attribute_filter<'a>(
     element: &str,
@@ -778,7 +806,7 @@ fn style_attribute_filter<'a>(
     value: &'a str,
 ) -> Option<std::borrow::Cow<'a, str>> {
     if element.eq_ignore_ascii_case("font") {
-        // W35 缺口1修复：font 元素的 style 属性（真实 QQ/Outlook 红字载体
+        // 开发阶段 缺口1修复：font 元素的 style 属性（真实 QQ/Outlook 红字载体
         // `<font style="color: #e74c3c">`）此前被 font 分支先返回整属性剥除；
         // 现放行走 sanitize_style_value 声明级净化路径——color 在
         // STYLE_ALLOWED_PROPS 白名单内则合法值保留，危险载荷照剥（与全局
@@ -805,17 +833,17 @@ fn style_attribute_filter<'a>(
     }
 }
 
-/// HTML 净化白名单管线（02 §1.1/§2.2 指定 ammonia；M1-W3 落地，替换 M0 占位）。
-/// 契约（D-05 / 07 §13 / W2 壳侧同口径）：输出仅纯文本级标签 + 安全链接属性；
+/// HTML 净化白名单管线（02 §1.1/§2.2 指定 ammonia；开发阶段 落地，替换 M0 占位）。
+/// 契约（桌面壳 / 07 §13 / 开发阶段 壳侧同口径）：输出仅纯文本级标签 + 安全链接属性；
 /// 脚本/事件属性/iframe/表单全部剥离；`<a href>` 限 http/https/mailto
 /// （导航由前端 `sandbox` iframe 拦截 + 链接确认清单）；`link_rel` 强制
 /// noopener noreferrer nofollow。远程图片默认不加载（追踪像素，07 §13）——
-/// W15 R-W4#4 起 img 标签保留但 **src 提升 data-jurl**（仅 http/https 远程地址；
+/// 开发阶段 开发阶段#4 起 img 标签保留但 **src 提升 data-jurl**（仅 http/https 远程地址；
 /// 加载经壳侧 `jmail-img://` 代理，前端默认阻断 + 白名单/按钮放行）；
 /// `data:`/`cid:`/相对路径 src 维持剥除（cid 内联图随附件管道后续波）。
-/// R-20261203-017：净化前先 `strip_denied_blocks` 预剥离（ammonia Deny 标签
+/// 相关改进：净化前先 `strip_denied_blocks` 预剥离（ammonia Deny 标签
 /// unwrap 语义会把 `<style>` CSS 文本子节点泄漏为可见正文，见函数注释）。
-/// R-20261204-100④：`style` 加入 generic_attributes 白名单 + attribute_filter
+/// 相关改进④：`style` 加入 generic_attributes 白名单 + attribute_filter
 /// 声明级净化（安全子集：color/background-color/font-weight/text-align 等有限
 /// 内联样式放行——HTML 邮件颜色不再丢；script/事件属性仍拒）。
 pub fn sanitize_html(input: &str) -> String {
@@ -839,25 +867,25 @@ pub fn sanitize_html(input: &str) -> String {
     for (k, v) in a_attrs {
         merged.insert(k, v);
     }
-    // R-20261204-103④：`<font>` 标签+属性白名单（传统邮件颜色载体；值经
+    // 相关改进④：`<font>` 标签+属性白名单（传统邮件颜色载体；值经
     // attribute_filter font_attr_allowed 字符集校验——非法值整属性剥除）
     let mut font_attrs = std::collections::HashSet::new();
     font_attrs.insert("color");
     font_attrs.insert("face");
     font_attrs.insert("size");
     merged.insert("font", font_attrs);
-    // R-20261204-100④：style 属性白名单（值经 attribute_filter 声明级净化）
+    // 相关改进④：style 属性白名单（值经 attribute_filter 声明级净化）
     let mut generic = HashSet::new();
     generic.insert("style");
     ammonia::Builder::default()
         .rm_tags(&["iframe", "script", "style", "object", "embed", "form"])
-        // R-20261204-103④：font 纳入标签白名单（ammonia 默认表无 font → 传统
+        // 相关改进④：font 纳入标签白名单（ammonia 默认表无 font → 传统
         // 颜色邮件被 unwrap 剥色；加入后属性仍走字符集校验）
         .add_tags(&["font"])
         // 保险层：hoist 后残留的任何 img src（data:/cid:/相对路径）一律剥除
         .rm_tag_attributes("img", ["src"])
         // 显式合并（tag_attributes 为整体替换语义——默认 <a href>/img 尺寸属性
-        // 必须一并声明，否则被清掉，W15 坑注记 5）
+        // 必须一并声明，否则被清掉，开发阶段 坑注记 5）
         .tag_attributes(merged)
         .generic_attributes(generic)
         .attribute_filter(style_attribute_filter)
@@ -867,7 +895,7 @@ pub fn sanitize_html(input: &str) -> String {
         .to_string()
 }
 
-/// W15 R-W4#4：远程图片 `src` → `data-jurl` 属性名提升（07 §13 图片代理前置）。
+/// 开发阶段 开发阶段#4：远程图片 `src` → `data-jurl` 属性名提升（07 §13 图片代理前置）。
 /// 仅改属性名，值原样保留；仅 http/https 值提升，其余 src 原样交给 ammonia
 /// 剥除。字符串级扫描发生在 ammonia 重解析之前——只影响「哪个属性名存活」，
 /// 值的安全边界（引号/实体/标签边界）仍由 ammonia 解析器全量重查。
@@ -981,7 +1009,7 @@ pub fn parse_html_body(raw_mime: &[u8]) -> Option<String> {
     Some(h.into_owned())
 }
 
-// ── R-20261203-006：RFC 2047 解码 + BODY[TEXT] 结构化解析 ────────────────────
+// ── 相关改进：RFC 2047 解码 + BODY[TEXT] 结构化解析 ────────────────────
 // 背景：IMAP ENVELOPE/BODY[TEXT] 返回的是未解码原文；QQ 邮箱 multipart
 // （boundary NextPart_*，text/plain+text/html，charset="gb18030"，CTE base64）
 // 在旧「裸正文段」判定下把 MIME 源文整段入库。本节提供：
@@ -1154,9 +1182,9 @@ struct MimePart {
     ctype: Option<String>,
     charset: Option<String>,
     cte: Option<String>,
-    /// Content-Disposition 含 `attachment`（R-016 附件检测；text/* 附件也据此识别）。
+    /// Content-Disposition 含 `attachment`（相关改进 附件检测；text/* 附件也据此识别）。
     disposition_attachment: bool,
-    /// 部件头块原行（R-018 附件元数据提取：disposition/cid/name 参数扫描）。
+    /// 部件头块原行（相关改进 附件元数据提取：disposition/cid/name 参数扫描）。
     head_lines: Vec<Vec<u8>>,
     body: Vec<u8>,
 }
@@ -1172,7 +1200,7 @@ impl MimePart {
     fn is_multipart(&self) -> bool {
         self.ctype.as_deref().map_or(false, |c| c.to_ascii_lowercase().starts_with("multipart/"))
     }
-    /// 附件部件：非文本部件、或声明 attachment 处置（R-016 口径）。
+    /// 附件部件：非文本部件、或声明 attachment 处置（相关改进 口径）。
     fn is_attachment_like(&self) -> bool {
         self.disposition_attachment || !(self.is_text_plain() || self.is_text_html() || self.is_multipart())
     }
@@ -1256,7 +1284,7 @@ fn transfer_decode(part: &MimePart) -> Vec<u8> {
     decode_transfer(part.cte.as_deref().unwrap_or(""), &part.body)
 }
 
-/// 传输解码公开口径（R-20261203-018）：IMAP `BODY[part]` 返回的是部件 **编码态**
+/// 传输解码公开口径（相关改进）：IMAP `BODY[part]` 返回的是部件 **编码态**
 /// 原始字节（CTE 不解码），按需下载落地前必须按部件 CTE 还原真实文件字节。
 pub fn decode_transfer(cte: &str, raw: &[u8]) -> Vec<u8> {
     match cte.to_ascii_lowercase().as_str() {
@@ -1316,8 +1344,8 @@ fn line_is_delimiter(line: &[u8], boundary: &str, closing: bool) -> bool {
 /// 探测 BODY[TEXT] 段是否 multipart，返回 boundary（取「重复出现 ≥2 次」的首个
 /// `--xxx` 行，兼容 RFC 2046 preamble 文本）。
 ///
-/// W7（R-20261203-015 真实库实证）：候选行不再排除 `--` 结尾形态——boundary
-/// 本身以 `-` 结尾的邮件（用户 真实库 DelFiles 同类 `----=_001_NextPart…_=----`），
+/// 开发阶段（相关改进 真实库实证）：候选行不再排除 `--` 结尾形态——boundary
+/// 本身以 `-` 结尾的邮件（验收方 真实库 DelFiles 同类 `----=_001_NextPart…_=----`），
 /// 其 opening delimiter 行即以 `--` 结尾，旧判据把全部 delimiter 行排除出候选 →
 /// 拆分失败静默回退原文（2/12 封迁移漏网 + 18MB 级点击卡顿的直接根因）。
 /// 候选行双解释（保留尾部 `--` / 剥尾部 `--`），任一 boundary 解释重复 ≥2 即判。
@@ -1408,16 +1436,16 @@ fn split_multipart(section: &[u8], boundary: &str) -> Vec<MimePart> {
     parts
 }
 
-/// BODY[TEXT] 段（无外层头正文段）→ 纯文本（R-20261203-006 修复口径）：
+/// BODY[TEXT] 段（无外层头正文段）→ 纯文本（相关改进 修复口径）：
 /// multipart 展平取 text/plain（缺则 text/html 去标签）；单部件带 mini 头 →
 /// 传输解码 + charset 转换；裸文本 → UTF-8 直读。真实 multipart 邮件不再把
-/// TEXT 段原文（含 boundary/CTE 头/base64 块）当纯文本入库（W3 §6-5 误判修复）。
+/// TEXT 段原文（含 boundary/CTE 头/base64 块）当纯文本入库（开发阶段 §6-5 误判修复）。
 pub fn text_from_body_section(body_section: &[u8]) -> String {
     if let Some(b) = detect_boundary(body_section) {
         let parts = split_multipart(body_section, &b);
-        // W7（R-20261203-015 真实库实证）：嵌套 multipart（mixed 内嵌 alternative 等）
+        // 开发阶段（相关改进 真实库实证）：嵌套 multipart（mixed 内嵌 alternative 等）
         // 必须递归展平——一层拆分找不到 text/* 时旧「拼全部部件」兜底会把嵌套
-        // 源文 + 附件 base64 解码二进制原样拼回（用户 真实库 27MB 邮件 reparse
+        // 源文 + 附件 base64 解码二进制原样拼回（验收方 真实库 27MB 邮件 reparse
         // 输出 28MB 仍判源文 → 迁移防误伤 0 行重写 + 幂等锁死的根因）。
         let mut texts: Vec<String> = Vec::new();
         let mut htmls: Vec<String> = Vec::new();
@@ -1580,10 +1608,10 @@ fn head_has_disposition_attachment(head_lines: &[&[u8]]) -> bool {
 }
 
 /// 极简 HTML → 文本（去标签 + 常用实体；html-only 邮件的 body_text 兜底）。
-/// R-20261203-021 返工：**前置 `strip_denied_blocks`（与净化路径同函数复用）**——
+/// 相关改进 返工：**前置 `strip_denied_blocks`（与净化路径同函数复用）**——
 /// 原实现只剥标签不剥子文本，仅 text/html 部件邮件的 `<style>` CSS 全文随
 /// html→text 提取泄漏进 body_text（纯文本视图显示样式源码的根因；sanitize
-/// 路径 W8 已修，提取路径漏接）。style/script/head/注释整块移除后再去标签。
+/// 路径 开发阶段 已修，提取路径漏接）。style/script/head/注释整块移除后再去标签。
 pub fn html_to_text(html: &str) -> String {
     let html = &strip_denied_blocks(html);
     let mut out = String::with_capacity(html.len());
@@ -1606,19 +1634,19 @@ pub fn html_to_text(html: &str) -> String {
         .replace("&quot;", "\"")
 }
 
-/// W10 R-20261204-007：body_text 是否残留 style/script 块特征（大小写不敏感）。
-/// 用途 = 投影层存量自愈检测：W7 之前入库的行（body_text 为含 CSS 旧提取值，
+/// 开发阶段 相关改进：body_text 是否残留 style/script 块特征（大小写不敏感）。
+/// 用途 = 投影层存量自愈检测：开发阶段 之前入库的行（body_text 为含 CSS 旧提取值，
 /// 迁移 reparse 判源文 0 行重写幂等锁死）读取时按此判定触发一次 html_to_text
 /// 幂等清洗；正常纯文本（不含块特征）零开销直通。
 /// 形态 A = 残留 `<style>`/`<script>` 标签；形态 B = 无标签纯 CSS 文本
-/// （W9 旧 html_to_text「剥标签留子文本」产物——`:root{`/`selector{prop:value;`
+/// （开发阶段 旧 html_to_text「剥标签留子文本」产物——`:root{`/`selector{prop:value;`
 /// 声明块强特征，正文代码/JSON 无分号收尾花括号块，误伤率极低）。
 pub fn has_denied_blocks(text: &str) -> bool {
     let lower = text.to_lowercase();
     if lower.contains("<style") || lower.contains("<script") {
         return true;
     }
-    // W14 R-20261204-037：粘连形态扩展（真实库第三轮实证——`:rootbody,a:link`
+    // 开发阶段 相关改进：粘连形态扩展（真实库第三轮实证——`:rootbody,a:link`
     // 等剥标签粘连产物无 `{` 紧邻特征，旧检测漏报）。命中特征 = CSS 高频
     // 选择器/属性子串（正文代码/JSON 无这些形态；误伤率极低）。
     for key in [
@@ -1643,7 +1671,7 @@ pub fn has_denied_blocks(text: &str) -> bool {
     false
 }
 
-/// W10 R-007 形态 B 清洗：删除 CSS 声明块（`selector{prop:value;…}`）。
+/// 开发阶段 相关改进 形态 B 清洗：删除 CSS 声明块（`selector{prop:value;…}`）。
 /// 判据三合一（防误伤）：① `{` 前紧邻段只含选择器特征字符（字母数字/./#/_/-/
 /// />/*/~/:/方括号/逗号/空白）且含至少一个字母或 `.`/`#`（选择器形态）；
 /// ② 块内含 `;` 或 `:`（CSS 声明必有冒号；真实库实证存在无分号直闭形态
@@ -1770,7 +1798,7 @@ fn strip_css_decl_blocks(text: &str) -> String {
                     k += 1;
                 }
                 if depth == 0 && has_decl {
-                    // W14 R-037：**连选择器段一起删除**——块删后选择器名残字
+                    // 开发阶段 相关改进：**连选择器段一起删除**——块删后选择器名残字
                     //（`:rootbody,a:link` 粘连形态实证）；该段已在 out 尾部
                     let keep = out.len() - (i - j);
                     out.truncate(keep);
@@ -1785,7 +1813,7 @@ fn strip_css_decl_blocks(text: &str) -> String {
     out
 }
 
-/// W10 R-20261204-007：投影层存量自愈入口——形态 A（标签）走 html_to_text
+/// 开发阶段 相关改进：投影层存量自愈入口——形态 A（标签）走 html_to_text
 ///（前置 strip_denied_blocks）；形态 B（无标签纯 CSS 文本）走声明块剥离。
 /// 幂等：干净正文两步均零改动直通。仅供 jmail-api get_message 投影调用。
 pub fn project_plain_text(text: &str) -> String {
@@ -1793,7 +1821,7 @@ pub fn project_plain_text(text: &str) -> String {
     html_to_text(&stripped)
 }
 
-/// BODY[TEXT] 段（无外层头正文段）→ HTML 正文（R-20261203-006 修复口径）：
+/// BODY[TEXT] 段（无外层头正文段）→ HTML 正文（相关改进 修复口径）：
 /// multipart → text/html 部件（传输解码 + charset 转换，返回净化前原文；
 /// sanitize 在读取路径 get_message 统一做）；单部件 text/html 同理；
 /// 裸 HTML 段需明显含 HTML 标记才按 text/html 包装解析（mail-parser 包装后对
@@ -1801,7 +1829,7 @@ pub fn project_plain_text(text: &str) -> String {
 pub fn html_from_body_section(body_section: &[u8]) -> Option<String> {
     if let Some(b) = detect_boundary(body_section) {
         let parts = split_multipart(body_section, &b);
-        // W7：嵌套 multipart 递归找 text/html（R-20261203-015 同口径）。
+        // 开发阶段：嵌套 multipart 递归找 text/html（相关改进 同口径）。
         for p in &parts {
             if p.is_multipart() {
                 if let Some(h) = html_from_body_section(&p.body) {
@@ -1866,11 +1894,11 @@ pub fn looks_like_base64_body_text(text: &str) -> bool {
     base64::engine::general_purpose::STANDARD.decode(&cleaned).is_ok()
 }
 
-/// R-20261219（项目负责人 0.8.17 现场）：存量裸 base64 正文的**离线安全解码**。
+/// 相关改进（项目负责人 0.8.17 现场）：存量裸 base64 正文的**离线安全解码**。
 ///
 /// 背景：`repair_legacy_base64_bodies` 只在 IMAP full_sync 收尾执行（且要等用户
 /// 点「收取」）；升级后仅打开应用阅读旧邮件时它永不触发，项目负责人 0.8.17 现场两封旧
-/// 邮件（cto@6xm.net INBOX UID 626/627）仍是 base64 原文。
+/// 邮件（cto@example.test INBOX UID 626/627）仍是 base64 原文。
 ///
 /// 本函数给启动迁移链用（不依赖网络/不依赖同步），只对**高置信**的候选解码：
 /// - 先过 [`looks_like_base64_body_text`]（严格字母表 + 去空白长度 %4==0 + 可解码）；
@@ -1900,7 +1928,7 @@ pub fn decode_legacy_base64_body_text(text: &str) -> Option<String> {
 }
 
 /// 存量数据读取兜底探测：TEXT 段原文（multipart 源文）误存为 body_text 的形态。
-/// W6 返工增强（R-20261203-006 实测回归：W5 首轮探测窗口过窄，preamble 开头
+/// 开发阶段 返工增强（相关改进 实测回归：开发阶段 首轮探测窗口过窄，preamble 开头
 /// 或「完整 RFC822 头形态」的存量源文漏检 → 阅读窗/snippet 仍显示源文）：
 /// ① 头特征扩到前 20 行：Content-Type 含 `boundary=` 参数、或 Content-Type +
 ///    Content-Transfer-Encoding 头并存（裸 base64/QP 段）；
@@ -1910,7 +1938,7 @@ pub fn looks_like_mime_body(text: &str) -> bool {
     if t.starts_with("Content-Type:") || t.starts_with("MIME-Version:") {
         return true;
     }
-    // 折叠单行形态（R-20261203-006 实测：存量 snippet = derive_snippet(源文)
+    // 折叠单行形态（相关改进 实测：存量 snippet = derive_snippet(源文)
     // 空白折叠后 delimiter/MIME 头挤成一行，多行探测全部失效）：
     // MIME 头字样与 closing delimiter（--token--，token 无空白）共存 → 源文。
     // 普通正文不含该形态（引用 CTE 字样而无 delimiter 的不误伤）。
@@ -1941,7 +1969,7 @@ pub fn looks_like_mime_body(text: &str) -> bool {
         return true;
     }
     // ② delimiter 重复（preamble 形态：前几行是说明文字，boundary 行稍后才出现；
-    //    W7：候选不排除 `--` 结尾行——boundary 以 `-` 结尾的邮件其 opening
+    //    开发阶段：候选不排除 `--` 结尾行——boundary 以 `-` 结尾的邮件其 opening
     //    delimiter 形态即以 `--` 结尾，同 detect_boundary 双解释口径）
     for l in lines.iter().take(8) {
         let s = String::from_utf8_lossy(l);
@@ -2004,7 +2032,7 @@ fn has_closing_delimiter(t: &str) -> bool {
     false
 }
 
-/// 剥存量 body_text 误存的完整 MIME 头块（R-20261203-006 迁移口径）：
+/// 剥存量 body_text 误存的完整 MIME 头块（相关改进 迁移口径）：
 /// 仅当①首行是头形态（`Name:`）而非 delimiter，且②前 50 行内空行前的头块含
 /// Content-Type/MIME-Version/Content-Transfer-Encoding 头 → 返回头块之后的
 /// 正文段。首行是 `--boundary`（TEXT 段源文）时不剥——此时「头块」其实是首个
@@ -2063,8 +2091,8 @@ pub struct ReparsedBody {
     pub html: Option<String>,
 }
 
-/// 存量 MIME 源文 body_text 的完整二次解析（R-20261203-006 W6 返工核心）：
-/// ① 剥误存的完整外层头块（W4 存量可能入库了整封 RFC822 或带头 TEXT 段）；
+/// 存量 MIME 源文 body_text 的完整二次解析（相关改进 开发阶段 返工核心）：
+/// ① 剥误存的完整外层头块（开发阶段 存量可能入库了整封 RFC822 或带头 TEXT 段）；
 /// ② multipart 展平 → text/plain 与 text/html 提取；
 /// ③ base64/QP 传输解码 + charset 转 UTF-8（encoding_rs：gb18030 等）；
 /// ④ 自有展平未命中时 mail-parser 包装解析兜底；
@@ -2076,9 +2104,9 @@ pub fn reparse_legacy_body(text: &str) -> ReparsedBody {
     ReparsedBody { text: t, html: h }
 }
 
-/// BODY[TEXT] 段附件检测（R-20261203-016）：递归拆 multipart，存在附件形态
+/// BODY[TEXT] 段附件检测（相关改进）：递归拆 multipart，存在附件形态
 /// 部件（非 text/* 非 multipart/*，或 Content-Disposition 含 attachment）→ true。
-/// M1 阶段附件不落 attachment 表（W4 待办），曲别针数据源 = 正文段结构检测。
+/// 开发阶段 阶段附件不落 attachment 表（开发阶段 待办），曲别针数据源 = 正文段结构检测。
 pub fn detect_has_attachments(body_section: &[u8]) -> bool {
     if let Some(b) = detect_boundary(body_section) {
         for p in split_multipart(body_section, &b) {
@@ -2101,7 +2129,7 @@ pub fn detect_has_attachments(body_section: &[u8]) -> bool {
     false
 }
 
-// ── R-20261203-018：附件元数据提取（attachment 表数据面，W4 管道提前）──────────
+// ── 相关改进：附件元数据提取（attachment 表数据面，开发阶段 管道提前）──────────
 
 /// 一个附件的元数据（入库 attachment 表；part_path 为 IMAP BODY[part] 部件路径）。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -2198,7 +2226,7 @@ fn header_param(value: &str, name: &str) -> Option<String> {
     ext.or(plain)
 }
 
-/// RFC 2231 扩展参数值解码：`utf-8''%E5%90%8D.apk` / `''%用例0%9F.bin`。
+/// RFC 2231 扩展参数值解码：`utf-8''%E5%90%8D.apk` / `''%D0%9F.bin`。
 fn decode_rfc2231_value(v: &str) -> String {
     let Some((meta, rest)) = v.split_once("''") else {
         return v.to_string();
@@ -2263,8 +2291,8 @@ fn extracted_attachment_from(part: &MimePart, head: &PartHeadFacts, part_path: &
     }
 }
 
-/// BODY[TEXT] 段附件元数据提取（R-20261203-018）：
-/// 自有递归展平器（与 W7 判据/展平同源）负责结构与 **IMAP BODY[part] 编号**
+/// BODY[TEXT] 段附件元数据提取（相关改进）：
+/// 自有递归展平器（与 开发阶段 判据/展平同源）负责结构与 **IMAP BODY[part] 编号**
 /// （RFC 3501：顶层 multipart 子部件自 1 起，嵌套 `x.y`）。mail-parser 0.11 的
 /// `MessagePartId` 是扁平数组索引（源码实证 `pub type MessagePartId = u32`），
 /// 与 IMAP 层级编号无映射——故 part 号以自有编号器为权威，mail-parser 仅作
@@ -2312,13 +2340,13 @@ fn collect_attachments(section: &[u8], prefix: &str, out: &mut Vec<ExtractedAtta
     }
 }
 
-// ── R-20261203-014：RFC 3501 §5.1.3 modified UTF-7（IMAP mailbox 名）─────────
+// ── 相关改进：RFC 3501 §5.1.3 modified UTF-7（IMAP mailbox 名）─────────
 // modified base64 是 UTF-16BE 变体：`,` 代 `/`、无 padding；`&-` 转义字面 &；
 // INBOX 特例永远不编码。remote_name 保留原编码（协议操作 SELECT/EXAMINE 用），
 // display_name 存解码后 UTF-8（UI 展示用）。
 
 /// modified UTF-7 解码。非法段（base64 长度 %4==1、孤立 &）原样保留。
-/// W21 R-20261204-062 宽容形态：部分服务器/代理未做 `+`→`&` modified 替换，
+/// 开发阶段 相关改进 宽容形态：部分服务器/代理未做 `+`→`&` modified 替换，
 /// base64 段内出现 `+`（62 号）甚至 `&`（modified 62 号）——两者都按 base64
 /// 字符接受（实证：QQ 邮箱「&d+1P4ZAad+U-」→「短信通知」）。
 pub fn decode_modified_utf7(input: &str) -> String {
@@ -2342,7 +2370,7 @@ pub fn decode_modified_utf7(input: &str) -> String {
             Some(end) => {
                 let body = &rest[..end];
                 // modified base64 段：字母数字 + `,`；长度 mod 4 ∈ {0,2,3}
-                // W21 R-062：宽容接受 `+`（标准 62 号，服务器漏替换）与
+                // 开发阶段 相关改进：宽容接受 `+`（标准 62 号，服务器漏替换）与
                 // `&`（modified 62 号，段内转义残迹）。
                 let valid_len = body.len() % 4 != 1;
                 let alnum = body
@@ -2368,7 +2396,7 @@ pub fn decode_modified_utf7(input: &str) -> String {
 }
 
 /// modified base64 段 → UTF-16BE → String（含代理对重组）。
-/// W21 R-062：自写 6-bit 拼接解码（base64 crate 严格校验会拒绝非零 padding
+/// 开发阶段 相关改进：自写 6-bit 拼接解码（base64 crate 严格校验会拒绝非零 padding
 /// 位——`InvalidLastSymbol`，而宽容解码正是本函数的使命）；`,`/`/`=63、
 /// `+`/`&`=62（服务器漏替换 modified 62 号形态）。
 fn decode_mutf7_b64(body: &str) -> Option<String> {
@@ -2462,7 +2490,7 @@ fn flush_mutf7(buf: &mut Vec<u16>, out: &mut String) {
 
 /// 是否为 modified UTF-7 编码形态（存量 display_name 读取兜底的判据）。
 /// 纯 ASCII（无 &）与 INBOX → false；判据宽松无害——解码对非法段幂等原样。
-/// W21 R-062：宽容接受段内 `+`（服务器漏替换形态）与 `&`（残迹）。
+/// 开发阶段 相关改进：宽容接受段内 `+`（服务器漏替换形态）与 `&`（残迹）。
 pub fn looks_like_modified_utf7(s: &str) -> bool {
     if !s.contains('&') {
         return false;
@@ -2802,7 +2830,7 @@ mod tests {
         assert!(!clean.contains("onerror"), "事件属性剥离: {clean}");
         assert!(!clean.contains("onclick"), "事件属性剥离: {clean}");
         assert!(!clean.contains("<iframe"), "iframe 剥离: {clean}");
-        // W15 R-W4#4：img 标签保留但 src 提升 data-jurl（默认不加载；壳侧
+        // 开发阶段 开发阶段#4：img 标签保留但 src 提升 data-jurl（默认不加载；壳侧
         // jmail-img:// 代理按需放行）——任何形态的存活 src 都不得出现。
         assert!(!clean.contains("src=\"https://track.test"), "远程 src 不得保留: {clean}");
         assert!(!clean.contains(" src="), "img src 一律剥除（hoist 后残留保险层）: {clean}");
@@ -2816,7 +2844,7 @@ mod tests {
         assert!(clean.contains("noopener"), "link_rel 注入: {clean}");
     }
 
-    /// W15 R-W4#4：非远程 src（data:/cid:/相对路径）与未提升形态一律剥除，
+    /// 开发阶段 开发阶段#4：非远程 src（data:/cid:/相对路径）与未提升形态一律剥除，
     /// img 标签本体与 alt 保留；大小写混合 `<IMG SRC=...>` 同样提升。
     #[test]
     fn w15_img_hoist_only_remote_https_and_keeps_alt() {
@@ -2836,7 +2864,7 @@ mod tests {
         assert!(!clean.contains("onerror"), "无事件属性: {clean}");
     }
 
-    // ── R-20261203-017：Deny 块预剥离（ammonia unwrap 泄漏修复）──────────────
+    // ── 相关改进：Deny 块预剥离（ammonia unwrap 泄漏修复）──────────────
 
     /// NamePool 营销邮件同构 fixture：完整 <style> CSS 块 + <script> + head。
     /// 旧实现（纯 ammonia）会把 `:root{--color…}` 等整块 CSS 泄漏为可见文本。
@@ -2902,9 +2930,9 @@ body{margin:0;background:#f1f1f1}.btn{color:#fff}</style></head>\
         assert_eq!(s4, "<p>可见</p>", "{s4}");
     }
 
-    // ── R-20261203-021 返工：html→text 提取路径前置剥离（纯文本视图零 CSS）──
+    // ── 相关改进 返工：html→text 提取路径前置剥离（纯文本视图零 CSS）──
 
-    /// 用户 复测同构 fixture：仅 text/html 部件 + `<style>` 块邮件 →
+    /// 验收方 复测同构 fixture：仅 text/html 部件 + `<style>` 块邮件 →
     /// text_from_body_section（html→text 提取路径）产出零 CSS、正文保留。
     #[test]
     fn r021w9_html_to_text_extraction_strips_style_blocks() {
@@ -2942,12 +2970,12 @@ body{margin:0;background:#f1f1f1}.btn{color:#fff}</style></head>\
         assert!(h.contains("<p>hi</p>"), "{h}");
     }
 
-    // ── W10 R-20261204-007：投影层存量自愈（has_denied_blocks + project_plain_text）──
+    // ── 开发阶段 相关改进：投影层存量自愈（has_denied_blocks + project_plain_text）──
 
     /// 存量脏行形态 A（残留 `<style>` 标签的旧提取值）→ 检测命中 + 清洗后
     /// 零 CSS、正文保留；正常纯文本检测不命中、投影直通零变形。
-    /// （形态 B = 无标签纯 CSS 文本——W9 旧 html_to_text「剥标签留子文本」产物，
-    /// 检测特征以真实库快照 SQL 实证为准，见 docs/m1-w10-report.md §R-007。）
+    /// （形态 B = 无标签纯 CSS 文本——开发阶段 旧 html_to_text「剥标签留子文本」产物，
+    /// 检测特征以真实库快照 SQL 实证为准，见 历史设计记录 §相关改进。）
     #[test]
     fn r007w10_projection_heal_stale_css_body() {
         // 形态 A：带 <style> 标签的存量 body_text
@@ -2970,7 +2998,7 @@ body{margin:0;background:#f1f1f1}.btn{color:#fff}</style></head>\
         assert!(!has_denied_blocks(inline), "行内标签不误报");
     }
 
-    // ── R-20261203-018：附件元数据提取 ─────────────────────────────────────
+    // ── 相关改进：附件元数据提取 ─────────────────────────────────────
 
     /// NamePool/DelFiles 同构嵌套 fixture（mixed〔alternative(plain+html) + apk〕）：
     /// part 号 = IMAP 权威编号（2 = apk），filename/size/cid/inline 逐项断言。
@@ -3016,7 +3044,7 @@ body{margin:0;background:#f1f1f1}.btn{color:#fff}</style></head>\
         assert_eq!(a.size as usize, apk_bytes.len(), "size = 解码后字节: {a:?}");
         assert_eq!(a.content_id.as_deref(), Some("apk-cid-77"), "{a:?}");
         assert!(!a.is_inline, "attachment 处置非 inline: {a:?}");
-        // 与 detect_has_attachments 一致（R-016/R-018 同源口径）
+        // 与 detect_has_attachments 一致（相关改进 同源口径）
         assert!(detect_has_attachments(section.as_bytes()));
     }
 
@@ -3095,7 +3123,7 @@ body{margin:0;background:#f1f1f1}.btn{color:#fff}</style></head>\
         assert_eq!(sanitize_html("<p>纯文本</p>"), "<p>纯文本</p>");
     }
 
-    // ── R-20261204-100④：内联 style 安全子集白名单 ─────────────────────────
+    // ── 相关改进④：内联 style 安全子集白名单 ─────────────────────────
     #[test]
     fn r100w32_style_whitelist_keeps_colors() {
         let dirty =
@@ -3130,7 +3158,7 @@ body{margin:0;background:#f1f1f1}.btn{color:#fff}</style></head>\
 
     #[test]
     fn r103w35_font_tag_color_whitelist() {
-        // R-20261204-103④：<font color=red> 传统颜色载体不再被剥（标签+属性白名单）
+        // 相关改进④：<font color=red> 传统颜色载体不再被剥（标签+属性白名单）
         let clean = sanitize_html("<p><font color=\"red\">font 标签红字</font> <font color=\"#c0392b\" face=\"Arial\" size=\"4\">hex 红字</font></p>");
         assert!(clean.contains("<font"), "font 标签保留: {clean}");
         assert!(clean.contains("color=\"red\""), "命名色保留: {clean}");
@@ -3156,9 +3184,9 @@ body{margin:0;background:#f1f1f1}.btn{color:#fff}</style></head>\
         assert!(clean2.contains("color=\"red\""), "合法值不受危险值分支影响: {clean2}");
     }
 
-    // ── W35 净化缺口修复：font 元素 style 声明级净化 + rgb 大小写不敏感 ─────
+    // ── 开发阶段 净化缺口修复：font 元素 style 声明级净化 + rgb 大小写不敏感 ─────
 
-    /// W35 缺口1回归：`<font style="color: #e74c3c">`（真实 QQ 邮件红字载体）
+    /// 开发阶段 缺口1回归：`<font style="color: #e74c3c">`（真实 QQ 邮件红字载体）
     /// 此前被 font 分支先返回整属性剥除；修复后 font 元素 style 走
     /// sanitize_style_value 声明级净化——合法色值保留。
     #[test]
@@ -3172,7 +3200,7 @@ body{margin:0;background:#f1f1f1}.btn{color:#fff}</style></head>\
         assert!(clean.contains("x"), "正文保留: {clean}");
     }
 
-    /// W35 缺口1安全面：font 元素 style 的危险/白名单外声明仍移除——
+    /// 开发阶段 缺口1安全面：font 元素 style 的危险/白名单外声明仍移除——
     /// 纯危险声明整属性移除（不残留空 style）；混合声明走声明级过滤
     /// （危险丢弃、合法保留），语义与全局 style 净化一致只严不松。
     #[test]
@@ -3185,7 +3213,7 @@ body{margin:0;background:#f1f1f1}.btn{color:#fff}</style></head>\
         assert!(mixed.contains("color: red"), "合法声明保留: {mixed}");
     }
 
-    /// W35 缺口2回归：rgb()/rgba() 前缀判断与字符校验大小写不敏感
+    /// 开发阶段 缺口2回归：rgb()/rgba() 前缀判断与字符校验大小写不敏感
     /// （`RGB(255,0,0)` 此前落不进 rgb 分支、命名色分支因括号失败 → 被剥）。
     #[test]
     fn w35_font_color_rgb_case_insensitive() {
@@ -3204,7 +3232,7 @@ body{margin:0;background:#f1f1f1}.btn{color:#fff}</style></head>\
         assert!(lower.contains("color=\"rgb(255,0,0)\""), "小写 rgb 保留: {lower}");
     }
 
-    /// W35 缺口2安全面：大写 `URL(javascript:…)` 危险 color 值仍剥
+    /// 开发阶段 缺口2安全面：大写 `URL(javascript:…)` 危险 color 值仍剥
     /// （大小写改动只放宽 rgb 前缀识别，不放宽危险值判断）；rgb 大写放行
     /// 不放宽字符集——超集载荷仍整属性移除。
     #[test]
@@ -3234,7 +3262,7 @@ body{margin:0;background:#f1f1f1}.btn{color:#fff}</style></head>\
     }
 }
 
-// ── M1-W1：MIME 解析/编码（mail-parser 底座 + 简单信构造）───────────────────
+// ── 开发阶段：MIME 解析/编码（mail-parser 底座 + 简单信构造）───────────────────
 
 /// RFC2047 B 编码（UTF-8 主题等头部；ASCII 原样直出）。
 pub fn encode_rfc2047_b(value: &str) -> String {
@@ -3252,7 +3280,7 @@ pub struct BuiltMime {
     pub message_id: String,
 }
 
-/// 构造简单 text/plain 邮件（UTF-8 正文 base64 传输编码；M1-W1 发送口径）。
+/// 构造简单 text/plain 邮件（UTF-8 正文 base64 传输编码；开发阶段 发送口径）。
 pub fn build_simple_mime(
     from: &str,
     to: &[String],
@@ -3294,7 +3322,7 @@ pub fn b64_76(data: &[u8]) -> String {
         .join("\r\n")
 }
 
-/// 外发附件（R-20261204-085）：文件名 / MIME 类型 / 解码后原始字节。
+/// 外发附件（相关改进）：文件名 / MIME 类型 / 解码后原始字节。
 #[derive(Debug, Clone, PartialEq)]
 pub struct OutAttachment {
     pub filename: String,
@@ -3302,7 +3330,7 @@ pub struct OutAttachment {
     pub bytes: Vec<u8>,
 }
 
-/// 构造 multipart/mixed 邮件（R-20261204-085 附件发送）：
+/// 构造 multipart/mixed 邮件（相关改进 附件发送）：
 /// part 1 = text/plain 正文（原口径 base64 UTF-8）；其后每个附件一个
 /// base64 part（Content-Disposition: attachment；文件名 RFC 2047 B 编码，
 /// 非 ASCII 名收件方可正确还原；MIME 空缺回落 application/octet-stream）。
@@ -3398,7 +3426,7 @@ pub fn build_outgoing(
     BuiltMime { bytes: out.into_bytes(), message_id: built.message_id }
 }
 
-/// 文本 → HTML 转义（R-034：签名/兜底文本拼进 text/html 部件时防止破坏标记）。
+/// 文本 → HTML 转义（相关改进：签名/兜底文本拼进 text/html 部件时防止破坏标记）。
 pub fn escape_html_text(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
@@ -3439,7 +3467,7 @@ fn alternative_block(alt_boundary: &str, text_body: &str, html_body: &str) -> St
     out
 }
 
-/// 外发 MIME 构造（HTML 撰写，R-034）。
+/// 外发 MIME 构造（HTML 撰写，相关改进）。
 ///
 /// `html_body` 为 `Some` 且非空白 → **multipart/alternative** 双形态：
 /// `text/plain` 用 `text_body`（不支持 HTML 的客户端兜底），`text/html` 用
@@ -3589,7 +3617,7 @@ mod mime_tests {
         assert_eq!(text_from_body_section(with_headers), "带 头 的 正文");
     }
 
-    // ── R-20261203-006（用户 截图真实结构 fixture）────────────────────────────
+    // ── 相关改进（验收方 截图真实结构 fixture）────────────────────────────
 
     #[test]
     fn r006_decode_rfc2047_b_q_and_multi_segment() {
@@ -3619,7 +3647,7 @@ mod mime_tests {
 
     #[test]
     fn r006_gb18030_multipart_base64_section() {
-        // 用户 截图真实结构：boundary NextPart_62ED1830_124192C8_3B325958 +
+        // 验收方 截图真实结构：boundary NextPart_62ED1830_124192C8_3B325958 +
         // text/plain & text/html（charset="gb18030"，CTE base64）
         use base64::Engine as _;
         let gb = |s: &str| -> String {
@@ -3714,7 +3742,7 @@ Content-Transfer-Encoding: base64\r\n\r\n";
     fn base64_body_rc_uid626_long_utf8_with_quoted_charset() {
         // 证据样本 uid626.eml 形态：单部件 text/plain; charset="utf-8" + base64 折行体
         let text = format!(
-            "开发环境-Home 每日简报 2026-12-16（周三）\r\n\r\n{}",
+            "Jmail 每日简报 2026-12-16（周三）\r\n\r\n{}",
             "今日摘要行内容测试……\r\n".repeat(350)
         );
         let body = b64_76(text.as_bytes());
@@ -3724,7 +3752,7 @@ MIME-Version: 1.0\r\n\
 Content-Transfer-Encoding: base64\r\n\
 From: GZ Mail API <sender@example.test>\r\n\r\n";
         let got = text_from_body_section_with_headers(body.as_bytes(), outer);
-        assert!(got.starts_with("开发环境-Home 每日简报 2026-12-16（周三）"), "{got}");
+        assert!(got.starts_with("Jmail 每日简报 2026-12-16（周三）"), "{got}");
         assert!(got.contains("今日摘要行内容测试"), "多行折行 base64 解码");
         assert!(!got.contains("5pel"), "不得残留 base64 源文");
     }
@@ -3870,7 +3898,7 @@ Content-Transfer-Encoding: base64\r\n\r\n{1}\r\n--b1--\r\n",
         assert!(!looks_like_base64_body_text("Subject: SGVsbG8gd29ybGQgdGhpcyBpcyBhIHRlc3Q="));
     }
 
-    /// R-20261219（项目负责人 0.8.17 现场）：启动离线解码只收高置信 UTF-8 正文。
+    /// 相关改进（项目负责人 0.8.17 现场）：启动离线解码只收高置信 UTF-8 正文。
     #[test]
     fn legacy_base64_body_offline_decode_lb_shapes() {
         use base64::Engine as _;
@@ -3918,10 +3946,10 @@ Content-Transfer-Encoding: base64\r\n\r\n{1}\r\n--b1--\r\n",
         assert!(mon.chars().all(|c| c.is_ascii_alphabetic()), "{d}");
     }
 
-    // ── W6（R-20261203-006 返工）：存量二次解析 + 探测增强 ────────────────────
+    // ── 开发阶段（相关改进 返工）：存量二次解析 + 探测增强 ────────────────────
 
-    /// ① 用户 截图同构 fixture：base64 utf-8 multipart/alternative（boundary 含
-    /// 下划线数字）→ 存量二次解析（W6 reparse 口径）。
+    /// ① 验收方 截图同构 fixture：base64 utf-8 multipart/alternative（boundary 含
+    /// 下划线数字）→ 存量二次解析（开发阶段 reparse 口径）。
     #[test]
     fn r006w6_yg_isomorphic_fixture_legacy_reparse() {
         use base64::Engine as _;
@@ -3958,11 +3986,11 @@ Content-Transfer-Encoding: base64\r\n\r\n{1}\r\n--b1--\r\n",
         assert!(!rp.text.contains("NextPart"), "boundary 不得残留: {}", rp.text);
         assert!(!rp.text.contains("Content-Transfer-Encoding"), "CTE 头不得残留");
         assert!(rp.html.as_deref().is_some_and(|h| h.contains("测试正文")), "html part 提取");
-        // 剥头形态（W4 存量可能入库了完整 RFC822）
+        // 剥头形态（开发阶段 存量可能入库了完整 RFC822）
         let full = format!(
             "Received: from mx.qq.com (IDENT unknown)\r\n\
              \tby smtp.local with ESMTP\r\n\
-             From: =?utf-8?B?{0}?= <info8@qq.com>\r\n\
+             From: =?utf-8?B?{0}?= <info8@example.test>\r\n\
              Subject: =?utf-8?B?{1}?=\r\n\
              MIME-Version: 1.0\r\n\
              Content-Type: multipart/alternative; boundary=\"NextPart_62ED1830_124192C8_3B325958\"\r\n\
@@ -3971,7 +3999,7 @@ Content-Transfer-Encoding: base64\r\n\r\n{1}\r\n--b1--\r\n",
             base64::engine::general_purpose::STANDARD.encode("腾讯团队".as_bytes()),
             base64::engine::general_purpose::STANDARD.encode("测试主题".as_bytes()),
         );
-        assert!(looks_like_mime_body(&full), "完整 RFC822 形态必须被探测（W5 漏检修复）");
+        assert!(looks_like_mime_body(&full), "完整 RFC822 形态必须被探测（开发阶段 漏检修复）");
         let rp2 = reparse_legacy_body(&full);
         assert!(rp2.text.contains("第二行正文内容"), "剥外层头后展平: {}", rp2.text);
         assert!(!rp2.text.contains("boundary="), "外层头不得残留: {}", rp2.text);
@@ -4014,7 +4042,7 @@ Content-Transfer-Encoding: base64\r\n\r\n{1}\r\n--b1--\r\n",
         // 常见正文形态回归：含空行分段、含冒号行、含 URL
         let chatty = "会议纪要\r\n\r\n时间：周五 14:00\r\n链接：https://example.test/meet\r\n";
         assert!(!looks_like_mime_body(chatty), "普通分段正文不得误判");
-        // 正文尾部空白剥离是 W5 既有口径（trim），内容本体零变形
+        // 正文尾部空白剥离是 开发阶段 既有口径（trim），内容本体零变形
         assert_eq!(reparse_legacy_body(chatty).text, chatty.trim_end());
         // 引用「Content-Transfer-Encoding」字样但无 Content-Type 头 → 不误判
         let quoted_cte = "有人问我 Content-Transfer-Encoding: base64 是什么\r\n我说是一种传输编码";
@@ -4024,7 +4052,7 @@ Content-Transfer-Encoding: base64\r\n\r\n{1}\r\n--b1--\r\n",
         assert_eq!(reparse_legacy_body(decoded).text, decoded);
     }
 
-    /// ④ snippet 链路无 boundary 断言：折叠源文 snippet（W4 存量形态）经投影
+    /// ④ snippet 链路无 boundary 断言：折叠源文 snippet（开发阶段 存量形态）经投影
     /// 兜底从已解析正文重截取（真实链路：snippet 折叠串无法直接解析——空格折叠
     /// 破坏了 MIME 结构，必须以 body_text 解析产物为源，见 DAO repair_legacy_snippets）。
     #[test]
@@ -4058,9 +4086,9 @@ Content-Transfer-Encoding: base64\r\n\r\n{1}\r\n--b1--\r\n",
         let _ = standalone; // 仅锁行为存在性；真实恢复在 repair_legacy_snippets
     }
 
-    // ── W6（R-20261203-014）：modified UTF-7 ─────────────────────────────────
+    // ── 开发阶段（相关改进）：modified UTF-7 ─────────────────────────────────
 
-    /// 用户 截图同款真实样例：&UXZO1mWHTvZZOQ- → 「其他文件夹」（QQ 邮箱）。
+    /// 验收方 截图同款真实样例：&UXZO1mWHTvZZOQ- → 「其他文件夹」（QQ 邮箱）。
     #[test]
     fn r014_decode_yg_samples() {
         assert_eq!(decode_modified_utf7("&UXZO1mWHTvZZOQ-"), "其他文件夹");
@@ -4080,7 +4108,7 @@ Content-Transfer-Encoding: base64\r\n\r\n{1}\r\n--b1--\r\n",
     #[test]
     fn r014_roundtrip() {
         for name in [
-            "&UXZO1mWHTvZZOQ-", // 其他文件夹（用户 截图）
+            "&UXZO1mWHTvZZOQ-", // 其他文件夹（验收方 截图）
             "&AQA-",            // U+0100
             "Sent Messages",
             "INBOX",
@@ -4104,9 +4132,9 @@ Content-Transfer-Encoding: base64\r\n\r\n{1}\r\n--b1--\r\n",
         assert!(!looks_like_modified_utf7("AT&T Mail"));
     }
 
-    // ── W21（R-20261204-062）：宽容形态解码矩阵 ─────────────────────────────
+    // ── 开发阶段（相关改进）：宽容形态解码矩阵 ─────────────────────────────
 
-    /// 用户 W14 复测同款（快照库 id=9 实证 remote_name 段）：`+` 未做 modified
+    /// 验收方 开发阶段 复测同款（快照库 id=9 实证 remote_name 段）：`+` 未做 modified
     /// 替换的服务器形态。「d+1P4ZAad+U」base64 → UTF-16BE 77ED 4FE1 901A 77E5
     /// → 「短信通知」。修复前 alnum 校验拒收 `+` → 整段原样回显（乱码根因）。
     #[test]
@@ -4159,7 +4187,7 @@ Content-Transfer-Encoding: base64\r\n\r\n{1}\r\n--b1--\r\n",
         assert_eq!(decode_modified_utf7("&A*A-"), "&A*A-");
     }
 
-    // ── R-20261216-004（文件夹映射缺陷）：mUTF-7 编解码完整性 ────────────────
+    // ── 相关改进（文件夹映射缺陷）：mUTF-7 编解码完整性 ────────────────
 
     /// 空段 / & 转义 / - 终止 / 非 ASCII / 代理对 / 控制字符的完整双向矩阵。
     #[test]
@@ -4214,13 +4242,13 @@ Content-Transfer-Encoding: base64\r\n\r\n{1}\r\n--b1--\r\n",
         assert_eq!(encode_modified_utf7("INBOX.报表"), "INBOX.&YqWIaA-");
     }
 
-    // ── W7（R-20261203-015 真实库实证）：嵌套 multipart 递归展平 + 附件检测 ────
+    // ── 开发阶段（相关改进 真实库实证）：嵌套 multipart 递归展平 + 附件检测 ────
 
-    /// 用户 真实库同构形态（探针实证）：外层 multipart/mixed〔嵌套
+    /// 验收方 真实库同构形态（探针实证）：外层 multipart/mixed〔嵌套
     /// multipart/alternative(text/plain base64 + text/html base64) +
-    /// application/octet-stream(base64 二进制)〕。W6 一层拆分对此形态走
+    /// application/octet-stream(base64 二进制)〕。开发阶段 一层拆分对此形态走
     /// 「拼全部部件」兜底 → reparse 输出仍判源文 → 迁移 0 行 + 幂等锁死
-    /// （真实库 12 封全跳过的直接根因）。W7 递归展平必须产出纯正文。
+    /// （真实库 12 封全跳过的直接根因）。开发阶段 递归展平必须产出纯正文。
     #[test]
     fn r007w7_nested_multipart_recursively_flattens() {
         use base64::Engine as _;
@@ -4286,7 +4314,7 @@ Content-Transfer-Encoding: base64\r\n\r\n{1}\r\n--b1--\r\n",
         );
     }
 
-    /// R-016：附件结构检测（曲别针数据源）。
+    /// 相关改进：附件结构检测（曲别针数据源）。
     #[test]
     fn r007w7_detect_has_attachments() {
         use base64::Engine as _;
@@ -4299,10 +4327,10 @@ Content-Transfer-Encoding: base64\r\n\r\n{1}\r\n--b1--\r\n",
             b64s("<p>正文</p>")
         );
         assert!(!detect_has_attachments(alt.as_bytes()), "纯文本/HTML 无附件");
-        // ② mixed〔alternative + octet-stream〕→ true（用户 同构）
+        // ② mixed〔alternative + octet-stream〕→ true（验收方 同构）
         let mixed = format!(
-            "--M1\r\nContent-Type: multipart/alternative; boundary=\"A1\"\r\n\r\n{0}--M1\r\n\
-             Content-Type: application/octet-stream; name=\"x.apk\"\r\nContent-Transfer-Encoding: base64\r\n\r\n{1}\r\n--M1--\r\n",
+            "--开发阶段\r\nContent-Type: multipart/alternative; boundary=\"A1\"\r\n\r\n{0}--开发阶段\r\n\
+             Content-Type: application/octet-stream; name=\"x.apk\"\r\nContent-Transfer-Encoding: base64\r\n\r\n{1}\r\n--开发阶段--\r\n",
             alt,
             b64s("data")
         );
@@ -4323,7 +4351,7 @@ Content-Transfer-Encoding: base64\r\n\r\n{1}\r\n--b1--\r\n",
         assert!(!detect_has_attachments(b"plain text"));
     }
 
-    /// 用户 真实库 DelFiles 同类（探针实证第三形态）：boundary 本身以 `-` 结尾
+    /// 验收方 真实库 DelFiles 同类（探针实证第三形态）：boundary 本身以 `-` 结尾
     /// （`----=_001_NextPart…_=----`）→ opening delimiter 行以 `--` 结尾。
     /// 旧 detect_boundary 候选判据把全部 delimiter 行排除 → 拆分失败回退原文
     /// （2/12 封迁移漏网 + 18MB 级点击 3.5s 的根因）。

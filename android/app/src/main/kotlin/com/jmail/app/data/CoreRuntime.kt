@@ -14,9 +14,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * 进程单例 core 运行时（05 §3.1/§3.2 接线）：
  * - JmailCore(dbPath, dataDir, masterPassword) 三参构造（绑定生成代码唯一业务构造）；
- * - dataDir = noBackupFilesDir/jmail/（05 §4 红线：数据真源 Rust SQLite 落 noBackupFilesDir，
+ * - dataDir = noBackupFilesDir/jmail/（05 §4 规范：数据真源 Rust SQLite 落 noBackupFilesDir，
  *   随系统备份排除凭据与库文件）；
- * - masterPassword 走 [MasterSecretStore]（D-15 / 05 §3.2 AndroidKeyStoreBridge 落地）：
+ * - masterPassword 走 [MasterSecretStore]（设计决策 / 05 §3.2 AndroidKeyStoreBridge 落地）：
  *   Keystore KEK（AES-256-GCM，不可导出）封装为 `master.enc`；旧版明文 `master.pass` 首次
  *   启动一次性迁移并删除；release 无明文路径（Keystore 不可用即 fail-fast → 错误卡）；
  * - 所有门面调用固定 Dispatchers.IO（05 §3.2：核心内部 tokio 自管，UI 线程零阻塞）；
@@ -57,7 +57,7 @@ object CoreRuntime {
                 _initError.value = null
                 Log.i(TAG, "JmailCore ready: ${dataDir.absolutePath} master=${master.source}")
                 DiagLog.add(TAG, "core 就绪（master 来源 ${master.source}）")
-                // 匿名统计上报接线（R-20261214-004）：core 就绪即记录启动事件并尝试刷新队列（fail-silent）
+                // 匿名统计上报接线（相关改进）：core 就绪即记录启动事件并尝试刷新队列（fail-silent）
                 StatsReport.onCoreReady(context)
             }
             return true

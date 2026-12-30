@@ -4,10 +4,10 @@
 //! IMAP：greeting / CAPABILITY / LOGIN / AUTHENTICATE XOAUTH2 / LIST / SELECT(UIDVALIDITY/
 //! UIDNEXT/HIGHESTMODSEQ) / UID SEARCH / UID FETCH(ENVELOPE+HEADER+TEXT 字面量) / IDLE
 //! （控制通道可推 `* n EXISTS`，DONE 收尾）/ APPEND(APPENDUID) / LOGOUT。
-//! W36 F2 补全：UID SEARCH HEADER Message-ID（真实表匹配 + 命中表注入）/
+//! 开发阶段 F2 补全：UID SEARCH HEADER Message-ID（真实表匹配 + 命中表注入）/
 //! UID COPY stale 拒绝注入 / COPYUID 三形态（Tagged/Untagged/Missing）。
 //! SMTP：220 / EHLO(SIZE/AUTH PLAIN) / AUTH PLAIN 校验 / MAIL/RCPT/DATA（点倒置还原捕获）/ 221。
-//! 安全语义：mock 走明文（Security::None 为测试显式选择；生产路径仍 D-16 强校验）。
+//! 安全语义：mock 走明文（Security::None 为测试显式选择；生产路径仍 传输安全 强校验）。
 
 use std::collections::{HashMap, HashSet};
 use std::net::SocketAddr;
@@ -26,7 +26,7 @@ pub struct MockMessage {
     pub to: String,
     pub message_id: String,
     pub body: String,
-    /// R-20261203-018：BODY[part] 部件表（part 路径 → 编码态字节）；默认空。
+    /// 相关改进：BODY[part] 部件表（part 路径 → 编码态字节）；默认空。
     /// 测试 fixture 按需提供（附件按需下载全链：入库→表→按需拉取→SHA256）。
     pub body_parts: Vec<(String, Vec<u8>)>,
     /// T2：INTERNALDATE 的 epoch 日数（UTC）。**默认 = 「现在」**——首同步的收信
@@ -60,7 +60,7 @@ impl MockMessage {
         self
     }
 
-    /// 附加 BODY[part] 部件（R-018 附件下载链测试）。
+    /// 附加 BODY[part] 部件（相关改进 附件下载链测试）。
     pub fn with_part(mut self, part_path: &str, bytes: Vec<u8>) -> Self {
         self.body_parts.push((part_path.to_string(), bytes));
         self
@@ -76,11 +76,11 @@ impl MockMessage {
     }
 }
 
-/// W36 F2（mock 补全）：COPYUID 响应形态（RFC 4315 §3.2）——与
+/// 开发阶段 F2（mock 补全）：COPYUID 响应形态（RFC 4315 §3.2）——与
 /// `parse_copyuid` 6 形态纯单测对齐做协议级覆盖。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CopyUidStyle {
-    /// 主流（QQ 等）：tagged OK 行内嵌 `[COPYUID …]`（W35 既有默认行为）。
+    /// 主流（QQ 等）：tagged OK 行内嵌 `[COPYUID …]`（开发阶段 既有默认行为）。
     Tagged,
     /// untagged `* OK [COPYUID …]` + tagged 行纯 OK（RFC 4315 允许的第二形态）。
     Untagged,
@@ -143,26 +143,26 @@ pub struct MiniImapConfig {
     pub password: String,
     pub uidvalidity: u32,
     pub messages: Vec<MockMessage>,
-    /// W21 R-20261204-069：LIST 响应行定制（P0 默认夹存活回归用）——
+    /// 开发阶段 相关改进：LIST 响应行定制（P0 默认夹存活回归用）——
     /// None = 默认硬编码两行（INBOX + Sent Items）。
     pub list_lines: Option<Vec<String>>,
-    /// R-20261204-103⑪（W35 追加）：CREATE 失败注入预算——前 N 次 CREATE 回
+    /// 相关改进⑪（开发阶段 追加）：CREATE 失败注入预算——前 N 次 CREATE 回
     /// `NO [NONEXISTENT] Folder not exist!`（项目负责人 双副本传播窗口同构），耗尽后
     /// 回 OK。跨连接共享计数（Arc）——测试「父失败子等待重试」用。
     pub create_fail_budget: std::sync::Arc<std::sync::atomic::AtomicUsize>,
-    /// W36 F2：COPYUID 响应形态（默认 Tagged = W35 既有行为，零回归）。
+    /// 开发阶段 F2：COPYUID 响应形态（默认 Tagged = 开发阶段 既有行为，零回归）。
     pub copy_uid_style: CopyUidStyle,
-    /// W36 F2：UID COPY 拒绝注入——Some(uid) 时 COPY 该 uid 回 stale 文案
+    /// 开发阶段 F2：UID COPY 拒绝注入——Some(uid) 时 COPY 该 uid 回 stale 文案
     /// `NO [NONEXISTENT] Mails not exist, maybe already deleted or filtered`
     /// （复现 QQ 反垃圾把源件服务端清理/过滤）。Arc 运行期可改——测试先首
     /// 同步拿到真实本地 uid 再注入。
     pub copy_reject_uid: Arc<Mutex<Option<u32>>>,
-    /// W36 F2：UID SEARCH HEADER Message-ID 命中表注入（mid 小写键 → 命中
+    /// 开发阶段 F2：UID SEARCH HEADER Message-ID 命中表注入（mid 小写键 → 命中
     /// uid 集）。键存在即覆盖真实表匹配：空集 = 服务端已清理零命中形态；
     /// [42] = 本地 uid 错位、服务端原件仍在真实 uid 形态。模拟「服务端在
     /// 首同步之后发生变化」——静态邮件表表达不了的时序。
     pub search_header_hits: Arc<Mutex<HashMap<String, Vec<u32>>>>,
-    /// R-20261216-004：SELECT 断线故障注入——集合内文件夹名的每次 SELECT
+    /// 相关改进：SELECT 断线故障注入——集合内文件夹名的每次 SELECT
     /// 都直接断开连接（不回任何响应，客户端读到 EOF/ConnectionClosed）。
     /// 跨连接共享（Arc<Mutex<…>>），用于验证引擎单夹隔离 + 重连继续。
     pub select_drop: Arc<Mutex<HashSet<String>>>,
@@ -182,6 +182,16 @@ pub struct MiniImapConfig {
     pub select_drop_once: Arc<Mutex<HashSet<String>>>,
     /// 命中该子串的命令行：mock 不回应任何数据也不断开（验证命令读空闲超时）。
     pub silent_command_contains: Arc<Mutex<Option<String>>>,
+    /// 相关改进（Windows 后端）：UID COPY 硬失败注入——Some(uid) 时
+    /// COPY 该 uid 回 `NO [OVERQUOTA] Mailbox is full`（区别于 stale 文案，走失败分支）。
+    pub copy_fail_uid: Arc<Mutex<Option<u32>>>,
+    /// 相关改进：UID COPY 响应延迟（毫秒；验证本地先行时后台仍未完成）。
+    pub copy_delay_ms: Arc<Mutex<Option<u64>>>,
+    /// 相关改进：APPEND 失败预算——前 N 次 APPEND 回
+    /// `NO [OVERQUOTA] Mailbox is full`（跨连接共享）。
+    pub append_fail_budget: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+    /// 相关改进：APPENDUID 递增计数（跨连接共享；避免多次 APPEND 撞同一 uid）。
+    pub append_uid_counter: std::sync::Arc<std::sync::atomic::AtomicU32>,
 }
 
 impl MiniImapConfig {
@@ -202,6 +212,10 @@ impl MiniImapConfig {
             literal_faults: Arc::new(Mutex::new(HashMap::new())),
             select_drop_once: Arc::new(Mutex::new(HashSet::new())),
             silent_command_contains: Arc::new(Mutex::new(None)),
+            copy_fail_uid: Arc::new(Mutex::new(None)),
+            copy_delay_ms: Arc::new(Mutex::new(None)),
+            append_fail_budget: Arc::new(std::sync::atomic::AtomicUsize::new(0)),
+            append_uid_counter: Arc::new(std::sync::atomic::AtomicU32::new(0)),
         }
     }
 
@@ -268,12 +282,18 @@ pub enum IdleNotify {
 pub struct MiniImapControl {
     pub notify_tx: mpsc::UnboundedSender<IdleNotify>,
     pub commands: Arc<Mutex<Vec<String>>>,
-    /// 关停开关（R-018 离线路径测试：send(true) 后 listener 关闭）。
+    /// 关停开关（相关改进 离线路径测试：send(true) 后 listener 关闭）。
     pub shutdown_tx: tokio::sync::watch::Sender<bool>,
-    /// W36 F2：UID COPY stale 拒绝注入句柄（运行期可改）。
+    /// 开发阶段 F2：UID COPY stale 拒绝注入句柄（运行期可改）。
     pub copy_reject_uid: Arc<Mutex<Option<u32>>>,
-    /// W36 F2：UID SEARCH HEADER Message-ID 命中表注入句柄。
+    /// 开发阶段 F2：UID SEARCH HEADER Message-ID 命中表注入句柄。
     pub search_header_hits: Arc<Mutex<HashMap<String, Vec<u32>>>>,
+    /// 相关改进：COPY 硬失败注入句柄。
+    pub copy_fail_uid: Arc<Mutex<Option<u32>>>,
+    /// 相关改进：COPY 响应延迟（毫秒）句柄。
+    pub copy_delay_ms: Arc<Mutex<Option<u64>>>,
+    /// 相关改进：APPEND 失败预算句柄。
+    pub append_fail_budget: Arc<std::sync::atomic::AtomicUsize>,
 }
 
 impl MiniImapControl {
@@ -287,18 +307,32 @@ impl MiniImapControl {
     pub fn shutdown(&self) {
         let _ = self.shutdown_tx.send(true);
     }
-    /// W36 F2：注入 UID COPY stale 拒绝（Some(uid) = COPY 该 uid 回
-    /// `Mails not exist` stale 文案；None = 不拒——W35 既有行为）。
+    /// 开发阶段 F2：注入 UID COPY stale 拒绝（Some(uid) = COPY 该 uid 回
+    /// `Mails not exist` stale 文案；None = 不拒——开发阶段 既有行为）。
     pub fn set_copy_reject_uid(&self, uid: Option<u32>) {
         *self.copy_reject_uid.lock().expect("copy reject lock") = uid;
     }
-    /// W36 F2：注入 SEARCH HEADER Message-ID 命中表（mid → uid 集；
+    /// 开发阶段 F2：注入 SEARCH HEADER Message-ID 命中表（mid → uid 集；
     /// 空集 = 服务端已清理零命中；键存在即覆盖真实表匹配）。
     pub fn set_search_header_hits(&self, mid: &str, hits: Vec<u32>) {
         self.search_header_hits
             .lock()
             .expect("search hits lock")
             .insert(mid.to_ascii_lowercase(), hits);
+    }
+    /// 相关改进：注入 UID COPY 硬失败（Some(uid) → 该 uid 回
+    /// `NO [OVERQUOTA] Mailbox is full`，连接保持；None = 不注入）。
+    pub fn set_copy_fail_uid(&self, uid: Option<u32>) {
+        *self.copy_fail_uid.lock().expect("copy fail lock") = uid;
+    }
+    /// 相关改进：注入 UID COPY 响应延迟（毫秒；None = 无延迟）。
+    pub fn set_copy_delay_ms(&self, ms: Option<u64>) {
+        *self.copy_delay_ms.lock().expect("copy delay lock") = ms;
+    }
+    /// 相关改进：注入 APPEND 失败预算（前 n 次 APPEND 被拒）。
+    pub fn set_append_fail_budget(&self, n: usize) {
+        self.append_fail_budget
+            .store(n, std::sync::atomic::Ordering::SeqCst);
     }
 }
 
@@ -309,7 +343,7 @@ pub struct MiniImap {
 }
 
 /// 启动 mini IMAP server（detached 任务；`control.shutdown_tx` 可关停——
-/// R-018 离线路径测试用：关停后 connect 被拒 → 客户端网络错误分支）。
+/// 相关改进 离线路径测试用：关停后 connect 被拒 → 客户端网络错误分支）。
 pub async fn spawn_mini_imap(cfg: MiniImapConfig) -> MiniImap {
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.expect("bind mock imap");
     let addr = listener.local_addr().expect("local addr");
@@ -322,6 +356,9 @@ pub async fn spawn_mini_imap(cfg: MiniImapConfig) -> MiniImap {
         shutdown_tx,
         copy_reject_uid: cfg.copy_reject_uid.clone(),
         search_header_hits: cfg.search_header_hits.clone(),
+        copy_fail_uid: cfg.copy_fail_uid.clone(),
+        copy_delay_ms: cfg.copy_delay_ms.clone(),
+        append_fail_budget: cfg.append_fail_budget.clone(),
     };
     let cfg = Arc::new(cfg);
     let rx = Arc::new(tokio::sync::Mutex::new(rx));
@@ -452,7 +489,7 @@ async fn serve_imap(
                     .trim()
                     .trim_matches('"')
                     .to_string();
-                // R-20261216-004：故障注入——命中集合的夹直接断开连接（EOF）。
+                // 相关改进：故障注入——命中集合的夹直接断开连接（EOF）。
                 if cfg.select_drop.lock().expect("select drop lock").contains(&name) {
                     return Ok(());
                 }
@@ -480,8 +517,8 @@ async fn serve_imap(
                 let rest = line.splitn(3, ' ').nth(2).unwrap_or("").trim().to_string();
                 let upper = rest.to_ascii_uppercase();
                 if upper.starts_with("SEARCH") {
-                    // W36 F2：UID SEARCH HEADER Message-ID "<mid>"——按 Message-ID
-                    // 复核真实 uid（R-103⑤⑥ stale 复核链的 mock 侧）。命中表注入
+                    // 开发阶段 F2：UID SEARCH HEADER Message-ID "<mid>"——按 Message-ID
+                    // 复核真实 uid（相关改进⑤⑥ stale 复核链的 mock 侧）。命中表注入
                     // 优先（服务端首同步后变化：QQ 反垃圾清理 → 检索不见原件 /
                     // uid 错位 → 原件在真实 uid），无注入走邮件表真实匹配
                     // （大小写不敏感，RFC 3501 HEADER 检索语义）。零命中回 `* SEARCH` 空行。
@@ -549,7 +586,7 @@ async fn serve_imap(
                     let tokens: Vec<&str> = rest.split(' ').collect();
                     let range = tokens.get(1).copied().unwrap_or("1:*");
                     let wants_text = upper.contains("BODY.PEEK[TEXT]") || upper.contains("BODY[TEXT]");
-                    // R-20261203-018：BODY.PEEK[<part>] / BODY[<part>]（part 非 TEXT）→ 部件表直出
+                    // 相关改进：BODY.PEEK[<part>] / BODY[<part>]（part 非 TEXT）→ 部件表直出
                     let part_req = extract_requested_part(&upper);
                     let folder_key = selected.clone().unwrap_or_default();
                     let msgs = cfg.messages_for(&folder_key);
@@ -686,13 +723,13 @@ async fn serve_imap(
                     }
                     wr.write_all(format!("{tag} OK FETCH completed\r\n").as_bytes()).await?;
                 } else if upper.starts_with("STORE") {
-                    // W15 sync_op 回放：UID STORE <uid> (FLAGS.SILENT (...))——
+                    // 开发阶段 sync_op 回放：UID STORE <uid> (FLAGS.SILENT (...))——
                     // mock 不维护远端 flags 态，记录命令即回 OK（断言走 commands() 命令序列）
                     wr.write_all(format!("{tag} OK STORE completed\r\n").as_bytes()).await?;
                 } else if upper.starts_with("COPY") {
-                    // R-20261204-103⑪（W35 追加）：UID COPY <uid> "dst"——回 COPYUID
+                    // 相关改进⑪（开发阶段 追加）：UID COPY <uid> "dst"——回 COPYUID
                     // （UIDPLUS；dst uid = uidvalidity*1000+序列，供回放 uid 回写断言）
-                    // W36 F2 补全：① COPY 拒绝注入（copy_reject_uid 命中 → QQ 反垃圾
+                    // 开发阶段 F2 补全：① COPY 拒绝注入（copy_reject_uid 命中 → QQ 反垃圾
                     // stale 文案 `NO [NONEXISTENT] Mails not exist, maybe already
                     // deleted or filtered`，is_stale_copy_reject 判定入口同源）；
                     // ② COPYUID 响应三形态（Tagged 主流 / Untagged `* OK [COPYUID …]`
@@ -704,6 +741,22 @@ async fn serve_imap(
                         .trim_matches('"')
                         .parse()
                         .unwrap_or(1);
+                    // 相关改进：COPY 响应延迟注入（本地先行验证后台未完成）。
+                    let delay = *cfg.copy_delay_ms.lock().expect("copy delay lock");
+                    if let Some(ms) = delay {
+                        if ms > 0 {
+                            tokio::time::sleep(Duration::from_millis(ms)).await;
+                        }
+                    }
+                    // 相关改进：COPY 硬失败注入（区别于 stale 文案）。
+                    let fail_uid = *cfg.copy_fail_uid.lock().expect("copy fail lock");
+                    if fail_uid == Some(src_uid) {
+                        wr.write_all(
+                            format!("{tag} NO [OVERQUOTA] Mailbox is full\r\n").as_bytes(),
+                        )
+                        .await?;
+                        continue;
+                    }
                     let reject = *cfg.copy_reject_uid.lock().expect("copy reject lock");
                     if reject == Some(src_uid) {
                         wr.write_all(
@@ -779,11 +832,27 @@ async fn serve_imap(
                 // 行尾 CRLF
                 let mut crlf = [0u8; 2];
                 let _ = reader.read_exact(&mut crlf).await;
-                let uid = cfg.uidvalidity * 1000 + (cfg.messages.len() as u32) + 1;
+                // 相关改进：APPEND 失败预算注入（服务器原文拒绝，连接保持）。
+                let budget_ok = cfg
+                    .append_fail_budget
+                    .fetch_update(
+                        std::sync::atomic::Ordering::SeqCst,
+                        std::sync::atomic::Ordering::SeqCst,
+                        |n| n.checked_sub(1),
+                    )
+                    .is_ok();
+                if budget_ok {
+                    wr.write_all(format!("{tag} NO [OVERQUOTA] Mailbox is full\r\n").as_bytes())
+                        .await?;
+                    continue;
+                }
+                // 相关改进：APPENDUID 递增（跨连接共享；每次 APPEND 唯一新 uid）。
+                let seq = cfg.append_uid_counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                let uid = cfg.uidvalidity * 1000 + 100 + seq + 1;
                 wr.write_all(format!("{tag} OK [APPENDUID {} {uid}] APPEND completed\r\n", cfg.uidvalidity).as_bytes()).await?;
             }
             "CREATE" => {
-                // R-20261204-103⑪（W35 追加）：记录 + 失败注入预算（项目负责人 双副本
+                // 相关改进⑪（开发阶段 追加）：记录 + 失败注入预算（项目负责人 双副本
                 // 传播窗口同构：`NO [NONEXISTENT] Folder not exist!`）
                 let budget = cfg
                     .create_fail_budget
@@ -853,7 +922,7 @@ pub struct MiniSmtp {
     pub received: Arc<Mutex<Vec<SmtpReceived>>>,
     /// 客户端命令记录（AUTH LOGIN 断言全序列用）。
     pub commands: Arc<Mutex<Vec<String>>>,
-    /// RCPT 拒绝注入（共享句柄——运行期可改，W15 重试链测试用；None = 不拒）。
+    /// RCPT 拒绝注入（共享句柄——运行期可改，开发阶段 重试链测试用；None = 不拒）。
     pub reject_rcpt_index: Arc<Mutex<Option<usize>>>,
 }
 
@@ -867,7 +936,7 @@ pub async fn spawn_mini_smtp(max_size: Option<u64>, auth: Option<(String, String
     spawn_mini_smtp_with_mechs(max_size, auth, &["PLAIN"]).await
 }
 
-/// 机制可配版本（R-20261203-005：仅 LOGIN（QQ 式）/ 仅 PLAIN / 无 AUTH 三场景 fixture）。
+/// 机制可配版本（相关改进：仅 LOGIN（QQ 式）/ 仅 PLAIN / 无 AUTH 三场景 fixture）。
 /// `mechs` 为 EHLO 宣告的 AUTH 机制（大写，如 ["LOGIN","PLAIN"]；空切片 = 不宣告 AUTH 行）。
 pub async fn spawn_mini_smtp_with_mechs(
     max_size: Option<u64>,
@@ -1166,7 +1235,7 @@ pub fn default_mock_messages() -> Vec<MockMessage> {
     ]
 }
 
-// ── POP3 mock（R-20261211-021：POP3 客户端 / Pop3SyncEngine 联调）────────────
+// ── POP3 mock（相关改进：POP3 客户端 / Pop3SyncEngine 联调）────────────
 //
 // 覆盖 RFC 1939 命令面：greeting / CAPA / USER / PASS / AUTH XOAUTH2 / STAT /
 // LIST / UIDL / RETR / TOP / DELE / RSET / NOOP / QUIT。

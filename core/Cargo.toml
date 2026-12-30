@@ -1,5 +1,5 @@
-# Jmail（捷妹儿）共享核心 workspace —— 唯一数据真源（D-01/D-02）
-# 版本唯一对齐 windows/src-tauri/tauri.conf.json（AGENTS.md 红线 5 / verify-version-sync.ps1）
+# Jmail锛堟嵎濡瑰効锛夊叡浜牳蹇?workspace 鈥斺€?鍞竴鏁版嵁鐪熸簮锛圖-01/设计决策锛?
+# 鐗堟湰鍞竴瀵归綈 windows/src-tauri/tauri.conf.json锛圓GENTS.md 绾㈢嚎 5 / verify-version-sync.ps1锛?
 
 [workspace]
 resolver = "2"
@@ -18,44 +18,44 @@ members = [
 ]
 
 [workspace.package]
-version = "0.8.23"
+version = "0.8.25"
 edition = "2021"
-license = "LicenseRef-Proprietary"
+license = "MIT"
 
 [workspace.dependencies]
-# ── workspace 直连依赖（10 crate 经 `.workspace = true` 引用；版本与 features 在此定格，
-# ── 与 Cargo.lock v4 逐项精确一致，--offline 解析以 lock 为真值）──
-ammonia = "4.2.5"                 # HTML 净化（07 §12；img src 剥除保险层 + W15 data-jurl 提升）
-argon2 = "0.5.3"                  # 主密码 KDF Argon2id（D-15：m=64MB/t=3/p=1）
-async-trait = "0.1.92"            # MailProvider / KeyStore 异步 trait
-base64 = "0.22.1"                 # MIME / 凭据编码
-chacha20poly1305 = "0.10.1"       # blobs AEAD + secrets.enc XChaCha20-Poly1305（D-04a/D-15）
-encoding_rs = "0.8.44"            # MIME 字符集兜底（gb18030 等，07 §12）
-hex = "0.4.3"                     # db_key/TOFU 指纹 hex
-jieba-rs = "0.7.4"                # 中文分词（default-dict；ADR v0.1g 预分词定格）
-mail-parser = "0.11.9"            # MIME 解析（jmail-mail）
-once_cell = "1.21.4"              # Lazy 全局（jieba/净化器）
-rand = "0.8.8"                    # db_key/salt（thread_rng API 定格 0.8；lock 内另有 0.9.5 为传递版本）
-pgp = "0.14.2"                    # OpenPGP 实现（R-052 P3⑦ 端到端加密；crate 名 pgp=GitHub rpgp/rpgp，0.14 依赖 rand 0.8 与 lock 同源）
-rusqlite = { version = "0.32.1", features = ["bundled-sqlcipher", "bundled-sqlcipher-vendored-openssl"] } # SQLCipher（D-04a，源码级编译 + openssl vendored）
-rustls = { version = "0.23.47", default-features = false, features = ["logging", "ring", "std", "tls12"] } # ADR v0.1h：锁 ring，禁 aws-lc-rs；0.23.47 的 danger verifier API 无需 feature（debug 私网联测例外用，release 行为零变化）
+# 鈹€鈹€ workspace 鐩磋繛渚濊禆锛?0 crate 缁?`.workspace = true` 寮曠敤锛涚増鏈笌 features 鍦ㄦ瀹氭牸锛?
+# 鈹€鈹€ 涓?Cargo.lock v4 閫愰」绮剧‘涓€鑷达紝--offline 瑙ｆ瀽浠?lock 涓虹湡鍊硷級鈹€鈹€
+ammonia = "4.2.5"                 # HTML 鍑€鍖栵紙07 搂12锛沬mg src 鍓ラ櫎淇濋櫓灞?+ 开发阶段 data-jurl 鎻愬崌锛?
+argon2 = "0.5.3"                  # 涓诲瘑鐮?KDF Argon2id锛圖-15锛歮=64MB/t=3/p=1锛?
+async-trait = "0.1.92"            # MailProvider / KeyStore 寮傛 trait
+base64 = "0.22.1"                 # MIME / 鍑嵁缂栫爜
+chacha20poly1305 = "0.10.1"       # blobs AEAD + secrets.enc XChaCha20-Poly1305锛圖-04a/设计决策锛?
+encoding_rs = "0.8.44"            # MIME 瀛楃闆嗗厹搴曪紙gb18030 绛夛紝07 搂12锛?
+hex = "0.4.3"                     # db_key/TOFU 鎸囩汗 hex
+jieba-rs = "0.7.4"                # 涓枃鍒嗚瘝锛坉efault-dict锛汚DR v0.1g 棰勫垎璇嶅畾鏍硷級
+mail-parser = "0.11.9"            # MIME 瑙ｆ瀽锛坖mail-mail锛?
+once_cell = "1.21.4"              # Lazy 鍏ㄥ眬锛坖ieba/鍑€鍖栧櫒锛?
+rand = "0.8.8"                    # db_key/salt锛坱hread_rng API 瀹氭牸 0.8锛沴ock 鍐呭彟鏈?0.9.5 涓轰紶閫掔増鏈級
+pgp = "0.14.2"                    # OpenPGP 瀹炵幇锛圧-052 P3鈶?绔埌绔姞瀵嗭紱crate 鍚?pgp=GitHub rpgp/rpgp锛?.14 渚濊禆 rand 0.8 涓?lock 鍚屾簮锛?
+rusqlite = { version = "0.32.1", features = ["bundled-sqlcipher", "bundled-sqlcipher-vendored-openssl"] } # SQLCipher锛圖-04a锛屾簮鐮佺骇缂栬瘧 + openssl vendored锛?
+rustls = { version = "0.23.47", default-features = false, features = ["logging", "ring", "std", "tls12"] } # ADR v0.1h锛氶攣 ring锛岀 aws-lc-rs锛?.23.47 鐨?danger verifier API 鏃犻渶 feature锛坉ebug 绉佺綉鑱旀祴渚嬪鐢紝release 琛屼负闆跺彉鍖栵級
 rustls-pki-types = "1.16.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
-sha2 = "0.10.9"                   # TOFU 指纹 / blob 完整性
+sha2 = "0.10.9"                   # TOFU 鎸囩汗 / blob 瀹屾暣鎬?
 thiserror = "1.0.69"
-tokio = { version = "1.54.1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"] } # 自建 IMAP/SMTP/同步引擎/IDLE（D-16/D-13）；按用定格（无 process/signal——lock 真值无 errno/signal-hook-registry）
-tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring"] } # 与 rustls 同源 ring（lock 实证仅 rustls+tokio）
-ulid = "1.2.1"                    # ID 生成（D-23）
-uniffi = { version = "0.28.3", features = ["cli", "tokio"] } # UniFFI 全家桶 0.28.3（cli=uniffi-bindgen 工具；tokio=async_runtime；derive 宏恒可用）
-webpki-roots = "0.26.11"          # ADR v0.1k：证书源 webpki-roots only（lock 内另有 1.0.12 为传递版本）
-zeroize = "1.9.2"                 # KEK/db_key 擦除
-zstd = "0.13.6"                   # blobs zstd（ADR v0.1m；lock 内另有 0.14.5 为传递版本）
+tokio = { version = "1.54.1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "sync", "time"] } # 鑷缓 IMAP/SMTP/鍚屾寮曟搸/IDLE锛圖-16/设计决策锛夛紱鎸夌敤瀹氭牸锛堟棤 process/signal鈥斺€攍ock 鐪熷€兼棤 errno/signal-hook-registry锛?
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring"] } # 涓?rustls 鍚屾簮 ring锛坙ock 瀹炶瘉浠?rustls+tokio锛?
+ulid = "1.2.1"                    # ID 鐢熸垚锛圖-23锛?
+uniffi = { version = "0.28.3", features = ["cli", "tokio"] } # UniFFI 鍏ㄥ妗?0.28.3锛坈li=uniffi-bindgen 宸ュ叿锛泃okio=async_runtime锛沝erive 瀹忔亽鍙敤锛?
+webpki-roots = "0.26.11"          # ADR v0.1k锛氳瘉涔︽簮 webpki-roots only锛坙ock 鍐呭彟鏈?1.0.12 涓轰紶閫掔増鏈級
+zeroize = "1.9.2"                 # KEK/db_key 鎿﹂櫎
+zstd = "0.13.6"                   # blobs zstd锛圓DR v0.1m锛沴ock 鍐呭彟鏈?0.14.5 涓轰紶閫掔増鏈級
 
-# ── 第三方传递依赖锁定（Cargo.lock v4 真值全量收录：249 个唯一名去除上表 25 个直连项后
-# ── 的其余 224 个；同名多版本 crate（getrandom/hashbrown/phf*/rand*/syn/siphasher/zstd*/
-# ── webpki-roots/windows-* 等）取 workspace 实际使用版本入表，其余版本由 lock 传递共存；
-# ── 仅供解析锚定与 --offline 一致性核对，不改变任何 crate 的依赖图）──
+# 鈹€鈹€ 绗笁鏂逛紶閫掍緷璧栭攣瀹氾紙Cargo.lock v4 鐪熷€煎叏閲忔敹褰曪細249 涓敮涓€鍚嶅幓闄や笂琛?25 涓洿杩為」鍚?
+# 鈹€鈹€ 鐨勫叾浣?224 涓紱鍚屽悕澶氱増鏈?crate锛坓etrandom/hashbrown/phf*/rand*/syn/siphasher/zstd*/
+# 鈹€鈹€ webpki-roots/windows-* 绛夛級鍙?workspace 瀹為檯浣跨敤鐗堟湰鍏ヨ〃锛屽叾浣欑増鏈敱 lock 浼犻€掑叡瀛橈紱
+# 鈹€鈹€ 浠呬緵瑙ｆ瀽閿氬畾涓?--offline 涓€鑷存€ф牳瀵癸紝涓嶆敼鍙樹换浣?crate 鐨勪緷璧栧浘锛夆攢鈹€
 adler32 = "1.2.0"
 aead = "0.5.2"
 ahash = "0.8.15"
@@ -281,7 +281,7 @@ zmij = "1.0.23"
 zstd-safe = "7.4.2"
 zstd-sys = "2.2.0+zstd.1.6.0"
 
-# ── workspace 内部门面依赖（path；三端 UI 禁直连 IMAP/SMTP/SQL，只能经 jmail-api 门面——红线 2）──
+# 鈹€鈹€ workspace 鍐呴儴闂ㄩ潰渚濊禆锛坧ath锛涗笁绔?UI 绂佺洿杩?IMAP/SMTP/SQL锛屽彧鑳界粡 jmail-api 闂ㄩ潰鈥斺€旂孩绾?2锛夆攢鈹€
 jmail-model = { path = "crates/jmail-model" }
 jmail-api = { path = "crates/jmail-api" }
 jmail-store = { path = "crates/jmail-store" }
@@ -292,11 +292,11 @@ jmail-search = { path = "crates/jmail-search" }
 jmail-rules = { path = "crates/jmail-rules" }
 jmail-crypto = { path = "crates/jmail-crypto" }
 jmail-platform = { path = "crates/jmail-platform" }
-# VIP 许可码唯一实现（ring/base64/serde/serde_json —— 零平台依赖，签发器 CLI 与门面共用）
+# VIP 璁稿彲鐮佸敮涓€瀹炵幇锛坮ing/base64/serde/serde_json 鈥斺€?闆跺钩鍙颁緷璧栵紝绛惧彂鍣?CLI 涓庨棬闈㈠叡鐢級
 jmail-license = { path = "crates/jmail-license" }
 
-# 发布档与 docs/04 §4.1 / windows/src-tauri [profile.release] 对齐（W10 体积收口）。
-# TOML 段序注意：本段必须在文件末尾，否则截断后续依赖。
+# 鍙戝竷妗ｄ笌 docs/04 搂4.1 / windows/src-tauri [profile.release] 瀵归綈锛圵10 浣撶Н鏀跺彛锛夈€?
+# TOML 娈靛簭娉ㄦ剰锛氭湰娈靛繀椤诲湪鏂囦欢鏈熬锛屽惁鍒欐埅鏂悗缁緷璧栥€?
 [profile.release]
 lto = "fat"
 codegen-units = 1

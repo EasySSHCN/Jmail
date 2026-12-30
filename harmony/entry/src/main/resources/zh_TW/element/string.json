@@ -2,7 +2,7 @@
   "string": [
     {
       "name": "module_desc",
-      "value": "Jmail（捷妹兒）主模組"
+      "value": "Jmail 主模組"
     },
     {
       "name": "ability_desc",
@@ -10,7 +10,7 @@
     },
     {
       "name": "EntryAbility_label",
-      "value": "Jmail 捷妹兒"
+      "value": "Jmail"
     },
     {
       "name": "tagline",
@@ -74,7 +74,7 @@
     },
     {
       "name": "compose_note",
-      "value": "撰寫頁骨架佔位（M3-W3+ 全屏推棧真實化：身份/晶片輸入/草稿緩衝）"
+      "value": "撰寫頁骨架佔位（开发阶段+ 全屏推棧真實化：身份/晶片輸入/草稿緩衝）"
     },
     {
       "name": "drawer_aggregate",
@@ -122,7 +122,7 @@
     },
     {
       "name": "search_note",
-      "value": "搜尋頁骨架佔位（M3-W3+ 接 FTS 全文檢索）"
+      "value": "搜尋頁骨架佔位（开发阶段+ 接 FTS 全文檢索）"
     },
     {
       "name": "settings_title",
@@ -166,7 +166,7 @@
     },
     {
       "name": "settings_note",
-      "value": "設定中心骨架佔位（M3-W5+ 落地真實分組）"
+      "value": "設定中心骨架佔位（开发阶段+ 落地真實分組）"
     },
     {
       "name": "read_thread_bar",
@@ -522,7 +522,7 @@
     },
     {
       "name": "about_copyright",
-      "value": "© 2026 Jmail 捷妹兒"
+      "value": "© 2026 Jmail"
     },
     {
       "name": "read_action_done_archive",
@@ -1362,7 +1362,7 @@
     },
     {
       "name": "privacy_gate_body",
-      "value": "Jmail（捷妹兒）是本地優先的郵件用戶端：郵件、附件與帳戶設定保存在本機，不上傳任何伺服器。"
+      "value": "Jmail 是本地優先的郵件用戶端：郵件、附件與帳戶設定保存在本機，不上傳任何伺服器。"
     },
     {
       "name": "privacy_gate_item_1",
@@ -1895,6 +1895,18 @@
     {
       "name": "ota_err_open",
       "value": "無法開啟安裝介面"
+    },
+    {
+      "name": "drawer_account_drag_hint",
+      "value": "長按帳號列拖曳排序"
+    },
+    {
+      "name": "drawer_account_drag_active",
+      "value": "正在拖曳帳號，放手放置"
+    },
+    {
+      "name": "drawer_account_moved_fmt",
+      "value": "已移動至第 %1$s 位"
     }
   ]
 }

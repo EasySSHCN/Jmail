@@ -1,5 +1,5 @@
 /**
- * 通知设置页（M3-W4 后台收信线：docs/06 §5 + docs/10 §5.7/§5.9）。
+ * 通知设置页（开发阶段 后台收信线：docs/06 §5 + docs/10 §5.7/§5.9）。
  *
  * 能力面（全部落 jmail_prefs，四语齐、零字面色值）：
  *   - 新邮件通知总开关
@@ -180,7 +180,7 @@ export struct NotifyPane {
         await BackgroundSync.cancelPeriodic();
         const abilityCtx = ctx as common.UIAbilityContext;
         await BackgroundSync.stopLongTask(abilityCtx);
-        // H4 ①（R-20261211-010）：关闭实时收信必须逐账户真停 IDLE——
+        // H4 ①（相关改进）：关闭实时收信必须逐账户真停 IDLE——
         // 旧实现只停长时任务/周期任务，core 侧 startIdle 连接的 IMAP IDLE 仍在跑，
         // 关掉开关照样后台收信（通道未收口）。
         await this.stopIdleForAll();

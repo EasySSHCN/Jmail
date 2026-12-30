@@ -1,12 +1,12 @@
 /**
- * Jmail（捷妹儿）鸿蒙主壳（M3-W3 真实化线）。
+ * Jmail（捷妹儿）鸿蒙主壳（开发阶段 真实化线）。
  *
  * 断点（docs/06 §3.1 + docs/10 §1.1/§3）：
  *   compact (<600vp)：单栏推栈 + 底部三 Tab + 抽屉（SideBarContainer，autoHide）
  *   medium   (600–840vp)：邮箱 Tab 内双栏（列表 320vp + 右阅读窗格就地替换，不推栈）+ 底部三 Tab + 抽屉
  *   expanded (≥840vp)：GridRow 三栏（左树常驻复用 DrawerContent / 列表 / 阅读），底部导航退役（A2）
  *
- * M3-W3 修复要点（项目负责人 鸿蒙 7 真机实测缺陷台账）：
+ * 开发阶段 修复要点（项目负责人 鸿蒙 7 真机实测缺陷台账）：
  *   1) 断点死锁：旧实现 @Local bp 只由 lg 分支内的 GridRow.onBreakpointChange 赋值，
  *      而该 GridRow 只在 bp==='lg' 时渲染 → md/lg 永不可达。现改为顶层窗口尺寸订阅
  *      （window.on('windowSizeChange') + 根容器 onAreaChange 双源）在 build 之外赋值，
@@ -17,7 +17,7 @@
  *   5) 已读延迟 1s（对齐 Android delay(1000)），期间快速返回不置位。
  *   6) 列表虚拟化 + 触底分页 + 下拉刷新 + 滑动手势/批量/撤销 + 离线芯片 + 空态四类 + 启动错误卡。
  *
- * 架构红线 2（AGENTS.md）：UI → commons/core → NAPI so → jmail-api 门面，零协议零 SQL。
+ * 架构规范 2（项目工程规范）：UI → commons/core → NAPI so → jmail-api 门面，零协议零 SQL。
  * 状态管理 V2（@ComponentV2/@Local；回调走 @Param 函数）。
  */
 
@@ -27,19 +27,21 @@ import { emitter } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 
 import { ThreadItem } from '../model/MailModels';
-import { AccountDto, AttachmentDto, ComposeInput, ConflictDto, FolderDto, IdentityDto, LabelDto,
-  LicenseVerifyDto, MailAttachmentInput, MessageDto, SyncEventDto, ThreadDto } from '../commons/core/JmailDtos';
+import { AccountDto, AccountFolders, AttachmentDto, ComposeInput, ConflictDto, FolderDto, IdentityDto,
+  LabelDto, LicenseVerifyDto, MailAttachmentInput, MessageDto, SyncEventDto, ThreadDto } from '../commons/core/JmailDtos';
 import { JmailRepository } from '../commons/core/JmailRepository';
 import { VIP_STATE_ACTIVE, VIP_STATE_EXPIRED, VIP_STATE_LOADING, VIP_STATE_REVOKED, atAccountLimit, vipStateOf } from '../commons/VipStatus';
 import { CredentialVault } from '../commons/CredentialVault';
 import { PrivacyPrefs } from '../components/PrivacyGate';
 import { StatsReport } from '../commons/StatsReport';
 import { MailDisplayPrefs } from '../commons/MailDisplayPrefs';
+import { AccountOrderPrefs } from '../commons/AccountOrderPrefs';
+import { mergeAccountOrder, sameAccountOrder } from '../commons/AccountOrder';
 import { ThemePrefs, ThemeSettings } from '../commons/ThemePrefs';
 import { NotifyPrefs, NotifySettings } from '../commons/NotifyPrefs';
 import { Notifier } from '../commons/Notifier';
 import { BackgroundSync } from '../commons/BackgroundSync';
-import { MovedRef, SpecialUse, foldersOf, moveThreadTo, resolveSpecialFolder, setThreadSeen,
+import { MovedRef, SpecialUse, foldersOf, invalidateFolders, moveThreadTo, resolveSpecialFolder, setThreadSeen,
   setThreadStarred, undoMove } from '../commons/MailActions';
 import { NetWatcher } from '../commons/NetWatcher';
 import { bindToastContext, toast } from '../commons/Toast';
@@ -135,6 +137,73 @@ function toThreadItem(t: ThreadDto, idx: number, noSubject: string, accounts: Ac
     t.threadId, t.accountId, accColor, t.messageCount, t.starred);
 }
 
+/**
+ * 文件夹加载目标是否仍属当前上下文：
+ * 单账户（currentAccountId >= 0）= 当前账户；聚合态（-1）= 仅首账户预取。
+ * 切账户/删除账户后，旧请求结果与旧错误都不得覆盖新上下文。
+ */
+function isFolderTargetCurrent(accountId: number, currentAccountId: number,
+  firstAccountId: number): boolean {
+  if (currentAccountId >= 0) {
+    return currentAccountId === accountId;
+  }
+  return firstAccountId >= 0 && firstAccountId === accountId;
+}
+
+/** 文件夹加载请求是否仍为最新且目标未切换（序号 + 账户双重校验，过期返回丢弃）。 */
+function isFolderLoadCurrent(seq: number, loadSeq: number, accountId: number,
+  currentAccountId: number, firstAccountId: number): boolean {
+  return seq === loadSeq && isFolderTargetCurrent(accountId, currentAccountId, firstAccountId);
+}
+
+/** 错误摘要：单行、截断；仅用于 hilog.warn 与状态文案（不记录凭据/邮件正文）。 */
+function folderErrorSummary(raw: string): string {
+  const oneLine = raw.replace(/\s+/g, ' ').trim();
+  return oneLine.length > 160 ? oneLine.substring(0, 160) : oneLine;
+}
+
+/**
+ * 解析抽屉文件夹 dest：`folder:<accountId>:<folderId>`。
+ * 返回 [accountId, folderId]；格式非法返回 []（调用方据此忽略，不误选其他账户）。
+ */
+function parseFolderDest(dest: string): number[] {
+  if (!dest.startsWith('folder:')) {
+    return [];
+  }
+  const parts = dest.substring('folder:'.length).split(':');
+  if (parts.length !== 2) {
+    return [];
+  }
+  const accountId = Number(parts[0]);
+  const folderId = Number(parts[1]);
+  if (!Number.isInteger(accountId) || !Number.isInteger(folderId) || accountId < 0 || folderId < 0) {
+    return [];
+  }
+  return [accountId, folderId];
+}
+
+/**
+ * 按 accountId 顺序重排账号对象数组（纯函数）。
+ * 不在顺序里的账号按原数组顺序补到末尾（与 mergeAccountOrder 同口径，双保险）。
+ */
+function orderAccounts(accounts: AccountDto[], order: number[]): AccountDto[] {
+  const out: AccountDto[] = [];
+  for (let i = 0; i < order.length; i++) {
+    for (let j = 0; j < accounts.length; j++) {
+      if (accounts[j].id === order[i] && out.indexOf(accounts[j]) < 0) {
+        out.push(accounts[j]);
+        break;
+      }
+    }
+  }
+  for (let i = 0; i < accounts.length; i++) {
+    if (out.indexOf(accounts[i]) < 0) {
+      out.push(accounts[i]);
+    }
+  }
+  return out;
+}
+
 @Entry
 @ComponentV2
 struct Index {
@@ -145,16 +214,19 @@ struct Index {
   @Local selectedTab: number = 0;
   @Local selectedIndex: number = -1;
   @Local activeDest: string = 'aggregate';
-  /** 邮件聚合显示开关（R-20261221-003 · 0.8.22）：false = 各账户独立视图（隐藏聚合收件箱）。 */
+  /** 邮件聚合显示开关（相关改进 · 0.8.22）：false = 各账户独立视图（隐藏聚合收件箱）。 */
   @Local aggregateEnabled: boolean = true;
-  /** 会话聚合开关（R-20261221-003 · 0.8.22）：false（默认）= 逐封平铺每封独立一行；
+  /** 会话聚合开关（相关改进 · 0.8.22）：false（默认）= 逐封平铺每封独立一行；
    *  true = 会话线程聚合（同主题同人归并一行，现行为）。区别于账户层 aggregateEnabled。 */
   @Local threadGroupOn: boolean = false;
   @Local listTitle: ResourceStr = $r('app.string.top_bar_title_inbox');
 
   // ── 核心数据 ──
   @Local accounts: AccountDto[] = [];
+  /** 当前账户 folders（兼容 currentFolderName 等既有调用；与抽屉按账户分组同步维护） */
   @Local folders: FolderDto[] = [];
+  /** 按账户分组的 folders（抽屉每账户行下渲染；folders/error 按账户隔离） */
+  @Local foldersByAccount: AccountFolders[] = [];
   @Local rawThreads: ThreadDto[] = [];
   @Local rowCount: number = 0;
   @Local currentAccountId: number = -1; // -1 = 聚合收件箱（跨账户）
@@ -167,7 +239,7 @@ struct Index {
   /**
    * 有效账户上限（方案 §9.4 鸿蒙 P4③：改读 effectiveAccountLimit）。
    * -1 = 不限（VIP 已激活）；>= 0 = 免费档上限。启动取一次，激活/解除 VIP 后刷新一次；
-   * 另由 VIP 到期重评定时器周期性刷新（R-20261214-005：到期软降级不重启即生效）。
+   * 另由 VIP 到期重评定时器周期性刷新（相关改进：到期软降级不重启即生效）。
    */
   @Local accountLimit: number = -1;
   /** VIP 三态（设置页 VIP 行摘要用；判据在 commons/VipStatus）。 */
@@ -218,11 +290,11 @@ struct Index {
   @Local moveSheetVisible: boolean = false;
   @Local moveTargets: FolderDto[] = [];
 
-  // ── 通知（M3-W4 后台收信线）──
+  // ── 通知（开发阶段 后台收信线）──
   @Local notifySettings: NotifySettings = new NotifySettings();
   /** 通知深链挂起的会话（EntryAbility 写 AppStorage → 列表就绪后消费）。 */
   @Local pendingThreadId: number = -1;
-  /** 首启隐私同意态（H7 / R-20261211-022）：false = 未同意，渲染全屏同意层且不 init/不联网。 */
+  /** 首启隐私同意态（H7 / 相关改进）：false = 未同意，渲染全屏同意层且不 init/不联网。 */
   @Local privacyAccepted: boolean = true;
   /** 实时通道冷启恢复只做一次（切账户/刷新不重复挂 IDLE）。 */
   private realtimeRestored: boolean = false;
@@ -256,6 +328,19 @@ struct Index {
   private pageOffset: number = 0;
   /** 列表加载序号：切账户/文件夹/刷新时递增，过期结果丢弃（复审 P2）。 */
   private loadSeq: number = 0;
+  /** 阅读请求序号：clearReading() 与每次 openThreadDto 递增；晚到异步写回前比对此值（防旧会话覆盖新选择）。 */
+  private readSeq: number = 0;
+  /** 当前阅读态对应的会话 / 账户 id（-1 = 未选中）；晚到写回比对。 */
+  private readThreadId: number = -1;
+  private readAccountId: number = -1;
+  /** 文件夹加载序号：切账户/重载/账户失效时递增，过期返回（含错误）丢弃。 */
+  private folderLoadSeq: number = 0;
+  /** 按账户的 folder 请求序号（抽屉各账户独立加载；同账户旧请求晚到丢弃）。 */
+  private folderAccountSeq: Map<number, number> = new Map<number, number>();
+  /** 当前 folders 所属账户（-1 = 无）；防止跨账户旧文件夹混入。 */
+  private foldersOwnerId: number = -1;
+  /** 文件夹加载错误：与线程 syncState/syncText 分离，loadThreads 成功不清除。 */
+  @Local foldersError: string = '';
   /** 待撤销的移动引用（5s 窗口）。 */
   private pendingUndo: MovedRef[] = [];
   private undoTimer: number = -1;
@@ -264,7 +349,7 @@ struct Index {
   private netWatcher: NetWatcher | null = null;
   /** 深链事件回调（aboutToAppear 订阅 / aboutToDisappear 反订阅）。 */
   private deepLinkCb: ((data: emitter.EventData) => void) | null = null;
-  /** OTA 检查状态回调（0.8.20 M3；事件 jmail.ota.changed → 重读 OtaManager.currentState()）。 */
+  /** OTA 检查状态回调（0.8.20 开发阶段；事件 jmail.ota.changed → 重读 OtaManager.currentState()）。 */
   private otaCb: ((data: emitter.EventData) => void) | null = null;
   /** OTA 提示层本地快照（只存原始值，避免嵌套对象观测差异）。 */
   @Local otaPhase: string = OtaPhase.IDLE;
@@ -279,7 +364,7 @@ struct Index {
   private win: window.Window | null = null;
   private sizeListener: ((size: window.Size) => void) | null = null;
   /**
-   * VIP 到期重评定时器（R-20261214-005）。
+   * VIP 到期重评定时器（相关改进）。
    *
    * 为什么需要：core 的 `effective_account_limit` 是**每次查询现读现验**（无缓存），
    * 但本页 `accountLimit`/`vipState` 是 @Local 快照，原实现只在启动与激活/解除时刷新——
@@ -312,7 +397,7 @@ struct Index {
     // 外观是纯本地偏好（Preferences + 应用级 ColorMode），不含 init/联网；
     // 放在隐私门之前应用，避免同意后首帧闪浅色。
     this.initAppearance();
-    // H7 / R-20261211-022：首启隐私门——未同意前**不调 bootstrap()（不 init 核心）、
+    // H7 / 相关改进：首启隐私门——未同意前**不调 bootstrap()（不 init 核心）、
     // 不注册网络监听、不读账户/不联网**，只渲染全屏同意层。
     if (!PrivacyPrefs.isAccepted(this.getUIContext().getHostContext())) {
       this.privacyAccepted = false;
@@ -331,7 +416,7 @@ struct Index {
     this.pickPendingThread();
     this.bootstrap();
     this.startVipRefreshTimer();
-    // 0.8.20 OTA M3：隐私已同意后订阅检查状态，并安排「启动后延迟 3s 首检 + 退避」
+    // 0.8.20 OTA 开发阶段：隐私已同意后订阅检查状态，并安排「启动后延迟 3s 首检 + 退避」
     // （自动检查档位/失败退避均在 OtaManager.autoCheckIfDue 内判定）。
     const otaCtx = this.getUIContext().getHostContext();
     if (otaCtx !== undefined) {
@@ -442,7 +527,7 @@ struct Index {
     this.startAfterConsent();
   }
 
-  /** 启动 VIP 到期重评定时器（R-20261214-005）：周期重读 effectiveAccountLimit + proStatus。 */
+  /** 启动 VIP 到期重评定时器（相关改进）：周期重读 effectiveAccountLimit + proStatus。 */
   private startVipRefreshTimer(): void {
     if (this.vipRefreshTimer >= 0) {
       return; // 幂等：重复调用不叠加定时器
@@ -584,7 +669,7 @@ struct Index {
   }
 
   // ─────────────────────────────────────────────────────────────
-  // 通知与后台收信（M3-W4）
+  // 通知与后台收信（开发阶段）
   // ─────────────────────────────────────────────────────────────
 
   private initNotify(): void {
@@ -663,7 +748,7 @@ struct Index {
   }
 
   /**
-   * 新邮件通知（**按会话折叠**，H5 / R-20261111-009/011）：尊重 总开关 / 免打扰 / 静音账户 /
+   * 新邮件通知（**按会话折叠**，H5 / 相关改进）：尊重 总开关 / 免打扰 / 静音账户 /
    * 锁屏隐藏；只在同步报告 pulledNew>0 时调用。
    */
   private async notifyNewMail(count: number): Promise<void> {
@@ -707,7 +792,7 @@ struct Index {
     try {
       if (!JmailRepository.isInitialized()) {
         const dataDir = AppStorage.get<string>('jmailDataDir') ?? '';
-        // H1 / R-20261211-004：主密码由 CredentialVault 提供（Asset Store 优先，
+        // H1 / 相关改进：主密码由 CredentialVault 提供（Asset Store 优先，
         // Preferences 显式降级并留痕）→ core 走 PortableStore + secrets.enc 持久库，
         // 冷启不再丢数据（EntryAbility 已并发发起同一次 ensure，单飞只跑一次）。
         const hostCtx = this.getUIContext().getHostContext();
@@ -719,7 +804,7 @@ struct Index {
         }
         await JmailRepository.init(dataDir, pw);
       }
-      // 匿名统计延迟 init 一行接线（R-20261214-004）：首启未同意隐私时 EntryAbility 不 init
+      // 匿名统计延迟 init 一行接线（相关改进）：首启未同意隐私时 EntryAbility 不 init
       // （提前 return），同意后由本 bootstrap 补调 onCoreReady——保证「未同意隐私前不 init 上报」。
       const statsCtx = this.getUIContext().getHostContext();
       if (statsCtx !== undefined) {
@@ -734,7 +819,7 @@ struct Index {
       // H4 ② 冷启恢复实时通道（账户列表就绪后补一次 IDLE；失败降级 60s 轮询）
       await this.restoreRealtime();
     } catch (e) {
-      // 启动失败原文上浮 + 错误卡（M3-W3：旧实现只赋值 bootError 从不渲染）
+      // 启动失败原文上浮 + 错误卡（开发阶段：旧实现只赋值 bootError 从不渲染）
       this.bootError = (e as Error).message;
       this.syncState = 'failed';
       this.syncText = this.bootError;
@@ -743,7 +828,7 @@ struct Index {
   }
 
   /**
-   * H4 ②（R-20261211-010）冷启恢复实时通道：
+   * H4 ②（相关改进）冷启恢复实时通道：
    * 账户列表就绪后，若「实时收信」仍开着且前台长时任务可用，则逐账户补一次 startIdle；
    * startIdle 内部失败自动降级 60s 轮询（语义同 runSync，不改变既有降级口径）。
    * 只在页面实例首次 bootstrap 后执行一次（切账户/刷新不重复挂 IDLE）。
@@ -779,8 +864,34 @@ struct Index {
   }
 
   private async loadAccounts(): Promise<void> {
-    this.accounts = await JmailRepository.listAccounts();
-    // R-20261221-003：聚合显示开关回读；独立模式下不在聚合态常驻——路由到第一账户。
+    const rawAccounts = await JmailRepository.listAccounts();
+    // 账号拖拽排序持久化：已保存顺序优先、新账号追加末尾、已删除账号 id 剔除并写回清理结果
+    const actualIds: number[] = [];
+    for (let i = 0; i < rawAccounts.length; i++) {
+      actualIds.push(rawAccounts[i].id);
+    }
+    let accountOrder: number[] = actualIds;
+    const orderCtx = this.getUIContext().getHostContext();
+    if (orderCtx !== undefined) {
+      accountOrder = await AccountOrderPrefs.resolveOrder(orderCtx, actualIds);
+    }
+    this.accounts = orderAccounts(rawAccounts, accountOrder);
+    // 当前账户已失效（删除/恢复换库）：回聚合态并作废在途/旧文件夹，避免把旧账户 folders 混入新上下文
+    if (this.currentAccountId >= 0 &&
+      !this.accounts.some((a: AccountDto): boolean => a.id === this.currentAccountId)) {
+      this.currentAccountId = -1;
+      this.currentFolderId = -1;
+      this.folderLoadSeq = this.folderLoadSeq + 1;
+      this.folders = [];
+      this.foldersOwnerId = -1;
+      this.foldersError = '';
+      // 当前账户已删：路由/高亮回聚合态（聚合禁用时下方分支会再路由到首账户）
+      this.activeDest = 'aggregate';
+      this.listTitle = $r('app.string.top_bar_title_inbox');
+    }
+    // 账户列表变化（删除/恢复换库）：移除已删账户的 folders 分组；新增账户稍后由按账户加载补齐
+    this.pruneFoldersByAccount();
+    // 相关改进：聚合显示开关回读；独立模式下不在聚合态常驻——路由到第一账户。
     const ctx = this.getUIContext().getHostContext();
     if (ctx !== undefined) {
       this.aggregateEnabled = await MailDisplayPrefs.getAggregate(ctx);
@@ -789,19 +900,34 @@ struct Index {
         await this.selectAccount(this.accounts[0].id);
         this.activeDest = `account:${this.accounts[0].id}`;
         this.listTitle = this.accountLabel(this.accounts[0].id);
+        // selectAccount 已加载首账户；补齐其余账户的 folders 分组（抽屉多账户展开）
+        await this.loadAllAccountFolders(this.accounts[0].id);
         return;
       }
     }
     if (this.accounts.length > 0) {
       // 聚合态（-1）预取首账户文件夹供抽屉树显示；单账户态刷新当前账户文件夹
       const folderOwner = this.currentAccountId >= 0 ? this.currentAccountId : this.accounts[0].id;
+      // 首账户/当前账户发生变化：先清掉旧 owner 的 folders，避免异步加载期间混入其他账户
+      if (this.foldersOwnerId !== -1 && this.foldersOwnerId !== folderOwner) {
+        this.folders = [];
+        this.foldersOwnerId = -1;
+        this.foldersError = '';
+      }
       await this.loadFoldersOf(folderOwner);
+      // 抽屉按账户展示：加载其余每个账户的 folders（串行，避开与 owner 加载重复）
+      await this.loadAllAccountFolders(folderOwner);
       await this.loadThreads(true);
     } else {
+      this.folderLoadSeq = this.folderLoadSeq + 1;
+      this.clearReading();
       this.rawThreads = [];
       this.ds.setAll([]);
       this.rowCount = 0;
       this.folders = [];
+      this.foldersByAccount = [];
+      this.foldersOwnerId = -1;
+      this.foldersError = '';
       this.emptyKind = 'noAccount';
     }
   }
@@ -852,21 +978,256 @@ struct Index {
   }
 
   private async selectAccount(accountId: number): Promise<void> {
+    this.clearReading();
     this.currentAccountId = accountId;
     this.currentFolderId = -1;
     await this.loadFoldersOf(accountId);
     await this.loadThreads(true);
   }
 
-  private async loadFoldersOf(accountId: number): Promise<void> {
-    try {
-      this.folders = await JmailRepository.listFolders(accountId);
-    } catch (e) {
-      // 文件夹刷新失败不阻断列表：错误原文上浮到同步芯片（旧实现空 catch 静默）
-      this.folders = [];
-      this.syncState = 'failed';
-      this.syncText = (e as Error).message;
+  /**
+   * 抽屉账户行点击：选中该账户并加载其 folders/会话，但保持抽屉打开（便于连续切换/展开多账户）。
+   * 不调用 navigateDrawer，避免触发其末尾的 drawerOpen=false；activeDest/listTitle 与 selectAccount 同步。
+   */
+  private selectAccountKeepDrawerOpen(accountId: number): void {
+    if (!this.hasAccount(accountId)) {
+      return;
     }
+    this.activeDest = `account:${accountId}`;
+    this.listTitle = this.accountLabel(accountId);
+    this.selectAccount(accountId);
+  }
+
+  /**
+   * 抽屉账号拖拽排序提交：只重排 accounts（不重载 folders、不动 currentAccountId/currentFolderId，
+   * 抽屉展开态按 accountId 存于组件内因而随账号保留），并把新顺序写入本地偏好。
+   */
+  private onAccountsReordered(orderedIds: number[], movedAccountId: number): void {
+    if (this.accounts.length <= 1) {
+      return;
+    }
+    const currentIds: number[] = [];
+    for (let i = 0; i < this.accounts.length; i++) {
+      currentIds.push(this.accounts[i].id);
+    }
+    const merged = mergeAccountOrder(orderedIds, currentIds);
+    if (sameAccountOrder(currentIds, merged)) {
+      return;
+    }
+    this.accounts = orderAccounts(this.accounts, merged);
+    this.persistAccountOrder(merged);
+    const pos = merged.indexOf(movedAccountId);
+    if (pos >= 0) {
+      toast(this.resStr($r('app.string.drawer_account_moved_fmt'), `${pos + 1}`));
+    }
+  }
+
+  /** 保存 accountId 顺序（Preferences fail-silent，写失败不阻断 UI）。 */
+  private persistAccountOrder(order: number[]): void {
+    const ctx = this.getUIContext().getHostContext();
+    if (ctx === undefined) {
+      return;
+    }
+    AccountOrderPrefs.saveOrder(ctx, order);
+  }
+
+  /**
+   * 向导新增账户完成：刷新账户列表 → 用向导返回的 accountId 选中新账户并加载其 folders/会话。
+   * 旧流程只 loadAccounts()：聚合态/原账户下仍显示首账户/原账户，新账户文件夹不会立即出现。
+   */
+  private async onAccountAdded(accountId: number): Promise<void> {
+    if (accountId >= 0) {
+      invalidateFolders(accountId); // 新增账户：清除可能残留的旧 folder 缓存
+    }
+    await this.loadAccounts();
+    if (accountId < 0 || !this.accounts.some((a: AccountDto): boolean => a.id === accountId)) {
+      return;
+    }
+    this.activeDest = `account:${accountId}`;
+    this.listTitle = this.accountLabel(accountId);
+    await this.selectAccount(accountId);
+  }
+
+  private async loadFoldersOf(accountId: number): Promise<void> {
+    const seq = this.folderLoadSeq + 1;
+    this.folderLoadSeq = seq;
+    const accountSeq = this.nextFolderAccountSeq(accountId);
+    // 目标账户变化：先清旧 owner 列表，避免异步返回前把上一账户 folders 当成本账户
+    if (this.foldersOwnerId !== accountId) {
+      this.folders = [];
+      this.foldersOwnerId = -1;
+    }
+    this.foldersError = '';
+    try {
+      const rows = await JmailRepository.listFolders(accountId);
+      if (!this.folderRequestCurrent(seq, accountId)) {
+        // 当前/首账户上下文已切换：不覆盖兼容 folders；本账户仍有效且无更新请求时更新其抽屉分组
+        if (this.folderAccountRequestCurrent(accountSeq, accountId)) {
+          this.setFoldersOfAccount(accountId, rows, '');
+        }
+        return; // 过期返回：账户已切换/有新请求 → 丢弃
+      }
+      if (!this.folderAccountRequestCurrent(accountSeq, accountId)) {
+        return; // 同账户已有更新请求 → 不覆盖 compat folders（分组由更新请求写入）
+      }
+      this.folders = rows;
+      this.foldersOwnerId = accountId;
+      this.foldersError = '';
+      this.setFoldersOfAccount(accountId, rows, '');
+    } catch (e) {
+      const msg = this.folderErrorMessage(e as Error);
+      hilog.warn(HILOG_DOMAIN, HILOG_TAG, 'loadFoldersOf failed account=%{public}d: %{public}s',
+        accountId, msg);
+      if (!this.folderRequestCurrent(seq, accountId)) {
+        // 过期请求的失败不污染当前账户；仅本账户分组仍为最新时保留该账户错误
+        if (this.folderAccountRequestCurrent(accountSeq, accountId)) {
+          this.setFoldersOfAccount(accountId, [], msg);
+        }
+        return;
+      }
+      if (!this.folderAccountRequestCurrent(accountSeq, accountId)) {
+        return;
+      }
+      // 文件夹错误与线程状态分离：失败清空列表但错误保存在 foldersError（loadThreads 成功不清除）
+      this.folders = [];
+      this.foldersOwnerId = accountId;
+      this.foldersError = msg;
+      this.syncState = 'failed';
+      this.syncText = msg;
+      this.setFoldersOfAccount(accountId, [], msg);
+    }
+  }
+
+  /** 当前请求是否仍最新且目标账户仍有效（聚合态只接受首账户预取）。 */
+  private folderRequestCurrent(seq: number, accountId: number): boolean {
+    const firstId = this.accounts.length > 0 ? this.accounts[0].id : -1;
+    return isFolderLoadCurrent(seq, this.folderLoadSeq, accountId, this.currentAccountId, firstId);
+  }
+
+  /** 文件夹错误摘要（只取单行截断文本；hilog 仅记 accountId + 摘要）。 */
+  private folderErrorMessage(e: Error): string {
+    const raw = e !== null && e !== undefined && typeof e.message === 'string'
+      ? e.message : 'listFolders failed';
+    return folderErrorSummary(raw);
+  }
+
+  /** 按账户 folder 请求序号递增并返回新值。 */
+  private nextFolderAccountSeq(accountId: number): number {
+    const next = (this.folderAccountSeq.get(accountId) ?? 0) + 1;
+    this.folderAccountSeq.set(accountId, next);
+    return next;
+  }
+
+  /** 按账户请求是否仍最新且账户仍存在（抽屉 foldersByAccount 分组的过期丢弃判据）。 */
+  private folderAccountRequestCurrent(seq: number, accountId: number): boolean {
+    if (!this.hasAccount(accountId)) {
+      return false;
+    }
+    return (this.folderAccountSeq.get(accountId) ?? 0) === seq;
+  }
+
+  private hasAccount(accountId: number): boolean {
+    return this.accounts.some((a: AccountDto): boolean => a.id === accountId);
+  }
+
+  /** 兼容 folders 列表归属账户（单账户 = 当前账户；聚合态 = 首账户预取）。 */
+  private isFolderOwnerAccount(accountId: number): boolean {
+    if (this.currentAccountId >= 0) {
+      return this.currentAccountId === accountId;
+    }
+    return this.accounts.length > 0 && this.accounts[0].id === accountId;
+  }
+
+  /** 写入/替换某账户的 folders 分组（新数组触发 UI 刷新；不影响其他账户分组）。 */
+  private setFoldersOfAccount(accountId: number, folders: FolderDto[], error: string): void {
+    const next: AccountFolders[] = [];
+    let replaced = false;
+    for (let i = 0; i < this.foldersByAccount.length; i++) {
+      const section = this.foldersByAccount[i];
+      if (section.accountId === accountId) {
+        next.push({ accountId: accountId, folders: folders, error: error });
+        replaced = true;
+      } else {
+        next.push(section);
+      }
+    }
+    if (!replaced) {
+      next.push({ accountId: accountId, folders: folders, error: error });
+    }
+    this.foldersByAccount = next;
+  }
+
+  /** 移除已不在账户列表中的 folders 分组（账户删除/恢复换库后不残留）。 */
+  private pruneFoldersByAccount(): void {
+    const kept: AccountFolders[] = [];
+    for (let i = 0; i < this.foldersByAccount.length; i++) {
+      const section = this.foldersByAccount[i];
+      if (this.hasAccount(section.accountId)) {
+        kept.push(section);
+      }
+    }
+    if (kept.length !== this.foldersByAccount.length) {
+      this.foldersByAccount = kept;
+    }
+  }
+
+  /**
+   * 加载单个非 owner 账户的 folders 分组（抽屉多账户展示用）。
+   * 与 loadFoldersOf 共用 folderAccountSeq：同账户后发请求胜出；
+   * 失败只写该账户 error（不清空其他账户，也不动当前 compat 状态）。
+   */
+  private async loadFoldersOfAccount(accountId: number): Promise<void> {
+    const accountSeq = this.nextFolderAccountSeq(accountId);
+    try {
+      const rows = await JmailRepository.listFolders(accountId);
+      if (!this.folderAccountRequestCurrent(accountSeq, accountId)) {
+        return; // 过期返回：同账户有更新请求或账户已删除 → 丢弃
+      }
+      this.setFoldersOfAccount(accountId, rows, '');
+    } catch (e) {
+      const msg = this.folderErrorMessage(e as Error);
+      hilog.warn(HILOG_DOMAIN, HILOG_TAG, 'loadFoldersOfAccount failed account=%{public}d: %{public}s',
+        accountId, msg);
+      if (!this.folderAccountRequestCurrent(accountSeq, accountId)) {
+        return; // 过期请求的失败同样丢弃
+      }
+      // 错误按账户保存：Drawer 在该账户行下展示，不清空其他账户 folders
+      this.setFoldersOfAccount(accountId, [], msg);
+    }
+  }
+
+  /**
+   * 为所有账户加载 folders（串行，最后再发下一个；N 个账户不会并发打 DB）。
+   * skipAccountId：调用方已用 loadFoldersOf 加载过的 owner 账户，避免重复读取。
+   */
+  private async loadAllAccountFolders(skipAccountId: number = -1): Promise<void> {
+    this.pruneFoldersByAccount();
+    const ids: number[] = [];
+    for (let i = 0; i < this.accounts.length; i++) {
+      ids.push(this.accounts[i].id);
+    }
+    for (let i = 0; i < ids.length; i++) {
+      const accountId = ids[i];
+      if (accountId === skipAccountId) {
+        continue;
+      }
+      if (!this.hasAccount(accountId)) {
+        continue; // 加载期间账户被删除 → 跳过
+      }
+      if (this.isFolderOwnerAccount(accountId)) {
+        await this.loadFoldersOf(accountId);
+      } else {
+        await this.loadFoldersOfAccount(accountId);
+      }
+    }
+  }
+
+  /** 抽屉打开时刷新按账户 folders（串行；错误写回对应账户分组）。 */
+  private refreshDrawerFolders(): void {
+    if (this.accounts.length === 0) {
+      return;
+    }
+    this.loadAllAccountFolders();
   }
 
   // ─────────────────────────────────────────────────────────────
@@ -884,7 +1245,7 @@ struct Index {
   }
 
   /** 聚合态：合并所有账户（各账户全部文件夹）结果，按时序倒序归并后切片分页。
-   *  R-20261221-003：threadGroupOn=false 时走逐封平铺（listThreadsFlat）口径。 */
+   *  相关改进：threadGroupOn=false 时走逐封平铺（listThreadsFlat）口径。 */
   private async loadAggregate(offset: number, limit: number): Promise<ThreadDto[]> {
     const need = offset + limit;
     const merged: ThreadDto[] = [];
@@ -905,6 +1266,10 @@ struct Index {
    * 离线 + 已有缓存：不打断阅读，刷新动作降级为提示（docs/10 §5.7）。
    */
   private async loadThreads(reset: boolean): Promise<void> {
+    if (reset) {
+      // 统一口径：文件夹/账户/刷新/同步/批量移动/删除/列表清空 → 先清阅读区（含递增 readSeq 作废在途请求）。
+      this.clearReading();
+    }
     if (this.bootError !== '') {
       return;
     }
@@ -928,7 +1293,7 @@ struct Index {
       if (isAggregate) {
         rows = await this.loadAggregate(offset, PAGE_SIZE);
       } else {
-        // R-20261221-003：平铺口径（默认）= 每封邮件独立一行；聚合口径 = thread 归并（现行为）
+        // 相关改进：平铺口径（默认）= 每封邮件独立一行；聚合口径 = thread 归并（现行为）
         rows = this.threadGroupOn
           ? await JmailRepository.listThreads(this.currentAccountId,
             this.currentFolderId >= 0 ? this.currentFolderId : null, offset, PAGE_SIZE)
@@ -952,8 +1317,14 @@ struct Index {
       this.pageOffset = this.rawThreads.length;
       this.rowCount = this.rawThreads.length;
       this.hasMore = rows.length >= PAGE_SIZE;
-      this.syncState = 'idle';
-      this.syncText = '';
+      if (this.foldersError !== '') {
+        // 文件夹加载错误与线程列表状态分离：线程加载成功不得清掉文件夹错误
+        this.syncState = 'failed';
+        this.syncText = this.foldersError;
+      } else {
+        this.syncState = 'idle';
+        this.syncText = '';
+      }
       this.emptyKind = this.emptyKindOf();
       if (reset) {
         // 通知深链：列表刚就绪 → 打开挂起会话（无匹配则仅留痕，不打断主流程）
@@ -980,8 +1351,11 @@ struct Index {
 
   /** 下拉刷新（Refresh 组件回调）。 */
   private async onRefreshList(): Promise<void> {
+    this.clearReading();
     this.refreshing = true;
     try {
+      // 下拉刷新：先刷新按账户 folders 分组（错误可被随后 loadThreads 上浮），再重载列表
+      await this.loadAllAccountFolders();
       await this.loadThreads(true);
     } finally {
       this.refreshing = false;
@@ -1014,40 +1388,36 @@ struct Index {
     if (this.syncState === 'syncing') {
       return;
     }
+    this.clearReading();
     this.syncState = 'syncing';
     this.syncText = '';
     const targets: AccountDto[] = this.currentAccountId >= 0
       ? this.accounts.filter((a: AccountDto): boolean => a.id === this.currentAccountId)
       : this.accounts;
-    // 长时任务（06 §5.2）：实时收信开启时，前台同步期间挂 DATA_TRANSFER 连续任务，
-    // 系统常驻通知「正在收取邮件」；同步结束（含失败）一律 stop。
+    // 长时任务（06 §5.2）：实时收信开启时挂 DATA_TRANSFER 连续任务，供 IDLE 实时通道保活。
+    // 注意：不再在 finally 停掉它——realtime 开启时 restoreRealtime 同样常驻（保持现有 realtime 行为）。
+    const realtimeOn = this.notifySettings.realtimeEnabled;
     const hostCtx = this.getUIContext().getHostContext();
     const abilityCtx: common.UIAbilityContext | null = hostCtx === undefined
       ? null : hostCtx as common.UIAbilityContext;
-    let longTask: boolean = false;
-    if (this.notifySettings.realtimeEnabled && abilityCtx !== null) {
-      longTask = await BackgroundSync.startLongTask(abilityCtx);
+    if (realtimeOn && abilityCtx !== null) {
+      await BackgroundSync.startLongTask(abilityCtx);
     }
     let pulled = 0;
     try {
       for (const a of targets) {
+        // core 互斥：同账号不允许同时 full_sync + IDLE → 同步前先停该账号 IDLE（含降级轮询）
+        await JmailRepository.stopIdle(a.id);
         const report = await JmailRepository.syncAccount(a.id, (ev: SyncEventDto): void => {
           this.syncText = `${ev.kind}${ev.folder !== null ? ' · ' + ev.folder : ''}`;
         });
         pulled += report.pulledNew;
-        // 长时任务窗口内挂 IDLE（core 未导出 startIdle 时自动降级 60s 轮询，模式写 AppStorage）
-        if (longTask) {
-          const mode = await JmailRepository.startIdle(a.id, (ev: SyncEventDto): void => {
-            this.syncText = ev.kind;
-          });
-          hilog.info(HILOG_DOMAIN, HILOG_TAG, 'idle mode=%{public}s account=%{public}d', mode, a.id);
-        }
+        invalidateFolders(a.id); // 同步会写入/更新 folder 行 → 特殊文件夹缓存失效
       }
       this.syncText = `+${pulled}`;
       this.syncState = 'idle';
-      if (this.currentAccountId >= 0) {
-        await this.loadFoldersOf(this.currentAccountId);
-      }
+      // 同步写入/更新 folder 行：按账户重载全部 folders 分组（聚合态同步后抽屉也刷新）
+      await this.loadAllAccountFolders();
       await this.loadThreads(true);
       // 新邮件通知（按账户聚合一条；pulledNew>0 才发）
       if (pulled > 0) {
@@ -1061,12 +1431,17 @@ struct Index {
       await Notifier.publishSyncState(this.resStr($r('app.string.notify_sync_failed_title')),
         (e as Error).message);
     } finally {
-      if (longTask) {
+      // 同步可能部分落库（失败路径也会）→ 目标账户文件夹缓存统一失效
+      for (const a of targets) {
+        invalidateFolders(a.id);
+      }
+      // 同步完成后按原偏好恢复 IDLE（startIdle 内部失败自动降级 60s 轮询，语义同 restoreRealtime）
+      if (realtimeOn) {
         for (const a of targets) {
-          await JmailRepository.stopIdle(a.id);
-        }
-        if (abilityCtx !== null) {
-          await BackgroundSync.stopLongTask(abilityCtx);
+          const mode = await JmailRepository.startIdle(a.id, (ev: SyncEventDto): void => {
+            this.syncText = ev.kind;
+          });
+          hilog.info(HILOG_DOMAIN, HILOG_TAG, 'idle restore mode=%{public}s account=%{public}d', mode, a.id);
         }
       }
     }
@@ -1090,6 +1465,26 @@ struct Index {
     }
   }
 
+  /**
+   * 统一清空阅读区状态（切文件夹/账户、刷新、同步、批量移动/删除、列表清空共用）。
+   * readSeq 递增使在途 openThreadDto / ensureBodies 的晚到结果作废；不触碰多选（selecting/checkedIdx）。
+   */
+  private clearReading(): void {
+    this.readSeq = this.readSeq + 1;
+    this.readThreadId = -1;
+    this.readAccountId = -1;
+    this.selectedIndex = -1;
+    this.readMessages = [];
+    this.readSubject = '';
+    this.readCount = 0;
+    this.readLoading = false;
+    this.readBodyError = '';
+    this.extraSheetVisible = false;
+    this.imagesAllowed = false;
+    this.threadLabelIds = [];
+    this.clearSeenTimer();
+  }
+
   private clearUndoTimer(): void {
     if (this.undoTimer >= 0) {
       clearTimeout(this.undoTimer);
@@ -1105,7 +1500,7 @@ struct Index {
     await this.openThreadDto(this.rawThreads[idx], idx);
   }
 
-  /** R-20261221-003：按行打开（搜索结果行可能不在当前 rawThreads——平铺行按 mid 命中；
+  /** 相关改进：按行打开（搜索结果行可能不在当前 rawThreads——平铺行按 mid 命中；
    *  命中即原位打开，未命中临时追加一行后打开（下次列表重载自然收敛）。 */
   private async openThreadDto(t: ThreadDto, knownIdx: number = -1): Promise<void> {
     let idx = knownIdx;
@@ -1117,6 +1512,11 @@ struct Index {
       idx = this.rawThreads.length - 1;
     }
     const row = this.rawThreads[idx];
+    // 新选择：先作废旧阅读请求并清旧正文，避免异步加载期间/晚到结果把旧会话显示在新选中行下。
+    this.clearReading();
+    const seq = this.readSeq;
+    this.readThreadId = row.threadId;
+    this.readAccountId = row.accountId;
     this.selectedIndex = idx;
     this.readSubject = row.subject ?? this.resStr($r('app.string.read_no_subject'));
     this.readCount = row.messageCount;
@@ -1130,23 +1530,41 @@ struct Index {
     this.clearSeenTimer();
     this.readLoading = true;
     try {
+      let loaded: MessageDto[];
       if (this.threadGroupOn) {
-        this.readMessages = await JmailRepository.listThreadMessages(row.threadId, 0, 20);
+        loaded = await JmailRepository.listThreadMessages(row.threadId, 0, 20);
       } else {
-        // R-20261221-003 平铺口径：行身份 = message.id（threadId 槽位）→ 单封阅读
+        // 相关改进 平铺口径：行身份 = message.id（threadId 槽位）→ 单封阅读
         const single = await JmailRepository.getMessage(row.threadId);
-        this.readMessages = [single];
+        loaded = [single];
       }
+      if (seq !== this.readSeq || this.readThreadId !== row.threadId ||
+        this.readAccountId !== row.accountId) {
+        return; // 晚到结果：期间已切换文件夹/账户/选择或清空阅读区 → 丢弃
+      }
+      this.readMessages = loaded;
       if (this.readMessages.length > 0) {
         this.readCount = this.readMessages.length;
       }
     } catch (e) {
+      if (seq !== this.readSeq || this.readThreadId !== row.threadId ||
+        this.readAccountId !== row.accountId) {
+        return; // 过期请求的失败也丢弃
+      }
       this.readMessages = [];
       this.syncState = 'failed';
       this.syncText = (e as Error).message;
       toast(this.resStr($r('app.string.action_failed_fmt'), (e as Error).message));
     }
+    if (seq !== this.readSeq || this.readThreadId !== row.threadId ||
+      this.readAccountId !== row.accountId) {
+      return;
+    }
     await this.ensureBodies();
+    if (seq !== this.readSeq || this.readThreadId !== row.threadId ||
+      this.readAccountId !== row.accountId) {
+      return; // 补正文期间已切换/清空：不写 loading/已读定时器/推栈
+    }
     this.readLoading = false;
     const threadId = row.threadId;
     this.seenTimer = setTimeout(() => {
@@ -1163,17 +1581,22 @@ struct Index {
   }
 
   /**
-   * 按需补正文（M3-W4 项 3）：fetchState=header_only 的邮件逐封 getMessageBody 补拉并落库，
+   * 按需补正文（开发阶段 项 3）：fetchState=header_only 的邮件逐封 getMessageBody 补拉并落库，
    * 原地替换列表项（不再显示空白正文）。失败记原文，阅读页给「重试」。
    */
   private async ensureBodies(): Promise<void> {
     if (this.readMessages.length === 0) {
       return;
     }
+    // 发起时快照：补正文可能跨多次 await，期间切换会话/文件夹/账户或清空 → 整批丢弃。
+    const seq = this.readSeq;
+    const threadId = this.readThreadId;
+    const accountId = this.readAccountId;
+    const source: MessageDto[] = this.readMessages.slice();
     const fixed: MessageDto[] = [];
     let failed = 0;
     let lastErr = '';
-    for (const m of this.readMessages) {
+    for (const m of source) {
       if (m.fetchState !== 'header_only') {
         fixed.push(m);
         continue;
@@ -1186,6 +1609,14 @@ struct Index {
         lastErr = (e as Error).message;
         fixed.push(m);
       }
+      if (seq !== this.readSeq || this.readThreadId !== threadId ||
+        this.readAccountId !== accountId) {
+        return; // 晚到补正文：当前阅读已变化 → 丢弃
+      }
+    }
+    if (seq !== this.readSeq || this.readThreadId !== threadId ||
+      this.readAccountId !== accountId) {
+      return;
     }
     this.readMessages = fixed;
     if (failed > 0) {
@@ -1197,16 +1628,19 @@ struct Index {
 
   /** 正文补拉失败重试。 */
   private async retryBodies(): Promise<void> {
+    const seq = this.readSeq;
     this.readLoading = true;
     this.readBodyError = '';
     await this.ensureBodies();
-    this.readLoading = false;
+    if (seq === this.readSeq) {
+      this.readLoading = false;
+    }
   }
 
   /**
-   * 附件点按 → 真下载（M3-W5）：core getAttachment 取 base64 → 系统保存器选位置 → 落盘，
+   * 附件点按 → 真下载（开发阶段）：core getAttachment 取 base64 → 系统保存器选位置 → 落盘，
    * 完成后给出路径与大小；失败原文上浮。与撰写页附件共用 FilePickers（同 10MB 上限口径）。
-   * H3 / R-20261211-009：落盘成功后交系统「打开方式」打开（用户取消保存则跳过）。
+   * H3 / 相关改进：落盘成功后交系统「打开方式」打开（用户取消保存则跳过）。
    */
   private async onAttachmentTap(m: MessageDto, a: AttachmentDto): Promise<void> {
     const ctx = this.getUIContext().getHostContext();
@@ -1343,7 +1777,7 @@ struct Index {
   }
 
   /** 置已读（核心真值）+ 本地行即时反映（避免为一行标志整表重载丢滚动位置）。
-   *  R-20261221-003：平铺口径下 threadId 槽位 = message.id，仅置该封已读。 */
+   *  相关改进：平铺口径下 threadId 槽位 = message.id，仅置该封已读。 */
   private async markThreadSeen(threadId: number): Promise<void> {
     try {
       await setThreadSeen(threadId, true, this.threadGroupOn ? undefined : threadId);
@@ -1385,7 +1819,7 @@ struct Index {
       return;
     }
     try {
-      // R-20261221-003：平铺口径（默认）下 threadId 槽位 = message.id → 动作只作用该封
+      // 相关改进：平铺口径（默认）下 threadId 槽位 = message.id → 动作只作用该封
       const onlyMid = this.threadGroupOn ? undefined : t.threadId;
       if (action === 'markRead') {
         await setThreadSeen(t.threadId, true, onlyMid);
@@ -1436,9 +1870,7 @@ struct Index {
 
   /** 移动后的收尾：清阅读态 + 重载首屏（compact 且栈顶是阅读页时回列表）。 */
   private async afterMove(): Promise<void> {
-    this.readMessages = [];
-    this.readSubject = '';
-    this.selectedIndex = -1;
+    this.clearReading();
     if (this.bp === 'sm') {
       const names = this.navStack.getAllPathName();
       if (names.length > 0 && names[names.length - 1] === 'read') {
@@ -1557,6 +1989,7 @@ struct Index {
     }
     if (action === 'move') {
       // 批量移动：以首个选中会话的账户文件夹为准（跨账户批量移动不支持，逐一提示）
+      this.clearReading();
       this.selectedIndex = this.checkedIdx[0];
       await this.openMoveSheet();
       return;
@@ -1568,7 +2001,7 @@ struct Index {
         continue;
       }
       const t = this.rawThreads[idx];
-      // R-20261221-003：平铺口径（默认）下批量动作只作用该封
+      // 相关改进：平铺口径（默认）下批量动作只作用该封
       const onlyMid = this.threadGroupOn ? undefined : t.threadId;
       try {
         if (action === 'read') {
@@ -2029,7 +2462,7 @@ struct Index {
       // T5：抽屉「添加账户」也过同一道门禁（-1 不限 → 直接进）
       this.openWizard();
     } else if (dest === 'aggregate') {
-      // R-20261221-003：独立模式下聚合入口隐藏，误触发回退第一账户
+      // 相关改进：独立模式下聚合入口隐藏，误触发回退第一账户
       if (!this.aggregateEnabled) {
         if (this.accounts.length > 0) {
           this.navigateDrawer(`account:${this.accounts[0].id}`);
@@ -2038,6 +2471,7 @@ struct Index {
       }
       this.currentAccountId = -1;
       this.currentFolderId = -1;
+      this.foldersError = ''; // 切聚合：旧账户文件夹错误不再上浮，高亮/路由一致
       this.activeDest = dest;
       this.listTitle = $r('app.string.top_bar_title_inbox');
       this.loadThreads(true);
@@ -2047,27 +2481,63 @@ struct Index {
       this.listTitle = this.accountLabel(id);
       this.selectAccount(id);
     } else if (dest.startsWith('folder:')) {
-      const id = Number(dest.substring('folder:'.length));
-      const f = this.folders.find((x: FolderDto): boolean => x.id === id);
-      if (f !== undefined) {
-        if (f.accountId !== this.currentAccountId) {
-          this.selectAccount(f.accountId).then((): void => {
-            this.currentFolderId = id;
-            this.activeDest = dest;
-            this.listTitle = f.displayName;
-            this.loadThreads(true);
-          });
-        } else {
-          this.currentFolderId = id;
-          this.activeDest = dest;
-          this.listTitle = f.displayName;
-          this.loadThreads(true);
+      // 文件夹行属于某个账户行：dest 携带 accountId + folderId，按对应账户分组解析
+      const parsed = parseFolderDest(dest);
+      if (parsed.length === 2) {
+        const accountId = parsed[0];
+        const folderId = parsed[1];
+        const f = this.findFolderByAccount(accountId, folderId);
+        if (f !== null) {
+          this.openFolder(accountId, folderId, f.displayName);
         }
       }
     }
     if (this.bp !== 'lg') {
       this.drawerOpen = false;
     }
+  }
+
+  /**
+   * 按账户分组查找文件夹（抽屉 dest 携带账户，避免不同账户同 id/当前单数组找不到非当前账户文件夹）。
+   * 兜底：当前账户 folders 兼容列表（分组尚未写入时）。
+   */
+  private findFolderByAccount(accountId: number, folderId: number): FolderDto | null {
+    for (let i = 0; i < this.foldersByAccount.length; i++) {
+      const section = this.foldersByAccount[i];
+      if (section.accountId !== accountId) {
+        continue;
+      }
+      for (let j = 0; j < section.folders.length; j++) {
+        if (section.folders[j].id === folderId) {
+          return section.folders[j];
+        }
+      }
+    }
+    if (this.currentAccountId === accountId) {
+      for (let k = 0; k < this.folders.length; k++) {
+        if (this.folders[k].id === folderId) {
+          return this.folders[k];
+        }
+      }
+    }
+    return null;
+  }
+
+  /**
+   * 点击某账户下的文件夹：同时选中对应账户 + 文件夹，再加载会话列表。
+   * 跨账户时先加载目标账户 folders（同步当前 compat 列表），随后只调用一次 loadThreads(true)。
+   */
+  private async openFolder(accountId: number, folderId: number, folderName: string): Promise<void> {
+    this.clearReading();
+    const accountChanged = this.currentAccountId !== accountId;
+    this.currentAccountId = accountId;
+    this.currentFolderId = folderId;
+    this.activeDest = `folder:${accountId}:${folderId}`;
+    this.listTitle = folderName;
+    if (accountChanged) {
+      await this.loadFoldersOf(accountId);
+    }
+    await this.loadThreads(true);
   }
 
   private accountLabel(accountId: number): string {
@@ -2265,7 +2735,7 @@ struct Index {
     .border({ width: { top: 1 }, color: { top: $r('app.color.c_border') } })
   }
 
-  /** 阅读页「更多」半模态：显示图片 / 标签 / 稍后处理（M3-W4）。 */
+  /** 阅读页「更多」半模态：显示图片 / 标签 / 稍后处理（开发阶段）。 */
   @Builder
   extraSheet() {
     Column({ space: 2 }) {
@@ -2500,7 +2970,7 @@ struct Index {
     .backgroundColor($r('app.color.c_surface'))
   }
 
-  /** 启动失败卡（bootError 原文 + 重试；M3-W3 前该状态只赋值不渲染）。 */
+  /** 启动失败卡（bootError 原文 + 重试；开发阶段 前该状态只赋值不渲染）。 */
   @Builder
   bootErrorCard() {
     Column({ space: 12 }) {
@@ -2783,14 +3253,14 @@ struct Index {
     } else if (name === 'wizard') {
       NavDestination() {
         AccountWizardPane({
-          // M3-W3 补：全屏推栈页无返回入口 → 左上 ← 返回（有输入时二次确认）
+          // 开发阶段 补：全屏推栈页无返回入口 → 左上 ← 返回（有输入时二次确认）
           onBack: (): void => {
             this.navStack.pop();
           },
-          onFinished: (): void => {
+          onFinished: (accountId: number): void => {
             this.navStack.pop();
             this.accountsTick = this.accountsTick + 1;
-            this.loadAccounts();
+            this.onAccountAdded(accountId);
           }
         })
       }
@@ -2806,7 +3276,11 @@ struct Index {
             this.openWizard();
           },
           refreshTick: this.accountsTick,
-          accountLimit: this.accountLimit
+          accountLimit: this.accountLimit,
+          onAccountsChanged: (): void => {
+            // 账户删除后重载账户列表 + 按账户 folders（同时清理已删账户分组）
+            this.loadAccounts();
+          }
         })
       }
         .hideTitleBar(true)
@@ -2851,7 +3325,7 @@ struct Index {
       }
         .hideTitleBar(true)
     } else if (name === 'update') {
-      // 0.8.20 OTA M3 阶段 A：检查更新子页（检查→提示→官网下载；不做应用内 HAP 下载/安装）
+      // 0.8.20 OTA 开发阶段 阶段 A：检查更新子页（检查→提示→官网下载；不做应用内 HAP 下载/安装）
       NavDestination() {
         OtaUpdatePane({
           onBack: (): void => {
@@ -2873,7 +3347,7 @@ struct Index {
       }
         .hideTitleBar(true)
     } else if (name === 'diag') {
-      // 诊断包（H6 / R-20261211-020）：bundle/版本/凭据形态/设备/计数/最近错误 + 打码导出
+      // 诊断包（H6 / 相关改进）：bundle/版本/凭据形态/设备/计数/最近错误 + 打码导出
       NavDestination() {
         DiagnosticsPane({
           onBack: (): void => {
@@ -2885,7 +3359,7 @@ struct Index {
       }
         .hideTitleBar(true)
     } else if (name === 'notify') {
-      // 通知设置页（M3-W4）：改动即时落 Preferences；实时收信/周期开关由本页直接启停后台能力
+      // 通知设置页（开发阶段）：改动即时落 Preferences；实时收信/周期开关由本页直接启停后台能力
       NavDestination() {
         NotifyPane({
           onBack: (): void => {
@@ -2898,7 +3372,7 @@ struct Index {
       }
         .hideTitleBar(true)
     } else if (name === 'labels') {
-      // 标签管理（M3-W4 项 7）
+      // 标签管理（开发阶段 项 7）
       NavDestination() {
         LabelsPane({
           onBack: (): void => {
@@ -2908,7 +3382,7 @@ struct Index {
       }
         .hideTitleBar(true)
     } else if (name === 'rules') {
-      // 过滤规则（M3-W5）：列表 + 启停态 + 编辑 + 删除 + 内联表单
+      // 过滤规则（开发阶段）：列表 + 启停态 + 编辑 + 删除 + 内联表单
       NavDestination() {
         RulesPane({
           onBack: (): void => {
@@ -2918,7 +3392,7 @@ struct Index {
       }
         .hideTitleBar(true)
     } else if (name === 'backup') {
-      // 数据与备份（M3-W4 项 8）：备份/恢复/导出 MBOX/导出 EML
+      // 数据与备份（开发阶段 项 8）：备份/恢复/导出 MBOX/导出 EML
       NavDestination() {
         BackupPane({
           onBack: (): void => {
@@ -3047,6 +3521,7 @@ struct Index {
     if (idx < 0 || idx >= this.rawThreads.length) {
       return;
     }
+    this.clearReading();
     this.selectedIndex = idx;
     try {
       await this.moveThreadToUse(this.rawThreads[idx], SpecialUse.ARCHIVE);
@@ -3059,6 +3534,7 @@ struct Index {
     if (idx < 0 || idx >= this.rawThreads.length) {
       return;
     }
+    this.clearReading();
     this.selectedIndex = idx;
     try {
       await this.moveThreadToUse(this.rawThreads[idx], SpecialUse.TRASH);
@@ -3087,6 +3563,10 @@ struct Index {
 
   private toggleDrawer(): void {
     this.drawerOpen = !this.drawerOpen;
+    if (this.drawerOpen) {
+      // 仅抽屉打开时刷新按账户 folders（不在 build/每轮渲染里发请求）
+      this.refreshDrawerFolders();
+    }
   }
 
   build() {
@@ -3096,10 +3576,16 @@ struct Index {
         DrawerContent({
           activeDest: this.activeDest,
           accounts: this.accounts,
-          folders: this.folders,
+          foldersByAccount: this.foldersByAccount,
           showAggregate: this.aggregateEnabled,
           onNavigate: (dest: string): void => {
             this.navigateDrawer(dest);
+          },
+          onSelectAccountKeepOpen: (accountId: number): void => {
+            this.selectAccountKeepDrawerOpen(accountId);
+          },
+          onReorderAccounts: (orderedIds: number[], movedAccountId: number): void => {
+            this.onAccountsReordered(orderedIds, movedAccountId);
           }
         })
 
@@ -3116,10 +3602,16 @@ struct Index {
                 DrawerContent({
                   activeDest: this.activeDest,
                   accounts: this.accounts,
-                  folders: this.folders,
+                  foldersByAccount: this.foldersByAccount,
                   showAggregate: this.aggregateEnabled,
                   onNavigate: (dest: string): void => {
                     this.navigateDrawer(dest);
+                  },
+                  onSelectAccountKeepOpen: (accountId: number): void => {
+                    this.selectAccountKeepDrawerOpen(accountId);
+                  },
+                  onReorderAccounts: (orderedIds: number[], movedAccountId: number): void => {
+                    this.onAccountsReordered(orderedIds, movedAccountId);
                   }
                 })
               }
@@ -3172,8 +3664,9 @@ struct Index {
                       .strokeWidth(1)
                   }
                   MailThreadView({
-                    messages: this.readMessages,
-                    subject: this.readSubject,
+                    // 渲染兜底：仅当列表有选中行时才显示正文/主题，空列表/未选中不显示旧详情。
+                    messages: this.selectedIndex >= 0 ? this.readMessages : [],
+                    subject: this.selectedIndex >= 0 ? this.readSubject : '',
                     allowImages: this.imagesAllowed,
                     onAttachmentTap: (m: MessageDto, a: AttachmentDto): void => {
       this.onAttachmentTap(m, a);
@@ -3209,8 +3702,9 @@ struct Index {
                           .strokeWidth(1)
                       }
                       MailThreadView({
-                        messages: this.readMessages,
-                        subject: this.readSubject,
+                        // 渲染兜底：仅当列表有选中行时才显示正文/主题，空列表/未选中不显示旧详情。
+                        messages: this.selectedIndex >= 0 ? this.readMessages : [],
+                        subject: this.selectedIndex >= 0 ? this.readSubject : '',
                         allowImages: this.imagesAllowed,
                         onAttachmentTap: (m: MessageDto, a: AttachmentDto): void => {
       this.onAttachmentTap(m, a);
@@ -3281,7 +3775,12 @@ struct Index {
         .minContentWidth(SIDEBAR_MIN_WIDTH)
         .onChange((visible: boolean) => {
           if (this.bp !== 'lg') {
+            const wasOpen = this.drawerOpen;
             this.drawerOpen = visible;
+            // 手势/外部打开（false→true）时刷新；toggleDrawer 主动打开已刷新则跳过，避免重复请求
+            if (visible && !wasOpen) {
+              this.refreshDrawerFolders();
+            }
           }
         })
 
@@ -3295,7 +3794,7 @@ struct Index {
         this.bootErrorCard()
       }
 
-      // 首启隐私同意层（H7 / R-20261211-022）：未同意时全屏不透明覆盖，
+      // 首启隐私同意层（H7 / 相关改进）：未同意时全屏不透明覆盖，
       // 且 aboutToAppear 未触发 bootstrap()/init/联网（见 startAfterConsent 拆分）。
       if (!this.privacyAccepted) {
         PrivacyGate({
@@ -3305,7 +3804,7 @@ struct Index {
         })
       }
 
-      // 0.8.20 OTA M3 阶段 A：新版提示（可稍后/忽略/官网下载）或强制提示（minVersion 不满足，
+      // 0.8.20 OTA 开发阶段 阶段 A：新版提示（可稍后/忽略/官网下载）或强制提示（minVersion 不满足，
       // 不可关闭，仅官网下载）。放在隐私门之后、应用锁之前（锁屏态不露出更新提示）。
       if (this.otaPromptVisible()) {
         OtaUpdatePrompt({
@@ -3327,7 +3826,7 @@ struct Index {
         })
       }
 
-      // R-20261216-002：应用锁屏 gate（@StorageLink 订阅原始 boolean STATE_KEY，锁定态全屏拦截）。
+      // 相关改进：应用锁屏 gate（@StorageLink 订阅原始 boolean STATE_KEY，锁定态全屏拦截）。
       // 放在隐私门之后 → 未同意隐私前不会被锁屏遮挡（lockIfEnabled 由 EntryAbility 驱动）。
       AppLockGate()
     }

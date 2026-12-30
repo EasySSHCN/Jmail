@@ -1,9 +1,9 @@
-// 0.8.21 R-20261220-006：邮件列表多选 / 拖拽 / 文件夹拖放目标校验 —— 纯函数模块。
+// 0.8.21 相关改进：邮件列表多选 / 拖拽 / 文件夹拖放目标校验 —— 纯函数模块。
 // 无 React / Tauri / DOM 依赖：store.ts 与 ThreadList / Sidebar / verify 共用同一份语义。
 // 多选状态机沿用 store 既有字段：multiSelectedIds: number[]、shiftAnchor: number | null。
 import type { ThreadSummaryDto } from "./api/types";
 
-/** 拖拽 payload 的 MIME（沿用 W14 R-081 既有名，兼容旧纯数字串解析） */
+/** 拖拽 payload 的 MIME（沿用 开发阶段 相关改进 既有名，兼容旧纯数字串解析） */
 export const THREAD_DRAG_MIME = "application/x-jmail-threads";
 /** payload 版本号（JSON: { v: 1, threadIds: number[] }） */
 export const DRAG_PAYLOAD_VERSION = 1;
@@ -13,6 +13,7 @@ export const DRAG_END_CLICK_GUARD_MS = 150;
 export type DropDenyReason =
   | "container"
   | "cross-account"
+  | "target-not-imap"
   | "same-folder"
   | "no-remote"
   | "not-found";
@@ -47,6 +48,7 @@ export interface DropCheckResult {
 export const DROP_FORBIDDEN_KEYS: Record<DropDenyReason, string> = {
   container: "folder.dropForbiddenContainer",
   "cross-account": "folder.dropForbiddenCrossAccount",
+  "target-not-imap": "folder.dropForbiddenNotImap",
   "same-folder": "folder.dropForbiddenSameFolder",
   "no-remote": "folder.dropForbiddenNoRemote",
   "not-found": "folder.dropForbiddenNotFound",
@@ -88,23 +90,36 @@ function orderByVisible(ids: number[], orderedIds: number[]): number[] {
 }
 
 /**
- * Ctrl 点选（toggle）：有则删、无则加；新选集按当前可见顺序 orderedIds 排序。
- * 锚点语义（W14 R-059）：点击可见行 → anchor 更新为 id；id 不可见 → 保留原 anchor。
- * anchor 参数为当前 shiftAnchor（仅供不可见时保留）。
+ * Ctrl 点选（toggle）—— 2026-12-27 相关改进 多选 UX：
+ * - 选集为空时：若有“待用锚点” seed（此前无修饰左键选中/打开的邮件；须可见且 ≠ id），
+ *   以 seed 为已选第一项、id 为第二项，锚点=seed（先前那封=锚点/多选第一项）；
+ *   否则沿用旧语义 `[id]`、锚点=id（支持“先按 Ctrl 再点第一封”）。
+ * - 选集非空时：继续 Ctrl 追加/取消；锚点保持当前锚点（不再改到被点项）；
+ *   取消的正是锚点时，锚点迁移到剩余选集第一项；选集清空则锚点=null。
+ * - 选集保持加入顺序（先前那封始终为第一项，直到被取消）；不可见 id 仍可加入并保留原锚点。
+ * seed 缺省/无效时行为与旧版一致（首点即锚点）。
  */
 export function toggleSelection(
   selected: number[],
   id: number,
   anchor: number | null,
   orderedIds: number[],
+  seed: number | null = null,
 ): SelectionOutcome {
   const cur = uniq(selected);
-  const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
-  const visible = orderedIds.includes(id);
-  return {
-    selected: orderByVisible(next, orderedIds),
-    anchor: visible ? id : anchor,
-  };
+  if (cur.length === 0) {
+    const seedOk = seed != null && seed !== id && orderedIds.includes(seed);
+    return seedOk
+      ? { selected: uniq([seed as number, id]), anchor: seed as number }
+      : { selected: [id], anchor: id };
+  }
+  const baseAnchor = anchor != null && cur.includes(anchor) ? anchor : cur[0];
+  if (cur.includes(id)) {
+    const next = cur.filter((x) => x !== id);
+    if (next.length === 0) return { selected: [], anchor: null };
+    return { selected: next, anchor: baseAnchor === id ? next[0] : baseAnchor };
+  }
+  return { selected: [...cur, id], anchor: baseAnchor };
 }
 
 /**
@@ -245,8 +260,8 @@ export function isRowUnread(
   return !forceRead && th.unreadCount > 0 && readSet[th.threadId] === undefined;
 }
 
-// ── 0.8.22 R-20261220-006：列宽把手 vs 行拖拽命中区分 ─────────────────────────
-// 冲突背景：R-058/R-070 的列分隔线（.col-divider）是绝对定位于 .threadlist 的
+// ── 0.8.22 相关改进：列宽把手 vs 行拖拽命中区分 ─────────────────────────
+// 冲突背景：相关改进 的列分隔线（.col-divider）是绝对定位于 .threadlist 的
 // 兄弟覆盖层（width 7px、margin-left:-3px、z-index:6，见 styles.css），与行
 // draggable=true 的 HTML5 拖拽在分隔线 ±3.5px 内重叠。事件层解法是覆盖层拦截
 // mousedown（dragBoundary 内 preventDefault+stopPropagation），行 dragstart

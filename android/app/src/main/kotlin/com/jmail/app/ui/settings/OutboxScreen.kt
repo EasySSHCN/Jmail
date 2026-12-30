@@ -46,12 +46,12 @@ import uniffi.jmail_api.OutboxRecord
 import uniffi.jmail_api.ScheduledRecord
 
 /**
- * 发件箱 / 草稿箱页（用例10；docs/10 §6 L3 全屏推栈）。
+ * 发件箱 / 草稿箱页（设计项；docs/10 §6 L3 全屏推栈）。
  *
  * - **发件队列**：core `listOutbox`（state ∈ queued/retrying/failed/sent，含 attempts/lastError）；
  *   failed 可「重试」（`retryOutboxItem`），queued/retrying 可「撤销」（`cancelOutboxItem`），
  *   顶部「立即处理队列」= `processOutbox`（受限网络等场景手动推进）。
- * - **草稿箱（R-20261211-008 数据源纠偏）**：改读 core `list_drafts`（drafts 表，本机撰写页
+ * - **草稿箱（相关改进 数据源纠偏）**：改读 core `list_drafts`（drafts 表，本机撰写页
  *   产生的真草稿），不再读 IMAP DRAFTS 文件夹的会话投影（旧数据源既空又与本机草稿重复）。
  *   每行给「继续写」+「删除草稿」——原先没有任何删除动作，草稿只增不减。
  * - 失败一律事件总线 snackbar 原文（`repo.notifyFailure`），不静默。
@@ -257,7 +257,7 @@ fun OutboxScreen(
                     TextButton(onClick = { onOpenDraft(item.id) }) {
                         Text(stringResource(R.string.outbox_draft_open))
                     }
-                    // 删除草稿（R-20261211-008：原实现无任何删除动作，草稿只增不减）
+                    // 删除草稿（相关改进：原实现无任何删除动作，草稿只增不减）
                     TextButton(onClick = {
                         scope.launch {
                             repo.deleteDraft(item.id)

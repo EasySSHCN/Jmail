@@ -11,7 +11,7 @@ hvigor/hvigor-cache/
 *.iml
 .DS_Store
 
-# 本地签名材料（D-20：AGC 发布证书/Profile 离线保管，禁入库）
+# 本地签名材料（设计决策：AGC 发布证书/Profile 离线保管，禁入库）
 *.p12
 *.cer
 *.p7b

@@ -18,7 +18,9 @@ export function ErrorDialog() {
       <div className="modal errdlg" role="alertdialog">
         <div className="m-head">
           <span>⚠ {t("err.title")}</span>
-          <button className="ghost" onClick={s.clearError}>✕</button>
+          {/* 2026-12-30 R8：补稳定 UIA 锚——主按钮文案「关闭」曾致采样器找「确定」未命中；
+              aria-label 用 common.ok（确定），✕ 同锚。 */}
+          <button className="ghost" onClick={s.clearError} aria-label={t("common.ok")}>✕</button>
         </div>
         <div className="m-body">
           <div style={{ fontSize: 14 }}>{err.user}</div>
@@ -30,7 +32,7 @@ export function ErrorDialog() {
           </div>
         </div>
         <div className="m-foot">
-          <button className="primary" onClick={s.clearError}>
+          <button className="primary" onClick={s.clearError} aria-label={t("common.ok")}>
             {t("err.close")}
           </button>
         </div>

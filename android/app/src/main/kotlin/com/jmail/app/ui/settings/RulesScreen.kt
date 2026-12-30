@@ -53,12 +53,12 @@ import uniffi.jmail_api.RuleInput
 import uniffi.jmail_api.RuleRecord
 
 /**
- * 规则管理（R-20261211-019 ①：core 规则引擎已实装但 Android 端「零 UI」）。
+ * 规则管理（相关改进 ①：core 规则引擎已实装但 Android 端「零 UI」）。
  *
  * 为什么这页是必需的：规则是**会替用户动邮件**的自动化（移动/标记/删除/通知），
  * 用户看不到规则列表就无法判断"我的邮件为什么自己跑了"，也没有任何关闭误伤规则的出口。
  *
- * 数据面全部走 core 门面（AGENTS 红线 2，零 SQL）：
+ * 数据面全部走 core 门面（AGENTS 规范 2，零 SQL）：
  * `listRules(accountId)` / `createRule(RuleInput)` / `deleteRule(id)` / `setRuleEnabled(id, on)`。
  *
  * 形参口径与 core `jmail-rules` 对齐：

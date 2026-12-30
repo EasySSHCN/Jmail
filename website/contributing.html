@@ -99,7 +99,7 @@
         <li data-i18n-html="ct.s3d"><strong>4 · 验证</strong>：提交前本地跑通 <code class="inline">cargo test</code>（core 侧改动）与 <code class="inline">tsc</code>（前端改动）；UI 改动请附截图。</li>
         <li data-i18n-html="ct.s3e"><strong>5 · PR</strong>：描述改了什么、为什么、怎么验证的；维护者复核后合并。</li>
       </ul>
-      <p class="muted" style="font-size:13px;" data-i18n-html="ct.s3.note">工程红线提示（详见仓库 AGENTS.md）：架构上 UI 层只经 core/bindings 门面访问协议与存储，依赖单向；技术选型（D-01~D-24）变更须走 ADR 流程，不接受静默偏离。</p>
+      <p class="muted" style="font-size:13px;" data-i18n-html="ct.s3.note">工程规范提示（详见仓库工程规范）：架构上 UI 层只经 core/bindings 门面访问协议与存储，依赖单向；技术选型（相关设计决策）变更须走 ADR 流程，不接受静默偏离。</p>
     </div>
 
     <div class="doc-sec" id="conduct">
@@ -113,7 +113,7 @@
   <div class="footer-grid">
     <div>
       <h4><span class="bw-j" style="color:var(--brand-red);">J</span><span class="bw-mail">mail</span> · <span data-i18n="idx.sub" style="font-weight:400;">多账户聚合 · 本地优先 · 绿色免安装</span></h4>
-      <p data-i18n="footer.brand.desc">Jmail（捷妹儿）——多账户聚合、本地优先的邮件客户端。单文件绿色免安装，邮件只存在你自己的设备里。</p>
+      <p data-i18n="footer.brand.desc">Jmail——多账户聚合、本地优先的邮件客户端。单文件绿色免安装，邮件只存在你自己的设备里。</p>
     </div>
     <div>
       <h4 data-i18n="footer.col.product">产品</h4>
@@ -152,7 +152,7 @@
   <div class="friend-links"><span data-i18n="footer.friends">友情链接</span>：<a href="https://easyssh.cn/" target="_blank" rel="noopener">EasySSH官网</a> · <a href="https://easyrdp.cn/" target="_blank" rel="noopener">EasyRDP官网</a> · <a href="https://xdownload.cn/" target="_blank" rel="noopener">XDownload官网</a></div>
   <div class="footer-bottom">
     <span data-i18n="footer.copyright">© 2026 Jmail · 本页与 update/latest.json 清单同源发布</span>
-    <span id="icp-slot"><!-- ICP备案号占位：待备案后替换；运行时可配置（/api/site/config.php ← jmail-data/site-config.json，site.js initIcpSlot；无 JS/接口异常保持占位） --><span data-i18n="footer.icp">ICP 备案号占位</span></span>
+    <span id="icp-slot"><!-- ICP备案号占位：部署时替换 --><span data-i18n="footer.icp">ICP 备案号占位</span></span>
     <button type="button" class="theme-btn lang-cycle" aria-label="切换语言">🌐 中文繁体</button>
   </div>
 </footer>
@@ -160,7 +160,7 @@
 
 
 
-<script src="assets/i18n.js?v=20261223b"></script>
+<script src="assets/i18n.js?v=20261223c"></script>
 <script src="assets/site.js?v=20261219"></script>
 </body>
 </html>

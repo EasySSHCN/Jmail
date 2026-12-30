@@ -1,8 +1,8 @@
-//! M1-W28 波 core 集成测试：
-//! ①R-20261204-091（P0）删除文件夹 FOREIGN KEY 修复——子树收集（parent_id BFS
+//! 相关开发批次 core 集成测试：
+//! ①相关改进（P0）删除文件夹 FOREIGN KEY 修复——子树收集（parent_id BFS
 //!   ∪ 路径前缀补集）+ 事务级联（sync_op/message_label/attachment/message/孤儿
 //!   thread/folder 依赖序）+ blob_ref 收集；
-//! ②R-20261204-090⑤ 文件夹全部未读（mark_folder_unread 清 SEEN + 受影响行数）。
+//! ②相关改进⑤ 文件夹全部未读（mark_folder_unread 清 SEEN + 受影响行数）。
 
 use jmail_model::*;
 use jmail_store::{generate_db_key_hex, InsertOutcome, NewAccountInput, NewMessage, Store};
@@ -48,7 +48,7 @@ fn msg(account_id: i64, folder_id: i64, uid: i64, subject: &str) -> NewMessage {
     }
 }
 
-// ── R-20261204-091：删除文件夹级联（FOREIGN KEY 真根因回归）──────────────────
+// ── 相关改进：删除文件夹级联（FOREIGN KEY 真根因回归）──────────────────
 
 /// 有子夹（parent_id 建链）+ 路径式孙夹 + 附件消息 + sync_op 引用 → 删除后
 /// 全部关联表零残留 + blob_refs 正确收集（修复前：FOREIGN KEY constraint failed）。
@@ -153,7 +153,7 @@ fn w28_r091_protected_reject_and_siblings_kept() {
     assert_eq!(s.list_folders(acc).unwrap().len(), 2, "INBOX+Keep 仍在");
 }
 
-// ── R-20261204-090⑤：文件夹全部未读 ─────────────────────────────────────────
+// ── 相关改进⑤：文件夹全部未读 ─────────────────────────────────────────
 
 #[test]
 fn w28_r090_mark_folder_unread_clears_seen() {

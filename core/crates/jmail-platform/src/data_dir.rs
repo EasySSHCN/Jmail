@@ -1,4 +1,4 @@
-//! 数据根判定与迁移（D-07 v2 判定顺序变更，R-20261203-008，ADR 建议 v0.1o）：
+//! 数据根判定与迁移（便携数据 v2 判定顺序变更，相关改进，ADR 建议 v0.1o）：
 //!
 //! 判定链（五分支，全部单测覆盖）：
 //! 1. `--data-dir=<p>` 启动参数（显式，最高优先）；
@@ -57,7 +57,7 @@ pub struct ResolveInput<'a> {
     pub appdata_dir: Option<&'a Path>,
 }
 
-/// 判定链主入口（AGENTS.md §6 R-008 / ADR v0.1o 输入）。
+/// 判定链主入口（项目工程规范 §6 相关改进 / ADR v0.1o 输入）。
 pub fn resolve(input: ResolveInput) -> DataRoot {
     // ① 显式参数
     for a in input.args {
@@ -89,7 +89,7 @@ pub fn resolve(input: ResolveInput) -> DataRoot {
     if !dir_writable(input.exe_dir) {
         return fallback(appdata, "exe 所在目录不可写");
     }
-    // ④ 旧 AppData 数据迁移（数据连续性：用户 真实测试数据场景）
+    // ④ 旧 AppData 数据迁移（数据连续性：验收方 真实测试数据场景）
     if let Some(old) = appdata {
         if old.join("jmail.db").exists() {
             match migrate_data_dir(old, &exe_data) {
@@ -325,7 +325,7 @@ mod tests {
         let _ = fs::remove_dir_all(&base);
     }
 
-    /// R-008 关键验证：DPAPI 包装数据同机同用户迁移后仍可解密
+    /// 相关改进 关键验证：DPAPI 包装数据同机同用户迁移后仍可解密
     /// （真实 DPAPI protect → 迁移 → 从新目录读回 → unprotect 还原）。
     #[cfg(windows)]
     #[test]

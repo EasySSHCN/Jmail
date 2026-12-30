@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.Density
  */
 enum class JmailThemeMode { SYSTEM, LIGHT, DARK }
 
-/** 主题明暗下发（品牌区双皮肤按此判定：浅 J 红 mail 正文色 / 暗 J 白 mail 红，红线 8）。 */
+/** 主题明暗下发（品牌区双皮肤按此判定：浅 J 红 mail 正文色 / 暗 J 白 mail 红，规范 8）。 */
 val LocalJmailDarkTheme = staticCompositionLocalOf { false }
 
 /** 主题模式三选（跟随系统/浅/深），设置页接入后经此下发（docs/10 §9 主题机制）。 */

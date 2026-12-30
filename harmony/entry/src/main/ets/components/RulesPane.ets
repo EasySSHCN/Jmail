@@ -1,5 +1,5 @@
 /**
- * 过滤规则页（M3-W5：docs/02 R-052 规则引擎 + core listRules/createRule/updateRule/deleteRule）。
+ * 过滤规则页（开发阶段：docs/02 相关改进 规则引擎 + core listRules/createRule/updateRule/deleteRule）。
  *
  * 表单字段按 core `RuleInput` 真值（records.rs）：
  *   name / priority / trigger(incoming|manual|both) / conditions[] / actions[] / stopProcessing

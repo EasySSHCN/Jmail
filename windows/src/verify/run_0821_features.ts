@@ -68,7 +68,7 @@ const tokensJson = JSON.parse(tokensJsonRaw) as {
 };
 
 // ════════════════════════════════════════════════════════════════════════════
-// ① 发件人列字重（R-20261220-004）
+// ① 发件人列字重（相关改进）
 // ════════════════════════════════════════════════════════════════════════════
 {
   const defSel = ".thread-row.grid-row .cell-from .from";
@@ -85,10 +85,16 @@ const tokensJson = JSON.parse(tokensJsonRaw) as {
   check("①f 未读主题 600 保留（.thread-row.unread .subj）", /font-weight:\s*600\b/.test(norm(declFor(css, ".thread-row.unread .subj"))));
   const gridSubj = norm(declFor(css, ".thread-row.grid-row .subj"));
   check("①g grid 主题列不设字重（已读 400 / 未读 600 继承链不变）", gridSubj.length > 0 && !/font-weight/.test(gridSubj));
+  // 2026-12-27 测试同步：windows-list-feedback-20261226 已移除前置 checkbox 列与 multiMode check 轨道
+  // （报告 §1/§3：colTemplate 仅 4 列、无 cell-check/row-check）。断言改为锁定当前 4 列契约 + 列宽下限，
+  // 并显式证明旧 check 轨道不再回流（非降门槛）。
   check(
-    "①h 列模板/列宽未改动（colTemplate 原串 + multiMode check 22px/0px）",
-    threadList.includes("const check = multiMode ? \"22px\" : \"0px\";") &&
-      threadList.includes("return `${check} minmax(140px, ${w.from}px) minmax(240px, 1fr) ${w.time}px ${w.size}px`;"),
+    "①h 列模板/列宽：4 列无前置选择框（colTemplate 无 check 前缀，minmax 下限保留）",
+    threadList.includes("function colTemplate(w: ThreadColWidths): string") &&
+      threadList.includes("return `minmax(140px, ${w.from}px) minmax(240px, 1fr) ${w.time}px ${w.size}px`;") &&
+      !threadList.includes("const check = multiMode") &&
+      !threadList.includes("cell-check") &&
+      !threadList.includes("row-check"),
   );
   // 行未读类名条件（与渲染同口径纯函数）
   const th = (id: number, unreadCount: number): Pick<ThreadSummaryDto, "threadId" | "unreadCount"> => ({ threadId: id, unreadCount });
@@ -99,20 +105,32 @@ const tokensJson = JSON.parse(tokensJsonRaw) as {
     "①l ThreadList 以 isRowUnread 计算 unread 并渲染 className 的 unread 分支",
     threadList.includes("unread={isRowUnread(th, s.readSet, forceRead)}") && threadList.includes("${unread ? \"unread\" : \"\"}"),
   );
-  // 多选/当前行并存样式（R-20261220-006）
-  const multiDecl = norm(declFor(css, ".threadlist .thread-row.grid-row.multi-checked"));
-  const selDecl = norm(declFor(css, ".threadlist .thread-row.grid-row.selected"));
+  // 多选/当前行并存样式（相关改进）
+  // 2026-12-27 测试同步：windows-list-feedback-20261226 把单选/多选统一为整行 12% primary 底色、去掉左侧 3px 条
+  //（报告 §1：`.selected` 改整行底色 + box-shadow:none；multi-checked 同口径）。断言锁定该契约且仍校验
+  // 0,4,0 特异性、源码序在 .selected 之后、无 inset 条回流（非降门槛）。
+  const multiSel = ".threadlist .thread-row.grid-row.multi-checked";
+  const selectedSel = ".threadlist .thread-row.grid-row.selected";
+  const multiDecl = norm(declFor(css, multiSel));
+  const selDecl = norm(declFor(css, selectedSel));
+  const tint12 = /background:\s*color-mix\(in srgb,\s*var\(--c-primary\) 12%,\s*var\(--c-surface\)\)/;
+  const spec4 = (sel: string) => (sel.match(/\.[A-Za-z0-9_-]+/g) ?? []).length === 4;
   check(
-    "①m 多选底色提特异性至 0,4,0 且在 .selected 之后、保留当前行 3px primary 条",
-    /background:\s*color-mix\(in srgb,\s*var\(--c-primary\) 12%,\s*var\(--c-surface\)\)/.test(multiDecl) &&
-      css.indexOf(".threadlist .thread-row.grid-row.multi-checked") > css.indexOf(".threadlist .thread-row.grid-row.selected") &&
-      /inset 3px 0 0 var\(--c-primary\)/.test(selDecl),
+    "①m 单选/多选同口径整行底色 0,4,0（12% primary），.selected 之后、无 3px 内嵌条",
+    tint12.test(multiDecl) &&
+      tint12.test(selDecl) &&
+      spec4(multiSel) &&
+      spec4(selectedSel) &&
+      css.indexOf(multiSel) > css.indexOf(selectedSel) &&
+      /box-shadow:\s*none/.test(selDecl) &&
+      !/inset 3px/.test(selDecl) &&
+      !/inset 3px/.test(multiDecl),
   );
   check("①n 拖拽源行 .thread-row.dragging opacity:.55 存在", /opacity:\s*0?\.55\b/.test(norm(declFor(css, ".threadlist .thread-row.dragging"))));
 }
 
 // ════════════════════════════════════════════════════════════════════════════
-// ② VIP 金色版本徽章（R-20261220-005）
+// ② VIP 金色版本徽章（相关改进）
 // ════════════════════════════════════════════════════════════════════════════
 {
   const light = tokensJson.vipBadge?.light ?? {};
@@ -250,15 +268,22 @@ const tokensJson = JSON.parse(tokensJsonRaw) as {
   const ord = [10, 20, 30, 40, 50];
   const eq = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-  // toggle（Ctrl）
+  // toggle（Ctrl）—— 2026-12-27 相关改进：先前选中/打开项为锚点（多选第一项），
+  // Ctrl 继续追加/取消保持锚点（取消锚点迁移到剩余选集第一项），选集保持加入顺序。
   let r = toggleSelection([], 20, null, ord);
   check("③a toggle 加入：[] + 20 → [20], anchor=20", eq(r.selected, [20]) && r.anchor === 20);
   r = toggleSelection([20, 40], 40, 20, ord);
-  check("③b toggle 移除： [20,40] - 40 → [20]，anchor 更新为被点行 40", eq(r.selected, [20]) && r.anchor === 40);
+  check("③b toggle 移除： [20,40] - 40 → [20]，anchor 保持第一项 20", eq(r.selected, [20]) && r.anchor === 20);
   r = toggleSelection([40, 10], 30, 40, ord);
-  check("③c toggle 结果按可见顺序排序：[40,10]+30 → [10,30,40]", eq(r.selected, [10,30,40]) && r.anchor === 30);
+  check("③c toggle 追加保序：[40,10]+30 → [40,10,30]，anchor 保持 40", eq(r.selected, [40, 10, 30]) && r.anchor === 40);
   r = toggleSelection([10], 99, 10, ord);
   check("③d toggle 不可见 id：保留原 anchor 且不丢原选", eq(r.selected, [10, 99]) && r.anchor === 10);
+  r = toggleSelection([], 40, null, ord, 20);
+  check("③d2 单选待用锚点 20 → Ctrl 点 40：多选 [20,40]、anchor=20（先前那封第一项）", eq(r.selected, [20, 40]) && r.anchor === 20);
+  r = toggleSelection([20, 40], 20, 20, ord);
+  check("③d3 Ctrl 取消锚点 → 迁移到剩余第一项 40", eq(r.selected, [40]) && r.anchor === 40);
+  r = toggleSelection([40], 40, 40, ord);
+  check("③d4 Ctrl 取消最后一封 → 选集空、anchor=null", eq(r.selected, []) && r.anchor === null);
 
   // range（Shift）
   r = rangeSelection([20], 20, 40, ord);
@@ -305,7 +330,7 @@ const tokensJson = JSON.parse(tokensJsonRaw) as {
   check("③z no-remote：源夹 remoteMissing=true → deny no-remote", canDropOnFolder({ ...okSource, remoteMissing: true }, okTarget).denyReason === "no-remote");
   check("③aa not-found：目标/源缺失 → deny not-found", canDropOnFolder(okSource, null).denyReason === "not-found" && canDropOnFolder(null, okTarget).denyReason === "not-found" && canDropOnFolder({ accountIds: [], folderIds: [] }, okTarget).denyReason === "not-found");
   check("③ab 判定顺序：不可选容器优先于跨账号", canDropOnFolder(okSource, { ...okTarget, accountId: 2, isSelectable: false }).denyReason === "container");
-  check("③ac DROP_FORBIDDEN_KEYS 覆盖全部 5 个 denyReason", (Object.keys(DROP_FORBIDDEN_KEYS) as DropDenyReason[]).length === 5 && ["container", "cross-account", "same-folder", "no-remote", "not-found"].every((k) => typeof DROP_FORBIDDEN_KEYS[k as DropDenyReason] === "string"));
+  check("③ac DROP_FORBIDDEN_KEYS 覆盖全部 6 个 denyReason（含跨账号非 IMAP 目标）", (Object.keys(DROP_FORBIDDEN_KEYS) as DropDenyReason[]).length === 6 && ["container", "cross-account", "target-not-imap", "same-folder", "no-remote", "not-found"].every((k) => typeof DROP_FORBIDDEN_KEYS[k as DropDenyReason] === "string"));
 
   // 拖拽 payload
   check("③ad buildDragPayload：JSON {v:1,threadIds}（去重保序）", buildDragPayload([30, 10, 30, 20]) === "{\"v\":1,\"threadIds\":[30,10,20]}");
@@ -316,7 +341,15 @@ const tokensJson = JSON.parse(tokensJsonRaw) as {
   check("③ai 常量：MIME 与 150ms 护栏", THREAD_DRAG_MIME === "application/x-jmail-threads" && DRAG_END_CLICK_GUARD_MS === 150);
 
   // ThreadList 接线（静态）
-  check("③aj ThreadList 全行 draggable（不再仅 multiMode）", threadList.includes("draggable={true}") && !threadList.includes("draggable={multiMode}") && threadList.includes("draggable={false}"));
+  // 2026-12-27 测试同步：旧断言要求 checkbox 内的 draggable={false}；windows-list-feedback-20261226 移除 checkbox 列后
+  // 全行恒 draggable={true}（无任何非 true 的 draggable 表达式）。改为校验“唯一 draggable 绑定为 true”，更严格。
+  check(
+    "③aj ThreadList 全行 draggable（恒 true，非 multiMode 条件化/无其它 draggable 分支）",
+    threadList.includes("draggable={true}") &&
+      !threadList.includes("draggable={multiMode}") &&
+      !threadList.includes("draggable={false}") &&
+      (threadList.match(/draggable=\{/g) ?? []).length === 1,
+  );
   check("③ak ThreadList dragstart：resolveDragIds + JSON payload 写入 MIME + effectAllowed=move", threadList.includes("resolveDragIds(") && threadList.includes("setData(THREAD_DRAG_MIME, buildDragPayload(ids))") && threadList.includes("effectAllowed = \"move\""));
   check("③al ThreadList dragend 护栏：记录 lastDragEndAt，click/双击入口检查 <150ms 吞掉", threadList.includes("lastDragEndAt = Date.now()") && threadList.includes("Date.now() - lastDragEndAt >= DRAG_END_CLICK_GUARD_MS") && threadList.includes("suppressAfterDrag(e)"));
   check("③am ThreadList 行点击仍调既有 store.multiSelect(toggle/range)（接口名不变）", threadList.includes("s.multiSelect(th.threadId, \"toggle\")") && threadList.includes("s.multiSelect(th.threadId, \"range\")"));
@@ -325,9 +358,19 @@ const tokensJson = JSON.parse(tokensJsonRaw) as {
   // Sidebar 接线（静态）
   check("③ao Sidebar 统一 useFolderDrop 挂 renderFolder 与 groupRoot（dropProps 至少 2 处）", (sidebar.match(/drop\.dropProps\(/g) ?? []).length >= 2 && sidebar.includes("drop.rowClass(") && sidebar.includes("drop.rowTitle("));
   check("③ap Sidebar dragover 用 canDropOnFolder 校验，允许才 preventDefault+drop-hover，禁止 dropEffect=none + forbidden", sidebar.includes("canDropOnFolder(sourceInfo(") && sidebar.includes("if (res.allowed)") && sidebar.includes("e.preventDefault()") && sidebar.includes("dropEffect = \"move\"") && sidebar.includes("dropEffect = \"none\"") && sidebar.includes("drop-forbidden") && sidebar.includes("drop-hover"));
-  check("③aq Sidebar onDrop 解析 payload → 调 store.moveThreadsTo（免确认框，不再 setDropAskTarget）", sidebar.includes("parseDragPayload(e.dataTransfer.getData(THREAD_DRAG_MIME))") && sidebar.includes("moveThreadsTo") && !sidebar.includes("setDropAskTarget"));
+  check("③aq Sidebar onDrop 解析 payload → 调 store.dropThreadsToFolder（同账号 move / 跨账号 IMAP 确认后 copy；不再 setDropAskTarget）", sidebar.includes("parseDragPayload(e.dataTransfer.getData(THREAD_DRAG_MIME))") && sidebar.includes("dropThreadsToFolder") && sidebar.includes("target-not-imap") && !sidebar.includes("setDropAskTarget"));
   check("③ar Sidebar 禁止说明：title 追加原因 + aria-dropeffect + .drop-hint role=status", sidebar.includes("drop.rowTitle(") && sidebar.includes("aria-dropeffect={drop.rowAria(") && sidebar.includes("className=\"drop-hint\" role=\"status\"") && sidebar.includes("DROP_FORBIDDEN_KEYS[forbidden.reason]"));
-  check("③as CSS 落点反馈：drop-hover（primary 14%+左条）/ drop-forbidden（danger 虚线）/ drop-hint", /color-mix\(in srgb, var\(--c-primary\) 14%, var\(--c-surface\)\)/.test(norm(declFor(css, ".folder-row.drop-hover"))) && /box-shadow:\s*inset 3px 0 0 var\(--c-primary\)/.test(norm(declFor(css, ".folder-row.drop-hover"))) && /border:\s*1px dashed var\(--c-danger\)/.test(norm(declFor(css, ".folder-row.drop-forbidden"))) && /cursor:\s*not-allowed/.test(norm(declFor(css, ".folder-row.drop-forbidden"))) && declFor(css, ".drop-hint").length > 0);
+  // 2026-12-27 测试同步：windows-list-feedback-20261226 把 drop-hover 底色提高到 primary 20% surface（保留左侧 3px 条；
+  // 报告 §1）。其余判据（左条 / forbidden 虚线+not-allowed / drop-hint）不变，另补 opacity .55 断言（加强）。
+  check(
+    "③as CSS 落点反馈：drop-hover（primary 20%+左条）/ drop-forbidden（danger 虚线+not-allowed+opacity .55）/ drop-hint",
+    /color-mix\(in srgb, var\(--c-primary\) 20%, var\(--c-surface\)\)/.test(norm(declFor(css, ".folder-row.drop-hover"))) &&
+      /box-shadow:\s*inset 3px 0 0 var\(--c-primary\)/.test(norm(declFor(css, ".folder-row.drop-hover"))) &&
+      /border:\s*1px dashed var\(--c-danger\)/.test(norm(declFor(css, ".folder-row.drop-forbidden"))) &&
+      /cursor:\s*not-allowed/.test(norm(declFor(css, ".folder-row.drop-forbidden"))) &&
+      /opacity:\s*0?\.55\b/.test(norm(declFor(css, ".folder-row.drop-forbidden"))) &&
+      declFor(css, ".drop-hint").length > 0,
+  );
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -423,6 +466,8 @@ const tokensJson = JSON.parse(tokensJsonRaw) as {
   useStore.setState({
     threads: [1, 2, 3, 4, 5].map(mkThread),
     folders,
+    selectedThreadId: null,
+    message: null,
     multiSelectedIds: [],
     shiftAnchor: null,
   });
@@ -430,15 +475,15 @@ const tokensJson = JSON.parse(tokensJsonRaw) as {
   st().multiSelect(2, "toggle");
   const a1 = st().multiSelectedIds [0] === 2 && st().shiftAnchor === 2 && st().multiSelectedIds.length === 1;
   st().multiSelect(4, "toggle");
-  const a2 = JSON.stringify(st().multiSelectedIds) === JSON.stringify([2, 4]) && st().shiftAnchor === 4;
+  const a2 = JSON.stringify(st().multiSelectedIds) === JSON.stringify([2, 4]) && st().shiftAnchor === 2;
   st().multiSelect(3, "range");
-  const a3 = JSON.stringify(st().multiSelectedIds) === JSON.stringify([3, 4]) && st().shiftAnchor === 4;
+  const a3 = JSON.stringify(st().multiSelectedIds) === JSON.stringify([2, 3]) && st().shiftAnchor === 2;
   st().multiSelect(1, "range");
-  const a4 = JSON.stringify(st().multiSelectedIds) === JSON.stringify([1, 2, 3, 4]) && st().shiftAnchor === 4;
+  const a4 = JSON.stringify(st().multiSelectedIds) === JSON.stringify([1, 2]) && st().shiftAnchor === 2;
   st().clearMultiSelect();
   const a5 = st().multiSelectedIds.length === 0 && st().shiftAnchor === null;
-  check("⑤a store.multiSelect toggle 加入/移除 + anchor 更新", a1 && a2);
-  check("⑤b store.multiSelect range 基于可见顺序覆盖区间 + 锚点保持/连续 Shift", a3 && a4);
+  check("⑤a store.multiSelect toggle 加入/移除 + anchor 保持第一项（取消迁移）", a1 && a2);
+  check("⑤b store.multiSelect range 基于可见顺序覆盖区间 + 锚点保持/连续 Shift 扩展收缩", a3 && a4);
   check("⑤c store.clearMultiSelect 清空选集与锚点", a5);
   // 与 threadSelection 同口径核对（store 的 range 结果 = 纯函数结果）
   const pure = rangeSelection([2, 4], 4, 3, [1, 2, 3, 4, 5]);

@@ -11,13 +11,13 @@ import com.jmail.app.R
  * 通知渠道（05 §6 渠道矩阵，全部可单独关闭；渠道名走四语资源）。
  *
  * mail_new        HIGH  新邮件（横幅+声音；按 thread_id 分组折叠；带「标记已读/归档」动作）
- * send_failed     DEFAULT 发件重试耗尽（D-14 failed 队列）—— 由 `MailRepository.processOutboxNow`
+ * send_failed     DEFAULT 发件重试耗尽（设计决策 failed 队列）—— 由 `MailRepository.processOutboxNow`
  *                          的失败态真实产出
  * sync_status     MIN   前台服务常驻（dataSync）
  * security        DEFAULT TOFU 证书变更 / 反钓鱼高危 —— 由 SyncWorker（TLS 关键词）与阅读页
  *                          （高危 riskFlags，一次性）真实产出
  *
- * **R-20261111-011 ④**：原第五个渠道 `mail_important`（Pro 智能通知）已**移除** ——
+ * **相关改进 ④**：原第五个渠道 `mail_important`（Pro 智能通知）已**移除** ——
  * 判定源（core 智能通知规则打分）尚未落地，该渠道从创建起就没有任何生产者，属于"空转渠道"：
  * 它会出现在系统通知设置里让用户以为能关掉某类提醒，实际永远不会有通知。
  * 待 Pro 判定源落地时再连同 [NotifyChannels.ensure] 一起加回（届时必须同时接入生产者）。
@@ -65,7 +65,7 @@ object NotifyChannels {
         runCatching { manager.deleteNotificationChannel(LEGACY_MAIL_IMPORTANT) }
     }
 
-    /** 历史渠道 id（v0.7.x 建过但从未有生产者；R-20261111-011 ④ 移除）。 */
+    /** 历史渠道 id（v0.7.x 建过但从未有生产者；相关改进 ④ 移除）。 */
     private const val LEGACY_MAIL_IMPORTANT = "mail_important"
 
     private fun channel(id: String, name: String, importance: Int, description: String) =

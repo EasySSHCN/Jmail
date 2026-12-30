@@ -1,5 +1,5 @@
 /**
- * Jmail（捷妹儿）外观偏好持久化（M3-W3 设置页「外观」子页真实化）。
+ * Jmail（捷妹儿）外观偏好持久化（开发阶段 设置页「外观」子页真实化）。
  *
  * 选型：
  *   - 存储：与 LocalePrefs 同一个 Preferences 文件 'jmail_prefs'（键空间共池，Android 端

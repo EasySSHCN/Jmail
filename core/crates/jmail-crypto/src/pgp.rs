@@ -1,4 +1,4 @@
-//! # OpenPGP 端到端加密（R-052 P3⑦ / docs/07 §协议安全扩展）
+//! # OpenPGP 端到端加密（相关改进 P3⑦ / docs/07 §协议安全扩展）
 //!
 //! 底座 = `pgp` crate（GitHub rpgp/rpgp，0.14.2，RFC 4880/6663 子集）。
 //! 能力面（全部纯内存，无临时文件、无网络）：
@@ -9,7 +9,7 @@
 //! - Autocrypt 头解析（RFC 不强制的 Set-Candidate 形态：`addr=`/`keydata=`/
 //!   `prefer-encrypt=` 三参提取；keydata base64 解出后即验指纹，防注入畸形数据）。
 //!
-//! 私钥不落库（D-15 同源纪律：私钥 armor 由用户自行保管/导入，本层不持久化）；
+//! 私钥不落库（凭据保管 同源纪律：私钥 armor 由用户自行保管/导入，本层不持久化）；
 //! 联系人公钥经 `jmail-store` pgp_key 表（迁移 v4）持久化，门面层见 jmail-api。
 
 use base64::Engine as _;
@@ -327,7 +327,7 @@ pub fn looks_like_pgp_message(text: &str) -> bool {
 
 const BEGIN_SENTINEL: &str = "-----BEGIN PGP MESSAGE-----";
 
-/// RFC 3156 multipart/encrypted 外层包装（W25 v1.1 加密发送）：
+/// RFC 3156 multipart/encrypted 外层包装（开发阶段 v1.1 加密发送）：
 /// 保留内层路由头（From/To/Cc/Subject/Date/Message-ID——Message-ID 供 Sent
 /// 副本/回执关联），正文替换为 version 段 + octet-stream 密文段。
 pub fn wrap_rfc3156_multipart(inner_mime: &str, encrypted_armor: &str) -> Vec<u8> {

@@ -1,5 +1,5 @@
 /**
- * 品牌区（DESIGN.md §4 · AGENTS.md 红线 8 · 项目负责人 2026-12-08 永久强制）：
+ * 品牌区（DESIGN.md §4 · 项目工程规范 规范 8 · 项目负责人 2026-12-08 永久强制）：
  * 「LOGO 图标 + Jmail 字符」必须拆双元素（ArkTS 双 Text，等效 Web bw-j/bw-mail 纪律）。
  * 四色搭配经资源键双主题自动切换（等效 ColorMode 判定）：
  *   浅色：logo-light + 「J」#EF5350 红 + 「mail」正文色；

@@ -1,5 +1,5 @@
-// W42 D-08 updater · log.rs —— 升级过程日志（应用数据目录 updater/update.log）。
-// 落点：data_dir\updater\update.log（D-07 目录契约 §2.4：data\{...,update\,...} 的
+// 开发阶段 设计决策 updater · log.rs —— 升级过程日志（应用数据目录 updater/update.log）。
+// 落点：data_dir\updater\update.log（设计决策 目录契约 §2.4：data\{...,update\,...} 的
 // 兄弟子目录；应用数据目录随便携判定链，便携/回退两种形态都落此）。
 // 环形 200KB（EasySSH update_flow.rs:179-200 模式）：超限 rename → .1（覆盖旧 .1）。
 // 行格式：[UTC ISO8601] [EVENT] detail —— 事件常量见文件尾（全节点可追因）。
@@ -25,7 +25,7 @@ pub fn append(data_dir: &Path, event: &str, detail: &str) {
     let path = log_path(data_dir);
     rotate_if_oversized(&path);
     let line = format!("[{}] [{event}] {detail}\n", utc_iso8601_now());
-    // R-20261219：升级拉起的新进程与旧进程/独立 updater 共存期间会并发追加
+    // 相关改进：升级拉起的新进程与旧进程/独立 updater 共存期间会并发追加
     // update.log（旧进程写 SWAP_OK/COMPLETE_OK、新进程写 UPGRADED_BOOT/OLD_CLEANED）；
     // append 共享打开 + 单行写入 + 短暂锁冲突重试（4 次 × 25ms），失败静默。
     let _ = crate::io_retry::append_line_with_retry(
@@ -117,14 +117,14 @@ pub mod events {
     pub const BOOT_ACK: &str = "BOOT_ACK";
     pub const BOOT_ACK_REJECTED: &str = "BOOT_ACK_REJECTED";
 
-    // ── §2.2-M1-更新成功率：本地可统计口径（AGENTS 案例「死代码不得当已实现证据」
+    // ── §2.2-开发阶段-更新成功率：本地可统计口径（AGENTS 案例「死代码不得当已实现证据」
     // 的反向应用——事件已在时间线里，缺的只是聚合读取口）。
     // 定义：一次尝试 = 一条 CHECK_OK/CHECK_FORCED（有更新可比）；一次成功 = COMPLETE_OK
     // （rename-swap 落地 + 重启引导）。成功率 = 成功 / 尝试（0 尝试 → None，不判 100%）。
     pub const STATS_WINDOW_LINES: usize = 500;
 }
 
-// §2.2-M1-更新成功率：读取 update.log 尾部 STATS_WINDOW_LINES 行，聚合
+// §2.2-开发阶段-更新成功率：读取 update.log 尾部 STATS_WINDOW_LINES 行，聚合
 // [尝试数, 成功数] —— 尝试=CHECK_OK/CHECK_FORCED，成功=COMPLETE_OK。
 // 读写失败一律 None（日志永不阻断主链，统计亦然）。
 pub fn update_stats(data_dir: &Path) -> Option<(u64, u64)> {

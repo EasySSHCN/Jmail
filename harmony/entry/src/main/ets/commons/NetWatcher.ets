@@ -1,5 +1,5 @@
 /**
- * 网络状态订阅（docs/10 §5.7 离线与弱网态 用例2）。
+ * 网络状态订阅（docs/10 §5.7 离线与弱网态 设计项）。
  *
  * 职责：@kit.NetworkKit connection 订阅默认网络变化 → 回调离线布尔给 UI 壳。
  *   - 首帧：先同步探测一次（getDefaultNetSync，netId 0 = 无默认网络）；

@@ -1,7 +1,7 @@
-// R-20261217-004（0.8.22 批次）：Windows 启动核心初始化失败（DPAPI 不解 / 库损坏 /
+// 相关改进（0.8.22 批次）：Windows 启动核心初始化失败（DPAPI 不解 / 库损坏 /
 // 迁移失败 / db 打不开）的用户可见报错 + 恢复入口。
 //
-// 背景（需求池 detail）：Windows 测试机 实测 data\secrets.enc 的 wrapped_db_key 由另一用户/
+// 背景（需求池 detail）：测试通道 实测 data\secrets.enc 的 wrapped_db_key 由另一用户/
 // 机器 DPAPI 封装 → 当前用户 CryptUnprotectData 失败 → JmailCore::new 失败 →
 // 旧实现仅 eprintln + exit(1)，用户侧表现为"闪退"，无提示无恢复入口。
 //

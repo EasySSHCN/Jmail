@@ -1,20 +1,20 @@
-// 右栏阅读窗（01 §3.1）：会话头 + 正文视图 + 附件区（R-018/W9 增强）+ 链接确认框（R-019/W9 接管）。
-// R-20261203-017（项目协调 细化）：HTML 邮件**默认纯文本**——正文区显示 body_text；
+// 右栏阅读窗（01 §3.1）：会话头 + 正文视图 + 附件区（开发阶段 增强）+ 链接确认框（开发阶段 接管）。
+// 相关改进（lead 细化）：HTML 邮件**默认纯文本**——正文区显示 body_text；
 // 「显示 HTML 邮件」按钮 → 安全提示对话框 →「仍要显示 HTML」才切换净化 HTML
-// （R-021 返工：壳侧 safe_html 现随 MessageView 透传，按钮在 HTML 邮件默认视图可见；
+// （相关改进 返工：壳侧 safe_html 现随 MessageView 透传，按钮在 HTML 邮件默认视图可见；
 // core html→text 提取路径已前置剥离 style 块，默认视图零 CSS）。
-// R-20261203-022 返工：iframe sandbox 升 allow-scripts——注入链接点击拦截器
+// 相关改进 返工：iframe sandbox 升 allow-scripts——注入链接点击拦截器
 // （preventDefault + postMessage 出确认框）+ 壳侧 on_navigation 兜底；WebView 内
-// 永不直接导航外链。R-023：附件信息打开即自动获取（离线静默降级）。R-025：附件区
-// 纵向滚动 + 底部分页（10/页）+「附件（N个）」。R-026：总大小两处（原文按钮左侧/
+// 永不直接导航外链。相关改进：附件信息打开即自动获取（离线静默降级）。相关改进：附件区
+// 纵向滚动 + 底部分页（10/页）+「附件（N个）」。相关改进：总大小两处（原文按钮左侧/
 // 附件标题右侧）。
 // 记忆粒度 = 按邮件（会话内存级）；原文切换按钮保留。
-// W12：R-20261204-021 Foxmail 式头部信息区（meta-grid 四行）+ R-20261204-009 附件
+// 开发阶段：相关改进 Foxmail 式头部信息区（meta-grid 四行）+ 相关改进 附件
 // 批量选择/批量下载 + PagerBar 共享分页条。
-// W15：远程图片（默认阻断 + 单封「显示图片」 + 发件域白名单自动加载，jmail-img://
+// 开发阶段：远程图片（默认阻断 + 单封「显示图片」 + 发件域白名单自动加载，jmail-img://
 // 代理）；全部 hooks 位于条件 return 之前（React #310 hooks 数量一致性）。
-// 【W12 事故恢复注记】本文件曾因 项目协调 行级脚本锚点误匹配删除主组件段——依
-// dist 编译产物（main-BgOocMN3.js）反编译重建 W15 交付态全量逻辑 + 项目协调 安全化
+// 【开发阶段 事故恢复注记】本文件曾因 lead 行级脚本锚点误匹配删除主组件段——依
+// dist 编译产物（main-BgOocMN3.js）反编译重建 开发阶段 交付态全量逻辑 + lead 安全化
 // 块（hooks 前移）合并，经 tsc/npm build 全绿验证。
 import React from "react";
 import { useT } from "../i18n";
@@ -27,12 +27,13 @@ import { PagerBar } from "./PagerBar";
 import { RiskBanner } from "./RiskBanner";
 import { toForwardInit, toReplyInit } from "./composeInit";
 import { hasBlockedRemoteImages, shouldShowRemoteImageControls } from "../readerRemote";
+import { resolveReaderView } from "../readerState";
 
 export { toForwardInit, toReplyInit };
 
-/** W12 R-20261204-021：完整时间格式（Foxmail 同构）——
+/** 开发阶段 相关改进：完整时间格式（Foxmail 同构）——
  * 「2026年12月4日, 星期五 14:47」（含星期与时钟图标由视图层拼装）。
- * R-20261204-100⑬：导出供独立阅读子窗复用。 */
+ * 相关改进⑬：导出供独立阅读子窗复用。 */
 export function fullTime(epochMs: number): string {
   const d = new Date(epochMs);
   const wd = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"][d.getDay()];
@@ -40,16 +41,16 @@ export function fullTime(epochMs: number): string {
   return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日, ${wd} ${hm}`;
 }
 
-/** W12 R-20261204-021：从「名称 <地址>」形态提取地址（无 <> 则全文即地址）。
- * R-20261204-100⑬：导出供独立阅读子窗复用。 */
+/** 开发阶段 相关改进：从「名称 <地址>」形态提取地址（无 <> 则全文即地址）。
+ * 相关改进⑬：导出供独立阅读子窗复用。 */
 export function extractAddress(fromText: string): string {
   const m = fromText.match(/<([^>]+)>/);
   return (m ? m[1] : fromText).trim();
 }
 
-/** R-022：iframe 文档链接拦截器（纯文本 linkify 视图与净化 HTML 视图共用）——
+/** 相关改进：iframe 文档链接拦截器（纯文本 linkify 视图与净化 HTML 视图共用）——
  * 捕获阶段拦 <a> 点击（含中键），preventDefault 后把真实地址报给父窗确认框。
- * W10 R-20261204-007 失效层修复：真实地址从 **data-jurl**（无 href 化锚点）读取，
+ * 开发阶段 相关改进 失效层修复：真实地址从 **data-jurl**（无 href 化锚点）读取，
  * href 仅作兜底——拦截器在生产包曾被 srcDoc 继承的主文档 CSP
  * （tauri build 注入 script-src 'self'，dev 不注入）禁掉而静默失效；本轮主 CSP
  * 已放行内联脚本 + 锚点零 href 双保险，任一层单独失效都不再产生直接导航。
@@ -66,15 +67,15 @@ const LINK_INTERCEPT_SCRIPT =
 
 export { LINK_INTERCEPT_SCRIPT };
 
-/** W10 R-20261204-007：净化 HTML 视图前端去 href 化——`<a href=...>` 改写为
+/** 开发阶段 相关改进：净化 HTML 视图前端去 href 化——`<a href=...>` 改写为
  * `<a data-jurl=...>`（氨化产物形态规整，<a> 是唯一带 href 的标签）。零 href =
  * 零默认导航（拦截器失效也无「已阻止此内容」页）；拦截器读 data-jurl 弹确认框。
- * R-20261204-100⑬：导出供独立阅读子窗复用。 */
+ * 相关改进⑬：导出供独立阅读子窗复用。 */
 export function rewriteAnchorHref(html: string): string {
   return html.replace(/(<a\s[^>]*?)\shref=/gi, "$1 data-jurl=");
 }
 
-/** W25 R-052：追踪像素统计（净化 HTML 上静态分析，零执行）——
+/** 开发阶段 相关改进：追踪像素统计（净化 HTML 上静态分析，零执行）——
  * remote = 携带 data-jurl（远程加载）的 <img> 总数；pixel = 具 1x1 尺寸特征的
  * 子集（width/height 属性或内联样式为 0/1px——追踪像素的经典形态）。 */
 function countTrackers(html: string): { remote: number; pixel: number } {
@@ -94,15 +95,15 @@ function countTrackers(html: string): { remote: number; pixel: number } {
   return { remote, pixel };
 }
 
-/** W15：远程图片 URL（jmail-img:// 代理；壳侧按 hash 落地并经本地 scheme 呈现）
- * R-20261204-100⑬：导出供独立阅读子窗复用。 */
+/** 开发阶段：远程图片 URL（jmail-img:// 代理；壳侧按 hash 落地并经本地 scheme 呈现）
+ * 相关改进⑬：导出供独立阅读子窗复用。 */
 export function jmailImgUrl(hash: string): string {
   return `http://jmail-img.localhost/${hash}`;
 }
 
-/** W15：把净化 HTML 中的 data-jurl 锚点替换为已代理图片（逐个经 fetchHash 拉
+/** 开发阶段：把净化 HTML 中的 data-jurl 锚点替换为已代理图片（逐个经 fetchHash 拉
  * 取落地，失败保持阻断形态）；返回替换后的 HTML。
- * R-20261204-100⑬：导出供独立阅读子窗复用。 */
+ * 相关改进⑬：导出供独立阅读子窗复用。 */
 export async function materializeRemoteImages(
   html: string,
   fetchHash: (url: string) => Promise<string | null>,
@@ -123,10 +124,10 @@ export async function materializeRemoteImages(
   return out;
 }
 
-/** R-022：净化 HTML 视图文档前缀——CSP（脚本仅放行拦截器内联；远程加载仅放行
- * jmail-img 本地代理 scheme）+ 主题文字色/背景（R-004）+ 链接可点样式 + 图片
+/** 相关改进：净化 HTML 视图文档前缀——CSP（脚本仅放行拦截器内联；远程加载仅放行
+ * jmail-img 本地代理 scheme）+ 主题文字色/背景（相关改进）+ 链接可点样式 + 图片
  * 占位样式（阻断形态 🖼 虚线框）+ 拦截器。色值 = tokens，随主题构建期取值。
- * R-20261204-100⑬：导出供独立阅读子窗复用。 */
+ * 相关改进⑬：导出供独立阅读子窗复用。 */
 export function safeDocPrefix(theme: "light" | "dark"): string {
   const c = tokens.color[theme];
   return (
@@ -140,27 +141,27 @@ export function safeDocPrefix(theme: "light" | "dark"): string {
   );
 }
 
-/** W12 R-20261204-004：主题文字色/背景色注入（早于文档自身样式解析的同特异性
- * 后者胜出策略；W15 文档前缀版本 = 纯样式段供 withLinkIntercept/safeDocPrefix 复用）。 */
+/** 开发阶段 相关改进：主题文字色/背景色注入（早于文档自身样式解析的同特异性
+ * 后者胜出策略；开发阶段 文档前缀版本 = 纯样式段供 withLinkIntercept/safeDocPrefix 复用）。 */
 function themeStyleFor(theme: "light" | "dark"): string {
   return `<style>html,body{color:${tokens.color[theme].text};background:transparent}</style>`;
 }
 
-/** R-022：纯文本视图（壳侧完整文档）头部注入主题样式 + 拦截器——插在首个 <head>
+/** 相关改进：纯文本视图（壳侧完整文档）头部注入主题样式 + 拦截器——插在首个 <head>
  * 之后（doc 由壳侧 text_to_safe_html 生成，格式确定且恰一个 <head>，零误伤）。
- * R-20261204-100⑬：导出供独立阅读子窗复用。 */
+ * 相关改进⑬：导出供独立阅读子窗复用。 */
 export function withLinkIntercept(doc: string, theme: "light" | "dark"): string {
   const inject = themeStyleFor(theme) + LINK_INTERCEPT_SCRIPT;
   if (!doc.includes("<head>")) return inject + doc;
   return doc.replace("<head>", `<head>${inject}`);
 }
 
-/** R-022：iframe 统一属性（allow-scripts = 拦截器执行所需；无 allow-same-origin
+/** 相关改进：iframe 统一属性（allow-scripts = 拦截器执行所需；无 allow-same-origin
  * → 不透明源，邮件无法触碰父窗 DOM/存储；无 top-navigation/popups/forms）。
- * R-20261204-100⑬：导出供独立阅读子窗复用（同一净化/拦截链零分叉）。 */
+ * 相关改进⑬：导出供独立阅读子窗复用（同一净化/拦截链零分叉）。 */
 export const SANDBOX_ATTR = "allow-scripts";
 
-/** W12 R-20261204-021：收件人多收件人折叠——>2 显示前 2 + 「更多 (n)」展开。 */
+/** 开发阶段 相关改进：收件人多收件人折叠——>2 显示前 2 + 「更多 (n)」展开。 */
 function RecipientList({ recipients }: { recipients: string }) {
   const t = useT();
   const [open, setOpen] = React.useState(false);
@@ -191,8 +192,8 @@ function RecipientList({ recipients }: { recipients: string }) {
   );
 }
 
-/** R-019/W9：链接确认框（完整真实 URL + 打开/复制/取消；默认焦点 = 取消，防 Enter 误开）
- * R-20261204-100⑬：导出供独立阅读子窗复用。 */
+/** 开发阶段：链接确认框（完整真实 URL + 打开/复制/取消；默认焦点 = 取消，防 Enter 误开）
+ * 相关改进⑬：导出供独立阅读子窗复用。 */
 export function LinkConfirmDialog({
   link,
   anyRisky,
@@ -206,7 +207,7 @@ export function LinkConfirmDialog({
 }) {
   const t = useT();
   const cancelRef = React.useRef<HTMLButtonElement>(null);
-  // 项目协调 细化：默认焦点 = 取消按钮（Enter 直接落取消，防顺手打开）
+  // lead 细化：默认焦点 = 取消按钮（Enter 直接落取消，防顺手打开）
   React.useEffect(() => {
     cancelRef.current?.focus();
   }, []);
@@ -257,8 +258,8 @@ export function LinkConfirmDialog({
   );
 }
 
-/** R-017：显示 HTML 前的安全提示对话框（默认焦点 = 保持纯文本）
- * R-20261204-100⑬：导出供独立阅读子窗复用。 */
+/** 相关改进：显示 HTML 前的安全提示对话框（默认焦点 = 保持纯文本）
+ * 相关改进⑬：导出供独立阅读子窗复用。 */
 export function HtmlWarnDialog({ onKeepPlain, onShowHtml }: { onKeepPlain: () => void; onShowHtml: () => void }) {
   const t = useT();
   const keepRef = React.useRef<HTMLButtonElement>(null);
@@ -283,7 +284,7 @@ export function HtmlWarnDialog({ onKeepPlain, onShowHtml }: { onKeepPlain: () =>
   );
 }
 
-/** R-018：附件行（选择框[W11 R-009] + 文件图标 + 文件名 + 大小 + 下载按钮） */
+/** 相关改进：附件行（选择框[开发阶段 相关改进] + 文件图标 + 文件名 + 大小 + 下载按钮） */
 function AttachmentRow({
   att,
   checked,
@@ -302,7 +303,7 @@ function AttachmentRow({
   return (
     <div
       className={`att-row ${checked ? "att-row-checked" : ""}`}
-      // W14 追加18：附件行整行点击勾选/取消（多选态；不用精确点中复选框）——
+      // 开发阶段 追加18：附件行整行点击勾选/取消（多选态；不用精确点中复选框）——
       // 行内下载按钮/复选框自身事件 stopPropagation 避免双触发
       onClick={multiMode ? () => onToggle(att.id) : undefined}
       style={multiMode ? { cursor: "pointer" } : undefined}
@@ -346,7 +347,7 @@ function AttachmentRow({
   );
 }
 
-/** W11 R-20261204-009：批量下载——选目录一次 → 逐个 resolveUniquePath + download
+/** 开发阶段 相关改进：批量下载——选目录一次 → 逐个 resolveUniquePath + download
  * （重名加序号）→ 整体进度 x/N；完成后 toast + 清除选择。zip 打包备选未采用
  * （逐个落盘保留原始文件名/可单独打开，且复用既有 download_attachment 链零新 core 面）。 */
 async function batchDownload(
@@ -377,13 +378,13 @@ async function batchDownload(
   done();
 }
 
-/** W10 R-20261204-006：附件分页每页条数可选集（默认 10，记忆 ui-config.json） */
+/** 开发阶段 相关改进：附件分页每页条数可选集（默认 10，记忆 ui-config.json） */
 const ATT_PER_PAGE_OPTIONS = [10, 20, 50];
 
 export function ReaderPane() {
   const t = useT();
   const s = useStore();
-  // W12 R-20261204-009：附件批量选择/批量下载（组件态；切换邮件重置）
+  // 开发阶段 相关改进：附件批量选择/批量下载（组件态；切换邮件重置）
   const [attSel, setAttSel] = React.useState<Set<number>>(new Set());
   const [batchDl, setBatchDl] = React.useState<{ done: number; total: number } | null>(null);
   const [linkDlg, setLinkDlg] = React.useState<LinkItem | null>(null);
@@ -392,9 +393,9 @@ export function ReaderPane() {
   const [attPage, setAttPage] = React.useState(0);
   const [attOffline, setAttOffline] = React.useState(false);
   const [attFetching, setAttFetching] = React.useState(false);
-  /** W15：远程图片物化结果（null = 未物化，渲染 safeHtml 原文/data-jurl 阻断形态） */
+  /** 开发阶段：远程图片物化结果（null = 未物化，渲染 safeHtml 原文/data-jurl 阻断形态） */
   const [htmlImgs, setHtmlImgs] = React.useState<string | null>(null);
-  /** W15：远程图片物化进行中（「显示图片」按钮进度态） */
+  /** 开发阶段：远程图片物化进行中（「显示图片」按钮进度态） */
   const [imgBusy, setImgBusy] = React.useState(false);
 
   const mv = s.message;
@@ -410,12 +411,12 @@ export function ReaderPane() {
     setHtmlImgs(null);
     setImgBusy(false);
   }, [mv?.record.id]);
-  // W11 R-20261204-006：每页条数切换 → 回到第一页（页数与区间同步重算）
+  // 开发阶段 相关改进：每页条数切换 → 回到第一页（页数与区间同步重算）
   React.useEffect(() => {
     setAttPage(0);
   }, [s.attPerPage]);
 
-  // R-022：iframe 内链接点击（postMessage）+ 壳侧 on_navigation 兜底事件 → 确认框
+  // 相关改进：iframe 内链接点击（postMessage）+ 壳侧 on_navigation 兜底事件 → 确认框
   React.useEffect(() => {
     const onMsg = (e: MessageEvent) => {
       const d = e.data as { type?: string; url?: string } | null;
@@ -436,7 +437,7 @@ export function ReaderPane() {
     };
   }, []);
 
-  // R-023：打开邮件自动触发附件信息获取（联网；离线静默降级，不弹错）。
+  // 相关改进：打开邮件自动触发附件信息获取（联网；离线静默降级，不弹错）。
   // 已提取（表非空）或无附件标记不触发；按邮件一次（store 记忆防重复）。
   const autoAttId = mv?.record.id ?? null;
   const autoAttReady =
@@ -457,14 +458,14 @@ export function ReaderPane() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoAttReady, autoAttId]);
 
-  // ── W15：远程图片（全部 hooks 位于条件 return 之前——React #310 hooks 数量
+  // ── 开发阶段：远程图片（全部 hooks 位于条件 return 之前——React #310 hooks 数量
   // 一致性；mv 可空安全化，早 return 分支与有邮件分支 hooks 数相同）─────────
   const senderDomain = (extractAddress(mv?.record.fromText ?? "").split("@")[1] ?? "").toLowerCase();
   const safeHtmlCur = mv?.safeHtml ?? "";
   // 项目负责人 0.8.18 反馈：纯文本/无远程图片邮件不显示「显示图片」按钮与阻断提示条。
   const hasRemoteImg = shouldShowRemoteImageControls(safeHtmlCur);
   const domainAllowed = !!senderDomain && s.senderDomainAllowed(senderDomain);
-  // W25 R-052：追踪像素统计（hooks 前移区——条件 return 之前，React #310 纪律）
+  // 开发阶段 相关改进：追踪像素统计（hooks 前移区——条件 return 之前，React #310 纪律）
   const trackers = React.useMemo(() => countTrackers(safeHtmlCur), [safeHtmlCur]);
   const loadImages = React.useCallback(async () => {
     const cur = mv?.safeHtml ?? "";
@@ -494,7 +495,15 @@ export function ReaderPane() {
     await loadImages();
   };
 
-  if (s.messageLoading) {
+  // 2026-12-24：联合视图态判定（选择 + 当前可见列表 + 详情）——无有效选择/会话不在
+  // 当前列表/详情不匹配时一律空态，不把旧详情当缓存命中继续展示。
+  const readerView = resolveReaderView({
+    selectedThreadId: s.selectedThreadId,
+    message: mv,
+    messageLoading: s.messageLoading,
+    threads: s.threads,
+  });
+  if (readerView === "loading") {
     return (
       <article className="reader">
         <div className="empty-pane">
@@ -503,7 +512,7 @@ export function ReaderPane() {
       </article>
     );
   }
-  if (!mv) {
+  if (readerView === "empty" || !mv) {
     return (
       <article className="reader">
         <div className="empty-pane">
@@ -522,7 +531,7 @@ export function ReaderPane() {
   const answered = (m.flags & MsgFlags.ANSWERED) !== 0;
   const thread = s.threads.find((x) => x.threadId === s.selectedThreadId);
   const htmlAllowed = !!s.htmlAllowedByMsg[m.id];
-  // W23 P1-⑥：「始终以纯文本阅读」ON = 恒纯文本视图（HTML 确认/视图两态整体隐藏）
+  // 开发阶段 P1-⑥：「始终以纯文本阅读」ON = 恒纯文本视图（HTML 确认/视图两态整体隐藏）
   const showHtml = htmlAllowed && mv.safeHtml != null && !s.plainTextRead;
   // 远程图片条仅在邮件确有被阻断远程图片时渲染；纯文本/无远程图片邮件整体不渲染
   //（HTML 版式槽仍按原逻辑保留，两者都无时连 .banner 容器也不占位）。
@@ -540,22 +549,22 @@ export function ReaderPane() {
   };
 
   const anyRisky = (m.riskFlags & RiskFlags.LINK_TEXT_MISMATCH) !== 0 || mv.links.some((l) => l.risky);
-  // W14 R-094③：PGP 阅读编排——core 自动解密/签名核验投影（isEncrypted/pgpLocked/
+  // 开发阶段 相关改进③：PGP 阅读编排——core 自动解密/签名核验投影（isEncrypted/pgpLocked/
   // pgpSignatureState）。locked = 口令保护私钥未解锁（密文不可读卡片 + 指引去
   // 设置→安全 PGP 管理卡解锁/导入）；签名徽章 valid/invalid/unknown 三态。
   const pgpLocked = m.pgpLocked === true;
   const sigState = m.pgpSignatureState ?? null;
   const atts = m.attachments;
-  // R-026：附件总大小（各附件 size 之和，标题右侧展示）
+  // 相关改进：附件总大小（各附件 size 之和，标题右侧展示）
   const attTotal = atts.reduce((acc, a) => acc + a.size, 0);
-  // W10 R-20261204-006：完整分页（每页条数 10/20/50 记忆 ui-config.json）
+  // 开发阶段 相关改进：完整分页（每页条数 10/20/50 记忆 ui-config.json）
   const attPer = s.attPerPage;
   const attPages = Math.max(1, Math.ceil(atts.length / attPer));
   const pageClamped = Math.min(attPage, attPages - 1);
   const fromIdx = atts.length === 0 ? 0 : pageClamped * attPer + 1;
   const toIdx = Math.min(atts.length, (pageClamped + 1) * attPer);
   const pageAtts = atts.slice(pageClamped * attPer, (pageClamped + 1) * attPer);
-  // W11 R-20261204-009：批量选择/下载
+  // 开发阶段 相关改进：批量选择/下载
   const multiMode = atts.length >= 2;
   const selN = atts.filter((a) => attSel.has(a.id)).length;
   const allSel = multiMode && selN === atts.length;
@@ -568,7 +577,7 @@ export function ReaderPane() {
   const toggleAll = () => {
     setAttSel(allSel ? new Set() : new Set(atts.map((a) => a.id)));
   };
-  // R-023：存量待补提取（有标记无行）+ 自动获取中/离线降级态
+  // 相关改进：存量待补提取（有标记无行）+ 自动获取中/离线降级态
   const attPending = atts.length === 0 && m.hasAttachments;
 
   return (
@@ -577,10 +586,10 @@ export function ReaderPane() {
         <h2 className="subject">{m.subject || "(无主题)"}</h2>
         {/* §2.1-安全-反钓鱼：全部 risk_flags 位横幅 + 明细（与独立阅读窗 ReaderWindow 同源组件） */}
         <RiskBanner flags={m.riskFlags} variant="pane" />
-        {/* W12 R-20261204-021：Foxmail 式多行结构化信息区（标签列对齐）——
+        {/* 开发阶段 相关改进：Foxmail 式多行结构化信息区（标签列对齐）——
             发件人:（点击复制地址）/ 收件人:（>2 折叠+更多）/ 时间:（完整格式
             含星期与时钟图标）/ 大小:（与 total_size 同源）；tokens 变量驱动，
-            暗色适配自动（R-20261204-004 同机制）。 */}
+            暗色适配自动（相关改进 同机制）。 */}
         <div className="meta-grid">
           <div className="meta-row">
             <span className="meta-label">{t("reader.metaFrom")}</span>
@@ -636,9 +645,9 @@ export function ReaderPane() {
       <div className="actions">
         <button onClick={() => s.setComposeTo(toReplyInit(m))}>↩ {t("reader.reply")}</button>
         <button onClick={() => s.setComposeTo(toForwardInit(m))}>➦ {t("reader.forward")}</button>
-        {/* R-20261204-103⑦：HTML 版式条改入「远程内容已阻断」行内右侧
+        {/* 相关改进⑦：HTML 版式条改入「远程内容已阻断」行内右侧
             （原 actions 行内位移除；省一行高度）——渲染见下方 .banner 内 */}
-        {/* W25 R-052：追踪像素标注（1x1 特征计数 > 0 时显示；最小版 = 阅读窗标注，
+        {/* 开发阶段 相关改进：追踪像素标注（1x1 特征计数 > 0 时显示；最小版 = 阅读窗标注，
             独立统计入口列入报告遗留） */}
         {trackers.pixel > 0 && (
           <span className="chip tracker-chip" title={t("reader.trackersTip")}>
@@ -650,7 +659,7 @@ export function ReaderPane() {
             📎 {t("reader.attachments", { n: atts.length })}
           </span>
         )}
-        {/* R-026：邮件总大小（原文按钮左侧；解码后总字节 = 正文 + 附件） */}
+        {/* 相关改进：邮件总大小（原文按钮左侧；解码后总字节 = 正文 + 附件） */}
         <span className="msgsize" title={t("reader.msgSizeTip")}>
           {fmtSize(m.totalSize)}
         </span>
@@ -673,7 +682,7 @@ export function ReaderPane() {
               {domainAllowed && <span className="muted">· {t("reader.imgAutoOn")}</span>}
             </>
           )}
-          {/* R-20261204-103⑦：HTML 版式条行内右侧（此邮件含 HTML 版式 + 显示按钮；
+          {/* 相关改进⑦：HTML 版式条行内右侧（此邮件含 HTML 版式 + 显示按钮；
               已显示态 = 🛡 提示 + 返回纯文本；始终纯文本态/纯文本邮件 = 不渲染） */}
           {showHtmlSlot && (
             <span className="banner-html-slot">
@@ -698,7 +707,7 @@ export function ReaderPane() {
         <pre className="rawpre">{m.bodyText}</pre>
       ) : pgpLocked ? (
         <>
-          {/* W14 R-094③：口令保护私钥未解锁——密文卡片 + 指引（不渲染正文） */}
+          {/* 开发阶段 相关改进③：口令保护私钥未解锁——密文卡片 + 指引（不渲染正文） */}
           <div className="pgp-locked" role="status">
             <div className="pgp-locked-icon">🔐</div>
             <div className="pgp-locked-title">{t("pgp.lockedTitle")}</div>
@@ -715,15 +724,15 @@ export function ReaderPane() {
         </>
       ) : (
         <>
-          {/* W14 R-094③：签名徽章（解密成功/明文签名核验后 core 投影） */}
+          {/* 开发阶段 相关改进③：签名徽章（解密成功/明文签名核验后 core 投影） */}
           {sigState && (
             <div className={`pgp-badge pgp-${sigState}`}>
               ⚑ {t(`pgp.sig.${sigState}`)}
               {m.isEncrypted ? ` · 🔐 ${t("pgp.encryptedBadge")}` : ""}
             </div>
           )}
-          {/* R-017（评审细化）：HTML 邮件默认纯文本 + 「显示 HTML」确认切换；
-              R-20261204-100⑨：版式条已移至按钮行（此处只保留视图本体） */}
+          {/* 相关改进（lead 细化）：HTML 邮件默认纯文本 + 「显示 HTML」确认切换；
+              相关改进⑨：版式条已移至按钮行（此处只保留视图本体） */}
           {showHtml ? (
             <>
               <div className="iframe-wrap">
@@ -749,7 +758,7 @@ export function ReaderPane() {
               </div>
             </>
           )}
-          {/* R-019：附件行内链接与清单链接共用确认框；清单折叠为小字入口 */}
+          {/* 相关改进：附件行内链接与清单链接共用确认框；清单折叠为小字入口 */}
           {mv.links.length > 0 && (
             <div className="links links-collapsed">
               <button className="links-toggle" onClick={() => setLinksOpen(!linksOpen)}>
@@ -775,11 +784,11 @@ export function ReaderPane() {
           )}
         </>
       )}
-      {/* R-018/W9：附件区（正文下方；可滚动 + 分页 + 总数标题） */}
+      {/* 开发阶段：附件区（正文下方；可滚动 + 分页 + 总数标题） */}
       {atts.length > 0 && (
         <div className="att-section">
           <div className="att-title-row">
-            {/* W11 R-20261204-009：全选框（附件 ≥2 时）+ 批量下载 + 整体进度 */}
+            {/* 开发阶段 相关改进：全选框（附件 ≥2 时）+ 批量下载 + 整体进度 */}
             {multiMode && (
               <>
                 <input
@@ -817,7 +826,7 @@ export function ReaderPane() {
             )}
             <span className="att-title">{t("reader.attTitle", { n: atts.length })}</span>
             <span className="flex1" />
-            {/* R-026：附件总大小（标题右侧） */}
+            {/* 相关改进：附件总大小（标题右侧） */}
             <span className="att-title att-total">{fmtSize(attTotal)}</span>
           </div>
           <div className="att-list">
@@ -831,7 +840,7 @@ export function ReaderPane() {
               />
             ))}
           </div>
-          {/* W10 R-20261204-006 → W11 共享 PagerBar（开发环境 三要素；有附件即显示） */}
+          {/* 开发阶段 相关改进 → 开发阶段 共享 PagerBar（统一三要素；有附件即显示） */}
           <PagerBar
             pageZeroBased={pageClamped}
             pages={attPages}
@@ -848,7 +857,7 @@ export function ReaderPane() {
           />
         </div>
       )}
-      {/* R-023：存量邮件附件自动获取（打开即触发；离线降级 + 手动「刷新」） */}
+      {/* 相关改进：存量邮件附件自动获取（打开即触发；离线降级 + 手动「刷新」） */}
       {attPending && (
         <div className="att-section att-pending">
           {attFetching ? (

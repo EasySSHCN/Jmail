@@ -41,10 +41,10 @@ import com.jmail.app.ui.theme.JmailTokens
 import kotlinx.coroutines.launch
 
 /**
- * 搜索 Tab（docs/10 §5.4 compact，M2 W3-W4 真数据）：
+ * 搜索 Tab（docs/10 §5.4 compact，开发阶段 开发阶段 真数据）：
  * 常驻搜索框（自动聚焦）→ 语法 chips 横滑（from:/to:/subject:/has:attachment，点击插入，
  * 语法与 docs/07 核心语法对齐）→ 300ms 防抖 searchThreads（全账户 accountId=null）→
- * 结果列表复用会话行组件 72px（§4 #4）→ 空态/无结果态（用例4）。
+ * 结果列表复用会话行组件 72px（§4 #4）→ 空态/无结果态（设计项）。
  * 历史记录/在结果中筛选 chip 行：内测后置（报告登记）。
  */
 @Composable
@@ -144,7 +144,7 @@ fun SearchScreen(
                     )
                 }
             }
-            // 无结果态（用例4）
+            // 无结果态（设计项）
             searched && results.isEmpty() -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(

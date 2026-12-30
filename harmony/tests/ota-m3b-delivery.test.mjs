@@ -1,5 +1,5 @@
 /**
- * Jmail Harmony OTA M3b 交付保存 + UI/文案 静态判据（Node 侧最小可测形态）。
+ * Jmail Harmony OTA 开发阶段 交付保存 + UI/文案 静态判据（Node 侧最小可测形态）。
  *
  * 覆盖：
  *   A. OtaDelivery.ets：DocumentViewPicker.save（默认模式 + DOWNLOAD 回退）、copyFileSync 落盘并校验大小、
@@ -11,7 +11,7 @@
  *   D. 接线：OtaManager 通过 OtaDelivery.saveHap/openHap 交付（静态检查）。
  *
  * 运行：node Jmail/harmony/tests/ota-m3b-delivery.test.mjs
- * 行为级/真机判据（保存器/文件管理打开/系统确认）留给 鸿蒙真机 窗，不在此计入 PASS。
+ * 行为级/真机判据（保存器/文件管理打开/系统确认）留给 测试通道 窗，不在此计入 PASS。
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -180,9 +180,9 @@ const NEW_KEYS = [
 ];
 for (const loc of locales) {
   const missing = NEW_KEYS.filter((k) => !tables[loc].set.has(k));
-  ok(missing.length === 0, `${loc} 新增 OTA M3b key 齐（${NEW_KEYS.length} 键，缺 ${missing.length}）`);
+  ok(missing.length === 0, `${loc} 新增 OTA 开发阶段 key 齐（${NEW_KEYS.length} 键，缺 ${missing.length}）`);
   const empties = NEW_KEYS.filter((k) => (tables[loc].map.get(k) || '').trim() === '');
-  ok(empties.length === 0, `${loc} 新增 OTA M3b 文案非空（空 ${empties.length}）`);
+  ok(empties.length === 0, `${loc} 新增 OTA 开发阶段 文案非空（空 ${empties.length}）`);
 }
 // 占位符跨语言一致（%1$s/%2$s/%3$s）
 for (const key of ['ota_download_progress_fmt', 'ota_saved_path_fmt', 'ota_save_failed_fmt',

@@ -3,7 +3,7 @@ package com.jmail.app.data
 import uniffi.jmail_model.AuthType
 
 /**
- * 账户管理能力判定（R-20261214-001）。
+ * 账户管理能力判定（相关改进）。
  *
  * - 删除账户：所有账户类型可用（core delete_account，全类型支持）；
  * - 重新授权：仅 PASSWORD / APP_PASSWORD——O_AUTH2 需浏览器授权流程，Android 端

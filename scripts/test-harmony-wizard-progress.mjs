@@ -1,4 +1,4 @@
-// Jmail Harmony 向导进度纯函数单测（R-20261221-001 项目协调 16:37 补充指令）
+// Jmail Harmony 向导进度纯函数单测（协调方 16:37 补充指令）
 // 背景：harmony/ ArkTS 侧无 jest / ohos test 基建，仿 test-harmony-body-estimate.mjs：
 //       从 WizardProgress.ets 源码抽取 export 纯函数原文求值后断言（被测 = 仓库唯一真源，
 //       无重实现替身，规避"桩失真假绿"案例库规则）。同时源级断言 AccountWizardPane 接线。

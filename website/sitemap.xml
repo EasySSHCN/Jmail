@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Jmail 官网站点地图 · 主域 https://www.jmail.cn（jmail.cn 301 → www，部署时在服务器/CDN 配置，见 docs/m05-website-report.md）· M1-W37 全站梳理后刷新 -->
+<!-- Jmail 官网站点地图 · 主域 https://www.jmail.cn（jmail.cn 301 → www，部署时在服务器/CDN 配置，见 历史设计记录）· 全站梳理后刷新 -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://www.jmail.cn/</loc>

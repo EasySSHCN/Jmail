@@ -1,8 +1,8 @@
-//! raw MIME / 草稿正文的加密 blob 存取（D-04 内容寻址 + zstd + D-04a 逐文件 AEAD）：
-//! 明文入 `write` → **zstd 压缩**（D-04 原文「内容寻址 zstd 存文件」；M1-W3 落地，
+//! raw MIME / 草稿正文的加密 blob 存取（本地存储 内容寻址 + zstd + 分级加密 逐文件 AEAD）：
+//! 明文入 `write` → **zstd 压缩**（本地存储 原文「内容寻址 zstd 存文件」；开发阶段 落地，
 //! 内容寻址路径 `blobs/<account>/<aa>/<bb>/<sha256>.zst` 命名不变）→ `seal_blob`
 //! （XChaCha20-Poly1305）→ 落盘；`read` 认证解密后按 zstd 魔数（`28 B5 2F FD`）探测解压，
-//! 无魔数（M1-W3 前写入的存量明文 AEAD 文件）自动回退直读——存量兼容，无需迁移。
+//! 无魔数（开发阶段 前写入的存量明文 AEAD 文件）自动回退直读——存量兼容，无需迁移。
 //! 相同内容天然去重（路径即哈希，压缩前哈希口径不变）。
 
 use crate::{blob_rel_path, StoreError};
@@ -25,7 +25,7 @@ impl BlobStore {
         Self { root: root.into(), kek }
     }
 
-    /// blob_ref → 物理路径（R-20261203-013 ① 双层路径修正）：
+    /// blob_ref → 物理路径（相关改进 ① 双层路径修正）：
     /// * 新规范 ref `<acc>/<aa>/<bb>/<sha>.zst` → root 拼接（单层）；
     /// * 存量 ref `blobs/<acc>/…` → 剥前缀拼 root（新路径，单层）；
     ///   同名旧双层路径 `root/blobs/<acc>/…` 由调用方在 miss 时回退探测。
@@ -34,7 +34,7 @@ impl BlobStore {
         self.root.join(rel)
     }
 
-    /// 存量双层物理路径（W6 前落盘形态：root 已是 data\blobs 又拼 blobs/）。
+    /// 存量双层物理路径（开发阶段 前落盘形态：root 已是 data\blobs 又拼 blobs/）。
     fn resolve_legacy(&self, blob_ref: &str) -> Option<PathBuf> {
         blob_ref.strip_prefix("blobs/").map(|rel| self.root.join("blobs").join(rel))
     }
@@ -52,7 +52,7 @@ impl BlobStore {
         Some(new)
     }
 
-    /// SHA-256（hex）——内容寻址键（压缩前的明文哈希，与 M1-W1 口径一致）。
+    /// SHA-256（hex）——内容寻址键（压缩前的明文哈希，与 开发阶段 口径一致）。
     pub fn sha256_hex(data: &[u8]) -> String {
         let h = Sha256::digest(data);
         hex::encode(h)
@@ -64,7 +64,7 @@ impl BlobStore {
     }
 
     /// 压缩写入；返回内容寻址相对引用（供 `blob_ref` 列）。同内容幂等去重。
-    /// R-20261203-013 ①：落盘为单层 `root/<acc>/<aa>/<bb>/<sha>.zst`；同内容若
+    /// 相关改进 ①：落盘为单层 `root/<acc>/<aa>/<bb>/<sha>.zst`；同内容若
     /// 已以旧双层形态存在 → 直接搬移到新路径（等于本次写入触发迁移）。
     pub fn write(&self, account_id: i64, data: &[u8]) -> Result<String, StoreError> {
         let rel = blob_rel_path(account_id, &Self::sha256_hex(data));
@@ -97,7 +97,7 @@ impl BlobStore {
     }
 
     /// 认证读取（密文被篡改/换 KEK → CryptoError）；透明解压（含存量明文回退）。
-    /// R-20261203-013 ①：新路径优先；miss 且为存量 `blobs/…` ref → 回退旧双层
+    /// 相关改进 ①：新路径优先；miss 且为存量 `blobs/…` ref → 回退旧双层
     /// 路径，读到即惰性搬移新路径（后续读写走单层）。
     pub fn read(&self, blob_ref: &str) -> Result<Vec<u8>, StoreError> {
         let mut path = self.resolve_new(blob_ref);
@@ -114,7 +114,7 @@ impl BlobStore {
             zstd::stream::decode_all(&compressed[..])
                 .map_err(|e| StoreError::Io(format!("zstd 解压失败: {e}")))
         } else {
-            // 存量兼容：M1-W3 前落盘的是 AEAD(明文)，无 zstd 帧头 → 直读
+            // 存量兼容：开发阶段 前落盘的是 AEAD(明文)，无 zstd 帧头 → 直读
             Ok(compressed)
         }
     }
@@ -168,7 +168,7 @@ mod tests {
         assert_eq!(ref1, ref2, "同内容去重（同 blob_ref）");
         assert!(
             !ref1.starts_with("blobs/"),
-            "R-20261203-013 ①：新 ref 无 blobs/ 前缀: {ref1}"
+            "相关改进 ①：新 ref 无 blobs/ 前缀: {ref1}"
         );
         assert!(ref1.starts_with("9/"));
         // 落盘物理路径无双层 blobs\blobs
@@ -268,7 +268,7 @@ mod tests {
 
     #[test]
     fn legacy_plaintext_blob_still_readable() {
-        // 存量兼容：手工构造 M1-W3 前格式（seal_blob(明文)，无 zstd 帧）→ read 直读
+        // 存量兼容：手工构造 开发阶段 前格式（seal_blob(明文)，无 zstd 帧）→ read 直读
         let root = tmp_root("legacy");
         let kek = kek_of("legacy");
         let bs = BlobStore::new(&root, kek);

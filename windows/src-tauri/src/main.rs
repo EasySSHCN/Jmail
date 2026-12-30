@@ -1,45 +1,47 @@
 // Jmail Windows 壳入口（04 §2.3：数据目录判定 → WebView2 检测 → Builder）。
-// M1-W2：jmail-api 门面进程常驻 + 动态建窗（WebView2 用户目录强制 data\webview2\，D-07）。
-// M1-W5 R-20261203-008：数据根判定链下沉 jmail-platform::data_dir（默认便携化 +
+// 开发阶段：jmail-api 门面进程常驻 + 动态建窗（WebView2 用户目录强制 data\webview2\，设计决策）。
+// 开发阶段 相关改进：数据根判定链下沉 jmail-platform::data_dir（默认便携化 +
 // AppData 整体迁移 + 不可写回退），本文件只做装配与诊断输出。
-// W15 R-024②：splash 前置（core 初始化移入 setup——冷启动大库/防病毒扫描不再
+// 开发阶段 相关改进②：splash 前置（core 初始化移入 setup——冷启动大库/防病毒扫描不再
 // 挡住首视觉）；boot-log.csv 真实时延计量（PROCESS_START 零点 + 阶段打点）；
-// W15 R-W4#2：便携主密码三选一（credMode 分支：dpapi 直启 / portable 解锁窗 /
-// ephemeral 内存档）；W15 R-W4#4：jmail-img:// 图片代理协议注册（07 §13）。
+// 开发阶段 开发阶段#2：便携主密码三选一（credMode 分支：dpapi 直启 / portable 解锁窗 /
+// ephemeral 内存档）；开发阶段 开发阶段#4：jmail-img:// 图片代理协议注册（07 §13）。
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod close_behavior;
 mod commands;
-// R-20261217-004（0.8.22）：启动核心初始化失败的用户可见报错 + 恢复入口
+// 相关改进：托盘新邮件提示改为纯双态图标 600ms 闪烁（状态机纯逻辑；运行时循环在 commands.rs）。
+mod tray_blink;
+// 相关改进（0.8.22）：启动核心初始化失败的用户可见报错 + 恢复入口
 // （error-log.txt + 原生 MessageBox 三选一：重试 / 打开数据目录 / 全新数据启动）。
 mod boot_fail;
-// R-20261219（0.8.18 升级链 FAIL）：升级拉起的新进程与旧进程共存窗口内
+// 相关改进（0.8.18 升级链 FAIL）：升级拉起的新进程与旧进程共存窗口内
 // DB busy/locked 与日志共享锁的重试容忍（旧 0.8.17 spawn 后 1.2s 才退出）。
 mod io_retry;
-// R-20261218：主窗前台加固（新邮件通知点击/托盘前置；Windows 前台锁绕过）。
+// 相关改进：主窗前台加固（新邮件通知点击/托盘前置；Windows 前台锁绕过）。
 mod foreground;
-// R-20261218：单实例守卫 + 托盘唯一性（可测纯逻辑；真实锁/消息通道由
+// 相关改进：单实例守卫 + 托盘唯一性（可测纯逻辑；真实锁/消息通道由
 // tauri-plugin-single-instance 提供，见 main() 最优先注册的插件）。
 mod single_instance;
-// W42 D-08：自更新六模块（mod 编排 / verify 三重校验 / download 流式 / swap
-// rename-swap / log 升级日志 / guard 语义版本+白名单；契约 docs/04 §6 / D-08）。
+// 开发阶段 设计决策：自更新六模块（mod 编排 / verify 三重校验 / download 流式 / swap
+// rename-swap / log 升级日志 / guard 语义版本+白名单；契约 docs/04 §6 / 设计决策）。
 mod updater;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-// W40：系统托盘（Foxmail 模式）——tray::{TrayIconBuilder,TrayIconEvent} + menu::MenuBuilder
+// 开发阶段：系统托盘（Foxmail 模式）——tray::{TrayIconBuilder,TrayIconEvent} + menu::MenuBuilder
 use tauri::{
     menu::{MenuBuilder, MenuEvent},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     Emitter, Manager, WebviewUrl, WebviewWindowBuilder,
 };
 
-/// W15 R-024②：进程入口时刻（boot-log.csv 时延零点；main 第一行置位）。
+/// 开发阶段 相关改进②：进程入口时刻（boot-log.csv 时延零点；main 第一行置位）。
 pub static PROCESS_START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
 
-/// R-20261218：主窗是否已就绪（frontend 调 main_window_ready 时置 true）。
+/// 相关改进：主窗是否已就绪（frontend 调 main_window_ready 时置 true）。
 /// 第二实例唤醒走 wake_primary_instance：主窗未就绪时不 show（防 WebView2
-/// pre-paint 白屏，W23 实证）；主窗每次构建先复位 false。
+/// pre-paint 白屏，开发阶段 实证）；主窗每次构建先复位 false。
 pub(crate) static MAIN_READY: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
@@ -49,25 +51,30 @@ pub(crate) static MAIN_READY: std::sync::atomic::AtomicBool =
 pub(crate) static UPGRADE_ID: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
 pub struct AppState {
-    /// W15：门面延迟初始化（portable 主密码模式 = 解锁后才构造；unlock_app 置位；
+    /// 开发阶段：门面延迟初始化（portable 主密码模式 = 解锁后才构造；unlock_app 置位；
     /// dpapi/ephemeral 模式 setup 内同步置位）。
     pub core: std::sync::OnceLock<Arc<jmail_api::JmailCore>>,
     pub data_dir: PathBuf,
-    /// 数据根模式（R-008）：portable | explicit | fallback。
+    /// 数据根模式（相关改进）：portable | explicit | fallback。
     pub data_mode: String,
     /// 兼容字段：数据根在 exe 侧（portable/explicit）= true，回退 AppData = false。
     pub portable: bool,
-    /// %APPDATA% → 便携目录迁移来源（R-008 数据连续性）。
+    /// %APPDATA% → 便携目录迁移来源（相关改进 数据连续性）。
     pub migrated_from: Option<PathBuf>,
     /// 判定/迁移附注（诊断与状态栏提示）。
     pub data_note: Option<String>,
-    /// W15：凭据模式（ui-config.json credMode；dpapi | portable | ephemeral）。
+    /// 开发阶段：凭据模式（ui-config.json credMode；dpapi | portable | ephemeral）。
     pub cred_mode: String,
-    /// W15：「记得我」会话级主密码（勾选时进程内存保留；未勾选解锁后即弃）。
+    /// 开发阶段：「记得我」会话级主密码（勾选时进程内存保留；未勾选解锁后即弃）。
     pub session_master_password: std::sync::Mutex<Option<String>>,
-    /// W41 任务1：托盘菜单语言（前端 i18n 引擎经 set_tray_language 置位；
+    /// 开发阶段 任务1：托盘菜单语言（前端 i18n 引擎经 set_tray_language 置位；
     /// "zh" | "zh-TW" | "en"，默认 zh——持久真源在前端 localStorage jmail.lang）。
     pub tray_lang: std::sync::RwLock<String>,
+    /// 2026-12-26：新邮件浮动提醒窗的加载就绪标志 + 待补发 payload。
+    /// 页面先挂监听再调 mail_alert_ready；就绪前的首批 payload 在此排队一次补发。
+    pub mail_alert: std::sync::Mutex<commands::MailAlertGate>,
+    /// 相关改进：托盘双态图标闪烁状态机（unread/paused/running/代次/降级）。
+    pub tray_blink: std::sync::Mutex<tray_blink::TrayBlinkState>,
 }
 
 impl AppState {
@@ -80,7 +87,7 @@ impl AppState {
     }
 }
 
-/// 数据根判定（D-07 v2 / R-008 / ADR v0.1o 输入，逻辑在 jmail-platform::data_dir）：
+/// 数据根判定（设计决策 v2 / 相关改进 / ADR v0.1o 输入，逻辑在 jmail-platform::data_dir）：
 /// `--data-dir=` > `JmailData` env > exe 旁 `data\`（无条件默认便携）>
 /// 旧 `%APPDATA%\Jmail\jmail.db` 存在 → 整体迁移 > exe 目录不可写 → 回退 `%APPDATA%\Jmail`。
 fn resolve_data_root() -> jmail_platform::DataRoot {
@@ -99,7 +106,7 @@ fn resolve_data_root() -> jmail_platform::DataRoot {
     })
 }
 
-/// R-20261203-022：应用自身导航白名单（壳侧兜底用）——放行应用页面与无害 scheme，
+/// 相关改进：应用自身导航白名单（壳侧兜底用）——放行应用页面与无害 scheme，
 /// 其余（外链 http/https、file:、shell: 等）一律拦截转前端确认框。
 fn is_app_navigation(url: &tauri::Url) -> bool {
     let scheme = url.scheme().to_ascii_lowercase();
@@ -119,7 +126,7 @@ fn is_app_navigation(url: &tauri::Url) -> bool {
     }
 }
 
-/// W15 R-W4#2：ui-config.json credMode 读取（无/损坏 → 默认 dpapi；非法值 → dpapi）。
+/// 开发阶段 开发阶段#2：ui-config.json credMode 读取（无/损坏 → 默认 dpapi；非法值 → dpapi）。
 fn read_cred_mode(data_dir: &Path) -> String {
     std::fs::read_to_string(data_dir.join("ui-config.json"))
         .ok()
@@ -131,8 +138,8 @@ fn read_cred_mode(data_dir: &Path) -> String {
         .unwrap_or_else(|| "dpapi".into())
 }
 
-/// W23 测试钩子：`JMAIL_CDP_PORT` 环境变量（仅自测管线使用，产品运行零副作用）——
-/// 设置时向 WebView2 追加 `--remote-debugging-port`（W23 实证：WEBVIEW2_ADDITIONAL_
+/// 开发阶段 测试钩子：`JMAIL_CDP_PORT` 环境变量（仅自测管线使用，产品运行零副作用）——
+/// 设置时向 WebView2 追加 `--remote-debugging-port`（开发阶段 实证：WEBVIEW2_ADDITIONAL_
 /// BROWSER_ARGUMENTS 被 wry 显式参数屏蔽不再生效，改经 additional_browser_args
 /// 显式注入；四窗必须同参否则同进程内第二环境创建失败）。未设置时返回 None，
 /// 走 wry 默认参数。
@@ -144,13 +151,13 @@ pub(crate) fn cdp_browser_args() -> Option<String> {
     ))
 }
 
-/// W15：splash 构建（小窗/无边框/alwaysOnTop/不可拖拽不可调尺寸；可见即渲染）。
-/// W23 修复（P0-①）：①统一 `data_directory` = 主窗同款 WebView2 用户目录——
+/// 开发阶段：splash 构建（小窗/无边框/alwaysOnTop/不可拖拽不可调尺寸；可见即渲染）。
+/// 开发阶段 修复（P0-①）：①统一 `data_directory` = 主窗同款 WebView2 用户目录——
 /// 原缺失导致 splash 建立独立 WebView2 环境（%LOCALAPPDATA%\com.jmail.app\EBWebView
-/// 泄漏，违反 D-07 零 %LOCALAPPDATA% 写入；且独立浏览器进程无法被 CDP 观测）；
+/// 泄漏，违反 设计决策 零 %LOCALAPPDATA% 写入；且独立浏览器进程无法被 CDP 观测）；
 /// ②去 `transparent(true)`——WebView2 透明合成链路在本机渲染整窗纯白（~4.4s 全程
 /// 白屏，PrintWindow/CopyFromScreen 双通道复现），背景改由 splash.html CSS 承担
-/// （浅色 #f7f8fa / 深色 #1b1f27，R-064b 的 HTML 底色口径不变）。
+/// （浅色 #f7f8fa / 深色 #1b1f27，相关改进 的 HTML 底色口径不变）。
 fn build_splash(
     app: &tauri::App,
     data_dir: &Path,
@@ -162,7 +169,7 @@ fn build_splash(
         .resizable(false)
         .always_on_top(true)
         .center()
-        // R-023 v2（W23 二轮）：**先隐后显**——WebView2 环境冷启动 pre-paint 期
+        // 相关改进 v2（开发阶段 二轮）：**先隐后显**——WebView2 环境冷启动 pre-paint 期
         // （实测 3.7s~7s）内窗口若可见即白窗（v1/v2 复测白屏真根因）。改为页面
         // 首绘就绪后由 splash_ready 命令显窗（白帧结构上不可能），2s 兜底强制
         // 显示（见 setup 内线程）防页面异常路径永久无窗。
@@ -174,12 +181,12 @@ fn build_splash(
     b.build()
 }
 
-/// W15：主窗构建（setup 直启路径与解锁后路径共用；W12 窗口记忆/越界防护原样保留）。
+/// 开发阶段：主窗构建（setup 直启路径与解锁后路径共用；开发阶段 窗口记忆/越界防护原样保留）。
 fn spawn_main_window(
     app: &tauri::AppHandle,
     data_dir: &Path,
 ) -> Result<tauri::WebviewWindow, tauri::Error> {
-    // 先隐后显（R-023 v2）：新主窗 ready 前第二实例唤醒不得抢 show。
+    // 先隐后显（相关改进 v2）：新主窗 ready 前第二实例唤醒不得抢 show。
     MAIN_READY.store(false, std::sync::atomic::Ordering::Release);
     let cfg_path = data_dir.join("ui-config.json");
     let saved_win: Option<(f64, f64, Option<f64>, Option<f64>, bool)> =
@@ -228,7 +235,7 @@ fn spawn_main_window(
         .disable_drag_drop_handler()
         .decorations(false)
         .shadow(true)
-        .visible(false); // W12 R-024：主窗 ready 后 show
+        .visible(false); // 开发阶段 相关改进：主窗 ready 后 show
     let mut start_maximized = false;
     match saved_win {
         Some((w, h, Some(x), Some(y), mx))
@@ -242,7 +249,7 @@ fn spawn_main_window(
         }
     }
     let nav_handle = app.clone();
-    // W23：JMAIL_CDP_PORT 测试钩子（与 splash 同参——同进程内 WebView2 环境参数必须一致）
+    // 开发阶段：JMAIL_CDP_PORT 测试钩子（与 splash 同参——同进程内 WebView2 环境参数必须一致）
     if let Some(args) = cdp_browser_args() {
         win = win.additional_browser_args(&args);
     }
@@ -258,7 +265,7 @@ fn spawn_main_window(
             }
             allowed
         })
-        // WebView2 用户数据目录强制重定向（D-07：零 %LOCALAPPDATA% 写入）
+        // WebView2 用户数据目录强制重定向（设计决策：零 %LOCALAPPDATA% 写入）
         .data_directory(data_dir.join("webview2"))
         .build()?;
     if start_maximized {
@@ -299,7 +306,7 @@ fn spawn_main_window(
     Ok(win)
 }
 
-/// 保存主窗位置/大小到 ui-config.json（W12 R-023 原 CloseRequested 内联逻辑抽离；
+/// 保存主窗位置/大小到 ui-config.json（开发阶段 相关改进 原 CloseRequested 内联逻辑抽离；
 /// 最小化到托盘与完全退出共用）。
 fn save_window_state(win: &tauri::WebviewWindow, cfg_path: &Path) {
     let Ok(scale) = win.scale_factor() else { return };
@@ -362,7 +369,10 @@ pub(crate) fn quit_app(app: &tauri::AppHandle) {
     if let Some(st) = app.try_state::<AppState>() {
         save_main_window_state(app, &st.data_dir);
     }
-    // R-20261219（项目负责人 0.8.18 ghost tray 反馈）：退出前显式清理托盘并等待 Explorer
+    // 相关改进：先让闪烁循环代次失效（循环最迟下一拍退出，不再 set_icon），
+    // 再摘除托盘图标；退出路径不留继续触达托盘的异步任务。
+    commands::shutdown_tray_blink(app);
+    // 相关改进（项目负责人 0.8.18 ghost tray 反馈）：退出前显式清理托盘并等待 Explorer
     // 消化删除消息。remove_tray_by_id 摘除 manager 中最后一份资源并返回 handle，
     // 该 handle 的 Drop 使 tray-icon 的 Rc 归零 → platform_impl::TrayIcon::drop →
     // Shell_NotifyIconW(NIM_DELETE) + DestroyWindow；随后 120ms settle 再请求退出。
@@ -389,9 +399,9 @@ fn arm_exit_fallback_watchdog(timeout: std::time::Duration) {
     });
 }
 
-// ── W40：系统托盘（项目负责人 指令，参照 Foxmail 托盘语义）────────────────────────────
+// ── 开发阶段：系统托盘（项目负责人 指令，参照 Foxmail 托盘语义）────────────────────────────
 // 图标 = 红底白 J LOGO（icons/tray-32.png，设计线 LOGO1 正源资产）；
-// 右键菜单七项（文案 v1 静态中文，i18n 键 W40 后续波次接）；
+// 右键菜单七项（文案 v1 静态中文，i18n 键 开发阶段 后续波次接）；
 // 左键单击 = 主窗显示/隐藏 toggle；主窗 X 关闭 = 隐藏到托盘（见 spawn_main_window
 // 的 CloseRequested 分支），托盘「退出(X)」才是真退出（Foxmail 语义，无确认框）。
 //
@@ -409,7 +419,7 @@ const TRAY_ID_QUIT: &str = "quit";
 
 /// 主窗前置（show + unminimize + set_focus + Windows 前台加固；窗口缺失静默——
 /// 解锁/便携分支首窗尚未建立时菜单项无目标，属正常态）。
-/// R-20261218：show/unminimize 经事件循环异步投递，紧随的 set_focus 可能读到旧
+/// 相关改进：show/unminimize 经事件循环异步投递，紧随的 set_focus 可能读到旧
 /// window flags 而跳过；Windows 前台锁亦会拦住后台进程——故追加 foreground 模块
 /// 的主线程 Win32 加固（AttachThreadInput + topmost 翻转 + SetForegroundWindow）。
 pub(crate) fn show_main_window(app: &tauri::AppHandle) {
@@ -421,7 +431,7 @@ pub(crate) fn show_main_window(app: &tauri::AppHandle) {
     }
 }
 
-/// R-20261218：第二实例到来时唤醒第一实例（插件回调 → 主窗/解锁窗/启动窗前置）。
+/// 相关改进：第二实例到来时唤醒第一实例（插件回调 → 主窗/解锁窗/启动窗前置）。
 /// 托盘隐藏态：主窗已是 ready，走 show_main_window（show + unminimize + set_focus）。
 /// 主窗未就绪（加载中 / 便携解锁期）：只前置启动窗或不动作，绝不抢 show 未绘完的主窗。
 pub(crate) fn wake_primary_instance(app: &tauri::AppHandle) {
@@ -502,7 +512,7 @@ fn handle_tray_menu_event(app: &tauri::AppHandle, event: MenuEvent) {
     }
 }
 
-/// W41 任务1：托盘菜单文案三语表（六项与 W40 顺序一致；zh 为 v0.3.0 原文案）。
+/// 开发阶段 任务1：托盘菜单文案三语表（六项与 开发阶段 顺序一致；zh 为 v0.3.0 原文案）。
 fn tray_menu_texts(lang: &str) -> [String; 6] {
     match lang {
         "zh-TW" => [
@@ -533,7 +543,7 @@ fn tray_menu_texts(lang: &str) -> [String; 6] {
     }
 }
 
-/// W41 任务1：按语言构建托盘菜单（build_tray 首建与 set_tray_language 重建共用；
+/// 开发阶段 任务1：按语言构建托盘菜单（build_tray 首建与 set_tray_language 重建共用；
 /// 菜单项 id 恒定（TRAY_ID_* 不随语言变），语言只换显示文本）。
 fn build_tray_menu(app: &tauri::AppHandle, lang: &str) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     let [show, minimize, fetch_all, fetch_new, compose_new, quit] = tray_menu_texts(lang);
@@ -549,7 +559,7 @@ fn build_tray_menu(app: &tauri::AppHandle, lang: &str) -> tauri::Result<tauri::m
         .build()
 }
 
-/// W41 任务1：托盘菜单原地重建（语言切换）——TrayIcon::set_menu 只换菜单，
+/// 开发阶段 任务1：托盘菜单原地重建（语言切换）——TrayIcon::set_menu 只换菜单，
 /// 图标/tooltip/左键 toggle/on_menu_event 监听全部保持；tray 缺失（异常路径）
 /// 静默返回（菜单重建无目标即无操作）。
 pub(crate) fn set_tray_menu(app: &tauri::AppHandle, lang: &str) -> tauri::Result<()> {
@@ -560,11 +570,147 @@ pub(crate) fn set_tray_menu(app: &tauri::AppHandle, lang: &str) -> tauri::Result
     Ok(())
 }
 
+// ── 2026-12-26：新邮件浮动提醒窗（相关改进，设计 §1.2/§2.1）──────────────
+// 常驻隐藏、按需显示；透明/无边框/置顶/不入任务栏/focused(false)/WS_EX_NOACTIVATE，
+// 显示阶段不调用 set_focus，点击后由 mail_alert_activate 前置主窗。
+
+pub(crate) const MAIL_ALERT_LABEL: &str = "mail-alert-win";
+const MAIL_ALERT_WIDTH: f64 = 380.0;
+const MAIL_ALERT_HEIGHT: f64 = 112.0;
+const MAIL_ALERT_MARGIN: f64 = 12.0;
+
+/// 右下角定位纯函数：工作区右下角内缩 margin；窗口大于工作区时贴工作区左上角，
+/// 避免出现负尺寸或越出工作区。所有入参均为物理像素（DPI 已在调用侧换算）。
+fn mail_alert_position(
+    work_x: i32,
+    work_y: i32,
+    work_width: u32,
+    work_height: u32,
+    window_width: u32,
+    window_height: u32,
+    margin: u32,
+) -> (i32, i32) {
+    let min_x = i64::from(work_x);
+    let min_y = i64::from(work_y);
+    let max_x = min_x + i64::from(work_width);
+    let max_y = min_y + i64::from(work_height);
+    let x = (max_x - i64::from(window_width) - i64::from(margin)).max(min_x);
+    let y = (max_y - i64::from(window_height) - i64::from(margin)).max(min_y);
+    (
+        x.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32,
+        y.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32,
+    )
+}
+
+/// 逻辑 380×112、边距 12px → 目标显示器物理像素；非法 scale 回退 1.0。
+fn mail_alert_physical_metrics(scale_factor: f64) -> (u32, u32, u32) {
+    let scale = if scale_factor.is_finite() && scale_factor > 0.0 {
+        scale_factor
+    } else {
+        1.0
+    };
+    (
+        (MAIL_ALERT_WIDTH * scale).round().max(1.0) as u32,
+        (MAIL_ALERT_HEIGHT * scale).round().max(1.0) as u32,
+        (MAIL_ALERT_MARGIN * scale).round().max(0.0) as u32,
+    )
+}
+
+/// 优先主窗所在显示器；主窗尚未建立（portable 解锁期）时退回提醒窗主显示器。
+fn mail_alert_target_monitor(
+    app: &tauri::AppHandle,
+    alert: &tauri::WebviewWindow,
+) -> Option<tauri::Monitor> {
+    app.get_webview_window("main")
+        .and_then(|main| main.current_monitor().ok().flatten())
+        .or_else(|| alert.primary_monitor().ok().flatten())
+        .or_else(|| alert.current_monitor().ok().flatten())
+}
+
+/// 按当前目标显示器 work_area 把提醒窗贴到右下角（任务栏上方）。
+pub(crate) fn position_mail_alert_window(
+    app: &tauri::AppHandle,
+    alert: &tauri::WebviewWindow,
+) -> Result<(), String> {
+    let monitor = mail_alert_target_monitor(app, alert)
+        .ok_or_else(|| "未找到用于定位提醒窗的显示器".to_string())?;
+    let (window_w, window_h, margin) = mail_alert_physical_metrics(monitor.scale_factor());
+    let work = monitor.work_area();
+    let (x, y) = mail_alert_position(
+        work.position.x,
+        work.position.y,
+        work.size.width,
+        work.size.height,
+        window_w,
+        window_h,
+        margin,
+    );
+    alert
+        .set_position(tauri::PhysicalPosition::new(x, y))
+        .map_err(|e| format!("提醒窗定位失败: {e}"))
+}
+
+/// 读取（缺失则创建）隐藏的提醒窗；复用同一 WebView，避免每次新建。
+/// 创建路径重置就绪标志：新页面尚未挂监听，等 mail_alert_ready 再补发。
+pub(crate) fn ensure_mail_alert_window(
+    app: &tauri::AppHandle,
+    data_dir: &Path,
+) -> Result<tauri::WebviewWindow, String> {
+    if let Some(win) = app.get_webview_window(MAIL_ALERT_LABEL) {
+        if !foreground::ensure_no_activate(&win) {
+            return Err("提醒窗防抢焦点样式设置失败".to_string());
+        }
+        return Ok(win);
+    }
+    if let Some(st) = app.try_state::<AppState>() {
+        if let Ok(mut gate) = st.mail_alert.lock() {
+            gate.reset_ready();
+        }
+    }
+    let mut builder =
+        WebviewWindowBuilder::new(app, MAIL_ALERT_LABEL, WebviewUrl::App("mail-alert.html".into()))
+            .title("Jmail")
+            .inner_size(MAIL_ALERT_WIDTH, MAIL_ALERT_HEIGHT)
+            .resizable(false)
+            .decorations(false)
+            .transparent(true)
+            .shadow(false)
+            .always_on_top(true)
+            .skip_taskbar(true)
+            // focused(false) 只管初次显示；focusable(false) 让 tao 在后续 show/
+            // set_position 重算样式时持续保留 WS_EX_NOACTIVATE（仅手工置位会被覆盖）。
+            .focused(false)
+            .focusable(false)
+            .visible(false)
+            .data_directory(data_dir.join("webview2"));
+    if let Some(args) = cdp_browser_args() {
+        builder = builder.additional_browser_args(&args);
+    }
+    let win = builder
+        .build()
+        .map_err(|e| format!("提醒窗创建失败: {e}"))?;
+    if !foreground::ensure_no_activate(&win) {
+        // r6d：提醒窗隐藏统一走 Win32 hide_no_activate（与 show_no_activate 配对）。
+        let _ = foreground::hide_no_activate(&win);
+        return Err("提醒窗防抢焦点样式设置失败".to_string());
+    }
+    position_mail_alert_window(app, &win)?;
+    Ok(win)
+}
+
+/// 不激活显示提醒窗（相关改进 / 协调方-APP-20261226-JMCHD-05）：
+/// 不再调用 tauri `alert.show()`（tao 的 Windows show 可能激活窗口）；改走
+/// `foreground::show_no_activate` 的 Win32 no-activate 显示（保留 WS_EX_NOACTIVATE，
+/// 不调用 SetForegroundWindow/Activate）。点击提醒后的主窗置前仍走 mail_alert_activate。
+pub(crate) fn show_mail_alert_no_activate(alert: &tauri::WebviewWindow) -> Result<(), String> {
+    foreground::show_no_activate(alert)
+}
+
 /// 托盘构建（setup 内调用；三个凭据模式分支共通——portable 解锁期无主窗，
-/// 菜单项按缺窗静默处理。W41 任务1：lang 参数化（首建跟随默认 zh，前端启动
+/// 菜单项按缺窗静默处理。开发阶段 任务1：lang 参数化（首建跟随默认 zh，前端启动
 /// 后 set_tray_language 对齐实际语言；存会话态 tray_lang 供诊断）。
 fn build_tray(app: &tauri::AppHandle, lang: &str) -> tauri::Result<()> {
-    // R-20261218：托盘唯一性守卫——同 id 托盘已注册则幂等跳过，不再建第二个图标
+    // 相关改进：托盘唯一性守卫——同 id 托盘已注册则幂等跳过，不再建第二个图标
     // （正常由单实例插件保证仅第一实例进入 setup；此处防任何重复调用路径）。
     if !single_instance::should_build_tray(app.tray_by_id(single_instance::TRAY_ID).is_some()) {
         return Ok(());
@@ -572,7 +718,7 @@ fn build_tray(app: &tauri::AppHandle, lang: &str) -> tauri::Result<()> {
     let version = app.package_info().version.to_string();
     let menu = build_tray_menu(app, lang)?;
     let tray = TrayIconBuilder::with_id(single_instance::TRAY_ID)
-        // 红底白 J LOGO（W13 tray 资产族正源；include_image! 路径相对 src-tauri）
+        // 红底白 J LOGO（开发阶段 tray 资产族正源；include_image! 路径相对 src-tauri）
         .icon(tauri::include_image!("icons/tray-32.png"))
         .menu(&menu)
         .tooltip(format!("Jmail v{version}"))
@@ -581,19 +727,23 @@ fn build_tray(app: &tauri::AppHandle, lang: &str) -> tauri::Result<()> {
         .on_menu_event(handle_tray_menu_event)
         .on_tray_icon_event(|tray, event| {
             // 左键抬起 = toggle（Foxmail：单击切换主窗显隐）
+            // 相关改进：点击托盘即「查看」——先停止闪烁/静态普通图标/paused=true，
+            // 再执行原 toggle；右键菜单路径不触发 ack（handle_tray_menu_event 保持原样）。
             if let TrayIconEvent::Click {
                 button: MouseButton::Left,
                 button_state: MouseButtonState::Up,
                 ..
             } = event
             {
-                toggle_main_window(tray.app_handle());
+                let app = tray.app_handle();
+                let _ = commands::tray_blink_ack_impl(app);
+                toggle_main_window(app);
             }
         })
         .build(app)?;
     // tauri 2 的 build_inner 已把 TrayIcon.clone() 存入资源表常驻；本地 handle 只是
     // 额外一份引用（tray-icon 内部 Rc）。函数结束丢弃它即可，托盘仍由资源表保活。
-    // ⚠ R-20261219 根因：此处曾 std::mem::forget(tray) 泄漏这份 Rc → 退出时
+    // ⚠ 相关改进 根因：此处曾 std::mem::forget(tray) 泄漏这份 Rc → 退出时
     // remove_tray_by_id 摘除资源后 Rc 仍不归零 → platform_impl::TrayIcon::drop
     // 永不执行 → Shell_NotifyIconW(NIM_DELETE) 永不发出 → 进程已退但托盘图标
     // 残留到鼠标划过（ghost tray）。禁止再 forget。
@@ -613,10 +763,10 @@ fn main() {
         eprintln!("Jmail 数据目录附注：{note}（模式 {}）", root.mode.as_str());
     }
     let db_path = data_dir.join("jmail.db");
-    // W15 R-W4#2：凭据模式（ui-config.json credMode；默认 dpapi 安装模式）
+    // 开发阶段 开发阶段#2：凭据模式（ui-config.json credMode；默认 dpapi 安装模式）
     let cred_mode = read_cred_mode(&data_dir);
 
-    // R-20261219（0.8.18 升级链 FAIL 根因修复）：升级拉起的新进程（argv 含
+    // 相关改进（0.8.18 升级链 FAIL 根因修复）：升级拉起的新进程（argv 含
     // `--upgraded` / `--upgrade-id`）启动时旧进程可能仍存活约 1.2s（0.8.17 旧
     // updater 与 0.8.18 独立 updater 链都是 spawn 新进程后延迟退出）。插件注册
     // 高于 app setup（含 argv 解析分支），若不调整，新进程会被最优先注册的
@@ -641,7 +791,7 @@ fn main() {
 
     let mut builder = tauri::Builder::default();
     if register_single_instance {
-        // R-20261218 单实例守卫（必须最先注册：插件 setup 在 app setup 之前跑；
+        // 相关改进 单实例守卫（必须最先注册：插件 setup 在 app setup 之前跑；
         // 第二实例在插件 setup 内把 argv 转发给第一实例回调 → 唤醒主窗 → exit(0)，
         // 不走到 splash / 主窗 / 托盘创建。隐藏态第一实例的 main 窗被 show 唤醒）。
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -652,10 +802,10 @@ fn main() {
         }));
     }
     builder
-        // W41 任务2：托盘失败气泡通知（tauri-plugin-notification——主窗隐藏态
+        // 开发阶段 任务2：托盘失败气泡通知（tauri-plugin-notification——主窗隐藏态
         // 收取失败系统通知浮出，F8 错误浮出链增强；前端经 JS 插件 API 调用）
         .plugin(tauri_plugin_notification::init())
-        // W15 R-W4#4：jmail-img:// 图片代理（07 §13：Rust 代理拉取 → img-cache/<sha256>
+        // 开发阶段 开发阶段#4：jmail-img:// 图片代理（07 §13：Rust 代理拉取 → img-cache/<sha256>
         // → 自定义协议缓存直出；未命中 404，由前端 fetch_remote_image 预热后设置 src）
         .register_uri_scheme_protocol("jmail-img", {
             let data_dir = data_dir.clone();
@@ -674,7 +824,7 @@ fn main() {
                     },
                 );
             }
-            // W42 D-08 + 0.8.18 结构加固：--upgraded 启动回执。
+            // 开发阶段 设计决策 + 0.8.18 结构加固：--upgraded 启动回执。
             //   · 独立 updater 流程（有 pending-upgrade.json 且 --upgrade-id 匹配）：
             //     由**新进程**读当前 exe 的 SHA256（主判据）+ PE 版本（辅助）对照 pending，
             //     通过才记 UPGRADED_BOOT；不清理 jmail.old.exe（由独立 updater 在
@@ -797,9 +947,9 @@ fn main() {
                     }
                 }
             }
-            // ① splash 最先（W15：core 初始化移到其后——冷启动不再挡首视觉）
+            // ① splash 最先（开发阶段：core 初始化移到其后——冷启动不再挡首视觉）
             let _splash = build_splash(app, &data_dir)?;
-            // R-023 v2 兜底：splash_ready 因页面异常未达时 2s 强制显窗
+            // 相关改进 v2 兜底：splash_ready 因页面异常未达时 2s 强制显窗
             // （退化为旧"先显后绘"行为，绝不出现永久无窗；正常路径不触发）
             {
                 let h_fallback = handle.clone();
@@ -823,6 +973,8 @@ fn main() {
                 cred_mode: cred_mode.clone(),
                 session_master_password: std::sync::Mutex::new(None),
                 tray_lang: std::sync::RwLock::new("zh".to_string()),
+                mail_alert: std::sync::Mutex::new(commands::MailAlertGate::default()),
+                tray_blink: std::sync::Mutex::new(tray_blink::TrayBlinkState::default()),
             };
             handle.manage(state);
             commands::boot_log(&data_dir, "shell_up");
@@ -856,14 +1008,20 @@ fn main() {
                     }
                 }
             }
-            // W40：系统托盘（放在凭据模式分支之前——portable 解锁期早退路径也要有托盘；
+            // 开发阶段：系统托盘（放在凭据模式分支之前——portable 解锁期早退路径也要有托盘；
             // 构建失败即 setup 报错退出，绝不出现无托盘静默降级）
-            // W41 任务1：首建用默认 zh——前端启动即调 set_tray_language 对齐实际语言。
+            // 开发阶段 任务1：首建用默认 zh——前端启动即调 set_tray_language 对齐实际语言。
             if let Err(e) = build_tray(&handle, "zh") {
                 eprintln!("Jmail 托盘初始化失败: {e}");
                 std::process::exit(1);
             }
-            // W27-1：定时 outbox 扫描兜底（60s 间隔；双保险之二——覆盖「sync 不频繁」场景）。
+            // 2026-12-26：新邮件浮动提醒窗常驻隐藏创建（紧随托盘之后；portable
+            // 解锁分支也提前建好）。创建失败仅记录：首次显示命令会重试，前端在
+            // 展示失败时回退系统通知，不让提醒窗故障阻断主启动链。
+            if let Err(e) = ensure_mail_alert_window(&handle, &data_dir) {
+                eprintln!("Jmail 提醒窗初始化失败: {e}");
+            }
+            // 开发阶段-1：定时 outbox 扫描兜底（60s 间隔；双保险之二——覆盖「sync 不频繁」场景）。
             // 解锁前 core 未置位则本轮跳过（core() 失败即 continue），解锁后自动生效。
             {
                 let h_outbox = handle.clone();
@@ -879,7 +1037,7 @@ fn main() {
                     }
                 });
             }
-            // ③ 凭据模式分支（R-W4#2 三选一）
+            // ③ 凭据模式分支（开发阶段#2 三选一）
             if cred_mode == "portable" {
                 // 便携主密码模式：解锁窗即首视觉（splash 退役；解锁成功后建主窗）
                 if let Some(w) = handle.get_webview_window("splash") {
@@ -891,7 +1049,7 @@ fn main() {
                     tauri::WebviewUrl::App("unlock.html".into()),
                 )
                 .title("Jmail 解锁")
-                // W26：Hello 偏好开时窗体加高（按钮 + 提示行两行内容；210 → 310）
+                // 开发阶段：Hello 偏好开时窗体加高（按钮 + 提示行两行内容；210 → 310）
                 .inner_size(
                     340.0,
                     if std::fs::read_to_string(data_dir.join("ui-config.json"))
@@ -909,12 +1067,12 @@ fn main() {
                 .resizable(false)
                 .always_on_top(true)
                 .visible(true)
-                // W23：统一 WebView2 用户目录（D-07；与 splash/main 同环境）
+                // 开发阶段：统一 WebView2 用户目录（设计决策；与 splash/main 同环境）
                 .data_directory(data_dir.join("webview2"));
             if let Some(args) = cdp_browser_args() {
                 unlock_b = unlock_b.additional_browser_args(&args);
             }
-            // R-103②：居中于主窗外框（替代原 builder .center() 屏幕居中）。
+            // 相关改进②：居中于主窗外框（替代原 builder .center() 屏幕居中）。
             // 便携模式解锁窗先于主窗创建 → get_webview_window("main") 必为 None，
             // center_to_parent 内回退屏幕居中（原行为），行为不变。
             let unlock_win = unlock_b.build()?;
@@ -931,10 +1089,10 @@ fn main() {
                 return Ok(());
             }
             // dpapi / ephemeral：core 同步初始化（splash 覆盖此段耗时）
-            // R-20261219：升级拉起的新进程启动时旧进程可能仍存活（~1.2s 延迟退出），
+            // 相关改进：升级拉起的新进程启动时旧进程可能仍存活（~1.2s 延迟退出），
             // 旧进程可能正持有 DB 写锁 → SQLite 报 `database is locked`。仅对 busy/lock
             // 类错误重试等待旧进程退出（最多约 5.85s）；密钥错误/库损坏等真故障立即失败。
-            // R-20261217-004（0.8.22）：真故障不再 eprintln+exit(1) 静默闪退——
+            // 相关改进（0.8.22）：真故障不再 eprintln+exit(1) 静默闪退——
             // 每次失败落 error-log.txt + 弹原生错误框（三语）三选一恢复入口；
             // "退出"仍是显式选择，但已带用户可见错误面。
             let log_dir = data_dir.clone();
@@ -1021,7 +1179,7 @@ fn main() {
                 let st = handle.state::<AppState>();
                 let _ = st.core.set(core.clone());
             }
-            // 匿名统计启动事件接线（R-20261214-004 · 0.8.22）：core 就绪即记录（fail-silent；
+            // 匿名统计启动事件接线（相关改进 · 0.8.22）：core 就绪即记录（fail-silent；
             // 关闭态零外发；12h 去抖/退避在 core 内）。与 Android/Harmony 接线同构。
             commands::boot_stats_record(&core, &data_dir, env!("CARGO_PKG_VERSION"));
             // 启动阶段事件（真实进度：db 打开/迁移完成在 core 构造内发生）
@@ -1056,7 +1214,7 @@ fn main() {
             commands::import_emls,
             commands::set_folder_mapping,
             commands::pick_eml_files,
-            // W28（R-085/R-090）：附件多选 / 原附件字节 / 文件夹全部未读
+            // 开发阶段（相关改进）：附件多选 / 原附件字节 / 文件夹全部未读
             commands::pick_attachment_files,
             commands::get_attachment_bytes,
             commands::mark_folder_unread,
@@ -1069,11 +1227,14 @@ fn main() {
             commands::check_update,
             commands::sync_revoke,
     commands::export_diagnostic_bundle,
-            // W42 D-08：升级动线命令（进度/结果 update-progress / update-result 事件）
+            // 开发阶段 设计决策：升级动线命令（进度/结果 update-progress / update-result 事件）
             commands::perform_update,
             commands::move_message,
             commands::move_messages,
             commands::copy_message,
+            commands::move_messages_local_first,
+            commands::move_messages_local_first_status,
+            commands::copy_messages_to_account,
             commands::list_threads,
             commands::list_thread_messages,
             commands::list_messages,
@@ -1104,15 +1265,15 @@ fn main() {
             commands::quit_from_close_dialog,
             // 2026-12-17 项目负责人：新邮件通知点击聚焦主窗（复用托盘 show_main_window）
             commands::focus_main_window,
-            // M1-W34（R-20261204-102）：网络 Tab 代理三按钮（不使用/系统代理/自定义）
+            // 开发阶段（相关改进）：网络 Tab 代理三按钮（不使用/系统代理/自定义）
             commands::proxy_config_get,
             commands::proxy_config_set,
             commands::proxy_status,
             commands::proxy_config_test,
-            // 匿名设备统计开关（R-20261214-004）：core stats 原语直通（设置页接线）
+            // 匿名设备统计开关（相关改进）：core stats 原语直通（设置页接线）
             commands::stats_enabled_cmd,
             commands::stats_set_enabled_cmd,
-            // W15 新增：主密码三选一 / 解锁 / 图片代理 / boot 计量 / outbox 页
+            // 开发阶段 新增：主密码三选一 / 解锁 / 图片代理 / boot 计量 / outbox 页
             commands::master_password_mode,
             commands::master_password_set,
             commands::master_password_change,
@@ -1125,7 +1286,7 @@ fn main() {
             commands::retry_outbox_item,
             commands::cancel_outbox_item,
             commands::write_error_log,
-            // W26 接线（R-052）：定时发送 / 规则 CRUD / PGP 管理 / 设备绑定 / Hello / armor 文本文件
+            // 开发阶段 接线（相关改进）：定时发送 / 规则 CRUD / PGP 管理 / 设备绑定 / Hello / armor 文本文件
             commands::schedule_send,
             commands::rules_list,
             commands::rules_create,
@@ -1144,8 +1305,17 @@ fn main() {
             commands::hello_unlock,
             commands::write_text_file,
             commands::read_text_file,
-            // W41 任务1：托盘菜单三语切换（前端语言初始化/切换时调用，重建菜单）
+            // 开发阶段 任务1：托盘菜单三语切换（前端语言初始化/切换时调用，重建菜单）
             commands::set_tray_language,
+            // 2026-12-26：托盘未读态 + 浮动提醒窗（相关改进）
+            commands::set_tray_unread_state,
+            // 相关改进：托盘双态图标闪烁（查看/已读 ack 与 新邮件起闪）
+            commands::tray_blink_ack,
+            commands::tray_notify_new_mail,
+            commands::show_mail_alert_window,
+            commands::mail_alert_ready,
+            commands::mail_alert_hide,
+            commands::mail_alert_activate,
             // 2026-12-13 §2.1-同步-冲突提示：冲突清单 / 裁决（保本地·保远端）
             commands::list_conflicts,
             commands::resolve_conflict,
@@ -1156,13 +1326,15 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::is_app_navigation;
+    use super::{
+        is_app_navigation, mail_alert_physical_metrics, mail_alert_position, tray_menu_texts,
+    };
 
     fn app(url: &str) -> bool {
         is_app_navigation(&url.parse().expect("合法 URL"))
     }
 
-    // ── W12 R-20261204-023：越界防护（窗口恢复位置不在可见显示器 → 回退默认居中）──
+    // ── 开发阶段 相关改进：越界防护（窗口恢复位置不在可见显示器 → 回退默认居中）──
     // 判定逻辑抽为独立纯函数 on_visible_monitor_at（主路径同实现），三类场景：
     // 屏内 / 完全屏外 / 跨界可见。
     fn on_visible_monitor_at(
@@ -1190,7 +1362,7 @@ mod tests {
         assert!(on_visible_monitor_at(2000.0, 100.0, 1280.0, 800.0, &two));
     }
 
-    // ── W12 R-020：取消安全终止的数据一致性（store 级）——
+    // ── 开发阶段 相关改进：取消安全终止的数据一致性（store 级）——
     // 取消语义 = 已插入条目完整落库 + 未处理 uid 窗口下次续拉；此处锁定
     // uid 续拉推导式（from + pulled - 1 = 已处理最后 uid）的单调性。
     #[test]
@@ -1208,7 +1380,7 @@ mod tests {
         );
     }
 
-    /// R-20261203-022：壳侧导航兜底白名单——应用自身页面放行，外链/危险 scheme 拦截。
+    /// 相关改进：壳侧导航兜底白名单——应用自身页面放行，外链/危险 scheme 拦截。
     #[test]
     fn r022w9_navigation_whitelist() {
         // 放行：应用自身
@@ -1229,5 +1401,111 @@ mod tests {
         assert!(!app("ms-settings:network"), "ms-settings: 应拦截");
         // 拦截：mailto 交由前端拦截器处理（壳侧不放行导航）
         assert!(!app("mailto:a@b.test"), "mailto: 应拦截");
+    }
+
+    // ── 2026-12-26：浮动提醒窗定位/尺寸纯逻辑 ─────────────────────────────────
+
+    #[test]
+    fn mail_alert_position_sits_above_taskbar_at_right_bottom() {
+        // 1920×1080 屏，底部 40px 任务栏 → work_area 1920×1040；窗 380×112、边距 12
+        assert_eq!(
+            mail_alert_position(0, 0, 1920, 1040, 380, 112, 12),
+            (1528, 916)
+        );
+        // 任务栏在左侧的 work_area（x=48）：仍按工作区右下角定位
+        assert_eq!(
+            mail_alert_position(48, 0, 1872, 1040, 380, 112, 12),
+            (1528, 916)
+        );
+    }
+
+    #[test]
+    fn mail_alert_position_supports_negative_and_scaled_work_areas() {
+        // 左/上方副屏的物理坐标可为负
+        assert_eq!(
+            mail_alert_position(-1920, -1080, 1920, 1040, 380, 112, 12),
+            (-392, -164)
+        );
+        // 150% DPI：380×112 逻辑 → 570×168 物理；12px 边距 → 18 物理像素
+        let work_w = 2880u32;
+        let work_h = 1560u32;
+        let (win_w, win_h, margin) = mail_alert_physical_metrics(1.5);
+        assert_eq!((win_w, win_h, margin), (570, 168, 18));
+        assert_eq!(
+            mail_alert_position(0, 0, work_w, work_h, win_w, win_h, margin),
+            (2292, 1374)
+        );
+    }
+
+    #[test]
+    fn mail_alert_position_clamps_oversized_window_into_work_area() {
+        // 极端小工作区：窗口贴左上角，不产生负坐标/越界
+        assert_eq!(
+            mail_alert_position(100, 50, 200, 100, 380, 112, 12),
+            (100, 50)
+        );
+        // 非法 DPI 回退 1.0，避免 0/NaN 产生零尺寸窗口
+        assert_eq!(mail_alert_physical_metrics(0.0), (380, 112, 12));
+        assert_eq!(mail_alert_physical_metrics(f64::NAN), (380, 112, 12));
+        assert_eq!(mail_alert_physical_metrics(-2.0), (380, 112, 12));
+    }
+
+    #[test]
+    fn mail_alert_window_is_granted_default_capability() {
+        let cap: serde_json::Value =
+            serde_json::from_str(include_str!("../capabilities/default.json"))
+                .expect("capabilities/default.json 可解析");
+        let labels = cap["windows"].as_array().expect("windows 数组");
+        assert!(
+            labels.iter().any(|label| label == "mail-alert-win"),
+            "提醒窗必须加入默认 capability: {labels:?}"
+        );
+    }
+
+    #[test]
+    fn tray_menu_keeps_six_items_in_three_languages() {
+        for lang in ["zh", "zh-TW", "en"] {
+            let items = tray_menu_texts(lang);
+            assert_eq!(items.len(), 6, "{lang} 托盘菜单必须保持六项");
+            assert!(items.iter().all(|item| !item.trim().is_empty()));
+        }
+        assert_ne!(tray_menu_texts("zh"), tray_menu_texts("zh-TW"));
+        assert_ne!(tray_menu_texts("zh"), tray_menu_texts("en"));
+    }
+
+    /// 测试通道 r5 焦点 FAIL（协调方-APP-20261226-JMCHD-05）：提醒窗显示不得走
+    /// tauri WebviewWindow::show()（tao Windows show 会激活窗口），必须委托
+    /// foreground::show_no_activate 的 Win32 no-activate 显示；点击提醒后的
+    /// 主窗置前逻辑（mail_alert_activate → show_main_window）保持原样。
+    #[test]
+    fn mail_alert_show_is_win32_no_activate_without_tauri_show() {
+        let src = include_str!("main.rs");
+        let marker =
+            "pub(crate) fn show_mail_alert_no_activate(alert: &tauri::WebviewWindow) -> Result<(), String> {";
+        let start = src.find(marker).expect("show_mail_alert_no_activate");
+        let end = src[start..]
+            .find("\n}\n")
+            .map(|i| start + i)
+            .expect("fn end");
+        let body = &src[start..end];
+        assert!(
+            body.contains("foreground::show_no_activate(alert)"),
+            "提醒窗显示必须委托 Win32 no-activate: {body}"
+        );
+        assert!(
+            !body.contains(".show()"),
+            "不得再走 tauri alert.show(): {body}"
+        );
+        assert!(
+            !body.contains("show_main_window"),
+            "提醒窗显示不得置前主窗: {body}"
+        );
+        // 点击提醒后的主窗激活逻辑保留（mail_alert_activate 在 commands.rs）
+        let commands_src = include_str!("commands.rs");
+        assert!(
+            commands_src.contains("crate::show_main_window(&app);")
+                && commands_src.contains("\"mail-alert-open\""),
+            "点击提醒 → 主窗置前/定位事件保持"
+        );
     }
 }

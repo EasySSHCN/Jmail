@@ -1,7 +1,7 @@
-//! R-20261219（项目负责人 0.8.17 现场）：升级后只打开应用（不点「收取」/不跑 full_sync）
+//! 相关改进（项目负责人 0.8.17 现场）：升级后只打开应用（不点「收取」/不跑 full_sync）
 //! 时，存量裸 base64 正文本应由 core 打开迁移链离线修复。
 //!
-//! 复现 项目负责人 现场两封同款形态（cto@6xm.net INBOX UID 626/627）：
+//! 复现 项目负责人 现场两封同款形态（cto@example.test INBOX UID 626/627）：
 //! ① 长中文简报 base64（76 列 CRLF 折行）② 48 字符单行自寄件 base64。
 //! 0.8.17：`JmailCore::new` 只跑 migrate_legacy_bodies/css_residue → 正文仍 base64（FAIL）。
 //! 修复后：`JmailCore::new` 跑 migrate_legacy_base64_bodies → 正文解码（PASS）。

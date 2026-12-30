@@ -132,11 +132,11 @@ import kotlinx.coroutines.launch
 import uniffi.jmail_model.SpecialUse
 
 /**
- * M2 W5-W6 交互波 + M4 候选顺延线（docs/10 §3/§5.1/§5.2/§5.6 + §1.1 expanded/desktop-eq）：
+ * 开发阶段 开发阶段 交互波 + 开发阶段 候选顺延线（docs/10 §3/§5.1/§5.2/§5.6 + §1.1 expanded/desktop-eq）：
  *   ModalNavigationDrawer（compact/medium 抽屉；expanded 左树常驻 220dp，抽屉退役 A2）
  *   + Scaffold：bottomBar = 撤销条（§5.6，批量条/导航条上方 8dp）+ 批量操作条（§5.2，
  *     多选激活时替换底部导航）或三 Tab NavigationBar（expanded 退役）
- *   + NavHost：mail / search / settings（Tab）· read/{threadId}（用例5 上下封实例复用）
+ *   + NavHost：mail / search / settings（Tab）· read/{threadId}（设计项 上下封实例复用）
  *     · compose（L3）· wizard（L3）。
  *   desktop-eq（expanded + 物理键盘）：键盘快捷键（C/E/#/Del/S/R/U/方向键 J/K/Enter/Esc/F5）
  *   + Ctrl+K 命令面板（JmailCommandPalette）。快捷键仅在邮箱路由生效（防文本页按键冲突）。
@@ -161,7 +161,7 @@ object JmailRoutes {
     const val SETTINGS_SNOOZE = "settings/snooze"
     const val SETTINGS_RULES = "settings/rules"
     const val SETTINGS_IDENTITIES = "settings/identities"
-    /** 设置 → 账户管理（R-20261214-001：删除/重新授权入口） */
+    /** 设置 → 账户管理（相关改进：删除/重新授权入口） */
     const val SETTINGS_ACCOUNTS = "settings/accounts"
     /** 设置 → VIP（VIP 方案 §9.4 Android 项） */
     const val SETTINGS_VIP = "settings/vip"
@@ -209,7 +209,7 @@ fun JmailApp(repo: MailRepository) {
     val listDensity by UiPrefs.listDensity.collectAsState()
 
     // ===== 启动副作用：周期同步注册 / 实时收信前台服务 / 通知点击深链 =====
-    // R-20261211-022：这三件事全部经 PrivacyGate 单一裁决 —— 隐私未同意时
+    // 相关改进：这三件事全部经 PrivacyGate 单一裁决 —— 隐私未同意时
     // ①不注册 SyncWorker ②不启 IdleForegroundService（原实现只靠通知权限间接挡，
     // Android 12 以下通知权限恒真 = 形同无门禁）。同意后由隐私弹窗确认回调补一次调度。
     LaunchedEffect(Unit) {
@@ -241,12 +241,6 @@ fun JmailApp(repo: MailRepository) {
             navController.navigate(JmailRoutes.read(id)) { launchSingleTop = true }
         }
     }
-    // 后台 IDLE 通道发现新邮件 → 前台列表立即刷新（服务无回调，壳侧用信号广播）
-    LaunchedEffect(Unit) {
-        SyncSignals.onRemoteChange.collect {
-            runCatching { repo.refreshAll() }
-        }
-    }
     // ===== 首启隐私同意（05 §5.3/§7.3：同意前零推送/零权限申请；同意后才申请通知权限）=====
     var privacyGate by remember { mutableStateOf(!PrefsStore.privacyAccepted(context)) }
 
@@ -257,6 +251,28 @@ fun JmailApp(repo: MailRepository) {
     var expandedReadId by rememberSaveable { mutableLongStateOf(-1L) }
     var paletteVisible by rememberSaveable { mutableStateOf(false) }
     var moveSheetOpen by rememberSaveable { mutableStateOf(false) }
+
+    // 阅读区清理统一入口（expanded 三栏右窗格）：切文件夹/账户、刷新、批量移动、列表清空共用。
+    // 注意：单封删除/归档的 onEmpty 路径保留不动；此处只做显式清空。
+    fun clearReading() {
+        expandedReadId = -1L
+    }
+    // 列表加载完成（非 loading）后校验阅读选中：id 已不在当前列表（文件夹切换/刷新/批量移出/清空）→ 清空，
+    // 防右窗格残留旧详情。loading 中不清（单封删除后 reloadThreads 的短暂空列表不应打断 onEmpty 既有路径）。
+    LaunchedEffect(state.threads, state.loadingThreads) {
+        if (!state.loadingThreads && expandedReadId > 0 &&
+            state.threads.none { it.threadId == expandedReadId }
+        ) {
+            expandedReadId = -1L
+        }
+    }
+    // 后台 IDLE 通道发现新邮件 → 前台列表立即刷新（服务无回调，壳侧用信号广播）
+    LaunchedEffect(Unit) {
+        SyncSignals.onRemoteChange.collect {
+            clearReading()
+            runCatching { repo.refreshAll() }
+        }
+    }
 
     val gesturesEnabled = remember { PrefsStore.gesturesEnabled(context) }
     val desktopEq = rememberDesktopEq()
@@ -277,7 +293,7 @@ fun JmailApp(repo: MailRepository) {
      * ① **已达账户上限**（limit >= 0 且 used >= limit）→ 不去向导，改道 VIP 页并提示，
      *    免得用户填完整张表单才被 core 硬拦（VIP 方案 §3.6 到期软降级：只在新增拦截）；
      *    `limit = -1`（VIP 不限）与 `null`（上限还没取到）一律放行，**不出任何上限提示**；
-     * ② 未同意隐私 → 提示「请先同意隐私条款」并把隐私弹窗重新拉起（R-20261211-022 ③）。
+     * ② 未同意隐私 → 提示「请先同意隐私条款」并把隐私弹窗重新拉起（相关改进 ③）。
      * 定义位置在 [push] 之后 —— Kotlin 局部函数不支持前向引用。
      */
     fun openWizardGuarded() {
@@ -316,24 +332,28 @@ fun JmailApp(repo: MailRepository) {
     fun batchArchive() {
         val ids = batchTargets()
         if (ids.isEmpty()) return
+        clearReading()
         scope.launch { repo.moveThreads(ids, SpecialUse.ARCHIVE, R.string.undo_archived) }
         exitMultiSelect()
     }
     fun batchDelete() {
         val ids = batchTargets()
         if (ids.isEmpty()) return
+        clearReading()
         scope.launch { repo.moveThreads(ids, SpecialUse.TRASH, R.string.undo_deleted) }
         exitMultiSelect()
     }
     fun batchJunk() {
         val ids = batchTargets()
         if (ids.isEmpty()) return
+        clearReading()
         scope.launch { repo.moveThreads(ids, SpecialUse.JUNK, R.string.undo_junk) }
         exitMultiSelect()
     }
     fun batchMoveTo(folderId: Long) {
         val ids = batchTargets()
         if (ids.isEmpty()) return
+        clearReading()
         scope.launch { repo.moveThreadsToFolder(ids, folderId, R.string.undo_moved) }
         moveSheetOpen = false
         exitMultiSelect()
@@ -385,6 +405,7 @@ fun JmailApp(repo: MailRepository) {
                 push(JmailRoutes.compose()); true
             }
             Key.F5 -> {
+                clearReading()
                 repo.syncNow(); true
             }
             Key.Escape -> {
@@ -468,7 +489,7 @@ fun JmailApp(repo: MailRepository) {
     val allPageSelected = state.threads.isNotEmpty() &&
         state.threads.all { it.threadId in selectedIds }
 
-    // 命令面板动作（Ctrl+K；desktop-eq 功能面，M4 候选顺延线交付）
+    // 命令面板动作（Ctrl+K；desktop-eq 功能面，开发阶段 候选顺延线交付）
     val paletteActions = buildList {
         add(
             JmailCommandAction(context.getString(R.string.palette_compose)) {
@@ -477,6 +498,7 @@ fun JmailApp(repo: MailRepository) {
         )
         add(
             JmailCommandAction(context.getString(R.string.palette_sync)) {
+                clearReading()
                 repo.syncNow()
             },
         )
@@ -487,6 +509,7 @@ fun JmailApp(repo: MailRepository) {
                     val inbox = state.folders.firstOrNull {
                         it.accountId == account.id && it.specialUse == SpecialUse.INBOX
                     }
+                    clearReading()
                     scope.launch { repo.selectFolder(inbox?.id) }
                     goTab(JmailRoutes.MAIL)
                 },
@@ -548,6 +571,7 @@ fun JmailApp(repo: MailRepository) {
                                 openWizardGuarded()
                             },
                             onSelectFolder = { folderId ->
+                                clearReading()
                                 scope.launch { drawerState.close() }
                                 scope.launch { repo.selectFolder(folderId) }
                                 goTab(JmailRoutes.MAIL)
@@ -629,6 +653,7 @@ fun JmailApp(repo: MailRepository) {
                                                 onOpenSettings = { goTab(JmailRoutes.SETTINGS) },
                                                 onOpenWizard = { openWizardGuarded() },
                                                 onSelectFolder = { folderId ->
+                                                    clearReading()
                                                     scope.launch { repo.selectFolder(folderId) }
                                                 },
                                                 accountLimitReached = atAccountLimit,
@@ -655,6 +680,7 @@ fun JmailApp(repo: MailRepository) {
                                                 onEnterMultiSelect = { multiSelect = true },
                                                 focusedId = focusedId.takeIf { it > 0 },
                                                 onFocus = { focusedId = it },
+                                                onUserRefresh = { clearReading() },
                                             )
                                         }
                                         ExpandedReadPane(
@@ -734,7 +760,7 @@ fun JmailApp(repo: MailRepository) {
                                 OutboxScreen(
                                     repo = repo,
                                     onBack = { navController.popBackStack() },
-                                    // R-20261211-008：现在传的是 **core 草稿 rowid**（草稿表），
+                                    // 相关改进：现在传的是 **core 草稿 rowid**（草稿表），
                                     // 撰写页据此走 updateDraft 续写同一行（不再每次新建草稿）
                                     onOpenDraft = { draftId ->
                                         push(JmailRoutes.compose(draft = draftId))
@@ -756,11 +782,11 @@ fun JmailApp(repo: MailRepository) {
                             composable(JmailRoutes.SETTINGS_SNOOZE) {
                                 SnoozeScreen(repo = repo, onBack = { navController.popBackStack() })
                             }
-                            // 规则管理（R-20261211-019 ①）
+                            // 规则管理（相关改进 ①）
                             composable(JmailRoutes.SETTINGS_RULES) {
                                 RulesScreen(repo = repo, onBack = { navController.popBackStack() })
                             }
-                            // 发件身份 CRUD（R-20261211-021 ①）
+                            // 发件身份 CRUD（相关改进 ①）
                             composable(JmailRoutes.SETTINGS_IDENTITIES) {
                                 IdentitySettingsScreen(
                                     repo = repo,
@@ -848,7 +874,7 @@ fun JmailApp(repo: MailRepository) {
             text = { Text(stringResource(R.string.privacy_body)) },
             confirmButton = {
                 TextButton(onClick = {
-                    // R-20261211-022：同意 → 落盘 + 刷新 data 层缓存 → **立即补一次调度**
+                    // 相关改进：同意 → 落盘 + 刷新 data 层缓存 → **立即补一次调度**
                     // （首帧那次因门禁被跳过，不能等下次冷启动才联网）
                     PrivacyState.accept(context)
                     privacyGate = false
@@ -878,7 +904,7 @@ fun JmailApp(repo: MailRepository) {
     // ===== 应用锁闸门（05 §6）：锁定时整屏遮罩，解锁走 BiometricPrompt（生物识别或设备凭据）=====
     val locked by AppLock.locked.collectAsState()
     var lockError by remember { mutableStateOf<String?>(null) }
-    // R-20261215-008：无凭据时给「去系统设置录入」可行动出口（返回后 ON_RESUME 重测生效）
+    // 相关改进：无凭据时给「去系统设置录入」可行动出口（返回后 ON_RESUME 重测生效）
     var canAuth by remember { mutableStateOf(AppLock.canAuthenticate(context)) }
     val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -979,7 +1005,7 @@ private fun LockGate(
                 Button(onClick = onUnlock) {
                     Text(stringResource(R.string.lock_unlock))
                 }
-                // R-20261215-008：无凭据时给可行动出口——跳系统设置录入后返回自动重测
+                // 相关改进：无凭据时给可行动出口——跳系统设置录入后返回自动重测
                 if (!hasCredential) {
                     Spacer(Modifier.height(JmailTokens.spacingSm))
                     Button(onClick = onOpenSettings) {
@@ -1025,6 +1051,12 @@ private fun ExpandedReadPane(
 ) {
     val state by repo.state.collectAsState()
     if (threadId == null) {
+        ReadPanePlaceholder(modifier = modifier)
+        return
+    }
+    // 渲染兜底：当前阅读 id 不在列表（文件夹切换/刷新/批量移出/清空后）→ 不显示旧详情。
+    // 列表 reload 的 loading 间隙保留原读窗（单封删除/归档的 onEmpty 既有路径不被误清）。
+    if (!state.loadingThreads && state.threads.none { it.threadId == threadId }) {
         ReadPanePlaceholder(modifier = modifier)
         return
     }

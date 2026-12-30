@@ -1,16 +1,16 @@
 //! # jmail-sync
 //!
-//! 同步引擎（D-13/D-14）：增量同步主循环、`sync_op` 队列回放、IDLE 实时通道、
+//! 同步引擎（增量同步/冲突回放）：增量同步主循环、`sync_op` 队列回放、IDLE 实时通道、
 //! UIDVALIDITY 变更 → 新 generation（旧代只读保留 30 天）、冲突策略
 //! （client intent wins → server 响应为准 → failed 队列）。
 //! 每账户单飞行互斥、批次 500、指数退避（≤5 次）（02 §5.2）。
-//! M0 骨架：固化状态机与回放决策函数；tokio 运行时与真实 IDLE 于 M1 接入。
+//! M0 骨架：固化状态机与回放决策函数；tokio 运行时与真实 IDLE 于 开发阶段 接入。
 
 use jmail_model::{OpState, SyncOp};
 
 pub mod engine;
 pub use engine::{Db, LoginCreds, SyncEngine, SyncError, SyncEvent, SyncEventKind};
-// R-20261211-026：POP3 分支与分流表由门面使用（方案 §2.1 账户/同步两行）。
+// 相关改进：POP3 分支与分流表由门面使用（方案 §2.1 账户/同步两行）。
 pub use engine::{sync_plan, Pop3SyncEngine, Pop3SyncStats, SyncBranch};
 
 /// 一批回放的上限（02 §5.2 批次 500）。
@@ -19,7 +19,7 @@ pub const BATCH_SIZE: usize = 500;
 /// 上推重试上限（超过 → failed + 通知，02 §5.2 指数退避）。
 pub const MAX_ATTEMPTS: i64 = 5;
 
-/// generation 过渡期：UIDVALIDITY 变更后旧代邮件只读保留天数（D-13）。
+/// generation 过渡期：UIDVALIDITY 变更后旧代邮件只读保留天数（增量同步）。
 pub const ORPHAN_RETENTION_DAYS: i64 = 30;
 
 /// 同步回合结果（骨架）。
@@ -32,7 +32,7 @@ pub struct SyncOutcome {
     pub ops_failed: u64,
 }
 
-/// 单条 `sync_op` 回放决策（D-14 冲突表的代码化；真实上推由 M1 provider 接入）。
+/// 单条 `sync_op` 回放决策（冲突回放 冲突表的代码化；真实上推由 开发阶段 provider 接入）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReplayDecision {
     /// 正常执行。
@@ -43,7 +43,7 @@ pub enum ReplayDecision {
     Retry,
 }
 
-/// 决策一条 sync_op 是否还可执行（先校验 (folder, uidvalidity, uid) 仍存在——D-14）。
+/// 决策一条 sync_op 是否还可执行（先校验 (folder, uidvalidity, uid) 仍存在——冲突回放）。
 pub fn decide_replay(op: &SyncOp, target_exists: bool, transport_ok: bool) -> ReplayDecision {
     if !transport_ok {
         return if op.attempts < MAX_ATTEMPTS {
@@ -63,7 +63,7 @@ pub fn decide_replay(op: &SyncOp, target_exists: bool, transport_ok: bool) -> Re
     }
 }
 
-/// UIDVALIDITY 变更判定：不等 → 新 generation（D-13）。
+/// UIDVALIDITY 变更判定：不等 → 新 generation（增量同步）。
 pub fn is_generation_change(local_uidvalidity: i64, remote_uidvalidity: i64) -> bool {
     local_uidvalidity != remote_uidvalidity
 }
@@ -128,7 +128,7 @@ mod tests {
     }
 }
 
-// ── M1-W1 引擎集成测试（迷你 IMAP fixture，全链路）─────────────────────────
+// ── 开发阶段 引擎集成测试（迷你 IMAP fixture，全链路）─────────────────────────
 
 #[cfg(test)]
 mod engine_tests {
@@ -217,7 +217,7 @@ mod engine_tests {
     fn r006_to_new_message_decodes_encoded_words_and_gb18030_multipart() {
         use base64::Engine as _;
         let b64 = |b: &[u8]| base64::engine::general_purpose::STANDARD.encode(b);
-        // 实测截图结构：多段 encoded-word subject + =?utf-8?B?…?= <info8@qq.com> 发件人
+        // 实测截图结构：多段 encoded-word subject + =?utf-8?B?…?= <info8@example.test> 发件人
         let subject_raw = format!(
             "=?utf-8?B?{0}?= =?utf-8?B?{1}?=",
             b64("腾讯成".as_bytes()),
@@ -228,7 +228,7 @@ mod engine_tests {
             subject: Some(subject_raw),
             from: vec![jmail_model::Address {
                 name: Some(format!("=?utf-8?B?{0}?=", b64("腾讯团队".as_bytes()))),
-                email: "info8@qq.com".into(),
+                email: "info8@example.test".into(),
             }],
             to: vec![jmail_model::Address { name: None, email: "me@qq.test".into() }],
             ..Default::default()
@@ -252,7 +252,7 @@ mod engine_tests {
         );
         let new = crate::engine::to_new_message(1, 2, 4242, &fm, Some(section.as_bytes()), &[]);
         assert_eq!(new.subject, Some("腾讯成功助手".to_string()), "多段 encoded-word 解码+折叠");
-        assert_eq!(new.from_text, "腾讯团队 <info8@qq.com>", "发件人显示名解码");
+        assert_eq!(new.from_text, "腾讯团队 <info8@example.test>", "发件人显示名解码");
         assert!(new.body_text.contains("验证码是482913"), "multipart 展平入库: {:?}", new.body_text);
         assert!(!new.body_text.contains("NextPart"), "MIME 源文不得入库");
         assert!(!new.body_text.contains("Content-Transfer-Encoding"), "CTE 头不得入库");
@@ -394,7 +394,7 @@ d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk=\r\n";
         assert_eq!(engine.repair_legacy_base64_bodies().await.unwrap(), 0, "幂等：二次 0 行");
     }
 
-    /// R-20261217-001：full_sync 必须在抓取前 emit FolderStarted（夹名真实），
+    /// 相关改进：full_sync 必须在抓取前 emit FolderStarted（夹名真实），
     /// 状态栏/进度子窗「正在收取 X」的事件源覆盖。
     #[tokio::test]
     async fn r001_full_sync_emits_folder_started_before_fetch() {
@@ -438,7 +438,7 @@ d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk=\r\n";
         );
     }
 
-    /// R-20261217-013：同夹多候选 → 整夹修复只 SELECT 一次（旧实现逐候选 SELECT
+    /// 相关改进：同夹多候选 → 整夹修复只 SELECT 一次（旧实现逐候选 SELECT
     /// 触发服务端断连 select_failed）；两候选都按远端头重解修复，令牌置 v2。
     #[tokio::test]
     async fn r013_legacy_repair_selects_once_per_folder() {
@@ -906,7 +906,7 @@ d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk=\r\n";
         assert_eq!(second.flags_updated, 0);
     }
 
-    // ── T2（R-20261211-007）：收信窗口生效（首同步 SINCE 裁剪 / 增量不裁剪）──
+    // ── T2（相关改进）：收信窗口生效（首同步 SINCE 裁剪 / 增量不裁剪）──
 
     /// 端到端：账户收信窗口 30 天 → 首同步只拉窗口内邮件（mock 的
     /// `UID SEARCH SINCE` 按 INTERNALDATE 过滤）；第二次 full_sync 走增量，
@@ -1473,7 +1473,7 @@ d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk=\r\n";
         );
     }
 
-    // ── W35-F5（R-103① Bug A）收取管线 flags 保真回归锁 ─────────────────────    // 取证（data-w35 冻结库）：id=45（uid=3371 APPEND 无 \Seen）insert 时
+    // ── 开发阶段-F5（相关改进① Bug A）收取管线 flags 保真回归锁 ─────────────────────    // 取证（data-w35 冻结库）：id=45（uid=3371 APPEND 无 \Seen）insert 时
     // flags_changed_at=NULL（未读入库），SEEN 于 +10.7min 由 openThread 写入
     //（sync_op #95/#96 吻合）——「入库即置已读」不成立；本组测试锁定保真行为。
 
@@ -1701,7 +1701,7 @@ d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk=\r\n";
         fm.envelope = Some(jmail_protocol::Envelope {
             subject: Some("认证头伪造".into()),
             from: vec![jmail_model::Address { name: Some("paypal".into()), email: "notice@secure-verify.top".into() }],
-            to: vec![jmail_model::Address { name: None, email: "me@qq.com".into() }],
+            to: vec![jmail_model::Address { name: None, email: "me@example.test".into() }],
             ..Default::default()
         });
         let domains = vec!["qq.com".to_string()];
@@ -1730,7 +1730,7 @@ d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk=\r\n";
         fm.envelope = Some(jmail_protocol::Envelope {
             subject: Some("伪造认证头".into()),
             from: vec![jmail_model::Address { name: Some("Alice".into()), email: "alice@example.com".into() }],
-            to: vec![jmail_model::Address { name: None, email: "me@qq.com".into() }],
+            to: vec![jmail_model::Address { name: None, email: "me@example.test".into() }],
             ..Default::default()
         });
         let domains = vec!["qq.com".to_string()];
@@ -1743,7 +1743,7 @@ d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk=\r\n";
         assert!(new.auth_results.is_none(), "不可信头不入库（不参与任何判定）");
     }
 
-    // ── M1-W3：批量正文（缺口 #9）+ HTML part 存储（缺口 #8）────────────────────
+    // ── 开发阶段：批量正文（缺口 #9）+ HTML part 存储（缺口 #8）────────────────────
 
     #[tokio::test]
     async fn full_sync_batch_fetches_bodies_in_one_command() {
@@ -1833,11 +1833,11 @@ d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk=\r\n";
         let _ = std::fs::remove_dir_all(&blob_root);
     }
 
-    // ── W6（R-20261203-006 返工 ②）：真实 multipart EML fixture 端到端入库 ────
+    // ── 开发阶段（相关改进 返工 ②）：真实 multipart EML fixture 端到端入库 ────
 
     /// 真实 base64 multipart EML（实测截图同构）→ mock IMAP 全链同步入库 →
     /// 断言库内 body_text 与 snippet 均无 boundary/CTE 头且正文可读（锁定
-    /// 「入库路径解析后再入 body_text」——W5 实测只生效了头字段解码的回归防线）。
+    /// 「入库路径解析后再入 body_text」——开发阶段 实测只生效了头字段解码的回归防线）。
     #[tokio::test]
     async fn w6_full_sync_ingests_base64_multipart_eml_without_mime_source() {
         use base64::Engine as _;
@@ -1864,7 +1864,7 @@ d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk=\r\n";
             base64::engine::general_purpose::STANDARD.encode("助手通知".as_bytes()),
         );
         let from_raw = format!(
-            "=?utf-8?B?{0}?= <info8@qq.com>",
+            "=?utf-8?B?{0}?= <info8@example.test>",
             base64::engine::general_purpose::STANDARD.encode("腾讯团队".as_bytes()),
         );
         let server = spawn_mini_imap(MiniImapConfig::new(
@@ -1917,7 +1917,7 @@ d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk=\r\n";
         assert!(m.snippet_text.contains("验证码"), "snippet 来自正文: {}", m.snippet_text);
     }
 
-    // ── W6（R-20261203-014）：modified UTF-7 文件夹 display_name 入库 ─────────
+    // ── 开发阶段（相关改进）：modified UTF-7 文件夹 display_name 入库 ─────────
 
     /// LIST 返回 &UXZO1mWHTvZZOQ- → remote_name 保留原编码、display_name 中文。
     #[tokio::test]
@@ -1944,7 +1944,7 @@ d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk=\r\n";
             assert_eq!(f.remote_name, "&UXZO1mWHTvZZOQ-", "remote_name 原编码保留（SELECT 用）");
             assert_eq!(f.display_name, "其他文件夹", "display_name 存解码 UTF-8");
         }
-        // mock 全链仍走通；R-20261216-004：mock LIST 的 INBOX 无 SPECIAL-USE 属性
+        // mock 全链仍走通；相关改进：mock LIST 的 INBOX 无 SPECIAL-USE 属性
         // → 名称精确回退识别为 Inbox，display_name 用权威中文映射「收件箱」；
         // special_use 有值时的权威中文映射由 engine.rs match 分支保证（上方
         // upsert 直驱段已验证无标志夹 display 解码落库语义）。
@@ -1965,7 +1965,7 @@ d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk=\r\n";
         assert_eq!(inbox.special_use, Some(jmail_model::SpecialUse::Inbox));
     }
 
-    // ── W15 R-W4#1：sync_op STORE 回放执行器（UID STORE FLAGS 真实上推）──────
+    // ── 开发阶段 开发阶段#1：sync_op STORE 回放执行器（UID STORE FLAGS 真实上推）──────
 
     /// 正向链：set_message_flags 同构 sync_op 入队 → 同步回合收尾回放 →
     /// mock 收到 `UID STORE 1 (FLAGS.SILENT (\Seen))` + op 置 done。
@@ -2114,7 +2114,7 @@ d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk=\r\n";
         assert_eq!(state, "failed");
     }
 
-    /// W21 R-20261204-069（P0）端到端：LIST 返回五默认夹 + 双归档 → full_sync
+    /// 开发阶段 相关改进（P0）端到端：LIST 返回五默认夹 + 双归档 → full_sync
     /// 后五默认夹全部存活（remote_name/display/special_use/is_protected），
     /// 归档去重仍生效（双 archive 行归一）。QQ 真库同构形态。
     #[tokio::test]
@@ -2154,7 +2154,7 @@ d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk=\r\n";
 
         let store = db.lock().unwrap();
         let folders = store.list_folders(account_id).unwrap();
-        // R-20261216-004：INBOX 无 \Inbox 属性 → 名称精确回退识别为 Inbox，
+        // 相关改进：INBOX 无 \Inbox 属性 → 名称精确回退识别为 Inbox，
         // display='收件箱'、special_use=Some("inbox")；其余四夹 mock 有标志 → 权威中文。
         // 断言以「行存在 + 绑定正确」为准。
         let defaults = [
@@ -2183,7 +2183,7 @@ d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk=\r\n";
         assert!(folders.iter().any(|f| f.remote_name == "&UXZO1mWHTvZZOQ-"));
     }
 
-    // ── W35 R-20261204-103⑪ 追加：create_folder 深度序回放 + move/copy 意图回放 ──
+    // ── 开发阶段 相关改进⑪ 追加：create_folder 深度序回放 + move/copy 意图回放 ──
 
     /// ①三层子夹回放顺序：父先子后（L1 → L1/L2 → L1/L2/L3 深度序）、全 Done、
     /// folder 行 is_synced 置位（收取轮 LIST 未刷出的窗口里标志也正确）。
@@ -2363,7 +2363,7 @@ d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk=\r\n";
         assert!(db.lock().unwrap().pending_sync_ops(account_id, 100).unwrap().is_empty());
     }
 
-    /// R-20261216-004：两阶段同步 + 单夹 SELECT 断线隔离。
+    /// 相关改进：两阶段同步 + 单夹 SELECT 断线隔离。
     /// LIST 10 夹；Sent Messages 的每次 SELECT 直接断开（故障注入）。断言：
     /// 10 条文件夹已全部落库（阶段一）；自动重试一次仍失败后其余 9 夹继续同步完成
     /// （is_synced=true），失败夹仅自身未同步可重试；full_sync 返回 Ok（部分成功，
@@ -2474,7 +2474,7 @@ d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk=\r\n";
         );
     }
 
-    /// R-20261216：6xm 形态（delimiter = "."）层级文件夹端到端：
+    /// 相关改进：6xm 形态（delimiter = "."）层级文件夹端到端：
     /// INBOX.* 挂收件箱、深度递归虚拟容器、同名异父、Noselect/Noinferiors、
     /// display 叶名与 wire 全名分离。
     #[tokio::test]
@@ -2586,7 +2586,7 @@ d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk=\r\n";
         assert!(selects.iter().any(|c| c.contains(&quoted("INBOX.GitHub"))));
     }
 
-    /// R-20261216：7xm 形态（delimiter = "/"）其他文件夹层级与 Noselect 容器。
+    /// 相关改进：7xm 形态（delimiter = "/"）其他文件夹层级与 Noselect 容器。
     #[tokio::test]
     async fn r20261216_slash_delimiter_other_folder_hierarchy() {
         let mut cfg = MiniImapConfig::new("me@local.test", "pw", vec![]);
@@ -2623,7 +2623,7 @@ d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk=\r\n";
         assert!(folders.iter().all(|f| f.parent_id != Some(0)));
     }
 
-    /// R-20261216：NIL 分隔符账号无层级——点号留在显示名里，全部为根夹。
+    /// 相关改进：NIL 分隔符账号无层级——点号留在显示名里，全部为根夹。
     #[tokio::test]
     async fn r20261216_nil_delimiter_is_flat() {
         let mut cfg = MiniImapConfig::new("me@local.test", "pw", vec![]);
@@ -2653,7 +2653,7 @@ d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk=\r\n";
         }
     }
 
-    /// R-20261218：QQ 真实 LIST 形态（根夹「其他文件夹」\NoSelect\HasChildren +
+    /// 相关改进：QQ 真实 LIST 形态（根夹「其他文件夹」\NoSelect\HasChildren +
     /// 子夹 wire 名「&UXZO...-/&T911WQ-」等，delimiter="/"）→ 根作父、子显叶名、
     /// 根不重复（无虚拟容器行）、remote_name 全路径原样保留。
     const QQ_LIST_LINES: [&str; 11] = [
@@ -2667,7 +2667,7 @@ d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk=\r\n";
         r#"* LIST (\HasNoChildren) "/" "&UXZO1mWHTvZZOQ-/QQ&kK5O9ouilgU-""#,
         r#"* LIST (\HasNoChildren) "/" "&UXZO1mWHTvZZOQ-/&d+1P4ZAad+U-""#,
         r#"* LIST (\HasNoChildren) "/" "&UXZO1mWHTvZZOQ-/&dtFjpw-""#,
-        r#"* LIST (\HasNoChildren) "/" "&UXZO1mWHTvZZOQ-/oksmtp@yeah.net""#,
+        r#"* LIST (\HasNoChildren) "/" "&UXZO1mWHTvZZOQ-/oksmtp@example.test""#,
     ];
 
     #[tokio::test]
@@ -2701,7 +2701,7 @@ d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk=\r\n";
             ("&UXZO1mWHTvZZOQ-/QQ&kK5O9ouilgU-", "QQ邮件订阅"),
             ("&UXZO1mWHTvZZOQ-/&d+1P4ZAad+U-", "短信通知"),
             ("&UXZO1mWHTvZZOQ-/&dtFjpw-", "监控"),
-            ("&UXZO1mWHTvZZOQ-/oksmtp@yeah.net", "oksmtp@yeah.net"),
+            ("&UXZO1mWHTvZZOQ-/oksmtp@example.test", "oksmtp@example.test"),
         ] {
             let f = folders.iter().find(|f| f.remote_name == rn).unwrap();
             assert_eq!(f.display_name, leaf, "{rn} 叶名");
@@ -2720,7 +2720,7 @@ d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk=\r\n";
         assert_eq!(folders.iter().filter(|f| f.special_use.is_none()).count(), 6);
     }
 
-    /// R-20261218：旧库（0.8.13 前）QQ 行全路径 display_name + NULL delimiter /
+    /// 相关改进：旧库（0.8.13 前）QQ 行全路径 display_name + NULL delimiter /
     /// parent —— 下一轮 full_sync 的 upsert 刷新为叶名并补父链（升级修复路径）。
     #[tokio::test]
     async fn r20261218_qq_legacy_fullpath_rows_refresh_on_sync() {
@@ -2761,7 +2761,7 @@ d29ya2VyNiBzZWxmLXNlbmQgdmVyaWZpY2F0aW9uIGJvZHk=\r\n";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // P0（0.8.21）：文件夹部分失败不拖垮账户 + 自动重试一次 + 慢速大 literal 端到端。
-// 事故：CTO@trae.email 添加账号时 Sent/Drafts 两夹大邮件 literal 3s 超时，
+// 事故：cto@example.test 添加账号时 Sent/Drafts 两夹大邮件 literal 3s 超时，
 // full_sync 汇总 Err → 门面 sync_account 失败 → UI 显示「添加账号失败」。
 // ─────────────────────────────────────────────────────────────────────────────
 

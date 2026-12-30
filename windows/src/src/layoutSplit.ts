@@ -81,14 +81,16 @@ export interface ThreadColumnLayout extends ThreadColWidths {
   flexRemainder: number;
 }
 
-/** 按容器像素宽度求五列实际尺寸：check / from / subject(1fr，下限 240) / time / size。 */
+/** 按容器像素宽度求四列实际尺寸：from / subject(1fr，下限 240) / time / size
+ *（check 字段恒 0，仅保留兼容既有调用点）。 */
 export function threadColumnLayout(
   containerWidth: number,
-  multiMode: boolean,
+  _multiMode: boolean,
   w: ThreadColWidths,
 ): ThreadColumnLayout {
   const contentWidth = Math.max(THREAD_PANE_MIN_WIDTH, Math.round(finiteOr(containerWidth, 0)));
-  const check = multiMode ? THREAD_CHECK_WIDTH : 0;
+  // Foxmail 式多选：列表中不再渲染前置 checkbox 列，列宽/分隔线始终按无 check 列计算。
+  const check = 0;
   const fixed = check + w.from + w.time + w.size + THREAD_PAD_X * 2 + THREAD_COL_GAP * 4;
   const flexRemainder = contentWidth - fixed;
   const subject = Math.max(THREAD_COL_MINS.subject, flexRemainder);
@@ -123,8 +125,9 @@ export function threadBoundaryPositions(
 }
 
 /** 渲染用锚点：第一条用 left，第二/三条从右侧固定列反推 right（容器宽度变化时仍贴列边界）。 */
-export function threadDividerAnchors(multiMode: boolean, w: ThreadColWidths): { fromLeft: number; timeRight: number; sizeRight: number } {
-  const check = multiMode ? THREAD_CHECK_WIDTH : 0;
+export function threadDividerAnchors(_multiMode: boolean, w: ThreadColWidths): { fromLeft: number; timeRight: number; sizeRight: number } {
+  // 无前置 checkbox 列；保留参数仅为兼容既有调用点。
+  const check = 0;
   return {
     fromLeft: THREAD_PAD_X + check + THREAD_COL_GAP + w.from + THREAD_COL_GAP / 2,
     timeRight: THREAD_PAD_X + w.size + THREAD_COL_GAP + w.time + THREAD_COL_GAP / 2,

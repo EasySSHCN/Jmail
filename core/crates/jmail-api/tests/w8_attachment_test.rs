@@ -1,4 +1,4 @@
-//! R-20261203-018 附件管道全链集成测试（迷你 IMAP mock，master-password 凭据库）：
+//! 相关改进 附件管道全链集成测试（迷你 IMAP mock，master-password 凭据库）：
 //! fixture（apk base64 multipart）→ 入库 → attachment 表提取（filename/size/part 号）→
 //! 按需 FETCH BODY[part] 拉取 → CTE 解码 → 落盘 SHA256 对比 → blob 回填二次下载。
 //! 离线路径：mock 关停后下载 → 明确「需联网」错误。
@@ -181,7 +181,7 @@ async fn w8_attachment_offline_reports_network_required() {
     let _ = imap.addr;
 }
 
-/// 存量懒式补提取联网分支：W7 迁移重写后的存量形态（body_text 干净、无附件行、
+/// 存量懒式补提取联网分支：开发阶段 迁移重写后的存量形态（body_text 干净、无附件行、
 /// has_attachments=1）——手工插行模拟，refresh_attachments 联网重拉 BODY[TEXT]
 /// 现场提取入库。此用例需要附件行**不存在**而 has_attachments=true：直接插入
 /// NewMessage（绕过 sync 的自动提取）实现该形态。
@@ -201,7 +201,7 @@ async fn w8_refresh_attachments_backfills_legacy_message() {
         .expect("add_account");
     // 不跑 sync（避免自动提取）——但文件夹必须有：先 sync 一次让 INBOX 建档
     core.sync_account(account_id, Box::new(NopCb)).await.expect("sync");
-    // 存量形态：附件行清空（W7 已迁移正文）——通过门面没有清附件用例，
+    // 存量形态：附件行清空（开发阶段 已迁移正文）——通过门面没有清附件用例，
     // refresh 幂等分支会直接返回；此处验证「有行幂等」与「无行报错」两个分支
     let folders = core.list_folders(account_id).await.expect("folders");
     let inbox = folders.iter().find(|f| f.remote_name == "INBOX").unwrap();

@@ -1,5 +1,5 @@
 //! SMTP 发送客户端（07 §5）：EHLO → SIZE 探测 → STARTTLS(587)/隐式TLS(465) → AUTH 协商
-//! （LOGIN 优先于 PLAIN，R-20261203-005：QQ smtp.qq.com:465 不支持 AUTH PLAIN）→
+//! （LOGIN 优先于 PLAIN，相关改进：QQ smtp.qq.com:465 不支持 AUTH PLAIN）→
 //! MAIL FROM/RCPT TO/DATA（点倒置 dot-stuffing）→ 成功记录 message_id。
 //! 重试状态机：attempts ≤ 5，退避 1m/5m/15m/1h/6h（`smtp_retry_delay_ms`），由门面
 //! outbox 循环驱动；发送失败原因映射用户可读文案由 UI 层做（last_error 存原始响应）。
@@ -33,7 +33,7 @@ pub struct SmtpConfig {
     pub host: String,
     pub port: u16,
     pub security: Security,
-    /// M1-W34（R-20261204-102）：代理隧道目标（None = 直连）。
+    /// 开发阶段（相关改进）：代理隧道目标（None = 直连）。
     /// 隧道建立后再 TLS 握手（07 §8.3 架构不变）。
     pub proxy: Option<ProxyTarget>,
 }
@@ -43,7 +43,7 @@ impl SmtpConfig {
         Self { host: host.into(), port, security, proxy: None }
     }
 
-    /// M1-W34：带代理目标构造（test_connection / 门面注入用）。
+    /// 开发阶段：带代理目标构造（test_connection / 门面注入用）。
     pub fn with_proxy(mut self, proxy: Option<ProxyTarget>) -> Self {
         self.proxy = proxy;
         self
@@ -57,7 +57,7 @@ pub enum AuthMech {
     Plain,
     /// RFC 4954 AUTH LOGIN 状态机（QQ 等服务器仅支持此机制）。
     Login,
-    /// RFC 7628 XOAUTH2（OAuth 账户；R-20261211-021 起真发，07 §6）。
+    /// RFC 7628 XOAUTH2（OAuth 账户；相关改进 起真发，07 §6）。
     Xoauth2,
     /// RFC 2195 CRAM-MD5（识别但不实现）。
     CramMd5,
@@ -147,7 +147,7 @@ pub fn parse_ehlo_extensions(lines: &[String]) -> SmtpCaps {
 }
 
 /// AUTH 机制选择策略（ADR 建议 v0.1o 输入）：交集中 **LOGIN 优先于 PLAIN**（QQ 场景）；
-/// 仅宣告 XOAUTH2 → `Xoauth2`（R-20261211-021 起真发，`auth()` 会把 secret 当
+/// 仅宣告 XOAUTH2 → `Xoauth2`（相关改进 起真发，`auth()` 会把 secret 当
 /// access token 送 RFC 7628 载荷）；仅 CRAM-MD5 → Unsupported；未宣告任何 AUTH →
 /// Auth 结构化错误（带 EHLO 扩展清单原文）。
 pub fn negotiate_auth_mech(server_mechs: &[AuthMech], ehlo_extensions: &[String]) -> Result<AuthMech, ProtocolError> {
@@ -279,7 +279,7 @@ impl SmtpClient {
     /// 连接 + EHLO（+ STARTTLS 升级按配置强制）。
     pub async fn connect(&mut self) -> Result<SmtpCaps, ProtocolError> {
         let timeout = Duration::from_secs(15);
-        // M1-W34：代理经 dial_with_proxy（None = 直连回归路径）
+        // 开发阶段：代理经 dial_with_proxy（None = 直连回归路径）
         let tcp = dial_with_proxy(self.config.proxy.as_ref(), &self.config.host, self.config.port, timeout)
             .await
             .map_err(|e| match e {
@@ -345,7 +345,7 @@ impl SmtpClient {
         Ok(())
     }
 
-    /// AUTH LOGIN 状态机（RFC 4954；R-20261203-005 QQ 场景）：
+    /// AUTH LOGIN 状态机（RFC 4954；相关改进 QQ 场景）：
     /// `AUTH LOGIN` → 期待 334（裸提示或 base64 "VXNlcm5hbWU6" 均接受，不依赖提示文本）
     /// → 发 base64(完整邮箱) → 期待 334 → 发 base64(授权码) → 期待 235；
     /// 每步非预期码即失败，错误文本携带服务器原文。
@@ -370,7 +370,7 @@ impl SmtpClient {
         Ok(())
     }
 
-    /// AUTH XOAUTH2（RFC 7628 §3.2；07 §6 OAuth 账户真发，R-20261211-021）：
+    /// AUTH XOAUTH2（RFC 7628 §3.2；07 §6 OAuth 账户真发，相关改进）：
     /// 单行 initial response `AUTH XOAUTH2 <base64("user=<email>\x01auth=Bearer <tok>\x01\x01")>`。
     ///
     /// 成功码 235。失败两态都覆盖：
@@ -425,7 +425,7 @@ impl SmtpClient {
     }
 
     /// AUTH 机制协商入口（门面 send/test_connection 统一走这里）：
-    /// 交集中 LOGIN 优先于 PLAIN；XOAUTH2 已在 R-20261211-021 真发（OAuth 账户的
+    /// 交集中 LOGIN 优先于 PLAIN；XOAUTH2 已在 相关改进 真发（OAuth 账户的
     /// secret 位即 access token）；CRAM-MD5 → Unsupported；
     /// 服务器未宣告任何 AUTH 扩展 → Auth 结构化错误（含 EHLO 扩展清单）。
     pub async fn auth(&mut self, username: &str, password: &str) -> Result<(), ProtocolError> {
@@ -461,7 +461,7 @@ impl SmtpClient {
                 )));
             }
         } else if data.len() > SMTP_UNKNOWN_SIZE_WARN_BYTES {
-            // R-20261211-021 子项（07 §11「无 SIZE 扩展按 25MB 预警」）：服务器未
+            // 相关改进 子项（07 §11「无 SIZE 扩展按 25MB 预警」）：服务器未
             // 宣告 SIZE（RFC 1870 可选）→ 本地无从取上限，按 25MB 预警线拦下，
             // 与「宣告 SIZE 且超限」同族 `Limit` 错误（outbox 状态机/前端提示同
             // 一条通道）；文案指引改走链接/网盘（Jmail 不做云中转）。
@@ -628,7 +628,7 @@ mod tests {
 
     #[test]
     fn negotiate_xoauth2_now_supported_crammd5_still_unsupported() {
-        // R-20261211-021：XOAUTH2 已真发 → 仅宣告 XOAUTH2 时协商到 Xoauth2（不再 Unsupported）
+        // 相关改进：XOAUTH2 已真发 → 仅宣告 XOAUTH2 时协商到 Xoauth2（不再 Unsupported）
         let m = negotiate_auth_mech(&[AuthMech::Xoauth2], &["AUTH XOAUTH2".into()]).unwrap();
         assert_eq!(m, AuthMech::Xoauth2);
         // 仍有 LOGIN/PLAIN 时优先口令机制（OAuth 账户由门面直接走 auth_xoauth2）
@@ -653,7 +653,7 @@ mod tests {
         assert_eq!(dec2, b"\x00me@qq.test\x00authcode");
     }
 
-    // ── T3（R-20261211-021 子项）：无 SIZE 扩展 → 25MB 本地预警 ──────────────
+    // ── T3（相关改进 子项）：无 SIZE 扩展 → 25MB 本地预警 ──────────────
 
     /// `send` 的 SIZE 检查发生在**任何线上写之前**（早于 MAIL FROM）——因此
     /// 不建连接即可直测本地拦截分支：`caps.size_max = None`（服务器未宣告

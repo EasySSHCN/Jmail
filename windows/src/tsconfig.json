@@ -15,5 +15,5 @@
     "isolatedModules": true,
     "noEmit": true
   },
-  "include": ["src", "src-sync", "src-splash"]
+  "include": ["src", "src-sync", "src-splash", "src-src"]
 }

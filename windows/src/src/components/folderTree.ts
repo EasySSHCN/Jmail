@@ -1,4 +1,4 @@
-// R-20261216 层级文件夹：Sidebar 树构建的唯一口径。
+// 相关改进 层级文件夹：Sidebar 树构建的唯一口径。
 // 只按 parent_id 建树，不按 remoteName/displayName 的 "/" 前缀或组名归类。
 import { decodeImapUtf7 } from "./format";
 import type { FolderDto } from "../api/types";
@@ -76,7 +76,7 @@ export function folderDisplayLabel(f: FolderDto): string {
   return display || folderLeafName(f.remoteName, delim);
 }
 
-/** 非特殊根夹聚合组的口径（R-20261218）：若某个根夹本身就是「其他文件夹」
+/** 非特殊根夹聚合组的口径（相关改进）：若某个根夹本身就是「其他文件夹」
  * （QQ 个人文件夹真实父节点），它充当组头，不再叠一个同名虚拟组头；组内条目
  * 为其子夹 + 其余根夹（根自身不重复出现）。否则沿用虚拟组头。 */
 export interface OtherGroupLayout {

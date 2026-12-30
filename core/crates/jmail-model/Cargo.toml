@@ -3,7 +3,7 @@ name = "jmail-model"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Jmail DTO/枚举/schema_version —— 三端唯一字段定义源（D-24）"
+description = "Jmail DTO/枚举/schema_version —— 三端唯一字段定义源（设计决策）"
 
 [dependencies]
 serde.workspace = true

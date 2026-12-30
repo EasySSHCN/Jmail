@@ -1,6 +1,6 @@
-//! 凭据库：`CredentialStore` trait（07 §9.1 `KeyStore` 同义接口，D-15 三端注入）+ 三实现：
+//! 凭据库：`CredentialStore` trait（07 §9.1 `KeyStore` 同义接口，凭据保管 三端注入）+ 三实现：
 //! - `DpapiStore`（安装模式，per-cred 文件落盘；保护/解保护经注入的 `DpapiProvider`——
-//!   平台 FFI 在 jmail-platform，D-02 红线修正 M1-W3）；
+//!   平台 FFI 在 jmail-platform，分层架构 规范修正 开发阶段）；
 //! - `PortableStore`（便携主密码：`secrets.enc`，KEK = Argon2id，XChaCha20-Poly1305 条目）；
 //! - `EphemeralStore`（"不保存凭据"档，04 §4.3 三选一，仅内存）。
 //! 密钥材料 `SecretVec` 零化（zeroize）；DB 与日志只存 cred_ref（02 §6.1）。
@@ -14,7 +14,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use zeroize::Zeroize;
 
-/// 敏感字节串：Drop 时零化底层内存（D-15 密钥材料纪律）。
+/// 敏感字节串：Drop 时零化底层内存（凭据保管 密钥材料纪律）。
 #[derive(Clone)]
 pub struct SecretVec(Vec<u8>);
 
@@ -57,7 +57,7 @@ fn file_name_for(cred_ref: &str) -> String {
 }
 
 // ── DPAPI（安装模式）────────────────────────────────────────
-// M1-W3（D-02 红线修正）：平台 FFI 已归位 jmail-platform（DpapiProvider trait +
+// 开发阶段（分层架构 规范修正）：平台 FFI 已归位 jmail-platform（DpapiProvider trait +
 // WindowsDpapiProvider 默认实现）；本结构只经注入的 provider 调用，全平台可编译
 // （非 Windows 用内存 mock provider 测试文件布局语义）。
 
@@ -347,7 +347,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    // ── M1-W3（D-02 修正）：内存 mock provider 注入测试（全平台可跑）──────────
+    // ── 开发阶段（分层架构 修正）：内存 mock provider 注入测试（全平台可跑）──────────
 
     /// 内存 mock DPAPI provider：无状态可逆变换（与 DPAPI 用户绑定语义对齐——
     /// protect 不落内存映射，密文自带 `MOCKDPAPI:` 标记以便断言 provider 真实被调用）。

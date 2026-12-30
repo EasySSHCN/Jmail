@@ -157,7 +157,7 @@ async fn full_facade_flow() {
     let _ = Duration::from_secs(0);
 }
 
-// ── M1-W3：接口缺口十项门面用例（W2 报告 §7）─────────────────────────────────
+// ── 开发阶段：接口缺口十项门面用例（开发阶段 报告 §7）─────────────────────────────────
 
 #[tokio::test(flavor = "multi_thread")]
 async fn w3_list_accounts_test_connection_thread_messages_flags() {
@@ -246,7 +246,7 @@ async fn w3_delete_account_soft_and_purge() {
     assert_eq!(rep2.mode, "purged");
     assert!(core.list_threads(account_id, None, 0, 10).await.unwrap().is_empty(), "purge 后邮件清空");
     assert!(core.list_folders(account_id).await.unwrap().is_empty(), "文件夹清空");
-    // 不存在账户（W1 口径：StoreError 统一映射为 JmailError::Store 文本）
+    // 不存在账户（开发阶段 口径：StoreError 统一映射为 JmailError::Store 文本）
     let rep3 = core.delete_account(999_999, false).await.expect_err("软删不存在 → 错误");
     assert!(rep3.to_string().contains("not found"), "实际: {rep3}");
 }
@@ -324,7 +324,7 @@ async fn w3_safe_html_and_event_stream_shape() {
     let report = core.sync_account(account_id, cb).await.expect("sync");
     assert_eq!(report.pulled_new, 2);
 
-    // 缺口 #8：safe_html（ammonia 净化；脚本/事件属性剥离；W15 起远程 img
+    // 缺口 #8：safe_html（ammonia 净化；脚本/事件属性剥离；开发阶段 起远程 img
     // src 提升 data-jurl——默认不加载，任何形态存活 src 不得出现）
     let inbox = core.list_folders(account_id).await.expect("folders").into_iter()
         .find(|f| f.remote_name == "INBOX").unwrap();
@@ -342,7 +342,52 @@ async fn w3_safe_html_and_event_stream_shape() {
     assert!(plain_detail.safe_html.is_none(), "纯文本邮件无 safe_html");
 }
 
-/// W15 R-W4#3：发件队列独立页后端——count/单条重试（失败→重试成功）/
+/// 会话聚合阅读（`list_thread_messages`）的 `safe_html` 投影必须与
+/// `get_message` 同源：HTML-only 消息两条路径均非空且逐字节一致，
+/// 纯文本消息两条路径均保持 `safe_html = None`（本地 mock IMAP fixture）。
+#[tokio::test(flavor = "multi_thread")]
+async fn w3_thread_messages_safe_html_matches_get_message() {
+    let html_mail = jmail_protocol::testmock::MockMessage::new(
+        1, "HTML 通知", "no-reply@example.test", "me@local.test",
+        "<p>点 <b>这里</b></p><script>alert(1)</script><img src=https://track.test/x onerror=y()>",
+    );
+    let plain_mail = jmail_protocol::testmock::MockMessage::new(
+        2, "纯文本", "a@b.test", "me@local.test", "plain body",
+    );
+    let imap = spawn_mini_imap(MiniImapConfig::new(
+        "me@local.test", "pw123", vec![html_mail, plain_mail],
+    )).await;
+    let smtp = spawn_mini_smtp(Some(10_485_760), Some(("me@local.test".into(), "pw123".into()))).await;
+    let dir = temp_dir("w3htmlagg");
+    let db_path = std::path::Path::new(&dir).join("jmail.db").to_string_lossy().into_owned();
+    let core = JmailCore::new(db_path, dir, Some("主密码".into())).expect("new core");
+    let account_id = core.add_account(account_cfg(imap.addr.port(), smtp.addr.port()), "pw123".into()).await.expect("add");
+    let cb = Box::new(CollectingCb(std::sync::Mutex::new(Vec::new())));
+    let report = core.sync_account(account_id, cb).await.expect("sync");
+    assert_eq!(report.pulled_new, 2);
+
+    let threads = core.list_threads(account_id, None, 0, 10).await.expect("threads");
+    let t_html = threads.iter().find(|t| t.subject.as_deref() == Some("HTML 通知")).expect("HTML 会话");
+    let t_plain = threads.iter().find(|t| t.subject.as_deref() == Some("纯文本")).expect("纯文本会话");
+
+    let in_html = core.list_thread_messages(t_html.thread_id, 0, 10).await.expect("list_thread_messages html");
+    assert_eq!(in_html.len(), 1, "单封 HTML 会话");
+    let detail = core.get_message(in_html[0].id).await.expect("get_message html");
+    let agg = in_html[0].safe_html.as_deref().expect("会话聚合投影应补填 safe_html");
+    let det = detail.safe_html.as_deref().expect("get_message 应给 safe_html");
+    assert!(!agg.is_empty(), "聚合投影 safe_html 非空");
+    assert_eq!(agg, det, "get_message 与 list_thread_messages 的 safe_html 必须一致");
+    assert!(!agg.contains("<script"), "脚本剥离: {agg}");
+    assert!(!agg.contains("onerror"), "事件属性剥离: {agg}");
+
+    let in_plain = core.list_thread_messages(t_plain.thread_id, 0, 10).await.expect("list_thread_messages plain");
+    assert_eq!(in_plain.len(), 1, "单封纯文本会话");
+    assert!(in_plain[0].safe_html.is_none(), "纯文本消息聚合投影 safe_html=None");
+    let plain_detail = core.get_message(in_plain[0].id).await.expect("get_message plain");
+    assert!(plain_detail.safe_html.is_none(), "纯文本消息 get_message safe_html=None");
+}
+
+/// 开发阶段 开发阶段#3：发件队列独立页后端——count/单条重试（失败→重试成功）/
 /// 单条取消（retrying → failed 用户取消）/终态护栏。
 #[tokio::test(flavor = "multi_thread")]
 async fn w15_outbox_page_retry_and_cancel() {

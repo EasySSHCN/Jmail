@@ -82,14 +82,14 @@ const done = (accountId: number, email: string, pulledNew: number): SyncDoneLike
 {
   const n = makeNotifier();
   n.beginRound();
-  n.record(done(1, "info8@126.com", 2));
+  n.record(done(1, "info8@example.test", 2));
   n.finishRound();
   check("①a 单账号 2 封 → 恰好一条通知", shown.length === 1);
-  check("①b 标题=账号邮箱", shown[0]?.title === "info8@126.com");
+  check("①b 标题=账号邮箱", shown[0]?.title === "info8@example.test");
   check("①c 正文=您收到 2 封新邮件。", shown[0]?.body === "您收到 2 封新邮件。");
   check(
     "①d 内容仅账号+计数（无发件人/主题/正文）",
-    shown[0]?.title === "info8@126.com" && /^您收到 \d+ 封新邮件。$/.test(shown[0]?.body ?? ""),
+    shown[0]?.title === "info8@example.test" && /^您收到 \d+ 封新邮件。$/.test(shown[0]?.body ?? ""),
   );
 }
 
@@ -99,21 +99,21 @@ const done = (accountId: number, email: string, pulledNew: number): SyncDoneLike
   const n = makeNotifier();
   n.beginRound();
   // 同账号同轮重复 done 事件（重放/重复）：不重复累加，取较大值
-  n.record(done(1, "info8@126.com", 2));
-  n.record(done(1, "info8@126.com", 2));
-  n.record(done(1, "info8@126.com", 3));
+  n.record(done(1, "info8@example.test", 2));
+  n.record(done(1, "info8@example.test", 2));
+  n.record(done(1, "info8@example.test", 3));
   // 多账号：各一条
   n.record(done(2, "work@example.com", 1));
   n.finishRound();
   check("②a 同轮多账号 → 每账号一条（共 2 条）", shown.length === 2);
-  const a1 = shown.find((s) => s.title === "info8@126.com");
+  const a1 = shown.find((s) => s.title === "info8@example.test");
   const a2 = shown.find((s) => s.title === "work@example.com");
   check("②b 同账号重复 done 不重复计（取较大值 3 而非相加 7）", a1?.body === "您收到 3 封新邮件。");
   check("②c 另一账号独立计数 1", a2?.body === "您收到 1 封新邮件。");
   // 同轮合并：一轮内同账号只此一条，无逐封通知
   check(
     "②d 同轮仅按账号各一条（无逐封刷屏）",
-    shown.filter((s) => s.title === "info8@126.com").length === 1,
+    shown.filter((s) => s.title === "info8@example.test").length === 1,
   );
 }
 
@@ -123,20 +123,20 @@ const done = (accountId: number, email: string, pulledNew: number): SyncDoneLike
   const n = makeNotifier();
   enabled = false;
   n.beginRound();
-  n.record(done(1, "info8@126.com", 5));
+  n.record(done(1, "info8@example.test", 5));
   n.finishRound();
   check("③a notifyOn=false → 不弹", shown.length === 0);
   // 关闭时应丢弃冷却中的待发累积，之后重开也不补弹
   enabled = true;
   n.beginRound();
-  n.record(done(1, "info8@126.com", 1));
+  n.record(done(1, "info8@example.test", 1));
   n.finishRound();
   check("③b 重新开启后新一轮正常弹", shown.length === 1);
   // 冷却中途关闭 → 定时器到期也不弹
   shown = [];
   enabled = true;
   n.beginRound();
-  n.record(done(1, "info8@126.com", 2));
+  n.record(done(1, "info8@example.test", 2));
   n.finishRound(); // 距离上次通知 0ms → 冷却中（deferred）
   check("③c 冷却中暂不弹", shown.length === 0);
   enabled = false;
@@ -180,7 +180,7 @@ const done = (accountId: number, email: string, pulledNew: number): SyncDoneLike
   enabled = true;
   const n = makeNotifier();
   n.beginRound();
-  n.record(done(7, "info8@126.com", 2));
+  n.record(done(7, "info8@example.test", 2));
   n.finishRound();
   check("⑤a 通知发出携带账号 id（通知 id = accountId）", shown[0]?.accountId === 7);
   const ev = (id: unknown, actionId = "tap") => ({ actionId, notification: { id } });
@@ -214,17 +214,17 @@ const done = (accountId: number, email: string, pulledNew: number): SyncDoneLike
   now = 5_000_000;
   const n = makeNotifier(); // 默认 60s 冷却
   n.beginRound();
-  n.record(done(1, "info8@126.com", 1));
+  n.record(done(1, "info8@example.test", 1));
   n.finishRound();
   check("⑥a 首轮立即弹 1 条", shown.length === 1 && shown[0].body === "您收到 1 封新邮件。");
   advance(10_000);
   n.beginRound();
-  n.record(done(1, "info8@126.com", 2));
+  n.record(done(1, "info8@example.test", 2));
   n.finishRound();
   check("⑥b 10s 后连续同步：冷却中不弹", shown.length === 1);
   advance(10_000);
   n.beginRound();
-  n.record(done(1, "info8@126.com", 3));
+  n.record(done(1, "info8@example.test", 3));
   n.finishRound();
   check("⑥c 再过 10s 再同步：仍不弹", shown.length === 1);
   // 另一账号不受账号 1 冷却影响（每账号独立冷却）
@@ -234,12 +234,12 @@ const done = (accountId: number, email: string, pulledNew: number): SyncDoneLike
   check("⑥d 其他账号独立冷却：立即弹 1 条", shown.length === 2 && shown[1].title === "work@example.com");
   // 冷却到期：账号 1 合并跨轮计数 2+3=5 一条发出（不再逐轮发）
   advance(40_000); // 首轮后 60s
-  const acct1 = shown.filter((s) => s.title === "info8@126.com");
+  const acct1 = shown.filter((s) => s.title === "info8@example.test");
   check("⑥e 冷却到期合并为一条（2 条累积 → 总条数 2）", acct1.length === 2);
   check("⑥f 合并计数 2+3=5", acct1[1]?.body === "您收到 5 封新邮件。");
   // 再等 60s 不再重发
   advance(120_000);
-  check("⑥g 冷却结束后不重复弹", shown.filter((s) => s.title === "info8@126.com").length === 2);
+  check("⑥g 冷却结束后不重复弹", shown.filter((s) => s.title === "info8@example.test").length === 2);
   n.dispose();
 }
 
@@ -250,7 +250,7 @@ const done = (accountId: number, email: string, pulledNew: number): SyncDoneLike
   now = 8_000_000;
   const n = makeNotifier();
   n.beginRound();
-  n.record(done(1, "info8@126.com", 2));
+  n.record(done(1, "info8@example.test", 2));
   n.record({ accountId: 2, email: "f@example.com", state: "failed", pulledNew: 9 });
   n.discardRound(); // 模拟本轮有失败（既有口径：有失败不触发新邮件通知）
   n.finishRound();
@@ -258,7 +258,7 @@ const done = (accountId: number, email: string, pulledNew: number): SyncDoneLike
   check("⑦b 失败/取消后状态栏不计（快照 0）", n.snapshot().total === 0);
 }
 
-// ── ⑨ 三轮同值（Windows 测试机 实测场景）：每轮 2 封、间隔 2min → 气泡与状态栏均每轮 2 ──
+// ── ⑨ 三轮同值（测试通道 实测场景）：每轮 2 封、间隔 2min → 气泡与状态栏均每轮 2 ──
 // 旧痛：气泡 2/2/2，状态栏按 MessageFetched 跨轮累计 2/4/6。现统一口径后状态栏 2/2/2。
 {
   shown = [];
@@ -270,7 +270,7 @@ const done = (accountId: number, email: string, pulledNew: number): SyncDoneLike
   for (let i = 0; i < 3; i++) {
     if (i > 0) advance(120_000);
     n.beginRound();
-    n.record(done(1, "ad@6xm.net", 2));
+    n.record(done(1, "ad@example.test", 2));
     n.finishRound();
     perRound.push({ body: shown[shown.length - 1]?.body, total: n.snapshot().total });
   }
@@ -288,17 +288,17 @@ const done = (accountId: number, email: string, pulledNew: number): SyncDoneLike
   snapshots = [];
   const n = makeNotifier(undefined, true);
   n.beginRound();
-  n.record(done(1, "info8@126.com", 2));
+  n.record(done(1, "info8@example.test", 2));
   n.finishRound();
   check("⑩a 首轮弹 2、快照 2", shown.length === 1 && shown[0].body === "您收到 2 封新邮件。" && n.snapshot().total === 2);
   advance(20_000);
   n.beginRound();
-  n.record(done(1, "info8@126.com", 2));
+  n.record(done(1, "info8@example.test", 2));
   n.finishRound();
   check("⑩b 冷却内新一轮 2：不弹、状态栏待发 2", shown.length === 1 && n.snapshot().total === 2);
   advance(20_000);
   n.beginRound();
-  n.record(done(1, "info8@126.com", 2));
+  n.record(done(1, "info8@example.test", 2));
   n.finishRound();
   check("⑩c 冷却内再一轮 2：合并待发 4、状态栏 4", shown.length === 1 && n.snapshot().total === 4);
   advance(20_000); // 首轮后 60s → 冷却到期发出合并的 4
@@ -324,7 +324,7 @@ const done = (accountId: number, email: string, pulledNew: number): SyncDoneLike
   enabled = false;
   const n = makeNotifier();
   n.beginRound();
-  n.record(done(1, "info8@126.com", 5));
+  n.record(done(1, "info8@example.test", 5));
   n.finishRound();
   check("⑪a notifyOn=false：不弹、状态栏本轮 5", shown.length === 0 && n.snapshot().total === 5);
   enabled = true;

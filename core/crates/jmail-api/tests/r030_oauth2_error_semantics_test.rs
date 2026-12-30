@@ -1,6 +1,6 @@
-//! R-20261211-030：OAuth2 未完成授权时的**明确错误**语义（真机判据⑤的代码级证据）。
+//! 相关改进：OAuth2 未完成授权时的**明确错误**语义（真机判据⑤的代码级证据）。
 //!
-//! 背景：v0.8.0 把 OAuth2 档收窄隐藏（R-025），R-026 放开档位后必须保证「选了但没走
+//! 背景：v0.8.0 把 OAuth2 档收窄隐藏（相关改进），相关改进 放开档位后必须保证「选了但没走
 //! 授权」不是静默失败或含糊的服务器认证失败，而是明确告知缺 access token / CLIENT_ID。
 //!
 //! 说明：本测试只覆盖「错误语义」这一层；真实 OAuth 授权流（code→token）需外部
@@ -48,7 +48,7 @@ async fn oauth2_account_without_token_reports_clear_error() {
         pop3_security: None,
         sync_window_days: 90,
     };
-    // R-20261211-033：现在在 **add_account 阶段**即拒绝（不再等到 sync 才炸）
+    // 相关改进：现在在 **add_account 阶段**即拒绝（不再等到 sync 才炸）
     let err = core
         .add_account(cfg, String::new())
         .await
@@ -66,7 +66,7 @@ async fn oauth2_account_without_token_reports_clear_error() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// R-20261211-033 正向：授权流写入的 token（带 `oauth2:` 前缀）应被 add_account 接受。
+/// 相关改进 正向：授权流写入的 token（带 `oauth2:` 前缀）应被 add_account 接受。
 #[tokio::test]
 async fn oauth2_account_with_authorized_token_is_accepted() {
     let (dir, db) = tmp("oauth-ok");
@@ -139,7 +139,7 @@ async fn pop3_oauth2_without_token_reports_clear_error() {
     let msg = format!("{err:?}");
     assert!(
         !msg.contains("imap_host"),
-        "不应再出现「缺 imap_host」（那是 R-025 收窄前的错误语义），实际: {msg}"
+        "不应再出现「缺 imap_host」（那是 相关改进 收窄前的错误语义），实际: {msg}"
     );
     assert!(msg.contains("授权") || msg.contains("access token"), "实际: {msg}");
 

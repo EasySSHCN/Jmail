@@ -1,4 +1,4 @@
-//! M1-W34（R-20261204-102）：代理隧道建立——SOCKS5（RFC 1928/1929）与 HTTP CONNECT。
+//! 开发阶段（相关改进）：代理隧道建立——SOCKS5（RFC 1928/1929）与 HTTP CONNECT。
 //!
 //! 手写零依赖（"最小依赖"路径，dpapi.rs 同款口径；不引 tokio-socks——
 //! LTO=fat 体积门禁 + v0.1j 协议栈自建精神）。架构约束（07 §8.3）：
@@ -7,7 +7,7 @@
 //! v0.1h/v0.1k）与协议状态机零改动。
 //!
 //! 错误全部带「代理(SOCKS5)/代理(HTTP)」前缀（Proto 变体），测试连接明细
-//! 可区分代理故障与目标服务器故障（D-19 脱敏口径：明细不含代理密码）。
+//! 可区分代理故障与目标服务器故障（日志脱敏 脱敏口径：明细不含代理密码）。
 
 use jmail_platform::{ProxyKind, ProxyTarget};
 use std::time::Duration;

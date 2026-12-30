@@ -23,7 +23,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * Android 应用内 OTA 统一模块（0.8.20 OTA M2）：
+ * Android 应用内 OTA 统一模块（0.8.20 OTA 开发阶段）：
  *
  *   拉取 `ota/mobile/manifest.json` + `.sig`
  *   → core raw Ed25519 验签（公钥 dff324bb…；[OtaSignature]）
@@ -323,7 +323,7 @@ object OtaManager {
             )
             throw OtaException(err, "apk identity mismatch")
         }
-        // release 构建额外断言：APK 证书必须恰为 0.8.20 起 release 证书 61327222…（OTA 评审结论①）
+        // release 构建额外断言：APK 证书必须恰为 0.8.20 起 release 证书 61327222…（OTA 裁定①）
         if (!OtaLogic.releaseCertOk(archive.certSha256, BuildConfig.DEBUG)) {
             apk.delete()
             DiagLog.add(TAG, "APK 证书不是期望的 release 证书（61327222…）")

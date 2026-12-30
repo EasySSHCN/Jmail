@@ -1,4 +1,4 @@
-// 通用格式化（ReaderPane / ThreadList 共用；R-026 总大小人类可读）。
+// 通用格式化（ReaderPane / ThreadList 共用；相关改进 总大小人类可读）。
 export function fmtSize(n: number): string {
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
@@ -6,7 +6,7 @@ export function fmtSize(n: number): string {
   return `${(n / 1024 / 1024 / 1024).toFixed(2)} GB`;
 }
 
-/** W35⑩：IMAP modified UTF-7（RFC 3501 §5.1.3）→ 可读名。
+/** 开发阶段⑩：IMAP modified UTF-7（RFC 3501 §5.1.3）→ 可读名。
  *  转移/映射弹窗选项括号内原名可读化（如 `&UXZO1mWHTvZZOQ-/222` → `其他文件夹/222`）；
  *  无 `&` 直接原样返回；解码失败段原样保留（永不抛错）。 */
 export function decodeImapUtf7(name: string): string {
@@ -31,7 +31,7 @@ export function decodeImapUtf7(name: string): string {
       break;
     }
     const raw = name.slice(i + 1, end);
-    // R-20261216-004：与 Rust 侧宽容解码同口径——段长 %4==1 非法；`,`→`/`；
+    // 相关改进：与 Rust 侧宽容解码同口径——段长 %4==1 非法；`,`→`/`；
     // 段内 `+`（标准 62 号）/`&`（modified 62 号残迹）都按 62 号接受。
     if (raw.length % 4 === 1) {
       out += name.slice(i, end + 1);

@@ -1,4 +1,4 @@
-//! libjmail_core_ohos —— Jmail（捷妹儿）鸿蒙 NAPI 绑定（M3 W1~W2）。
+//! libjmail_core_ohos —— Jmail（捷妹儿）鸿蒙 NAPI 绑定（开发阶段 开发阶段）。
 //!
 //! 选型：docs/06 §4.4 路径 B 手写 Node-API（ohos-rs 评估结论见交付报告）：
 //! 零第三方 NAPI 依赖、M0 ohos 链接配方直用、Promise/ThreadsafeFunction 语义
@@ -55,14 +55,14 @@ pub unsafe extern "C" fn napi_register_module_v1(env: napi::napi_env, exports: n
     export_fn(env, exports, "getMessage", Some(api::get_message_impl));
     export_fn(env, exports, "searchThreads", Some(api::search_threads_impl));
     export_fn(env, exports, "searchThreadsCount", Some(api::search_threads_count_impl));
-    // R-20261221-003「会话聚合开关」off 态：逐封平铺（行身份 = message.id）
+    // 相关改进「会话聚合开关」off 态：逐封平铺（行身份 = message.id）
     export_fn(env, exports, "listThreadsFlat", Some(api::list_threads_flat_impl));
     export_fn(env, exports, "listThreadsFlatCount", Some(api::list_threads_count_flat_impl));
     export_fn(env, exports, "searchThreadsFlat", Some(api::search_threads_flat_impl));
     export_fn(env, exports, "searchThreadsFlatCount", Some(api::search_threads_count_flat_impl));
     export_fn(env, exports, "saveDraft", Some(api::save_draft_impl));
     export_fn(env, exports, "updateDraft", Some(api::update_draft_impl));
-    // R-20261211-008：草稿箱列表/删除（鸿蒙侧补齐 UniFFI 同名能力）
+    // 相关改进：草稿箱列表/删除（鸿蒙侧补齐 UniFFI 同名能力）
     export_fn(env, exports, "listDrafts", Some(api::list_drafts_impl));
     export_fn(env, exports, "deleteDraft", Some(api::delete_draft_impl));
     export_fn(env, exports, "sendMail", Some(api::send_mail_impl));
@@ -118,7 +118,7 @@ pub unsafe extern "C" fn napi_register_module_v1(env: napi::napi_env, exports: n
     export_fn(env, exports, "updateRule", Some(api::update_rule_impl));
     export_fn(env, exports, "deleteRule", Some(api::delete_rule_impl));
     export_fn(env, exports, "setRuleEnabled", Some(api::set_rule_enabled_impl));
-    // 匿名设备统计上报（R-20261214-004）：core stats 原语的 NAPI 面（fail-silent）
+    // 匿名设备统计上报（相关改进）：core stats 原语的 NAPI 面（fail-silent）
     export_fn(env, exports, "statsSetEnabled", Some(api::stats_set_enabled_impl));
     export_fn(env, exports, "statsEnabled", Some(api::stats_enabled_impl));
     export_fn(env, exports, "statsAnonId", Some(api::stats_anon_id_impl));

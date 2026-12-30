@@ -1019,7 +1019,7 @@ data class Account (
     var `displayName`: kotlin.String?, 
     var `color`: kotlin.String?, 
     /**
-     * OAuth 提供方（`gmail`/`outlook`…；D-03，07 §6）。
+     * OAuth 提供方（`gmail`/`outlook`…；协议栈，07 §6）。
      */
     var `oauthProvider`: kotlin.String?, 
     /**
@@ -1033,14 +1033,14 @@ data class Account (
     var `smtpPort`: kotlin.Long?, 
     var `smtpSecurity`: Security?, 
     /**
-     * POP3 接收侧（R-20261211-026 / schema v9）：`provider = POP3` 时使用；
+     * POP3 接收侧（相关改进 / schema v9）：`provider = POP3` 时使用；
      * 非 POP3 账户为 NULL。与 imap/smtp 分离，避免把 POP3 端口写进 `imap_*`。
      */
     var `pop3Host`: kotlin.String?, 
     var `pop3Port`: kotlin.Long?, 
     var `pop3Security`: Security?, 
     /**
-     * KeyStore 键名（D-15：DB 只存 cred_ref，不存凭据材料）。
+     * KeyStore 键名（凭据保管：DB 只存 cred_ref，不存凭据材料）。
      */
     var `credRef`: kotlin.String, 
     var `syncWindowDays`: kotlin.Long, 
@@ -1190,7 +1190,7 @@ data class Attachment (
     var `isInline`: kotlin.Boolean, 
     var `blobRef`: kotlin.String, 
     /**
-     * IMAP BODY[part] 部件路径（R-20261203-018：按需 FETCH 拉取依据；
+     * IMAP BODY[part] 部件路径（相关改进：按需 FETCH 拉取依据；
      * 空 = 顶层单部件附件，按 BODY[TEXT] 全段兜底；已落盘 blob 后无需再拉）。
      */
     var `partPath`: kotlin.String, 
@@ -1252,7 +1252,7 @@ public object FfiConverterTypeAttachment: FfiConverterRustBuffer<Attachment> {
 
 
 /**
- * 通讯录联系人（`contact` 表全列，迁移 v6；R-052 P3⑦ 完整链路）。
+ * 通讯录联系人（`contact` 表全列，迁移 v6；相关改进 P3⑦ 完整链路）。
  */
 data class Contact (
     var `id`: kotlin.Long, 
@@ -1320,7 +1320,7 @@ public object FfiConverterTypeContact: FfiConverterRustBuffer<Contact> {
 
 
 /**
- * 绑定设备（`device` 表全列，迁移 v5；R-052 P3⑨ Pro 设备绑定）。
+ * 绑定设备（`device` 表全列，迁移 v5；相关改进 P3⑨ Pro 设备绑定）。
  */
 data class DeviceInfo (
     var `id`: kotlin.Long, 
@@ -1381,7 +1381,7 @@ public object FfiConverterTypeDeviceInfo: FfiConverterRustBuffer<DeviceInfo> {
 
 
 /**
- * 草稿（`draft` 表全列；body_ref 指向 blobs/ 逐文件 AEAD 密文，D-04a）。
+ * 草稿（`draft` 表全列；body_ref 指向 blobs/ 逐文件 AEAD 密文，分级加密）。
  */
 data class Draft (
     var `id`: kotlin.Long, 
@@ -1440,8 +1440,8 @@ public object FfiConverterTypeDraft: FfiConverterRustBuffer<Draft> {
 
 
 /**
- * 文件夹（`folder` 表全列；uidvalidity 变更 = 新 generation，D-13）。
- * W12 R-20261204-011：parent_id 支持自定义文件夹嵌套（建 INBOX 之下）；
+ * 文件夹（`folder` 表全列；uidvalidity 变更 = 新 generation，增量同步）。
+ * 开发阶段 相关改进：parent_id 支持自定义文件夹嵌套（建 INBOX 之下）；
  * is_protected = 默认五文件夹（INBOX/Drafts/Sent/Deleted/Spam）删除/改名保护。
  */
 data class Folder (
@@ -1655,9 +1655,9 @@ public object FfiConverterTypeLabel: FfiConverterRustBuffer<Label> {
 /**
  * 邮件（`message` 表全列；rowid 为 FTS5 外部内容表 content_rowid）。
  *
- * `from_text` / `recipients` / `snippet_text` / `fts_tokens` 为 M1 派生列：
- * 前三者是人读展示文本，`fts_tokens` 为入库前预分词 token 列（项目协调 M1-W1 预决策，
- * ADR 登记由 项目协调 负责）；`snippet` 原列名按 ADR 改为 `snippet_text`。
+ * `from_text` / `recipients` / `snippet_text` / `fts_tokens` 为 开发阶段 派生列：
+ * 前三者是人读展示文本，`fts_tokens` 为入库前预分词 token 列（维护人 开发阶段 预决策，
+ * ADR 登记由 维护人负责）；`snippet` 原列名按 ADR 改为 `snippet_text`。
  */
 data class Message (
     var `id`: kotlin.Long, 
@@ -1706,7 +1706,7 @@ data class Message (
     var `hasAttachments`: kotlin.Boolean, 
     var `bodyHtmlRef`: kotlin.String?, 
     /**
-     * raw MIME 内容寻址引用：`blobs/<account>/<aa>/<bb>/<sha256>.zst`（D-04）。
+     * raw MIME 内容寻址引用：`blobs/<account>/<aa>/<bb>/<sha256>.zst`（本地存储）。
      */
     var `rawRef`: kotlin.String?, 
     var `threadId`: kotlin.Long, 
@@ -2098,7 +2098,7 @@ public object FfiConverterTypeRule: FfiConverterRustBuffer<Rule> {
 
 
 /**
- * 待上推同步操作（`sync_op` 表全列；先落队列再批量上推，D-13/D-14）。
+ * 待上推同步操作（`sync_op` 表全列；先落队列再批量上推，增量同步/冲突回放）。
  */
 data class SyncOp (
     var `id`: kotlin.Long, 
@@ -2165,7 +2165,7 @@ public object FfiConverterTypeSyncOp: FfiConverterRustBuffer<SyncOp> {
 
 
 /**
- * 会话（`thread` 表全列；list_threads 统一命名，D-24）。
+ * 会话（`thread` 表全列；list_threads 统一命名，统一标识）。
  */
 data class Thread (
     var `id`: kotlin.Long, 
@@ -2399,11 +2399,11 @@ enum class Provider {
      */
     POP3,
     /**
-     * Gmail API（REST，公测主通道，D-03）。
+     * Gmail API（REST，公测主通道，协议栈）。
      */
     GMAIL,
     /**
-     * JMAP（RFC 8620/8621，feature gate 预留，D-03）。
+     * JMAP（RFC 8620/8621，feature gate 预留，协议栈）。
      */
     JMAP;
     companion object
@@ -2432,7 +2432,7 @@ public object FfiConverterTypeProvider: FfiConverterRustBuffer<Provider> {
 
 
 /**
- * TLS 安全策略（`imap_security` / `smtp_security` TEXT；`none` 明文仅用户显式开启，D-16）。
+ * TLS 安全策略（`imap_security` / `smtp_security` TEXT；`none` 明文仅用户显式开启，传输安全）。
  */
 
 enum class Security {
@@ -2524,7 +2524,7 @@ public object FfiConverterTypeSpecialUse: FfiConverterRustBuffer<SpecialUse> {
 
 
 /**
- * 待上推操作类型（`sync_op.op_type` TEXT，D-13/D-14）。
+ * 待上推操作类型（`sync_op.op_type` TEXT，增量同步/冲突回放）。
  */
 
 enum class SyncOpType {

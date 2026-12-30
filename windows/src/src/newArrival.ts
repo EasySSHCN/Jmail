@@ -1,4 +1,4 @@
-// R-20261221-008：本次同步「新到达集合」纯函数（Windows 0.8.22）。
+// 相关改进：本次同步「新到达集合」纯函数（Windows 0.8.22）。
 // 口径：
 //  - 数据源：壳侧 sync-all-state done 事件 newMailIds（壳侧经既有 SyncProgressCallback
 //    事件流聚合 core emit_new_message 的落库 rowid；store/UI 只消费本模块，禁直连）；

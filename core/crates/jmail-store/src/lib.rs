@@ -1,7 +1,7 @@
 
 ///! # jmail-store
 ///!
-///! 本地库层（D-04 / D-04a）：SQLCipher 加密打开序列（07 §10.2）、WAL、迁移框架
+///! 本地库层（本地存储 / 分级加密）：SQLCipher 加密打开序列（07 §10.2）、WAL、迁移框架
 ///! （`PRAGMA user_version` + 按序脚本）、12 表 DDL、FTS5 外部内容表（`message_fts`，
 ///! content_rowid=message.rowid，第 5 列按 ADR 改名 `snippet_text`）、`jmail` 预分词器、
 ///! DAO/查询层（会话归并、搜索、分页）、加密 blob 存取。
@@ -38,11 +38,11 @@ pub enum StoreError {
     #[error("not found: {0}")]
     NotFound(String),
     
-// W12 R-011/010：业务配置拒绝（保护夹删除/跨账号 parent 等业务校验）。
+// 开发阶段 相关改进：业务配置拒绝（保护夹删除/跨账号 parent 等业务校验）。
     #[error("config: {0}")]
     Config(String),
 }
-/// schema 版本表（D-23）。
+/// schema 版本表（三端同库）。
 pub const META_DDL: &str = "CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL)";
 /// 随机生成 32B `db_key` 的 hex（64 字符；PRAGMA key 用 `x'...'` 注入）。
 pub fn generate_db_key_hex() -> String {
@@ -64,7 +64,7 @@ pub fn open_encrypted(path: &Path, db_key_hex: &str) -> rusqlite::Result<Connect
 pub fn apply_encryption(conn: &Connection, db_key_hex: &str) -> rusqlite::Result<()> {
     
 // 注意：SQLCipher PRAGMA key 的 hex 形式为 x'<hex>'，外层引号由 SQL 字符串承担。
-    // R-20261211-028（M2 硬指标「搜索 ≤200ms」性能收口）：
+    // 相关改进（开发阶段 硬指标「搜索 ≤200ms」性能收口）：
     //   · `cipher_memory_security = OFF`：SQLCipher 4.x 默认 ON，每次分配/释放都
     //     mlock + 清零，代价随查询量线性放大（实测 debug 下搜索 p50≈190ms）。
     //     权衡：关闭后密钥材料可能被换出到 swap/转储。移动端已有 OS 级保护
@@ -86,7 +86,7 @@ pub fn apply_encryption(conn: &Connection, db_key_hex: &str) -> rusqlite::Result
 /// SQLCipher 是否可用（PRAGMA cipher_version 非空即 codec 生效）。
 pub fn cipher_version(conn: &Connection) -> Option<String> {
     conn.query_row("PRAGMA cipher_version", [], |r| r.get::<_, String>(0)).ok()}
-/// raw MIME 内容寻址相对路径（R-20261203-013 ①修正口径：**相对 BlobStore 根**
+/// raw MIME 内容寻址相对路径（相关改进 ①修正口径：**相对 BlobStore 根**
 /// 的 `<account>/<aa>/<bb>/<sha256>.zst`，不再带 `blobs/` 前缀——旧口径把根
 /// 已是 `data\blobs` 又拼 `blobs/` 子段，落盘成双层 `data\blobs\blobs\…`）。
 /// 库内存量 blob_ref 仍为旧 `blobs/…` 形态：BlobStore 读取层剥前缀兼容。
@@ -94,7 +94,7 @@ pub fn blob_rel_path(account_id: i64, sha256_hex: &str) -> String {
     let h = sha256_hex.to_lowercase();
     let (aa, bb) = (&h[0..2], &h[2..4]);
     format!("{account_id}/{aa}/{bb}/{h}.zst")}
-/// WAL 体积阈值（R-20261203-013 ②）：超 32MB 触发 TRUNCATE checkpoint。
+/// WAL 体积阈值（相关改进 ②）：超 32MB 触发 TRUNCATE checkpoint。
 pub const WAL_CHECKPOINT_THRESHOLD: u64 = 32 * 1024 * 1024;
 #[cfg(test)]mod tests {
     use super::*;
@@ -113,7 +113,7 @@ pub const WAL_CHECKPOINT_THRESHOLD: u64 = 32 * 1024 * 1024;
         assert_eq!(
             blob_rel_path(7, &sha),
             format!("7/ab/cd/{sha}.zst"),
-            "R-20261203-013 ①：相对 BlobStore 根，无 blobs/ 前缀"
+            "相关改进 ①：相对 BlobStore 根，无 blobs/ 前缀"
         );
     }
     #[test]
@@ -150,7 +150,7 @@ pub const WAL_CHECKPOINT_THRESHOLD: u64 = 32 * 1024 * 1024;
             .expect("account");
         let fid = store.upsert_folder(acc, "INBOX", "收件箱", Some(jmail_model::SpecialUse::Inbox), 0).unwrap();
         
-// 模拟 W4 存量：body_text/snippet 都是 TEXT 段源文
+// 模拟 开发阶段 存量：body_text/snippet 都是 TEXT 段源文
         let source = "--Np_X1\r\nContent-Type: text/plain; charset=\"utf-8\"\r\n\
                       Content-Transfer-Encoding: base64\r\n\r\naGVsbG8g5L2g5aW9\r\n--Np_X1--\r\n";
         let legacy_snippet: String = source.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -211,7 +211,7 @@ pub const WAL_CHECKPOINT_THRESHOLD: u64 = 32 * 1024 * 1024;
             _ => panic!("clean insert"),
         }
     }
-    /// R-20261219（项目负责人 0.8.17 现场）：存量裸 base64 正文启动离线自愈。
+    /// 相关改进（项目负责人 0.8.17 现场）：存量裸 base64 正文启动离线自愈。
     /// 复现 项目负责人 现场两封同款形态：长中文简报 base64（76 列 CRLF 折行、无 BOM/尾随）
     /// + 自寄件 48 字符单行 base64。旧启动链路（migrate_legacy_bodies）0 行、正文
     /// 仍 base64（FAIL）；新迁移后正文/snippet 正确（PASS）。GBK/二进制/普通正文不动。
@@ -326,7 +326,7 @@ pub const WAL_CHECKPOINT_THRESHOLD: u64 = 32 * 1024 * 1024;
             .expect("account");
         let fid = store.upsert_folder(acc, "INBOX", "收件箱", Some(jmail_model::SpecialUse::Inbox), 0).unwrap();
         
-// 存量形态：body_text 与 snippet 都是源文（W4 入库派生）
+// 存量形态：body_text 与 snippet 都是源文（开发阶段 入库派生）
         
 // base64("重点段落正文，无乱码") = 6YeN54K55q616JC95q2j5paH77yM5peg5Lmx56CB
         let source = "--B7x\r\nContent-Type: text/plain; charset=\"utf-8\"\r\n\
@@ -377,11 +377,11 @@ pub const WAL_CHECKPOINT_THRESHOLD: u64 = 32 * 1024 * 1024;
         let _ = store.checkpoint_wal_truncate();
     }
     
-// W7（R-20261203-015 真实库实证）：v2 幂等锁死解除 + 嵌套 multipart 迁移落地
+// 开发阶段（相关改进 真实库实证）：v2 幂等锁死解除 + 嵌套 multipart 迁移落地
     
-// + has_attachments 回填（R-016 存量）。v2 版迁移因一层拆分不递归对嵌套形态
+// + has_attachments 回填（相关改进 存量）。v2 版迁移因一层拆分不递归对嵌套形态
     
-// 0 行重写即锁死（用户 真实库 12 封永久未迁移的根因）；v3 重跑必须落地。
+// 0 行重写即锁死（验收方 真实库 12 封永久未迁移的根因）；v3 重跑必须落地。
     #[test]
     fn r007w7_migrate_v2_lock_released_and_nested_fixture_migrates() {
         use crate::{NewAccountInput, NewMessage};
@@ -403,7 +403,7 @@ pub const WAL_CHECKPOINT_THRESHOLD: u64 = 32 * 1024 * 1024;
             .expect("account");
         let fid = store.upsert_folder(acc, "INBOX", "收件箱", Some(jmail_model::SpecialUse::Inbox), 0).unwrap();
         
-// 用户 真实库同构嵌套源文（mixed〔alternative(plain base64) + octet-stream〕）
+// 验收方 真实库同构嵌套源文（mixed〔alternative(plain base64) + octet-stream〕）
         let outer = "----=_NP_OUT";
         let inner = "----=_NP_IN";
         let nested = format!(
@@ -455,14 +455,14 @@ pub const WAL_CHECKPOINT_THRESHOLD: u64 = 32 * 1024 * 1024;
             got.body_text
         );
         assert!(got.body_text.len() < 200, "附件二进制未拼入正文: len={}", got.body_text.len());
-        assert!(got.has_attachments, "R-016 存量回填：附件邮件 has_attachments=true");
+        assert!(got.has_attachments, "相关改进 存量回填：附件邮件 has_attachments=true");
         assert_eq!(store.meta_get("legacy_body_reparse").unwrap().as_deref(), Some("v3"), "幂等键升级 v3");
         assert_eq!(store.migrate_legacy_bodies().unwrap(), 0, "v3 幂等：二次 0 行");
     }
     
-// W11 R-20261204-013：会话/搜索计数（分页条「共 Z 条」数据面）——
+// 开发阶段 相关改进：会话/搜索计数（分页条「共 Z 条」数据面）——
     
-// list_threads 同口径账号 count；W14 R-036：folder 过滤同步（Some = 仅含
+// list_threads 同口径账号 count；开发阶段 相关改进：folder 过滤同步（Some = 仅含
     
 // 该文件夹邮件的会话）。搜索计数 = FTS 命中会话去重（上限 5000）。
     #[test]
@@ -507,7 +507,7 @@ pub const WAL_CHECKPOINT_THRESHOLD: u64 = 32 * 1024 * 1024;
         store.insert_message(&mk_in(2, "c2@x", "欢迎加入", "欢迎使用本服务")).unwrap();
         store.insert_message(&mk_in(3, "c3@x", "再次提醒域名续费", "域名续费链接如下")).unwrap();
         
-// W14 R-036：归档文件夹一封（同会话语义不同 folder→独立 thread）
+// 开发阶段 相关改进：归档文件夹一封（同会话语义不同 folder→独立 thread）
         let mk_arc = mk_in(1, "a1@x", "归档邮件", "已归档的域名相关邮件");
         let m_arc = NewMessage { folder_id: arch, ..mk_arc };
         store.insert_message(&m_arc).unwrap();
@@ -532,7 +532,7 @@ pub const WAL_CHECKPOINT_THRESHOLD: u64 = 32 * 1024 * 1024;
         assert_eq!(store.count_search_threads(&none, Some(acc)).unwrap(), 0, "零命中");
     }
     
-// W14 R-037：CSS 残留一次性清洗迁移（第三轮根治）——粘连形态 fixture
+// 开发阶段 相关改进：CSS 残留一次性清洗迁移（第三轮根治）——粘连形态 fixture
     
 // （`:rootbody,a:link` 无大括号紧邻——旧检测漏报形态）→ migrate_css_residue
     
@@ -560,7 +560,7 @@ pub const WAL_CHECKPOINT_THRESHOLD: u64 = 32 * 1024 * 1024;
             .upsert_folder(acc, "INBOX", "收件箱", Some(jmail_model::SpecialUse::Inbox), 0)
             .unwrap();
         
-// 用户 W13 终版同构粘连形态（无大括号紧邻 + 正文混排）
+// 验收方 开发阶段 终版同构粘连形态（无大括号紧邻 + 正文混排）
         let dirty = ":rootbody,a:link{padding:0}body{margin:0;background:#f1f1f1}\
                      a:link,a:visited{color:#2563eb;text-decoration:underline}\
                      尊敬的会员您好 您的域名即将到期";
@@ -602,7 +602,7 @@ pub const WAL_CHECKPOINT_THRESHOLD: u64 = 32 * 1024 * 1024;
         assert_eq!(store.migrate_css_residue().unwrap(), 0, "v1 幂等：二次 0 行");
     }
     
-// W14 R-044：搜索全字段——附件名命中并入（纯附件名搜索场景）。
+// 开发阶段 相关改进：搜索全字段——附件名命中并入（纯附件名搜索场景）。
     #[test]
     fn r044w14_search_by_attachment_name() {
         use crate::{NewAccountInput, NewMessage};
@@ -658,7 +658,7 @@ pub const WAL_CHECKPOINT_THRESHOLD: u64 = 32 * 1024 * 1024;
         );
     }
     
-// W14 R-053：EML 导入回归——insert_imported_eml 走 insert_message 统一入口
+// 开发阶段 相关改进：EML 导入回归——insert_imported_eml 走 insert_message 统一入口
     
 //（thread_for 会话归并 + snippet/fts 派生；修复前手写 INSERT 缺 thread_id
     
@@ -698,10 +698,10 @@ pub const WAL_CHECKPOINT_THRESHOLD: u64 = 32 * 1024 * 1024;
             .insert_imported_eml(acc, fid, eml.as_bytes())
             .expect("import ok");
         
-// 消息落库且已读（SEEN），thread_id 非空（R-053 修复核心断言）
+// 消息落库且已读（SEEN），thread_id 非空（相关改进 修复核心断言）
         let m = store.get_message(id).unwrap().expect("message row");
         assert!(m.flags & 1 != 0, "导入即已读");
-        assert!(m.thread_id > 0, "thread_id 必须由 insert_message 归并分配（R-053 核心断言）");
+        assert!(m.thread_id > 0, "thread_id 必须由 insert_message 归并分配（相关改进 核心断言）");
         
 // 会话落库（thread_for 归并）且 list_threads 可见
         let threads = store.list_threads(acc, Some(fid), 0, 10).unwrap();
@@ -717,9 +717,9 @@ pub const WAL_CHECKPOINT_THRESHOLD: u64 = 32 * 1024 * 1024;
         let _ = id2;
     }
 
-    // ── W21（R-20261204-068 / 061 / 066）────────────────────────────────────
+    // ── 开发阶段（相关改进 / 061 / 066）────────────────────────────────────
 
-    /// 测试账户辅助（W21 共用）。
+    /// 测试账户辅助（开发阶段 共用）。
     fn test_account(store: &Store) -> i64 {
         use crate::NewAccountInput;
         use jmail_model::{AuthType, Provider, Security};
@@ -739,7 +739,7 @@ pub const WAL_CHECKPOINT_THRESHOLD: u64 = 32 * 1024 * 1024;
             .expect("account")
     }
 
-    /// R-068 ①写权分离：同步 upsert 同名夹带新 display → 用户 display 保持。
+    /// 相关改进 ①写权分离：同步 upsert 同名夹带新 display → 用户 display 保持。
     #[test]
     fn r068w21_upsert_never_overwrites_display_name() {
         use jmail_model::{SpecialUse};
@@ -761,7 +761,7 @@ pub const WAL_CHECKPOINT_THRESHOLD: u64 = 32 * 1024 * 1024;
         assert_eq!(f2.display_name, "其他文件夹");
     }
 
-    /// R-068 ②③：映射保存后同步 upsert 不动；新夹 INSERT 兜底解码；
+    /// 相关改进 ②③：映射保存后同步 upsert 不动；新夹 INSERT 兜底解码；
     /// 空白/原编码存量 repair 幂等修复。
     #[test]
     fn r068w21_mapping_kept_and_repair_backfills_decode() {
@@ -779,7 +779,7 @@ pub const WAL_CHECKPOINT_THRESHOLD: u64 = 32 * 1024 * 1024;
         store.upsert_folder(acc, "INBOX", "收件箱", Some(SpecialUse::Inbox), 0).unwrap();
         let f = store.get_folder(fid).unwrap().expect("folder");
         assert_eq!(f.display_name, "我的收件箱", "映射保存后同步收取中文永不变英文");
-        // 新夹 INSERT：display 由同步兜底解码（engine 传解码值，R-062 宽容形态）
+        // 新夹 INSERT：display 由同步兜底解码（engine 传解码值，相关改进 宽容形态）
         let fid3 = store
             .upsert_folder(acc, "&UXZO1mWHTvZZOQ-/&d+1P4ZAad+U-", "其他文件夹/短信通知", None, 2)
             .unwrap();
@@ -804,7 +804,7 @@ pub const WAL_CHECKPOINT_THRESHOLD: u64 = 32 * 1024 * 1024;
         assert_eq!(store.repair_folder_display_names().unwrap(), 0, "repair 幂等");
     }
 
-    /// R-061：同 special_use 双行（远端 Archive 行 + 历史重复行）→ 合并后
+    /// 相关改进：同 special_use 双行（远端 Archive 行 + 历史重复行）→ 合并后
     /// 单行、消息全保留、不误伤 orphaned。
     #[test]
     fn r061w21_archive_duplicate_merge_keeps_all_messages() {
@@ -864,7 +864,7 @@ pub const WAL_CHECKPOINT_THRESHOLD: u64 = 32 * 1024 * 1024;
         );
     }
 
-    /// R-066：list_threads 投影 starred（列表场景 FLAGGED 位 → 布尔）。
+    /// 相关改进：list_threads 投影 starred（列表场景 FLAGGED 位 → 布尔）。
     #[test]
     fn r066w21_list_threads_starred_projection() {
         use crate::{NewMessage};
@@ -902,7 +902,7 @@ pub const WAL_CHECKPOINT_THRESHOLD: u64 = 32 * 1024 * 1024;
         assert!(!plain.unwrap().starred, "starred 投影=false");
     }
 
-    /// R-063 端到端：正文含 namepool（整词 token）→ 搜「name」前缀命中、
+    /// 相关改进 端到端：正文含 namepool（整词 token）→ 搜「name」前缀命中、
     /// 多关键词 AND 保持、中文不受影响。
     #[test]
     fn r063w21_search_name_prefix_hits_namepool() {
@@ -928,7 +928,7 @@ pub const WAL_CHECKPOINT_THRESHOLD: u64 = 32 * 1024 * 1024;
             fetch_state: FetchState::Full,
             ..Default::default()
         };
-        // 用户 复测同构：正文多处 namepool/name，搜 name 零命中（缺陷）→ 前缀命中（修复）
+        // 验收方 复测同构：正文多处 namepool/name，搜 name 零命中（缺陷）→ 前缀命中（修复）
         store.insert_message(&mk(1, "<n1@x>", "域名续费提醒", "您的 namepool 账户列表如下，name 字段请核对")).unwrap();
         store.insert_message(&mk(2, "<n2@x>", "验证码", "您的验证码是482913")).unwrap();
         let hits = store.search_threads(&crate::compile_match_query("name").unwrap(), Some(acc), 0, 10).unwrap();
@@ -942,8 +942,8 @@ pub const WAL_CHECKPOINT_THRESHOLD: u64 = 32 * 1024 * 1024;
         assert_eq!(hits_cjk.len(), 1, "中文搜索不受前缀改动影响");
     }
 
-    /// R-20261204-069（P0）：五默认夹在归档去重全链路下必须存活。
-    /// 复现 用户 真库形态：五默认夹（is_protected=1，QQ 形态 remote_name）+
+    /// 相关改进（P0）：五默认夹在归档去重全链路下必须存活。
+    /// 复现 验收方 真库形态：五默认夹（is_protected=1，QQ 形态 remote_name）+
     /// 历史双归档行 + NULL special_use 行 + 嵌套子夹 → dedupe + LIST 合并
     /// 分支跑满 → 五默认夹齐全、双归档归一、双向不误伤。
     #[test]
@@ -1085,7 +1085,7 @@ pub const WAL_CHECKPOINT_THRESHOLD: u64 = 32 * 1024 * 1024;
         }
     }
 
-    /// R-20261204-069 保险丝：merge_folders 拒绝吞 is_protected 默认夹
+    /// 相关改进 保险丝：merge_folders 拒绝吞 is_protected 默认夹
     ///（白名单防御——即便上游误判也不允许删除默认夹）。
     #[test]
     fn r069w21_merge_rejects_protected_default_folder_as_drop() {
@@ -1106,7 +1106,7 @@ pub const WAL_CHECKPOINT_THRESHOLD: u64 = 32 * 1024 * 1024;
         assert!(store.get_folder(inbox).unwrap().is_some());
     }
 
-    /// R-20261216 层级文件夹：upsert 写入 delimiter/parent_id/Noselect/Noinferiors，
+    /// 相关改进 层级文件夹：upsert 写入 delimiter/parent_id/Noselect/Noinferiors，
     /// 自动全名 display 被叶名刷新，用户改名值保持不动。
     #[test]
     fn r20261216_upsert_folder_full_hierarchy_and_flags() {
@@ -1166,7 +1166,7 @@ pub const WAL_CHECKPOINT_THRESHOLD: u64 = 32 * 1024 * 1024;
         assert!(store.set_folder_parent(virt, Some(virt)).is_err(), "禁止自指父");
     }
 
-    /// R-20261218：QQ 旧库全路径 display_name 归一化 + 根「其他文件夹」补父链。
+    /// 相关改进：QQ 旧库全路径 display_name 归一化 + 根「其他文件夹」补父链。
     /// 旧库（0.8.13 前）行：display=解码全路径（其他文件夹/保留）、delimiter=NULL、
     /// parent_id=NULL —— 打开库即可修复，不等下一轮 sync。
     #[test]
@@ -1189,7 +1189,7 @@ pub const WAL_CHECKPOINT_THRESHOLD: u64 = 32 * 1024 * 1024;
             .upsert_folder(acc, "&UXZO1mWHTvZZOQ-/&dtFjpw-", "其他文件夹/监控", None, 4)
             .unwrap();
         let mail = store
-            .upsert_folder(acc, "&UXZO1mWHTvZZOQ-/oksmtp@yeah.net", "其他文件夹/oksmtp@yeah.net", None, 5)
+            .upsert_folder(acc, "&UXZO1mWHTvZZOQ-/oksmtp@example.test", "其他文件夹/oksmtp@example.test", None, 5)
             .unwrap();
         // 多级形态：其他文件夹/A（旧全名）→ 其他文件夹/A/B
         let a = store
@@ -1218,7 +1218,7 @@ pub const WAL_CHECKPOINT_THRESHOLD: u64 = 32 * 1024 * 1024;
             (qqsub, "QQ邮件订阅"),
             (sms, "短信通知"),
             (monitor, "监控"),
-            (mail, "oksmtp@yeah.net"),
+            (mail, "oksmtp@example.test"),
             (a, "A"),
         ] {
             assert_eq!(g(id).display_name, leaf, "id={id} 叶名");
@@ -1247,7 +1247,7 @@ pub const WAL_CHECKPOINT_THRESHOLD: u64 = 32 * 1024 * 1024;
 impl Store {
     /// 就地改库密钥（SQLCipher `PRAGMA rekey`）。
     ///
-    /// R-20261211-027：跨端备份互导（docs/01 §2.2 M3 硬指标「同一 schema 版本，
+    /// 相关改进：跨端备份互导（docs/01 §2.2 开发阶段 硬指标「同一 schema 版本，
     /// Android/鸿蒙备份包可互导」）。流程：用**源端** db_key 打开备份库 → rekey 成
     /// **接收端** db_key → 该库文件即可直接替换本机库（否则本机 key 打不开）。
     /// 失败语义：PRAGMA 报错即 Err，调用方须视为恢复失败并回滚。

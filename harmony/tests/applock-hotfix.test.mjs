@@ -1,5 +1,5 @@
 /**
- * R-20261216-002 hotfix 单测（Node 侧最小可测形态）
+ * 相关改进 hotfix 单测（Node 侧最小可测形态）
  *
  * 工程现状：harmony/ 无 ets 单测基建（无 ohosTest 目录、无 *.test.ets）。
  * 取舍说明：
@@ -7,7 +7,7 @@
  *     本脚本**直接从 AppLock.ets 源文本**抽取该函数体求值后跑断言 ⇒ 测的是编译进 HAP 的
  *     同一份源文本，不是逻辑镜像（规避"通用客户端验证≠被测客户端验证"）；
  *  2) 接线判据（gate 拦截 / 生命周期接线 / 回读 / 权限声明 / 版本）——静态结构断言
- *     （关键调用点必须存在且落在正确宿主），行为级验证留给 鸿蒙真机 复证窗六判据。
+ *     （关键调用点必须存在且落在正确宿主），行为级验证留给 测试通道 复证窗六判据。
  *
  * 运行：node Jmail/harmony/tests/applock-hotfix.test.mjs
  */
@@ -98,7 +98,7 @@ const isLockedFn = applockSrc.match(/static isLocked\(\)[\s\S]*?\n  \}/);
 ok(isLockedFn !== null && isLockedFn[0].includes('AppStorage.get<boolean>(AppLock.STATE_KEY)'),
   'isLocked 读原始布尔');
 
-// ② authenticate 回调路径可观测/不卡死（源文本结构断言，行为级留 鸿蒙真机 复证窗）
+// ② authenticate 回调路径可观测/不卡死（源文本结构断言，行为级留 测试通道 复证窗）
 const authFn = applockSrc.match(/static async authenticate\(\)[\s\S]*?\n  \}/);
 ok(authFn !== null, 'authenticate 函数体可抽取');
 // 三次修复重构：认证会话细节移入 runAuth（回调/兜底/日志），authenticate 负责预校验+降级编排
@@ -207,16 +207,16 @@ ok(/token=%\{public\}s',[\s\S]*?result\.token !== undefined/.test(applockSrc),
 // 5. TabPanes 开关态重启回读
 // ─────────────────────────────────────────────────────────────
 const tabSrc = readFileSync(join(ROOT, 'entry/src/main/ets/components/TabPanes.ets'), 'utf8');
-const ata = tabSrc.match(/aboutToAppear\(\): void \{[\s\S]*?\n  \}/);
-ok(ata !== null && ata[0].includes('this.appLockOn = AppLock.isEnabled(ctx)'),
+const ataAll = [...tabSrc.matchAll(/aboutToAppear\(\): void \{[\s\S]*?\n  \}/g)].map((m) => m[0]);
+ok(ataAll.some((b) => b.includes('this.appLockOn = AppLock.isEnabled(ctx)')),
   'TabPanes.aboutToAppear 回读 AppLock.isEnabled');
 
 // ─────────────────────────────────────────────────────────────
 // 6. 版本（harmony 单端 hotfix）
 // ─────────────────────────────────────────────────────────────
 const appJson = readFileSync(join(ROOT, 'AppScope/app.json5'), 'utf8');
-ok(/"versionName"\s*:\s*"0\.8\.12"/.test(appJson), 'app.json5 versionName=0.8.12');
-ok(/"versionCode"\s*:\s*25/.test(appJson), 'app.json5 versionCode=25（五修件区分 vc24 四修件）');
+ok(/"versionName"\s*:\s*"0\.8\.25"/.test(appJson), 'app.json5 versionName=0.8.25');
+ok(/"versionCode"\s*:\s*38/.test(appJson), 'app.json5 versionCode=38（0.8.25 候选版）');
 ok(!/12500000\s*GENERAL_ERROR/.test(appJson), 'app.json5 注记无 12500000=GENERAL_ERROR 误判');
 
 console.log(`\nRESULT pass=${pass} fail=${fail}`);

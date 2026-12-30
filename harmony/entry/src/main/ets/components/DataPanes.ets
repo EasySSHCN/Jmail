@@ -1,5 +1,5 @@
 /**
- * 数据类设置页（M3-W4）：标签管理 + 数据与备份。
+ * 数据类设置页（开发阶段）：标签管理 + 数据与备份。
  *
  * LabelsPane：listLabels / createLabel / deleteLabel（按账户，真数据 + 失败原文上浮）。
  * BackupPane：

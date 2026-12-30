@@ -1,4 +1,4 @@
-﻿# Jmail 版本一致性校验（红线 5 / docs/08 §3-5、§4.2）
+﻿# Jmail 版本一致性校验（规范 5 / docs/08 §3-5、§4.2）
 # 版本号唯一来源：windows/src-tauri/tauri.conf.json
 # 比对：core/Cargo.toml（[workspace.package] version 优先，回退 [package] version）、android/app/build.gradle.kts versionName、harmony/AppScope/app.json5 versionName
 # 退出码：0=一致 PASS；1=不一致（输出待同步清单）；2=文件缺失（警告降级，不误报）
@@ -30,7 +30,7 @@ function Get-TauriVersion {
 }
 
 # Cargo.toml：优先取 [workspace.package] 段 version，不存在时回退 [package] 段 version
-# R-20261204-031：core/Cargo.toml 为 cargo workspace 根（version 声明在 [workspace.package]）；
+#：core/Cargo.toml 为 cargo workspace 根（version 声明在 [workspace.package]）；
 # 兼容传统单包形态（version 在 [package]）；两段并存时以 [workspace.package] 为准（非行序优先）。
 function Get-CargoVersion {
     param([string]$Path)
@@ -149,7 +149,7 @@ if ($mismatchItems.Count -gt 0) {
     foreach ($m in $mismatchItems) {
         Write-Host ("  - {0}：期望 {1}，实际 {2}" -f $m.File, $m.Expect, $m.Actual) -ForegroundColor Red
     }
-    Write-Host "处置：先同步再构建（docs/08 §0-2、AGENTS.md 红线 5）。"
+    Write-Host "处置：先同步再构建（docs/08 §0-2、项目工程规范 规范 5）。"
     exit 1
 }
 

@@ -178,7 +178,7 @@ pub enum JsField {
 pub enum JsResult {
     /// 成功载荷（JSON 字符串 / 纯文本）
     Ok(String),
-    /// 标量 number（SQLite rowid / 计数，D-24）
+    /// 标量 number（SQLite rowid / 计数，设计决策）
     Num(i64),
     /// 标量 boolean
     Bool(bool),
@@ -453,7 +453,7 @@ pub unsafe fn arg_optional_string(env: napi_env, args: &CbArgs, idx: usize) -> O
     arg_string(env, args.argv[idx])
 }
 
-/// 可选 number（null/undefined/缺位 → None；i64 语义 = SQLite rowid（D-24 口径））
+/// 可选 number（null/undefined/缺位 → None；i64 语义 = SQLite rowid（设计决策 口径））
 pub unsafe fn arg_optional_i64(env: napi_env, args: &CbArgs, idx: usize) -> Option<i64> {
     if idx >= args.argv.len() {
         return None;

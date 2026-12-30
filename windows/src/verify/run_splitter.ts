@@ -92,12 +92,12 @@ const BASE: ThreadColWidths = { from: 170, time: 110, size: 84 };
   check("③f 拖 from 向右超限：subject 停在 min240，time/size 分隔线不动", threadColumnLayout(900, false, fromRight).subject === THREAD_COL_MINS.subject && same(pos(fromRight).time, p0.time) && same(pos(fromRight).size, p0.size));
 }
 
-// ── ④ 多选态（checkbox 列 22px）、窄容器、双击适宽 ────────────────────────────
+// ── ④ 多选态（兼容 multiMode 参数；已无 checkbox 列）、窄容器、双击适宽 ─────────
 {
   const p0 = pos(BASE, 900, true);
   const w = resizeThreadColumns(900, true, BASE, "size", -20);
   const p = pos(w, 900, true);
-  check("④a 多选态 checkbox 22px：size 边界拖动后 from/time 分隔线不动、size 分隔线移动", same(p.from, p0.from) && same(p.time, p0.time) && p.size < p0.size, JSON.stringify({ p0, p }));
+  check("④a 多选态（multiMode=true 兼容参数，check 列=0）：size 边界拖动后 from/time 分隔线不动、size 分隔线移动", same(p.from, p0.from) && same(p.time, p0.time) && p.size < p0.size, JSON.stringify({ p0, p }));
 
   const narrow = 560;
   const pn = pos(BASE, narrow, false);

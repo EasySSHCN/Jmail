@@ -1,5 +1,5 @@
 /**
- * 周期兜底收信（M3-W4：docs/06 §5.1 三层调度第 ② 层）。
+ * 周期兜底收信（开发阶段：docs/06 §5.1 三层调度第 ② 层）。
  *
  * 系统按 WorkInfo（isRepeat + isPersisted + ANY 网络）拉起本扩展，跑一次增量同步；
  * 有新邮件时发一条聚合通知（尊重通知偏好：总开关/免打扰/锁屏隐藏/账户静音）。
@@ -89,7 +89,7 @@ export default class SyncWorkAbility extends WorkSchedulerExtensionAbility {
     }
     const label = a.displayName !== null && a.displayName !== '' ? a.displayName : a.email;
     const title = this.strFmt($r('app.string.notify_new_mail_title_fmt'), `${count}`);
-    // H5 / R-20261111-011：通知 id 按会话（threadId）折叠，同账户多会话并存不再互相覆盖
+    // H5 / 相关改进：通知 id 按会话（threadId）折叠，同账户多会话并存不再互相覆盖
     await Notifier.publishNewMail(threadId, label, subject, settings.lockScreenHide,
       title, this.str($r('app.string.notify_new_mail_hidden')));
   }

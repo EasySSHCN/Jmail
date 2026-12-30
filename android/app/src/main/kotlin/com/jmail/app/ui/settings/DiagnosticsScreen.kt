@@ -152,7 +152,7 @@ fun DiagnosticsScreen(repo: MailRepository, onBack: () -> Unit) {
 private suspend fun buildReport(context: android.content.Context, repo: MailRepository): String {
     val accounts = runCatching { repo.accounts() }.getOrDefault(emptyList())
     val outbox = runCatching { repo.outboxItems() }.getOrDefault(emptyList())
-    // R-20261211-008：诊断包的草稿数改读 core 草稿表（旧 draftThreads 读的是 IMAP DRAFTS 会话，
+    // 相关改进：诊断包的草稿数改读 core 草稿表（旧 draftThreads 读的是 IMAP DRAFTS 会话，
     // 会把"服务器上的草稿文件夹内容"当成"本机草稿数"，诊断结论失真）
     val drafts = runCatching { repo.listDrafts() }.getOrDefault(emptyList())
     val folders = repo.state.value.folders

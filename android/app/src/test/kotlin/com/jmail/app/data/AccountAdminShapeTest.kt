@@ -10,9 +10,9 @@ import uniffi.jmail_model.AuthType
 import uniffi.jmail_model.Provider
 
 /**
- * R-20261214-001 账户管理（删除/重新授权）最小回归断言（纯 JVM）。
+ * 相关改进 账户管理（删除/重新授权）最小回归断言（纯 JVM）。
  *
- * 依据工作区规则（项目负责人/项目协调 2026-12-13 21:20）：**mock 门面形状必须与真实门面类型定义
+ * 依据工作区规则（项目负责人/协调方 2026-12-13 21:20）：**mock 门面形状必须与真实门面类型定义
  * 逐层一致**——本测试的桩接口签名逐字镜像 core/bindings/android/uniffi/jmail_api/
  * jmail_api.kt:2586（deleteAccount）与 :3168（updateAccountSecret），数据类直接引用
  * UniFFI 生成物本体 ⇒ 形状不一致会直接编译失败，而非运行期假绿。

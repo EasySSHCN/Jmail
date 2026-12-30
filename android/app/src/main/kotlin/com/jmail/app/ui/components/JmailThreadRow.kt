@@ -38,9 +38,9 @@ import java.util.Locale
 
 /**
  * 会话行（docs/10 §4 #4/#5/#6，MailboxScreen 与 SearchScreen 复用）：
- * 72dp 行高 / 头像 40dp 圆形 / 未读 = 发件人 700 + 主题 600 + primary badge（红线样式 §1.2-1）/
+ * 72dp 行高 / 头像 40dp 圆形 / 未读 = 发件人 700 + 主题 600 + primary badge（规范样式 §1.2-1）/
  * 摘要 1 行省略 xs 灰 / 时间 xs 灰。选中态 = 整行 surfaceAlt 底 + primary 文字（compact 变体）。
- * W5-W6：可选 onLongClick（combinedClickable，§5.1 长按进多选/长按菜单）——长按时长取
+ * 开发阶段：可选 onLongClick（combinedClickable，§5.1 长按进多选/长按菜单）——长按时长取
  * 系统默认（ViewConfiguration.longPressTimeoutMillis ≈400ms），350ms 精确阈值需自绘手势
  * 检测（与 combinedClickable 点击语义冲突），报告登记近似口径。
  */

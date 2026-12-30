@@ -1,4 +1,4 @@
-//! POP3 协议层 mock 单测（R-20261211-021 / docs/07 §4）。
+//! POP3 协议层 mock 单测（相关改进 / docs/07 §4）。
 //!
 //! 覆盖：登录成功/失败、STAT/LIST/UIDL、RETR 取字节、dot-stuffing 反转义、
 //! TOP n 0 头占位、STLS 升级路径（**协议文本级验证**——mock 不做真 TLS 握手，
@@ -201,7 +201,7 @@ async fn pop3_auth_xoauth2_payload_bytes() {
 //   ① 升级发生在「问候 → CAPA 断言 STLS → STLS 命令 → +OK」之后（命令序列断言）；
 //   ② 客户端确实尝试了 TLS（错误为 Tls/Io），而不是把明文会话继续用下去；
 //   ③ 服务器不宣告 STLS / 拒绝 STLS 时，客户端在握手前就中止（不降级明文）。
-// 真实 TLS 链路由 `jmail-crypto::tls` 的单测与真机验收覆盖（D-16 / 07 §8）。
+// 真实 TLS 链路由 `jmail-crypto::tls` 的单测与真机验收覆盖（传输安全 / 07 §8）。
 
 #[tokio::test]
 async fn pop3_stls_advertised_upgrades_then_tls_handshake_attempted() {

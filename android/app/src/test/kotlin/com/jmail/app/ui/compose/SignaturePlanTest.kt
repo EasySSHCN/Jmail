@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 身份签名拼接去重单测（R-20261211-021 ②）。
+ * 身份签名拼接去重单测（相关改进 ②）。
  *
  * 已核对 core `do_send_mail` 会自动把 `identity.signature_text` 拼到正文尾部
  * （`"{body}\n\n-- \n{sig}"`），所以 Android 侧默认**不能**再预填 —— 否则用户收到双签名。

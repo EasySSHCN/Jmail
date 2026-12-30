@@ -13,8 +13,8 @@ import androidx.compose.ui.graphics.Color
  * 本 Modifier 只负责底色；文字色由调用方按选中态取
  * MaterialTheme.colorScheme.primary（选中）/ onSurface 或 onSurfaceVariant（未选）。
  *
- * medium/expanded 的「左侧 3px primary 内嵌条」原语义留给 W5 medium 波与 M4 expanded 波；
- * 本波（M2 W1-W2 compact/medium 骨架）按 DESIGN.md v1.1 只实现 compact 整行变体。
+ * medium/expanded 的「左侧 3px primary 内嵌条」原语义留给 开发阶段 medium 波与 开发阶段 expanded 波；
+ * 本波（开发阶段 开发阶段 compact/medium 骨架）按 DESIGN.md v1.1 只实现 compact 整行变体。
  */
 @Composable
 fun Modifier.jmailSelectedRow(selected: Boolean): Modifier {

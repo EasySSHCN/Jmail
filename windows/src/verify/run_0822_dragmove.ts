@@ -1,8 +1,8 @@
-// 0.8.22 R-20261220-006 补齐验证 —— 拖拽判定 vs 列宽把手命中区分 / 多选选择集 / 批量 move 请求构造。
+// 0.8.22 相关改进 补齐验证 —— 拖拽判定 vs 列宽把手命中区分 / 多选选择集 / 批量 move 请求构造。
 // 被测 = 真实源码：threadSelection.ts / layoutSplit.ts / ThreadList.tsx / Sidebar.tsx / styles.css（源串核对）
 //      + 真实 store.ts（经 ps1 替换 api/event import 为 ui_0821_stub 后的 _store.verify_0822）。
 // 运行编排见 scripts/verify-win-0822-dragmove.ps1（tsc 主工程 → verify 单独 tsc → esbuild → node）。
-// 真操作（拖拽→drop→IMAP 远端生效）留给 Windows 测试机 窗：verify-win-0822-dragmove.ps1 的判据清单段。
+// 真操作（拖拽→drop→IMAP 远端生效）留给 测试通道 窗：verify-win-0822-dragmove.ps1 的判据清单段。
 // @ts-ignore 工作区无 @types/node；esbuild 打包时解析 node 内置模块
 import { readFileSync } from "node:fs";
 // @ts-ignore
@@ -17,7 +17,7 @@ import {
   resolveDragIds,
   toggleSelection,
 } from "../src/threadSelection";
-import { threadDividerAnchors, type ThreadColWidths } from "../src/layoutSplit";
+import { threadColumnLayout, threadDividerAnchors, type ThreadColWidths } from "../src/layoutSplit";
 import { useStore } from "../src/_store.verify_0822";
 import { api } from "./ui_0821_stub";
 
@@ -78,12 +78,12 @@ check(
   /z-index:\s*6/.test(cssSrc.split(".col-divider")[1] ?? ""),
 );
 
-// ── ② 多选选择集（R-038 Shift/Ctrl 基建复用：threadSelection 纯函数） ──────────
+// ── ② 多选选择集（相关改进 Shift/Ctrl 基建复用：threadSelection 纯函数） ──────────
 const visible = [11, 22, 33, 44, 55];
 const t1 = toggleSelection([], 22, null, visible);
 check("②a Ctrl toggle 增选 + 锚点=点击行", t1.selected.join(",") === "22" && t1.anchor === 22);
 const t2 = toggleSelection(t1.selected, 44, t1.anchor, visible);
-check("②b 二次 Ctrl 累积 + 可见顺序排序", t2.selected.join(",") === "22,44" && t2.anchor === 44);
+check("②b 二次 Ctrl 累积保序 + 锚点保持第一项（22）", t2.selected.join(",") === "22,44" && t2.anchor === 22);
 const t3 = toggleSelection(t2.selected, 22, t2.anchor, visible);
 check("②c 再 Ctrl 同行 = 去选", t3.selected.join(",") === "44");
 const r1 = rangeSelection(t2.selected, 22, 55, visible);
@@ -106,7 +106,7 @@ check(
   tlSrc.includes("THREAD_DRAG_MIME") && readSrc("components/Sidebar.tsx").includes("THREAD_DRAG_MIME"),
 );
 
-// ── ④ 批量 move 请求构造（真实 store.moveThreadsTo → 单次 api.moveMessages） ──
+// ── ④ 批量 move 请求构造（真实 store.moveThreadsTo → 单次 api.moveMessagesLocalFirst） ──
 type ThreadSummaryLike = Partial<ThreadSummaryDto> & { threadId: number; lastMessageId: number; subject: string | null };
 const mkThread = (p: ThreadSummaryLike): ThreadSummaryDto =>
   ({
@@ -121,14 +121,18 @@ const mkThread = (p: ThreadSummaryLike): ThreadSummaryDto =>
 const setStateRaw = (useStore as unknown as { setState: (p: Record<string, unknown>) => unknown }).setState;
 const getStore = () => useStore.getState();
 const toasts: string[] = [];
-setStateRaw({ showToast: (k: string) => { toasts.push(String(k)); } });
+const toastVars: Array<Record<string, string> | null> = [];
+setStateRaw({ showToast: (k: string, vars?: Record<string, string>) => { toasts.push(String(k)); toastVars.push(vars ?? null); } });
 
 const apiRec = api as unknown as Record<string, unknown>;
 const calls: { listMessages: number[]; moveMessages: Array<{ ids: number[]; target: number }> } = {
   listMessages: [],
   moveMessages: [],
 };
-apiRec["folderUnreadCounts"] = async () => "{}";
+// folderUnreadCounts 桩形状与真实门面对齐（client.ts:74 返回 JSON 字符串）：
+// JSON.parse 后必须是 Array<{folderId, unread}>，且全量文件夹行修复后含未读=0 的文件夹行。
+apiRec["folderUnreadCounts"] = async () =>
+  JSON.stringify([{ folderId: 1, unread: 0 }, { folderId: 2, unread: 0 }, { folderId: 3, unread: 0 }]);
 apiRec["listThreads"] = async () => [] as ThreadSummaryDto[];
 apiRec["listThreadsCount"] = async () => 0;
 apiRec["listMessages"] = async (_fid: number) => {
@@ -139,9 +143,9 @@ apiRec["listMessages"] = async (_fid: number) => {
     { id: 7003, subject: "B" },
   ];
 };
-apiRec["moveMessages"] = async (ids: number[], target: number) => {
-  calls.moveMessages.push({ ids: [...ids], target });
-  return { moved: [...ids], failed: [] };
+apiRec["moveMessagesLocalFirst"] = async (input: { messageIds: number[]; targetFolderId: number }) => {
+  calls.moveMessages.push({ ids: [...input.messageIds], target: input.targetFolderId });
+  return { batchId: "b-a", moved: [...input.messageIds], alreadyInTarget: [] };
 };
 
 // 场景 A：全部成功 —— 请求构造 = 单次 IPC、mids 按「所见即所移」展开、目标夹正确
@@ -178,12 +182,10 @@ const bThreads: ThreadSummaryDto[] = [
   mkThread({ threadId: 102, lastMessageId: 9002, subject: "B" }),
 ];
 apiRec["listThreads"] = async () => bThreads;
-apiRec["moveMessages"] = async (ids: number[], target: number) => {
-  calls.moveMessages.push({ ids: [...ids], target });
-  return {
-    moved: ids.filter((x) => x !== 7003),
-    failed: [{ messageId: 7003, error: "IMAP NO" }],
-  };
+apiRec["moveMessagesLocalFirst"] = async (input: { messageIds: number[]; targetFolderId: number }) => {
+  calls.moveMessages.push({ ids: [...input.messageIds], target: input.targetFolderId });
+  // 2026-12-27 相关改进：已在目标夹（幂等 no-op）同样视为成功（不再有同步部分失败）
+  return { batchId: "b-b", moved: [], alreadyInTarget: [...input.messageIds] };
 };
 setStateRaw({
   threads: [
@@ -199,12 +201,12 @@ setStateRaw({
   message: null,
 });
 await getStore().moveThreadsTo([101, 102], 55);
-check("④f 部分失败保留失败项选中", getStore().multiSelectedIds.join(",") === "102");
-check("④g 部分失败 toast.movePartial", toasts.includes("toast.movePartial"));
+check("④f 已在目标夹（alreadyInTarget）视为成功，清空选中", getStore().multiSelectedIds.length === 0);
+check("④g 受理成功 toast.moveDone（后台失败另走异步事件）", toasts.includes("toast.moveDone"));
 
 // 场景 C：整批 reject —— 本地未迁移，全部保留，toast.moveFailed
 toasts.length = 0;
-apiRec["moveMessages"] = async () => {
+apiRec["moveMessagesLocalFirst"] = async () => {
   throw new Error("boom");
 };
 setStateRaw({
@@ -218,12 +220,81 @@ setStateRaw({
   message: null,
 });
 await getStore().moveThreadsTo([101], 55);
-check("④h 整批失败保留选中 + toast.moveFailed", toasts.includes("toast.moveFailed") && getStore().multiSelectedIds.join(",") === "101");
+check(
+  "④h 整批失败保留选中 + toast.movePartialDetail 且携带异常文本",
+  toasts.includes("toast.movePartialDetail") &&
+    String(toastVars[toastVars.length - 1]?.err ?? "").includes("boom") &&
+    getStore().multiSelectedIds.join(",") === "101",
+);
 
 // ── ⑤ Sidebar drop 接线：免确认框直调 store.moveThreadsTo ───────────────────
 const sbSrc = readSrc("components/Sidebar.tsx");
-check("⑤a Sidebar drop → moveThreadsTo（项目协调 定案免确认框）", sbSrc.includes("moveThreadsTo(") && sbSrc.includes("canDropOnFolder"));
+check("⑤a Sidebar drop → dropThreadsToFolder（同账号移动/local-first；跨账号 IMAP 确认后 copy）", sbSrc.includes("dropThreadsToFolder(") && sbSrc.includes("canDropOnFolder"));
 check("⑤b Sidebar drop 有二次校验（onDrop 内 check）", /onDrop:[\s\S]{0,400}check\(f, ids\)/.test(sbSrc));
+
+// ── ⑥ 2026-12-26 项目负责人 列表反馈：无 checkbox 列 / 整行高亮 / Ctrl·Shift / 拖入目标高亮与清除 ──
+{
+  const headerBlock = tlSrc.match(/className="list-header grid-row"[\s\S]*?<\/div>/)?.[0] ?? "";
+  const headerSpans = (headerBlock.match(/<span/g) ?? []).length;
+  check(
+    "⑥a ThreadList 表头/行均无 checkbox 列（无 cell-check/row-check/type=checkbox）",
+    !tlSrc.includes("cell-check") &&
+      !tlSrc.includes("row-check") &&
+      !/type=["']checkbox["']/.test(tlSrc) &&
+      headerSpans === 4,
+    `headerSpans=${headerSpans}`,
+  );
+  const colFn = tlSrc.slice(tlSrc.indexOf("function colTemplate"), tlSrc.indexOf("function ThreadRowView"));
+  check(
+    "⑥b 列表 grid 模板仅 4 列（from/subject/time/size，无 check 轨道）",
+    colFn.includes("minmax(140px, ${w.from}px) minmax(240px, 1fr) ${w.time}px ${w.size}px") &&
+      !/check/i.test(colFn),
+  );
+  const sampleW: ThreadColWidths = { from: 170, time: 110, size: 84 };
+  check(
+    "⑥c 多选态列布局 check=0（不预留 22px）且分隔锚点与单选一致",
+    threadColumnLayout(900, true, sampleW).check === 0 &&
+      threadColumnLayout(900, true, sampleW).from === threadColumnLayout(900, false, sampleW).from &&
+      threadDividerAnchors(true, sampleW).fromLeft === threadDividerAnchors(false, sampleW).fromLeft &&
+      threadDividerAnchors(true, sampleW).timeRight === threadDividerAnchors(false, sampleW).timeRight &&
+      threadDividerAnchors(true, sampleW).sizeRight === threadDividerAnchors(false, sampleW).sizeRight,
+  );
+  const selCss = cssSrc.match(/\.threadlist \.thread-row\.grid-row\.selected \{[^}]*\}/)?.[0] ?? "";
+  const multiCss = cssSrc.match(/\.threadlist \.thread-row\.grid-row\.multi-checked \{[^}]*\}/)?.[0] ?? "";
+  check(
+    "⑥d 单选/多选仅整行底色高亮（primary 12% surface；selected 无 inset 条）",
+    selCss.includes("color-mix(in srgb, var(--c-primary) 12%, var(--c-surface))") &&
+      selCss.includes("box-shadow: none") &&
+      multiCss.includes("color-mix(in srgb, var(--c-primary) 12%, var(--c-surface))") &&
+      !multiCss.includes("box-shadow"),
+  );
+  check(
+    "⑥e Ctrl/Shift 多选接线保留（Ctrl toggle / Shift range）",
+    /e\.ctrlKey \|\| e\.metaKey/.test(tlSrc) &&
+      tlSrc.includes('s.multiSelect(th.threadId, "toggle")') &&
+      /e\.shiftKey/.test(tlSrc) &&
+      tlSrc.includes('s.multiSelect(th.threadId, "range")'),
+  );
+  check(
+    "⑥f 拖拽批量移动保留（选中行→全部选中 payload→moveThreadsTo）",
+    tlSrc.includes("resolveDragIds(") &&
+      tlSrc.includes("buildDragPayload(ids)") &&
+      sbSrc.includes("dropThreadsToFolder(ids, f.id)"),
+  );
+  const dropHoverCss = cssSrc.match(/\.folder-row\.drop-hover,\s*\.sidebar \.folder-row\.drop-hover \{[^}]*\}/)?.[0] ?? "";
+  check(
+    "⑥g 拖入目标文件夹行底色高亮（primary 20% surface）",
+    dropHoverCss.includes("color-mix(in srgb, var(--c-primary) 20%, var(--c-surface))"),
+  );
+  check(
+    "⑥h 拖入目标高亮清除接线（dragleave / drop / window dragend+drop）",
+    sbSrc.includes('hoverId === f.id ? " drop-hover"') &&
+      sbSrc.includes('window.addEventListener("dragend", clear, true)') &&
+      sbSrc.includes('window.addEventListener("drop", clear, true)') &&
+      /onDragLeave:[\s\S]{0,400}setHoverId\(\(prev\) => \(prev === f.id \? null : prev\)\)/.test(sbSrc) &&
+      /onDrop:[\s\S]{0,900}setHoverId\(null\)/.test(sbSrc),
+  );
+}
 
 console.log(results.join("\n"));
 console.log(`VERIFY-RESULT=${fail === 0 ? "PASS" : "FAIL"} pass=${pass} fail=${fail}`);

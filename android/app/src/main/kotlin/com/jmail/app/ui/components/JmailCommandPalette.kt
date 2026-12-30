@@ -48,7 +48,7 @@ import com.jmail.app.ui.theme.JmailTokens
 data class JmailCommandAction(val label: String, val run: () -> Unit)
 
 /**
- * 命令面板 Ctrl+K（desktop-eq，M4 候选顺延线 R-20261209-001/002）：
+ * 命令面板 Ctrl+K（desktop-eq，开发阶段 候选顺延线 相关改进）：
  * 全屏 dialog/推栈形态：顶部搜索框（自动聚焦）+ 动作列表，输入 contains 过滤，
  * Enter 执行选中项、Esc 关闭、↑↓ 换选中。
  */

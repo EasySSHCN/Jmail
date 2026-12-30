@@ -1,4 +1,4 @@
-// Jmail Harmony 估高纯函数单测（R-20261221-002）
+// Jmail Harmony 估高纯函数单测
 // 背景：harmony/ ArkTS 侧无 jest / ohos test 基建（现状核查 0 测试文件），
 //       故用最小 node runner：直接从 ReadPanes.ets 源码抽取 export 纯函数原文求值后断言，
 //       被测对象 = 仓库内唯一真源（无重实现的替身，规避"桩失真假绿"案例库规则）。

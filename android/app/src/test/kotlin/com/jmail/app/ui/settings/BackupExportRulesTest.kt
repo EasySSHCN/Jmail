@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * R-20261215-007 附带：无会话上下文（文件夹列表空）时导出入口禁用规则。
+ * 相关改进 附带：无会话上下文（文件夹列表空）时导出入口禁用规则。
  */
 class BackupExportRulesTest {
 

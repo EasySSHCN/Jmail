@@ -1075,7 +1075,7 @@ async fn idle_start_stop_with_mock_server() {
     assert!(core.start_idle(9_999).await.is_err());
 }
 
-// ── ⑫ T1（R-20261211-008 core 侧）：草稿箱 FFI 全链 ─────────────────────────
+// ── ⑫ T1（相关改进 core 侧）：草稿箱 FFI 全链 ─────────────────────────
 
 /// save_draft → list_drafts（正文自 blob 读回 + 收件人三态还原）→ update_draft
 /// 改主题 → delete_draft 后列表为空（+ 幂等重复删除）。
@@ -1151,7 +1151,7 @@ async fn drafts_ffi_list_body_recipients_update_delete() {
     assert!(core.list_drafts(acc).await.expect("list after delete2").is_empty());
 }
 
-// ── ⑬ T4（R-20261211-019）：标签账号归属校验 ────────────────────────────────
+// ── ⑬ T4（相关改进）：标签账号归属校验 ────────────────────────────────
 
 /// 跨账号标签关联被 store/api 拒绝（错误原文上浮）；同账号照常；不存在标签/邮件
 /// 明确报错；拒绝时不留半写（原有标签集不变）。

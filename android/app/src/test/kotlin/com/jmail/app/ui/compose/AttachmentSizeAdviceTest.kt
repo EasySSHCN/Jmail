@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 大附件提示单测（R-20261211-021 ④）。
+ * 大附件提示单测（相关改进 ④）。
  *
  * 口径：core 不暴露服务器 SIZE → 用经验阈值 25MB + base64 膨胀后的**投递体积**估算；
  * 提示只警示不阻断（所以只测"要不要提示"，不测"能不能发"）。
