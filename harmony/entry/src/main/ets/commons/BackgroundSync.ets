@@ -1,5 +1,5 @@
 /**
- * 后台收信（M3-W4：docs/06 §5 三层调度落地）。
+ * 后台收信（开发阶段：docs/06 §5 三层调度落地）。
  *
  * 三层：
  *   ① 前台长时任务：同步期间 backgroundTaskManager.startBackgroundRunning(DATA_TRANSFER)
@@ -18,7 +18,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const HILOG_DOMAIN: number = 0x0000;
 const HILOG_TAG: string = 'BackgroundSync';
-/** 与 AppScope/app.json5 一致（H7 / R-20261211-022：曾改 cn.jmail.app（docs/06 §272 权威），因本机调试 profile 未重签致 SignHap 阻断 → v0.7.1 回退 com.jmail.app，待 AGC 重签一并切换）。 */
+/** 与 AppScope/app.json5 一致（H7 / 相关改进：曾改 cn.jmail.app（docs/06 §272 权威），因本机调试 profile 未重签致 SignHap 阻断 → v0.7.1 回退 com.jmail.app，待 AGC 重签一并切换）。 */
 const BUNDLE_NAME: string = 'com.jmail.app';
 /** module.json5 extensionAbilities 里声明的 WorkSchedulerExtensionAbility 名称。 */
 const WORK_ABILITY: string = 'SyncWorkAbility';

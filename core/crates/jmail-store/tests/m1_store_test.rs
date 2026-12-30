@@ -1,4 +1,4 @@
-//! M1-W1 jmail-store DAO 集成测试（SQLCipher 加密内存库，真实 12 表 + FTS + 触发器）。
+//! 开发阶段 jmail-store DAO 集成测试（SQLCipher 加密内存库，真实 12 表 + FTS + 触发器）。
 //!
 //! 覆盖：账户/身份、文件夹 upsert、邮件插入与会话归并（References + 规范主题）、
 //! (folder,uid) 去重、列表分页、全文搜索（CJK bigram 召回 + snippet→snippet_text 映射）、
@@ -283,7 +283,7 @@ fn attachments_and_snippet_derivation() {
     assert_eq!(atts.len(), 2);
     assert!(atts[0].filename.ends_with(".exe") && !atts[0].is_inline);
     assert!(atts[1].is_inline);
-    // R-20261203-018：part_path 往返 + 单行读取 + blob 回填
+    // 相关改进：part_path 往返 + 单行读取 + blob 回填
     assert_eq!(atts[0].part_path, "2");
     assert_eq!(atts[0].cte, "base64");
     let one = s.get_attachment(atts[0].id).unwrap().unwrap();
@@ -293,7 +293,7 @@ fn attachments_and_snippet_derivation() {
     s.update_attachment_blob_ref(atts[0].id, "blobs/1/aa/bb/att-b64").unwrap();
     assert_eq!(s.get_attachment(atts[0].id).unwrap().unwrap().blob_ref, "blobs/1/aa/bb/att-b64");
 
-    // R-20261203-018：存量懒式补提取幂等（replace_attachments 先清后插；
+    // 相关改进：存量懒式补提取幂等（replace_attachments 先清后插；
     // 单附件部件 disposition attachment 形态源文）
     let src = "Content-Type: application/pdf; name=\"doc.pdf\"\r\n\
                Content-Disposition: attachment; filename=\"doc.pdf\"\r\n\r\nPDFBYTES\r\n";
@@ -318,11 +318,11 @@ fn attachments_and_snippet_derivation() {
     assert!(m2row.snippet_text.starts_with("第0行"));
 }
 
-// ── M1-W3：软删/级联删/会话内列表/发件队列分页/HTML ref ──────────────────────────
+// ── 开发阶段：软删/级联删/会话内列表/发件队列分页/HTML ref ──────────────────────────
 
-// ── R-20261203-018：迁移 v2 ──────────────────────────────────────────────────
+// ── 相关改进：迁移 v2 ──────────────────────────────────────────────────
 
-/// R-20261203-018：迁移 v2 给 attachment 表补 part_path 列（v1 库升级路径）。
+/// 相关改进：迁移 v2 给 attachment 表补 part_path 列（v1 库升级路径）。
 #[test]
 fn r018w8_migration_v2_adds_attachment_part_path() {
     // 以 v1 形态建库（直接跑 V1_SQL），再 run_migrations 推到 v2
@@ -340,8 +340,8 @@ fn r018w8_migration_v2_adds_attachment_part_path() {
         [],
     ).unwrap();
     let applied = jmail_store::run_migrations(&conn).unwrap();
-    // W12 R-20261204-011：迁移链 v1 → v3（v3 = folder.parent_id/is_protected，
-    // 不影响 attachment 列升级验证）；W25 R-052：链延长至 v6（v4 = pgp_key，
+    // 开发阶段 相关改进：迁移链 v1 → v3（v3 = folder.parent_id/is_protected，
+    // 不影响 attachment 列升级验证）；开发阶段 相关改进：链延长至 v6（v4 = pgp_key，
     // v5 = device，v6 = contact + pgp_key.secret_armored——纯建表/加列迁移，
     // 不影响 attachment 列升级验证）；core-cap：v7 = thread.snoozed_until（同样
     // 是纯加列迁移，attachment 列升级链不受影响）；P1-14：v8 = draft.cc_json/
@@ -394,7 +394,7 @@ fn purge_cascades_all_rows_and_collects_blob_refs() {
     s.push_sync_op(acc, None, None, SyncOpType::Flags, "{}").unwrap();
 
     let refs = s.delete_account_cascade(acc).unwrap();
-    // R-20261203-018 后附件行 blob_ref=''（按需下载未回填）→ 被 `!= ''` 过滤，
+    // 相关改进 后附件行 blob_ref=''（按需下载未回填）→ 被 `!= ''` 过滤，
     // 收集 raw/html/draft/outbox 四个；回填后的附件 blob 仍会正确收集。
     assert_eq!(refs.len(), 4, "raw/html/draft/outbox 四个 blob_ref 去重收集: {refs:?}");
     assert!(refs.contains(&"blobs/1/aa/bb/raw1".to_string()));
@@ -459,7 +459,7 @@ fn list_outbox_pagination_and_html_ref_update() {
     assert_eq!(refs, vec!["blobs/h/x".to_string()]);
 }
 
-// ── W10 R-20261204-002：total_size 与附件行实时联动（用户 复测 219B 缺陷回归）────
+// ── 开发阶段 相关改进：total_size 与附件行实时联动（验收方 复测 219B 缺陷回归）────
 
 /// total_size 投影必须随 attachment 行实时重算：存量懒式形态（has_attachments=1、
 /// 行未提取）→ 投影 = 正文字节；replace_attachments 落行后 → 下次读取 =
@@ -472,7 +472,7 @@ fn r002w10_total_size_recalculates_after_attachment_rows() {
     let folder = s.upsert_folder(acc, "INBOX", "收件箱", Some(SpecialUse::Inbox), 0).unwrap();
     let body = "退役军人优待证邮件正文（真实库同构形态：曲别针标记在、行未提取）";
     let mut m = msg(acc, folder, 1, "优待证材料", body);
-    m.has_attachments = true; // 结构检测真值（W7 口径），附件行未落
+    m.has_attachments = true; // 结构检测真值（开发阶段 口径），附件行未落
     let mid = match s.insert_message(&m).unwrap() {
         InsertOutcome::Inserted(i) => i,
         InsertOutcome::DedupFlagsUpdated(_) => panic!("首插必 Inserted"),

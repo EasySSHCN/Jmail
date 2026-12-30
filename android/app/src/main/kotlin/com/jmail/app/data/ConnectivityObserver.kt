@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * 网络连接状态观察（docs/10 §5.7 离线态，W5-W6）：
+ * 网络连接状态观察（docs/10 §5.7 离线态，开发阶段）：
  * ConnectivityManager 默认网络回调 → StateFlow<Boolean>；离线时邮箱页顶栏下常驻
  * warning 芯片「离线 · 邮件缓存可读」，空列表切「无网络」空态。
  * registerDefaultNetworkCallback 在 onAvailable/onLost 逐网络触发，onLost 后全量重查

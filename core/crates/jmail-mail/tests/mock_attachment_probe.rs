@@ -1,6 +1,6 @@
 // mock IMAP 的第 4 封邮件（multipart/mixed + mock-attachment.txt）能否被 extract_attachments 正确识别。
 //
-// 背景：2026-12-12 R-202005 附件条真机取证前，先用这个测试证明"数据层是通的"——
+// 背景：2026-12-12 相关改进 附件条真机取证前，先用这个测试证明"数据层是通的"——
 // 避免在设备上白跑一趟。fixture 由 scripts/mock_imap.py 的 build_raw() 生成（UID 4）。
 use std::fs;
 use std::path::PathBuf;

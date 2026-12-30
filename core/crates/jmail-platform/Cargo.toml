@@ -3,7 +3,7 @@ name = "jmail-platform"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Jmail 平台差异注入 trait：KeyStore/时钟/代理/日志（D-02/D-15/D-19）"
+description = "Jmail 平台差异注入 trait：KeyStore/时钟/代理/日志（相关设计决策/设计决策）"
 
 [dependencies]
 jmail-model.workspace = true

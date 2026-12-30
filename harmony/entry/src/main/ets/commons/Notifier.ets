@@ -1,5 +1,5 @@
 /**
- * 系统通知出口（M3-W4 后台收信线：docs/06 §5 通知渠道 + docs/10 §5.9 通知深链）。
+ * 系统通知出口（开发阶段 后台收信线：docs/06 §5 通知渠道 + docs/10 §5.9 通知深链）。
  *
  * 渠道语义（鸿蒙用 slotType 表达 importance，对应 Android 渠道三级）：
  *   - 新邮件 = notificationManager.SlotType.SOCIAL_COMMUNICATION（HIGH，可响铃/横幅）
@@ -23,7 +23,7 @@ const HILOG_TAG: string = 'Notifier';
 const BUNDLE_NAME: string = 'com.jmail.app';
 const ABILITY_NAME: string = 'EntryAbility';
 /**
- * 通知 id 段位（H5 / R-20261111-011）：新邮件**按会话折叠**——
+ * 通知 id 段位（H5 / 相关改进）：新邮件**按会话折叠**——
  * id = ID_NEW_MAIL_BASE + threadId % NEW_MAIL_ID_SLOTS，同会话新邮件复写同一条，
  * 跨会话并存（旧实现按账户 1000+accountIndex%100 → 同账户多会话互相覆盖丢通知）。
  * 段位取 500，与失败(9001)/状态(9002) 段互不重叠。

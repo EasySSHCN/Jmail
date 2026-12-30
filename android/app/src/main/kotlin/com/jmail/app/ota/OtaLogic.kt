@@ -11,11 +11,11 @@ import java.security.MessageDigest
  */
 object OtaLogic {
 
-    /** 移动 OTA 清单验签公钥（32 字节 raw Ed25519，hex；与 Windows minisign 同钥，评审结论③）。 */
+    /** 移动 OTA 清单验签公钥（32 字节 raw Ed25519，hex；与 Windows minisign 同钥，裁定③）。 */
     const val OTA_PUBKEY_HEX =
         "dff324bb833ef04f2d015bc9bdf2631d3ddeaef3b038ca537e27cf08bfc48a87"
 
-    /** 0.8.20 起 release 签名证书 SHA-256（OTA 评审结论①；build.gradle 同值，用于 release 安装包二次断言）。 */
+    /** 0.8.20 起 release 签名证书 SHA-256（OTA 裁定①；build.gradle 同值，用于 release 安装包二次断言）。 */
     const val RELEASE_CERT_SHA256 =
         "613272222baff00b5d555240d8fd9a2fe8ba71bb1d32052e961497c9024a7be0"
 

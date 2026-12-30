@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 繁体中文（05 §2 i18n）；以简中为基准翻译 -->
 <resources>
-    <string name="app_name">Jmail 捷妹兒</string>
+    <string name="app_name">Jmail</string>
     <string name="tagline">本地優先的多帳戶郵件用戶端</string>
 
     <!-- 底部導航三 Tab（docs/10 §2.1） -->
@@ -19,6 +19,13 @@
     <string name="drawer_folder_inbox">收件匣</string>
     <string name="drawer_folder_sent">已傳送</string>
     <string name="drawer_settings">設定</string>
+    <!-- 帳號拖曳排序（0.8.25） -->
+    <string name="drawer_account_position">第 %1$d 位，共 %2$d 個帳戶</string>
+    <string name="drawer_account_header_cd">帳戶 %1$s，第 %2$d 位，共 %3$d 個帳戶，長按拖曳排序</string>
+    <string name="drawer_account_moving">正在拖曳 %1$s · 第 %2$d 位</string>
+    <string name="drawer_account_moved">已將 %1$s 移至第 %2$d 位</string>
+    <string name="drawer_account_move_up">上移一位</string>
+    <string name="drawer_account_move_down">下移一位</string>
 
     <!-- 搜尋 Tab 佔位 -->
     <string name="search_query_hint">搜尋郵件</string>
@@ -33,7 +40,7 @@
     <string name="settings_row_language">語言</string>
     <string name="settings_row_gestures">列表手勢</string>
     <string name="settings_accounts_limit_reached">已達免費版帳戶上限（%1$d 個），開通 VIP 可新增更多</string>
-    <!-- R-20261214-001：帳戶管理（刪除／重新授權） -->
+    <!-- 相关改进：帳戶管理（刪除／重新授權） -->
     <string name="accounts_delete">刪除帳戶</string>
     <string name="accounts_reauth">重新授權</string>
     <string name="accounts_delete_title">刪除帳戶</string>
@@ -66,7 +73,7 @@
     <string name="read_body_placeholder">閱讀區佔位：正文經核心淨化渲染，禁 JS（05 §4.1）</string>
     <string name="read_pane_empty">選擇一封郵件閱讀</string>
 
-    <!-- M2 W3-W4 資料接線 -->
+    <!-- 开发阶段 开发阶段 資料接線 -->
     <string name="err_store">儲存錯誤</string>
     <string name="err_crypto">加解密錯誤</string>
     <string name="err_protocol">協定/網路錯誤</string>
@@ -154,7 +161,7 @@
     <string name="action_archive">封存</string>
     <string name="action_more">更多</string>
 
-    <!-- ===== M2 W5-W6 互動波：手勢/批次/復原（docs/10 §5.1/§5.2/§5.6）===== -->
+    <!-- ===== 开发阶段 开发阶段 互動波：手勢/批次/復原（docs/10 §5.1/§5.2/§5.6）===== -->
     <!-- 復原提示條（core 無專用 undo，復原 = 反向 moveMessage 回原夾） -->
     <string name="undo_archived">已封存 %1$d 項</string>
     <string name="undo_deleted">已刪除 %1$d 項</string>
@@ -187,12 +194,12 @@
     <!-- 離線態（§5.7） -->
     <string name="offline_banner">離線 · 郵件快取可讀</string>
 
-    <!-- 空態體系（用例4） -->
+    <!-- 空態體系（设计项） -->
     <string name="empty_no_network_title">暫無網路連線</string>
     <string name="empty_no_network_body">檢查網路後重試；已快取郵件仍可讀可搜尋</string>
     <string name="empty_no_network_retry">重試</string>
 
-    <!-- ===== 閱讀頁 用例3 單封動作 / 用例5 上下封 ===== -->
+    <!-- ===== 閱讀頁 设计项 單封動作 / 设计项 上下封 ===== -->
     <string name="msg_menu_reply">回覆此封</string>
     <string name="msg_menu_forward">轉寄此封</string>
     <string name="msg_menu_star">星標</string>
@@ -218,7 +225,7 @@
     <string name="palette_empty">無符合命令</string>
     <string name="settings_gestures_summary">滑動封存/刪除 · 長按多選</string>
 
-    <!-- ===== 設定中心子頁 / 背景收信 / 通知 / 應用鎖 / 附件 / 反釣魚（W43 波新增）===== -->
+    <!-- ===== 設定中心子頁 / 背景收信 / 通知 / 應用鎖 / 附件 / 反釣魚（相关开发批次新增）===== -->
     <string name="settings_summary_on">已開啟</string>
     <string name="settings_summary_off">已關閉</string>
     <string name="settings_group_background">背景與安全</string>
@@ -229,7 +236,7 @@
     <string name="settings_row_applock">應用鎖</string>
     <string name="settings_applock_summary">啟動與回到前景需指紋或螢幕鎖密碼</string>
     <string name="settings_row_stats">匿名使用統計</string>
-    <!-- R-20261221-003 會話彙總開關（預設關=逐封平鋪） -->
+    <!-- 相关改进 會話彙總開關（預設關=逐封平鋪） -->
     <string name="settings_row_thread_group">會話彙總</string>
     <string name="settings_thread_group_summary">開啟後同主題往來郵件彙總為一個會話條目；關閉後每封郵件獨立一行顯示（預設）</string>
     <string name="settings_stats_summary">匿名聚合設備資訊（版本、系統、語言、啟動次數），不含郵件內容與帳戶資訊；關閉後立即停止上報</string>
@@ -365,7 +372,7 @@
 
     <string name="about_title">關於</string>
     <string name="about_group_version">版本資訊</string>
-    <string name="about_app_line">Jmail 捷妹兒 %1$s</string>
+    <string name="about_app_line">Jmail %1$s</string>
     <string name="about_build_line">組建類型 %1$s · 通路 %2$s</string>
     <string name="about_device_line">%1$s · Android %2$s (API %3$s)</string>
     <string name="about_version_code">版本號 %1$s</string>
@@ -388,7 +395,7 @@
     <string name="diag_export_failed">產生或儲存失敗：%1$s</string>
     <string name="diag_preview_title">內容預覽</string>
 
-    <!-- ===== W44：身分/標籤/稍後/定時/衝突/備份 ===== -->
+    <!-- ===== 开发阶段：身分/標籤/稍後/定時/衝突/備份 ===== -->
     <string name="compose_account">寄件帳號</string>
     <string name="compose_identity_fallback">帳號預設身分</string>
     <string name="compose_identity_default_badge">預設</string>
@@ -558,7 +565,7 @@
     <string name="cd_vip_paste">貼上啟用碼</string>
     <string name="cd_vip_renew">續費 VIP</string>
     <string name="cd_vip_deactivate">解除 VIP 啟用</string>
-    <!-- 0.8.20 OTA M2 -->
+    <!-- 0.8.20 OTA 开发阶段 -->
     <string name="ota_group_title">更新設定</string>
     <string name="ota_auto_check_title">自動檢查更新</string>
     <string name="ota_auto_check_dialog_title">自動檢查更新</string>

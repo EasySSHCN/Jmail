@@ -62,13 +62,13 @@ import uniffi.jmail_model.Security
 
 /** 首同步窗口三档（docs/05 §5.1 口径扩展：30 / 90 / 全量）。 */
 private enum class SyncWindow(val days: Long) {
-    DAYS30(30L),
-    DAYS90(90L),
+    D30(30L),
+    D90(90L),
     ALL(PrefsStore.SYNC_WINDOW_ALL),
 }
 
 /**
- * 向导「提供方 + 认证方式」三档预设（R-20261211-021 ③）。
+ * 向导「提供方 + 认证方式」三档预设（相关改进 ③）。
  *
  * 为什么用**组合预设**而不是两个独立下拉：`Provider` 与 `AuthType` 的部分组合 core 不支持
  * （如 POP3+OAuth2、JMAP+密码），让用户随便拼是给自己造 reject。三档正是 docs/07 §6 里
@@ -82,7 +82,7 @@ private enum class WizardPreset(
     /**
      * 是否在向导里露出。
      *
-     * 历史沿革：v0.8.0 曾因缺 pop3_* 列而收窄隐藏该档（R-025），v0.8.1 起已放开（R-20261211-026）。原始记录：
+     * 历史沿革：v0.8.0 曾因缺 pop3_* 列而收窄隐藏该档（相关改进），v0.8.1 起已放开（相关改进）。原始记录：
      * 但 `jmail-model::Account` **没有 pop3_host/pop3_port/pop3_security 列**（需 schema v8 迁移，
      * 本版不做）。若此刻露出该档，端口会被写进 imap_*，core 必报「账户缺 imap_host」——
      * 与其给用户一个必然失败的入口，不如先藏起来，等 v8 迁移落地后再 `exposed = true` 放开。
@@ -97,7 +97,7 @@ private enum class WizardPreset(
         R.string.wizard_preset_imap_hint,
     ),
 
-    /** ② POP3 + 密码：只收（发信仍走 SMTP），兼容老旧服务器（07 §4）。R-20261211-026 起开放。 */
+    /** ② POP3 + 密码：只收（发信仍走 SMTP），兼容老旧服务器（07 §4）。相关改进 起开放。 */
     POP3_PASSWORD(
         Provider.POP3,
         AuthType.PASSWORD,
@@ -108,9 +108,9 @@ private enum class WizardPreset(
     /**
      * ③ OAuth2：Gmail / Outlook（07 §6.1/§6.2）。**本版不露出**：
      * 门面尚未接线 `login_with_oauth`（auth_type=oauth2 的登录流）与 `sync_plan(provider)` 分流，
-     * R-20261211-026：门面已接 `sync_plan(provider)` 分流；**`login_with_oauth` 仍未接**（仍在 `jmail-sync/engine.rs`，审计 2026-12-12 核实）；仍需用户自备
+     * 相关改进：门面已接 `sync_plan(provider)` 分流；**`login_with_oauth` 仍未接**（仍在 `jmail-sync/engine.rs`，审计 2026-12-12 核实）；仍需用户自备
      * CLIENT_ID 完成授权（否则 core 会明确报错），但入口本身不再隐藏。
-     * （与 POP3 档同口径：不给用户必然失败的入口）。见池 R-20261211-025。
+     * （与 POP3 档同口径：不给用户必然失败的入口）。见池 相关改进。
      */
     OAUTH2(
         Provider.IMAP,
@@ -132,7 +132,7 @@ private enum class WizardPreset(
  * 存量账户无 update 门面 → UI 明示「新账户生效」语义（见交付报告 core 缺口）。
  *
  * SSL on = 993/465 + TLS，off = 143/25 + STARTTLS（端口可改）。
- * W5-W6 冒烟接缝（仅 debug 构建）：「明文测试（本地 fixture）」开关 → Security.NONE。
+ * 开发阶段 冒烟接缝（仅 debug 构建）：「明文测试（本地 fixture）」开关 → Security.NONE。
  */
 @Composable
 fun WizardScreen(
@@ -154,7 +154,7 @@ fun WizardScreen(
     var smtpPort by rememberSaveable { mutableStateOf("465") }
     var secret by rememberSaveable { mutableStateOf("") }
 
-    // ===== 提供方 / 认证方式（R-20261211-021 ③）=====
+    // ===== 提供方 / 认证方式（相关改进 ③）=====
     // 原实现把 `provider = Provider.IMAP` / `authType = AuthType.APP_PASSWORD` 写死，
     // POP3 账户与 OAuth2 通道在移动端**根本无法配置**（core 枚举早就支持）。
     // 现在三档预设（组合语义固定，避免用户拼出 core 不支持的组合）：
@@ -186,7 +186,7 @@ fun WizardScreen(
     var testResult by remember { mutableStateOf<ConnectionTestRecord?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var syncing by rememberSaveable { mutableStateOf(false) }
-    // R-20261221-001：首同步取消已请求（cancel_sync 已调用，按钮置灰防重复触发）
+    // 相关改进：首同步取消已请求（cancel_sync 已调用，按钮置灰防重复触发）
     var cancelRequested by rememberSaveable { mutableStateOf(false) }
     // 已添加账户（同步失败重试锚点；-1 = 尚未添加成功）
     var addedAccountId by rememberSaveable { mutableStateOf(-1L) }
@@ -220,7 +220,7 @@ fun WizardScreen(
         // OAuth2 没有口令概念（走授权码换 token），secret 非必填；其余两种模式必须填
         secretErr = secret.isBlank() && preset != WizardPreset.OAUTH2
         if (emailErr || imapHostErr || smtpHostErr || imapPortErr || smtpPortErr || secretErr) return null
-        // R-20261212-007（真机取证发现）：plainFixture 必须优先于 ssl。
+        // 相关改进（真机取证发现）：plainFixture 必须优先于 ssl。
         // 原顺序 `ssl -> TLS` 在前，而 ssl 默认 true（见 L150），导致 debug 专属的
         // 「明文测试（本地 fixture）」开关永远无法生效——UI 上 checked 已翻转，
         // 实际连接仍走 TLS，服务端收到的是 ClientHello，客户端报
@@ -237,7 +237,7 @@ fun WizardScreen(
             email = email.trim(),
             displayName = displayName.trim().takeIf { it.isNotEmpty() },
             color = null,
-            // R-20261211-031（真机取证发现）：POP3 账户不应把接收服务器写进 imap_host。
+            // 相关改进（真机取证发现）：POP3 账户不应把接收服务器写进 imap_host。
             // 真机日志曾出现 `provider=POP3 ... imapHost=pop3.example.invalid`——两边都有值，
             // 会让「imap_host IS NULL」这条语义判据不成立，也让 imap_params 有机会被误用。
             imapHost = if (preset.provider == Provider.POP3) null else imapHost.trim(),
@@ -246,7 +246,7 @@ fun WizardScreen(
             smtpHost = smtpHost.trim(),
             smtpPort = sp!!.toLong(),
             smtpSecurity = imapSecurity,
-            // R-20261211-026 / schema v9：POP3 档把「接收服务器」写进 pop3_*（不再混用 imap_*）。
+            // 相关改进 / schema v9：POP3 档把「接收服务器」写进 pop3_*（不再混用 imap_*）。
             // 非 POP3 档留 null —— core 侧 pop3_params 仅在 provider=POP3 时读取这三列。
             pop3Host = if (preset.provider == Provider.POP3) imapHost.trim() else null,
             pop3Port = if (preset.provider == Provider.POP3) ip!!.toLong() else null,
@@ -346,7 +346,7 @@ fun WizardScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(JmailTokens.spacingSm),
             ) {
-                // 只渲染 exposed 档（R-20261211-026 起三档全部放开；exposed 保留为未来灰度开关）。
+                // 只渲染 exposed 档（相关改进 起三档全部放开；exposed 保留为未来灰度开关）。
                 WizardPreset.entries.filter { it.exposed }.forEach { option ->
                     OutlinedButton(
                         onClick = {
@@ -397,7 +397,7 @@ fun WizardScreen(
             OutlinedTextField(
                 value = imapHost,
                 onValueChange = { imapHost = it; testResult = null },
-                // R-20261211-029：POP3 档显示「POP3 服务器」——此前硬编码 IMAP 文案，
+                // 相关改进：POP3 档显示「POP3 服务器」——此前硬编码 IMAP 文案，
                 // 数据面已写 pop3_*（core 侧 pop3_params 读三列），只有标签错。
                 label = {
                     Text(
@@ -551,11 +551,11 @@ fun WizardScreen(
             // 首同步进度（复用邮箱页同步芯片行）
             SyncChipRow(repo = repo)
 
-            // R-20261221-001：分阶段文案（连接中→同步中已收 N 封）+ 取消。
+            // 相关改进：分阶段文案（连接中→同步中已收 N 封）+ 取消。
             // 阶段事件复用既有 SyncEvent 流（repo.progressCallback 计数），取消复用 cancel_sync 语义。
             val syncState = state.sync as? MailRepository.SyncUiState.Syncing
             if (syncing && syncState != null) {
-                // 项目协调 16:37 补充指令：首同步真进度条——夹级确定条（FolderSynced/总夹数），
+                // 协调方 16:37 补充指令：首同步真进度条——夹级确定条（FolderSynced/总夹数），
                 // total 取不到（<=0）退不确定条 + 「已收 N 封」文案兜底。视觉走主题色（零新色值）。
                 val pct = WizardProgress.percent(syncState.foldersDone, syncState.foldersTotal)
                 if (pct == null) {

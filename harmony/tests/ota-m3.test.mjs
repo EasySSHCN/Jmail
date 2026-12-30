@@ -1,5 +1,5 @@
 /**
- * Jmail Harmony OTA M3（0.8.20 阶段 A）静态/纯逻辑验证（Node 侧最小可测形态）。
+ * Jmail Harmony OTA 开发阶段（0.8.20 阶段 A）静态/纯逻辑验证（Node 侧最小可测形态）。
  *
  * 工程现状：harmony/ 无 ets 单测基建（无 ohosTest）。取舍同 applock-hotfix.test.mjs：
  *  1) 纯逻辑函数（compareVersions / isSha256LowerHex / isAllowedHapUrl / isVersionString /
@@ -7,7 +7,7 @@
  *     ——测的是编译进 HAP 的同一份源文本，不是逻辑镜像；枚举常量值从 OtaModels.ets 抽取注入；
  *  2) 接线判据（验签先于解析、失败不落 UpToDate、3s 首检、官网 openLink、四语 key 齐、
  *     强制提示无忽略入口、updateManager 仅预留未启用）做静态结构断言；
- *  3) 行为级/真机判据（检查→提示→官网打开、篡改签名 fail-closed）留给 鸿蒙真机 窗。
+ *  3) 行为级/真机判据（检查→提示→官网打开、篡改签名 fail-closed）留给 测试通道 窗。
  *
  * 运行：node Jmail/harmony/tests/ota-m3.test.mjs
  */
@@ -55,7 +55,7 @@ const OtaPhase = {
 ok(Object.values(OtaPhase).every((v) => typeof v === 'string' && v.length > 0), 'OtaPhase 常量 7 个可抽取');
 ok(OtaPhase.MANUAL_REQUIRED === 'manual_required' && OtaPhase.DEFERRED === 'deferred' &&
   OtaPhase.AVAILABLE === 'available' && OtaPhase.UP_TO_DATE === 'up_to_date' &&
-  OtaPhase.ERROR === 'error', 'OtaPhase 值与任务评审结论命名一致');
+  OtaPhase.ERROR === 'error', 'OtaPhase 值与任务裁定命名一致');
 
 // ─────────────────────────────────────────────────────────────
 // 2. 从 OtaLogic.ets 源文本抽取纯函数并求值（ArkTS 子集 → JS：仅剥简单类型标注）
@@ -217,7 +217,7 @@ const forcedBlock = promptSrc.match(/if \(this\.isForced\(\)\) \{[\s\S]*?\n     
 ok(forcedBlock !== null && !forcedBlock[0].includes('ota_ignore_version') &&
   !forcedBlock[0].includes('ota_later') && forcedBlock[0].includes('ota_open_download'),
   '强制分支只有「官网下载」（无忽略/稍后/关闭入口）');
-// P0 回归（鸿蒙真机 2026-12-20）：外层全屏 Stack Block 阻断子节点触摸测试 → 三按钮不可点。
+// P0 回归（测试通道 2026-12-20）：外层全屏 Stack Block 阻断子节点触摸测试 → 三按钮不可点。
 ok(!promptSrc.includes('hitTestBehavior(HitTestMode.Block)'),
   '提示层根 Stack 禁止 HitTestMode.Block 阻断子节点触摸测试');
 ok(/\.width\('100%'\)\s*\n\s*\.height\('100%'\)\s*\n(?:\s*\/\/[^\n]*\n)*\s*\.hitTestBehavior\(HitTestMode\.(Default|None)\)/.test(promptSrc),
@@ -272,5 +272,5 @@ try {
   console.log(`INFO 读取 libjmail_core_ohos.so 失败（忽略）: ${e.message}`);
 }
 
-console.log(`\nOTA-M3-TEST-RESULT=${fail === 0 ? 'PASS' : 'FAIL'} pass=${pass} fail=${fail}`);
+console.log(`\nOTA-开发阶段-TEST-RESULT=${fail === 0 ? 'PASS' : 'FAIL'} pass=${pass} fail=${fail}`);
 process.exit(fail === 0 ? 0 : 1);

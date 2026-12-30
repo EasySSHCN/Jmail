@@ -1,5 +1,5 @@
 /**
- * R-20261221-001 项目协调 16:37 补充指令：向导首同步进度条——确定性进度计算纯函数
+ * 相关改进 协调方 16:37 补充指令：向导首同步进度条——确定性进度计算纯函数
  * （三端同口径，与 Windows wizardProgress.ts / Android WizardProgress.kt 对齐）。
  * done = 已完成文件夹数（FolderSynced 逐夹计数），total = 账户文件夹总数
  * （添加成功后 JmailRepository.listFolders 取得；取不到 <= 0）→ indeterminate=true

@@ -11,7 +11,7 @@ export const state = {
   messagesByFolder: {} as Record<number, Array<{ id: number; subject: string | null; flags?: number }>>,
   moveShouldFail: false,
   deletedFlagFor: {} as Record<number, number>,
-  // R-20261216-004：文件夹同步/失败刷新验证场景（形状对齐 FolderDto/ThreadSummaryDto）
+  // 相关改进：文件夹同步/失败刷新验证场景（形状对齐 FolderDto/ThreadSummaryDto）
   folders: [] as FolderDto[],
   threads: [] as ThreadSummaryDto[],
   syncShouldFail: false,
@@ -25,6 +25,11 @@ export const api = {
     calls.push({ fn: "moveMessage", args: [id, target] });
     if (state.moveShouldFail) throw new Error("mock move fail");
   },
+  moveMessagesLocalFirst: async (input: { messageIds: number[]; targetFolderId: number }) => {
+    calls.push({ fn: "moveMessagesLocalFirst", args: [input] });
+    if (state.moveShouldFail) throw new Error("mock move fail");
+    return { batchId: "local-1", moved: [...input.messageIds], alreadyInTarget: [] };
+  },
   setMessageFlags: async (id: number, flags: number) => {
     calls.push({ fn: "setMessageFlags", args: [id, flags] });
   },
@@ -33,7 +38,7 @@ export const api = {
     return { record: { flags: state.deletedFlagFor[id] ?? 0 } } as unknown as MessageView;
   },
   folderUnreadCounts: async () => "[]",
-  // R-20261216-004 新增场景端点（返回形状对齐真实门面类型）
+  // 相关改进 新增场景端点（返回形状对齐真实门面类型）
   listFolders: async (accountId: number): Promise<FolderDto[]> => {
     calls.push({ fn: "listFolders", args: [accountId] });
     return state.folders;
@@ -55,6 +60,22 @@ export const api = {
     calls.push({ fn: "listThreadsCount", args: [accountId, folderId] });
     return state.threads.length;
   },
+  // 相关改进 会话聚合开关 off 态（默认）：逐封平铺端点——形状对齐真实门面
+  // client.ts:147-164（ThreadSummaryDto[]/number；行身份 message.id，桩复用 threads 集）。
+  // 缺这两个端点时 loadThreads flatMode 分支 TypeError → 既有 C3/设计项 假红（stub 漂移）。
+  listThreadsFlat: async (
+    accountId: number,
+    folderId: number | null,
+    offset: number,
+    limit: number,
+  ): Promise<ThreadSummaryDto[]> => {
+    calls.push({ fn: "listThreadsFlat", args: [accountId, folderId, offset, limit] });
+    return state.threads;
+  },
+  listThreadsFlatCount: async (accountId: number, folderId: number | null): Promise<number> => {
+    calls.push({ fn: "listThreadsFlatCount", args: [accountId, folderId] });
+    return state.threads.length;
+  },
 } as Record<string, (...a: unknown[]) => Promise<unknown>>;
 // 形状对齐真实门面 fmtError：{ user, tech }（store 的 catch 分支读 .tech）
 export const fmtError = (e: unknown): { user: string; tech: string } => {
@@ -62,3 +83,6 @@ export const fmtError = (e: unknown): { user: string; tech: string } => {
   return { user: "操作失败，请稍后重试。", tech };
 };
 export const onSyncEvent = async () => () => {};
+// 2026-12-30 R8：store.ts 新增的 client 事件订阅补桩（F4 / 相关改进）。
+export const onMailAlertHidden = async () => () => {};
+export const onWinMoveAsyncResult = async () => () => {};

@@ -13,14 +13,14 @@ import kotlinx.coroutines.runBlocking
 import uniffi.jmail_model.SpecialUse
 
 /**
- * 通知内联动作接收器（R-20261111-011 ①：通知 Action）。
+ * 通知内联动作接收器（相关改进 ①：通知 Action）。
  *
  * 为什么需要：新邮件通知原先只有一个点击深链——用户想"看过了就别再提醒"必须先进 App、
  * 找到那封、点开、再返回；「归档」更是要 3~4 步。通知栏直接给两个动作（标记已读 / 归档）
  * 是桌面端（Windows 通知）已有的能力，移动端补齐后语义一致。
  *
  * 实现纪律：
- * - **只走 core 门面**（AGENTS 红线 2）：`listThreadMessages` / `setMessageFlags` /
+ * - **只走 core 门面**（AGENTS 规范 2）：`listThreadMessages` / `setMessageFlags` /
  *   `listFolders` / `moveMessage`，零 SQL 零协议；
  * - 广播是 `goAsync` + `runBlocking` 的短任务（core 调用是挂起的），异常一律吞成诊断日志
  *   ——通知动作失败不能让系统弹出 ANR；

@@ -1,10 +1,10 @@
-//! R-20261211-028：搜索性能实测（docs/01 §2.2 **M2 硬指标「搜索 ≤200ms」**）。
+//! 相关改进：搜索性能实测（docs/01 §2.2 **开发阶段 硬指标「搜索 ≤200ms」**）。
 //!
 //! 计量口径：SQLite FTS5（`message_fts`）在 **1 万封**库上对 2~8 字中文关键词做
-//! `search_threads`，取 20 次的 **P95**。库规模按 M2 中端机典型量级取 1 万封
-//! （10 万封是 M1 Windows 指标，移动端不做要求）。
+//! `search_threads`，取 20 次的 **P95**。库规模按 开发阶段 中端机典型量级取 1 万封
+//! （10 万封是 开发阶段 Windows 指标，移动端不做要求）。
 //!
-//! 结论口径：`P95 ≤ 200ms` 记为 M2 达标；否则输出实测值供判断。
+//! 结论口径：`P95 ≤ 200ms` 记为 开发阶段 达标；否则输出实测值供判断。
 //! 说明：本机（x86_64 Windows、NVMe、debug 构建）与中端手机（arm64、UFS）不可直接
 //! 等价，因此本测试**给上限证据**：debug 构建下已达标 → release + 移动端只会更快。
 
@@ -122,11 +122,11 @@ fn search_p95_under_200ms_on_10k_messages() {
     let p50 = samples[samples.len() / 2];
     let p95 = samples[(samples.len() * 95 / 100).min(samples.len() - 1)];
     let max = *samples.last().unwrap();
-    println!("[perf] 搜索延迟 p50={p50}ms p95={p95}ms max={max}ms（M2 指标 ≤200ms）");
+    println!("[perf] 搜索延迟 p50={p50}ms p95={p95}ms max={max}ms（开发阶段 指标 ≤200ms）");
 
     assert!(
         p95 <= 200,
-        "M2 搜索硬指标未达标：P95={p95}ms > 200ms（p50={p50}ms max={max}ms，库 {N} 封）"
+        "开发阶段 搜索硬指标未达标：P95={p95}ms > 200ms（p50={p50}ms max={max}ms，库 {N} 封）"
     );
 
     let _ = std::fs::remove_dir_all(&dir);

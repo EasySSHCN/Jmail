@@ -1,5 +1,5 @@
 /**
- * CredentialVault —— 主密码（DB 解锁口令）持久化（H1 / R-20261211-004）。
+ * CredentialVault —— 主密码（DB 解锁口令）持久化（H1 / 相关改进）。
  *
  * 背景（审计缺口）：`JmailRepository.init(dataDir)` 单参调用 → core 走 EphemeralStore
  * 内存档（api.rs:27「None + ohos → 门面内存档，重启即弃」），冷启丢全部数据。

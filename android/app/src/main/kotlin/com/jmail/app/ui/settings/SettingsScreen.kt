@@ -123,10 +123,10 @@ fun SettingsScreen(
     var realtimeOn by remember { mutableStateOf(PrefsStore.realtimeEnabled(context)) }
     var syncInterval by remember { mutableStateOf(PrefsStore.syncIntervalMinutes(context)) }
     var appLockOn by remember { mutableStateOf(PrefsStore.appLockEnabled(context)) }
-    // R-20261215-008：无生物凭据时点「开启」不给死提示，弹可行动引导（跳系统设置录入）
+    // 相关改进：无生物凭据时点「开启」不给死提示，弹可行动引导（跳系统设置录入）
     var appLockGuideOpen by remember { mutableStateOf(false) }
     var secureOn by remember { mutableStateOf(PrefsStore.secureScreenEnabled(context)) }
-    // 匿名使用统计开关（R-20261214-004 · 0.8.22）：读写 StatsReport（关闭=core 清队列零外发）
+    // 匿名使用统计开关（相关改进 · 0.8.22）：读写 StatsReport（关闭=core 清队列零外发）
     var statsOn by remember { mutableStateOf(StatsReport.isEnabled(context)) }
 
     // 发件箱未处理条数（摘要展示；进页刷新一次）
@@ -197,7 +197,7 @@ fun SettingsScreen(
             )
         }
         item {
-            // 匿名使用统计开关（R-20261214-004 · 0.8.22）：StatsReport.setEnabled
+            // 匿名使用统计开关（相关改进 · 0.8.22）：StatsReport.setEnabled
             // 关闭 ⇒ core 端立即清空离线队列且零外发（fail-silent）
             JmailSwitchRow(
                 icon = Icons.Filled.BarChart,
@@ -211,7 +211,7 @@ fun SettingsScreen(
             )
         }
         item {
-            // 会话聚合开关（R-20261221-003 · 0.8.22）：默认关=逐封平铺；开=会话线程聚合。
+            // 会话聚合开关（相关改进 · 0.8.22）：默认关=逐封平铺；开=会话线程聚合。
             // 区别于账户层「聚合收件箱 vs 逐账户视图」（Android 无该开关）。
             var threadGroupOn by remember { mutableStateOf(PrefsStore.threadGroupEnabled(context)) }
             JmailSwitchRow(
@@ -261,7 +261,7 @@ fun SettingsScreen(
                     limit != null && limit >= 0 -> "$used/$limit"
                     else -> used.toString()
                 },
-                // R-20261214-001：账户管理行 → AccountsSettingsScreen（删除/重新授权入口）；
+                // 相关改进：账户管理行 → AccountsSettingsScreen（删除/重新授权入口）；
                 // 添加账户仍走「添加」入口（openWizardGuarded），不再混用
                 onClick = onOpenAccounts,
             )
@@ -274,7 +274,7 @@ fun SettingsScreen(
                 onClick = onOpenOutbox,
             )
         }
-        // 发件身份 CRUD（R-20261211-021 ①：撰写页能切身份，但此前无处新建/改签名/删除）
+        // 发件身份 CRUD（相关改进 ①：撰写页能切身份，但此前无处新建/改签名/删除）
         item {
             JmailSettingRow(
                 Icons.Filled.AlternateEmail,
@@ -301,7 +301,7 @@ fun SettingsScreen(
                 onClick = onOpenSnooze,
             )
         }
-        // 规则（R-20261211-019 ①：core 规则引擎早已在跑，此前 Android 端零 UI）
+        // 规则（相关改进 ①：core 规则引擎早已在跑，此前 Android 端零 UI）
         item {
             JmailSettingRow(
                 Icons.Filled.FilterAlt,
@@ -359,7 +359,7 @@ fun SettingsScreen(
                 summary = stringResource(R.string.settings_applock_summary),
                 checked = appLockOn,
                 onCheckedChange = { v ->
-                    // R-20261215-008：无凭据时「开启」直达引导（跳系统录入），不落死开关
+                    // 相关改进：无凭据时「开启」直达引导（跳系统录入），不落死开关
                     if (v && !AppLock.canAuthenticate(context)) {
                         appLockGuideOpen = true
                     } else {
@@ -372,7 +372,7 @@ fun SettingsScreen(
                 },
             )
         }
-        // R-20261215-008：无凭据引导弹窗——跳系统「设置 → 安全/生物识别」录入后返回即生效
+        // 相关改进：无凭据引导弹窗——跳系统「设置 → 安全/生物识别」录入后返回即生效
         if (appLockGuideOpen) {
             item {
                 AlertDialog(
@@ -504,7 +504,7 @@ fun SettingsScreen(
  * 不执行、语言不切换）；循环 unwrap baseContext 直到命中 Activity 或链尽。
  */
 /**
- * R-20261215-008：跳系统安全设置（含锁屏密码/生物识别录入入口）。
+ * 相关改进：跳系统安全设置（含锁屏密码/生物识别录入入口）。
  * 机型不认 SECURITY_SETTINGS 时兜底到系统设置主页（AppLockGuide 的字面量与系统常量一致）。
  */
 private fun openSystemCredentialSettings(context: Context) {

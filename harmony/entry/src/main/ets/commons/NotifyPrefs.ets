@@ -1,5 +1,5 @@
 /**
- * 通知与后台收信偏好（M3-W4 后台收信线：docs/06 §5 三层调度 + docs/10 §5.7）。
+ * 通知与后台收信偏好（开发阶段 后台收信线：docs/06 §5 三层调度 + docs/10 §5.7）。
  *
  * 存储：与 LocalePrefs / ThemePrefs 同一 Preferences 池 'jmail_prefs'（键名风格对齐 Android
  * PrefsStore）。本类占用：

@@ -1,7 +1,7 @@
 /**
  * 会话列表窗格（docs/10 §2.1 邮箱 Tab 主体 / §4 #4-#6/#12 组件映射 / §5.1 手势 / §5.2 批量）。
  *
- * M3-W3 真实化范围：
+ * 开发阶段 真实化范围：
  *   - 虚拟化：ForEach → LazyForEach + IDataSource（ThreadDataSource），触底分页（onReachEnd）
  *     与下拉刷新（Refresh）由宿主 Index 提供数据回调；
  *   - 手势：左滑归档（success 底）/ 右滑删除（danger 底）+ 长按 350ms 进入多选（§5.1）；
@@ -12,7 +12,7 @@
  *   - 聚合收件箱行内账户色标（AccountDto.color）。
  *
  * ThreadListView：lg 三栏形态的纯列表列复用（无 ☰/FAB；expanded 无 Tab 语义 docs/10 §11）。
- * 数据一律经 commons/core（NAPI）真数据注入；本组件零协议零 SQL（AGENTS.md 架构红线 2）。
+ * 数据一律经 commons/core（NAPI）真数据注入；本组件零协议零 SQL（项目工程规范 架构规范 2）。
  */
 
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -21,7 +21,7 @@ import { ThreadItem } from '../model/MailModels';
 const LIST_HEADER_H: number = 44;
 const SWIPE_ACTION_W: number = 88;
 /** 列表密度「紧凑」档行高（72 − 8 = 一档），DESIGN.md 桌面行 64px 同口径；
- *  待 tokens 增补 mobile.threadRowHeightCompact 后替换（已报 项目协调）。 */
+ *  待 tokens 增补 mobile.threadRowHeightCompact 后替换（已报 lead）。 */
 /** 紧凑档行高走 token（tokens v0.2.x mobile.threadRowHeightCompact = 64px）。 */
 const COMPACT_ROW_H: Length = $r('app.float.mobile_thread_row_height_compact');
 /** 字号「大」档缩放（docs/10 §7-3：1.15x 不破版）。 */
@@ -309,7 +309,7 @@ export struct ThreadListPane {
       fontLarge: this.fontLarge,
       densityCompact: this.densityCompact,
       showAccountDot: this.showAccountDot,
-      onSelect: (i: number): void => this.handleTap(i),
+      onOpen: (threadId: number): void => this.handleOpenByThread(threadId),
       onLongPress: (i: number): void => this.onLongPress(i)
     })
   }
@@ -544,6 +544,16 @@ export struct ThreadListPane {
     .height('100%')
   }
 
+  /** 行点击稳定身份入口：按 threadId 在当前数据源定位，避开 LazyForEach 复用行的旧 idx。 */
+  private handleOpenByThread(threadId: number): void {
+    const idx = this.ds.snapshot().findIndex((x: ThreadItem): boolean => x.threadId === threadId);
+    if (idx < 0) {
+      hilog.warn(0x0000, 'ThreadList', 'clicked thread %{public}d not in current data source', threadId);
+      return;
+    }
+    this.handleTap(idx);
+  }
+
   /** 点击：多选态 = 勾选；普通态 = 打开会话。 */
   private handleTap(idx: number): void {
     if (this.selecting) {
@@ -595,7 +605,7 @@ export struct ThreadListPane {
   }
 }
 
-/** lg 三栏形态的纯列表列（expanded：无 Tab/无 FAB；toolbar 完整版随 M4）。 */
+/** lg 三栏形态的纯列表列（expanded：无 Tab/无 FAB；toolbar 完整版随 开发阶段）。 */
 @ComponentV2
 export struct ThreadListView {
   @Param ds: ThreadDataSource = new ThreadDataSource();
@@ -624,6 +634,20 @@ export struct ThreadListView {
 
   private isChecked(idx: number): boolean {
     return this.checkedIds.indexOf(idx) >= 0;
+  }
+
+  /** 行点击稳定身份入口：按 threadId 在当前数据源定位，避开 LazyForEach 复用行的旧 idx。 */
+  private handleOpenByThread(threadId: number): void {
+    const idx = this.ds.snapshot().findIndex((x: ThreadItem): boolean => x.threadId === threadId);
+    if (idx < 0) {
+      hilog.warn(0x0000, 'ThreadList', 'clicked thread %{public}d not in current data source', threadId);
+      return;
+    }
+    if (this.selecting) {
+      this.onToggleCheck(idx);
+    } else {
+      this.onSelect(idx);
+    }
   }
 
   private resStr(res: Resource): string {
@@ -706,13 +730,7 @@ export struct ThreadListView {
       fontLarge: this.fontLarge,
       densityCompact: this.densityCompact,
       showAccountDot: this.showAccountDot,
-      onSelect: (i: number): void => {
-        if (this.selecting) {
-          this.onToggleCheck(i);
-        } else {
-          this.onSelect(i);
-        }
-      },
+      onOpen: (threadId: number): void => this.handleOpenByThread(threadId),
       onLongPress: (i: number): void => this.onLongPress(i)
     })
   }
@@ -799,7 +817,8 @@ struct ThreadRow {
   @Param fontLarge: boolean = false;
   @Param densityCompact: boolean = false;
   @Param showAccountDot: boolean = false;
-  @Param onSelect: (idx: number) => void = (idx: number) => {
+  /** 点击打开：传稳定 threadId（不用位置 idx，避免 LazyForEach 复用行旧下标越界/错位）。 */
+  @Param onOpen: (threadId: number) => void = (threadId: number) => {
   };
   @Param onLongPress: (idx: number) => void = (idx: number) => {
   };
@@ -928,7 +947,7 @@ struct ThreadRow {
       width: { left: this.selected && !this.compact ? 3 : 0 },
       color: { left: $r('app.color.c_primary') }
     })
-    .onClick(() => this.onSelect(this.idx))
+    .onClick(() => this.onOpen(this.item.threadId))
     .gesture(LongPressGesture({ repeat: false, duration: 350 })
       .onAction(() => this.onLongPress(this.idx)))
   }

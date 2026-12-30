@@ -74,7 +74,7 @@
     },
     {
       "name": "compose_note",
-      "value": "Compose page skeleton (full-screen push real page lands in M3-W3+: identity, chip input, draft buffer)"
+      "value": "Compose page skeleton (full-screen push real page lands in 开发阶段+: identity, chip input, draft buffer)"
     },
     {
       "name": "drawer_aggregate",
@@ -122,7 +122,7 @@
     },
     {
       "name": "search_note",
-      "value": "Search page skeleton (FTS full-text lands in M3-W3+)"
+      "value": "Search page skeleton (FTS full-text lands in 开发阶段+)"
     },
     {
       "name": "settings_title",
@@ -166,7 +166,7 @@
     },
     {
       "name": "settings_note",
-      "value": "Settings center skeleton (real groups land in M3-W5+)"
+      "value": "Settings center skeleton (real groups land in 开发阶段+)"
     },
     {
       "name": "read_thread_bar",
@@ -1895,6 +1895,18 @@
     {
       "name": "ota_err_open",
       "value": "Could not open the installer"
+    },
+    {
+      "name": "drawer_account_drag_hint",
+      "value": "Touch and hold an account to drag and reorder"
+    },
+    {
+      "name": "drawer_account_drag_active",
+      "value": "Dragging account, release to drop"
+    },
+    {
+      "name": "drawer_account_moved_fmt",
+      "value": "Moved to position %1$s"
     }
   ]
 }

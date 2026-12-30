@@ -1,4 +1,4 @@
-// 快捷键体系（01 §3.4 四套预设之「Jmail 默认套」；自定义/导入导出 M4）。
+// 快捷键体系（01 §3.4 四套预设之「Jmail 默认套」；自定义/导入导出 开发阶段）。
 // 输入控件聚焦时单键不触发；Ctrl 组合键全场景生效。状态一律 getState() 实时取，避免 stale closure。
 import React from "react";
 import { useStore } from "../store";
@@ -94,7 +94,7 @@ export function useHotkeys() {
         return;
       }
       if (key === "Escape") {
-        // R-009 Esc 优先级：弹窗 > 拖拽取消 > 清多选（不清详情）> 设置页返回 > 阅读窗关闭
+        // 相关改进 Esc 优先级：弹窗 > 拖拽取消 > 清多选（不清详情）> 设置页返回 > 阅读窗关闭
         // ① 弹窗（compose/wizard 组件各自处理 Esc）
         if (st.composeOpen || st.wizardOpen) return;
         // ② 拖拽进行中：HTML5 原生 Esc 取消拖拽并触发 dragend（由 ThreadList/Sidebar
@@ -115,7 +115,7 @@ export function useHotkeys() {
         return;
       }
       if (key === "e" || key === "#" || key === "!" || key === "s" || key === "S" || key === "u" || key === "U") {
-        // W14 追加：批量操作快捷键——多选选中 2+ 封时生效（走既有批量动作链）：
+        // 开发阶段 追加：批量操作快捷键——多选选中 2+ 封时生效（走既有批量动作链）：
         // E=归档（弹目标选择 MoveDialog）/#=删除（确认框）/!=标记垃圾（确认框）/
         // S=星标切换/U=标记未读。单选态不响应（单封操作走右键/工具栏）。
         const n = st.multiSelectedIds.length;

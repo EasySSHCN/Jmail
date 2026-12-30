@@ -1,8 +1,8 @@
-//! M1-W31 波 core 集成测试（R-20261204-099）：
-//! ①R-099④ 删夹 FOREIGN KEY 级联补全回归——项目负责人 真实库「222/333」同构形态
+//! 相关开发批次 core 集成测试（相关改进）：
+//! ①相关改进④ 删夹 FOREIGN KEY 级联补全回归——项目负责人 真实库「222/333」同构形态
 //!   （parent_id 建链 + message_label/label 引用 + 悬挂引用盲区兜底）删除成功
 //!   + 全关联表零残留；
-//! ②R-099⑨ 文件夹全部已读/全部未读——thread.unread_count 投影列同步断言
+//! ②相关改进⑨ 文件夹全部已读/全部未读——thread.unread_count 投影列同步断言
 //!   （原实现只改 message.flags，列表徽章投影全旧 = 项目负责人 实测无效根因）。
 
 use jmail_model::*;
@@ -49,10 +49,10 @@ fn msg(account_id: i64, folder_id: i64, uid: i64, subject: &str) -> NewMessage {
     }
 }
 
-// ── R-20261204-099④：删夹 FK 级联补全（项目负责人「222/333」真实形态回归）──────────
+// ── 相关改进④：删夹 FK 级联补全（项目负责人「222/333」真实形态回归）──────────
 
 /// 形态 1：parent_id 建链（222→333）+ message + attachment + **message_label/label
-/// 引用（W28 测试未覆盖的表）** + sync_op folder 直引/message 间引 → 删 222 →
+/// 引用（开发阶段 测试未覆盖的表）** + sync_op folder 直引/message 间引 → 删 222 →
 /// 子树全删 + 全表零残留 + FK 不炸。
 #[test]
 fn w31_r099_delete_333_subtree_with_labels_cascades() {
@@ -69,7 +69,7 @@ fn w31_r099_delete_333_subtree_with_labels_cascades() {
         .insert_attachment(m1, "DelFiles.apk", "application/vnd.android.package-archive", 11_000_000, None, false, "1", "base64")
         .unwrap();
     s.update_attachment_blob_ref(att, "blobs/1/aa/bb/apk.zst").unwrap();
-    // label + message_label（execute 清理序中 message_label 前置——W28 未覆盖）
+    // label + message_label（execute 清理序中 message_label 前置——开发阶段 未覆盖）
     s.conn
         .execute("INSERT INTO label(id, account_id, name, color) VALUES (9001, ?1, '重要', '#f00')", [acc])
         .unwrap();
@@ -162,7 +162,7 @@ fn w31_r099_delete_dangling_parent_reference_cleared() {
     assert_eq!(pid, -1, "补全 SQL 应解除 parent_id 引用（FK 闭环）");
 }
 
-// ── R-20261204-099⑨：文件夹全部已读/全部未读投影同步 ─────────────────────────
+// ── 相关改进⑨：文件夹全部已读/全部未读投影同步 ─────────────────────────
 
 /// mark_folder_read/mark_folder_unread 后 thread.unread_count 投影列必须同步
 /// （原实现只改 message.flags → list_threads 徽章全旧 = 项目负责人「无效」根因）。
@@ -198,7 +198,7 @@ fn w31_r099_folder_mark_read_unread_syncs_thread_projection() {
     let proj = n(&format!(
         "SELECT COALESCE(SUM(unread_count),0) FROM thread WHERE id IN (SELECT DISTINCT thread_id FROM message WHERE folder_id = {f})"
     ));
-    assert_eq!(proj, 0, "全部已读后投影必须归零（R-099⑨ 核心断言）");
+    assert_eq!(proj, 0, "全部已读后投影必须归零（相关改进⑨ 核心断言）");
 
     // 全部未读：位清 + 投影恢复
     let affected = s.mark_folder_unread(f).unwrap();
@@ -207,5 +207,5 @@ fn w31_r099_folder_mark_read_unread_syncs_thread_projection() {
     let proj = n(&format!(
         "SELECT COALESCE(SUM(unread_count),0) FROM thread WHERE id IN (SELECT DISTINCT thread_id FROM message WHERE folder_id = {f})"
     ));
-    assert_eq!(proj, 2, "全部未读后投影必须恢复 2（R-099⑨ 核心断言）");
+    assert_eq!(proj, 2, "全部未读后投影必须恢复 2（相关改进⑨ 核心断言）");
 }

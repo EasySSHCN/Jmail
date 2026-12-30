@@ -6,7 +6,7 @@
  * 展开成消息集合再逐条调用——本文件是这层展开的单一实现处（列表 ⋯、阅读动作栏、
  * 滑动手势、批量条、撤销全部复用，避免五处各写一份）。
  *
- * 撤销语义（docs/10 §5.6 用例1 + ADR v0.2b 本地先行模式）：move 返回每封邮件的原文件夹
+ * 撤销语义（docs/10 §5.6 设计项 + ADR v0.2b 本地先行模式）：move 返回每封邮件的原文件夹
  * 引用 MovedRef，UI 5s 内可反向 move 回原位（真反向 op，不是视觉回滚）。
  */
 
@@ -64,10 +64,15 @@ export function findSpecial(folders: FolderDto[], specialUse: string): FolderDto
   return null;
 }
 
-/** 账户内解析特殊文件夹（缓存优先）。 */
+/** 账户内解析特殊文件夹（缓存优先；未命中时强制重查一次，避免旧空缓存长期挡住）。 */
 export async function resolveSpecialFolder(accountId: number, specialUse: string): Promise<FolderDto | null> {
-  const rows = await foldersOf(accountId);
-  return findSpecial(rows, specialUse);
+  let rows = await foldersOf(accountId);
+  let hit = findSpecial(rows, specialUse);
+  if (hit === null) {
+    rows = await foldersOf(accountId, true); // 仅重查一次（非循环）
+    hit = findSpecial(rows, specialUse);
+  }
+  return hit;
 }
 
 /** 会话内全部消息（0..200；移动/标志类动作的展开面）。 */
@@ -76,7 +81,7 @@ export async function messagesOfThread(threadId: number): Promise<MessageDto[]> 
 }
 
 /** 会话级已读/未读（逐封 setMessageFlags；返回实际改动封数）。
- *  R-20261221-003：onlyMid 给定时 = 平铺口径单封展开（threadId 槽位即 message.id）。 */
+ *  相关改进：onlyMid 给定时 = 平铺口径单封展开（threadId 槽位即 message.id）。 */
 export async function setThreadSeen(threadId: number, seen: boolean, onlyMid?: number): Promise<number> {
   const rows = onlyMid !== undefined ? await JmailRepository.getMessage(onlyMid).then((m: MessageDto): MessageDto[] => [m])
     : await messagesOfThread(threadId);
@@ -92,7 +97,7 @@ export async function setThreadSeen(threadId: number, seen: boolean, onlyMid?: n
 }
 
 /** 会话级星标（FLAGGED 位；返回实际改动封数）。
- *  R-20261221-003：onlyMid 给定时 = 平铺口径单封展开。 */
+ *  相关改进：onlyMid 给定时 = 平铺口径单封展开。 */
 export async function setThreadStarred(threadId: number, starred: boolean, onlyMid?: number): Promise<number> {
   const rows = onlyMid !== undefined ? await JmailRepository.getMessage(onlyMid).then((m: MessageDto): MessageDto[] => [m])
     : await messagesOfThread(threadId);
@@ -109,7 +114,7 @@ export async function setThreadStarred(threadId: number, starred: boolean, onlyM
 }
 
 /** 会话级移动到目标文件夹（返回撤销引用集）。
- *  R-20261221-003：onlyMid 给定时 = 平铺口径单封移动。 */
+ *  相关改进：onlyMid 给定时 = 平铺口径单封移动。 */
 export async function moveThreadTo(threadId: number, targetFolderId: number,
   onlyMid?: number): Promise<MovedRef[]> {
   const rows = onlyMid !== undefined ? await JmailRepository.getMessage(onlyMid).then((m: MessageDto): MessageDto[] => [m])

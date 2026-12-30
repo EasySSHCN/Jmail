@@ -1,9 +1,9 @@
-// W15 R-W4#2：便携主密码解锁窗（独立入口）——LOGO + 主密码输入 + 记得我 +
+// 开发阶段 开发阶段#2：便携主密码解锁窗（独立入口）——LOGO + 主密码输入 + 记得我 +
 // 错误提示。解锁成功由壳侧关窗建主窗；本页零导航（Esc 无操作）。
 // 视觉 = splash 同族（品牌红 accent + 深浅色随系统；色值内联同 splash 口径）。
-// W25 R-052：Windows Hello 解锁按钮——偏好读 ui-config（helloUnlock，设置→安全
+// 开发阶段 相关改进：Windows Hello 解锁按钮——偏好读 ui-config（helloUnlock，设置→安全
 // 落盘）+ WebAuthn 平台认证器探测。
-// W26 接线（R-052 P3⑧）：hello_unlock 壳命令已交付（WinRT UserConsentVerifier），
+// 开发阶段 接线（相关改进 P3⑧）：hello_unlock 壳命令已交付（WinRT UserConsentVerifier），
 // 按钮全链生效；验证通过由壳侧关窗建主窗，便携主密码模式首解仍需主密码（提示内联）。
 import React from "react";
 import { createRoot } from "react-dom/client";
@@ -26,7 +26,7 @@ function App() {
   const [remember, setRemember] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [err, setErr] = React.useState("");
-  // W25 R-052：Hello 预留（偏好 + 可用性 + 独立忙态/错误行）
+  // 开发阶段 相关改进：Hello 预留（偏好 + 可用性 + 独立忙态/错误行）
   const [helloOn, setHelloOn] = React.useState(false);
   const [helloAvail, setHelloAvail] = React.useState(false);
   const [helloBusy, setHelloBusy] = React.useState(false);
@@ -72,7 +72,7 @@ function App() {
     }
   };
 
-  /** W26 接线（R-052 P3⑧）：Hello 解锁——壳侧 hello_unlock 已交付（WinRT
+  /** 开发阶段 接线（相关改进 P3⑧）：Hello 解锁——壳侧 hello_unlock 已交付（WinRT
    * UserConsentVerifier 认证中心）：验证通过 → 壳侧完成解锁链（关窗建主窗）。
    * 便携主密码模式下首次解锁仍需主密码（数据密钥不由生物特征替代）→ 命令
    * 返回明确提示，此处原样展示。 */
@@ -109,7 +109,6 @@ function App() {
         <img src={dark ? logoDarkUrl : logoLightUrl} width={40} height={40} alt="Jmail" />
         <div style={{ fontSize: 16, fontWeight: 700 }}>
           <span style={{ color: accent }}>J</span>mail
-          <span style={{ fontSize: 12, fontWeight: 400, marginLeft: 6, color: sub }}>捷妹儿</span>
         </div>
       </div>
       <div style={{ fontSize: 12, color: sub }}>输入便携主密码解锁数据</div>
@@ -161,7 +160,7 @@ function App() {
         {busy ? "解锁中…" : "解锁"}
       </button>
       <div style={{ minHeight: 16, fontSize: 12, color: accent }}>{err}</div>
-      {/* W25 R-052：Windows Hello 解锁按钮（偏好开 + 平台认证器可用才显示） */}
+      {/* 开发阶段 相关改进：Windows Hello 解锁按钮（偏好开 + 平台认证器可用才显示） */}
       {helloOn && helloAvail && (
         <>
           <button

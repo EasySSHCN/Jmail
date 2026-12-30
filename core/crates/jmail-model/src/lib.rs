@@ -1,24 +1,24 @@
 //! # jmail-model
 //!
-//! DTO / 枚举 / `schema_version` —— 三端唯一字段定义源（D-01、D-24）。
+//! DTO / 枚举 / `schema_version` —— 三端唯一字段定义源（本地优先、统一标识）。
 //! 绑定层（UniFFI/NAPI）由本 crate 类型推导生成，字段含义与 02 §5.1 十二张表一一对应。
 //!
-//! 存储规范（D-24，全 crate 强制）：
+//! 存储规范（统一标识，全 crate 强制）：
 //! - 时间统一 **UTC epoch ms**（`i64`）；
 //! - ID = **INTEGER rowid**（FTS5 外部内容表主键）+ **ULID 唯一列**（跨端持久引用用字符串）；
 //! - 枚举落库为 **TEXT**（`as_str` / `from_db` 往返）；
 //! - 会话列表命名统一 `thread`，禁止 `sessions` 撞名。
 //!
-//! M1-W1：12 表 DTO 全量补齐（account/identity/folder/message/attachment/thread/label/
+//! 开发阶段：12 表 DTO 全量补齐（account/identity/folder/message/attachment/thread/label/
 //! message_label/rule/draft/outbox/sync_op），UniFFI derive 直出（blanket-tag，jmail-api
 //! `uniffi_reexport_scaffolding!()` 后同一绑定文件可见）。
 
 use serde::{Deserialize, Serialize};
 
-/// 数据库 schema 版本（D-23：三端同一 `schema_version`，迁移以本值为准）。
+/// 数据库 schema 版本（三端同库：三端同一 `schema_version`，迁移以本值为准）。
 pub const SCHEMA_VERSION: i64 = 1;
 
-/// 当前 UTC 时间，epoch 毫秒（D-24 时间规范；所有落库时间只允许本函数口径）。
+/// 当前 UTC 时间，epoch 毫秒（统一标识 时间规范；所有落库时间只允许本函数口径）。
 pub fn now_epoch_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -57,7 +57,7 @@ pub mod msg_flags {
         bits
     }
 
-    /// 位掩码 → IMAP FLAGS 串（W15 sync_op 回放上行用；`FLAGS.SILENT (...)`
+    /// 位掩码 → IMAP FLAGS 串（开发阶段 sync_op 回放上行用；`FLAGS.SILENT (...)`
     /// 绝对替换语义的载荷生成端——本地全量位集为客户端权威态）。
     pub fn to_imap(bits: i64) -> String {
         let mut out: Vec<&str> = Vec::new();
@@ -129,9 +129,9 @@ pub enum Provider {
     Imap,
     /// POP3。
     Pop3,
-    /// Gmail API（REST，公测主通道，D-03）。
+    /// Gmail API（REST，公测主通道，协议栈）。
     Gmail,
-    /// JMAP（RFC 8620/8621，feature gate 预留，D-03）。
+    /// JMAP（RFC 8620/8621，feature gate 预留，协议栈）。
     Jmap,
 }
 
@@ -196,7 +196,7 @@ impl Default for AuthType {
     }
 }
 
-/// TLS 安全策略（`imap_security` / `smtp_security` TEXT；`none` 明文仅用户显式开启，D-16）。
+/// TLS 安全策略（`imap_security` / `smtp_security` TEXT；`none` 明文仅用户显式开启，传输安全）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
 pub enum Security {
     /// 直连 TLS（993/465 隐含端口）。
@@ -257,7 +257,10 @@ impl SpecialUse {
         }
     }
     pub fn from_db(v: &str) -> Option<Self> {
-        match v {
+        // 角色归一化：兼容历史/服务商写入的 `\Sent` 前缀与大小写差异
+        // （排序与映射只认语义角色，不认本地化展示名）。
+        let normalized = v.trim().trim_start_matches('\\').to_ascii_lowercase();
+        match normalized.as_str() {
             "inbox" => Some(SpecialUse::Inbox),
             "sent" => Some(SpecialUse::Sent),
             "drafts" => Some(SpecialUse::Drafts),
@@ -307,7 +310,7 @@ impl SpecialUse {
             .map(|(_, su)| *su)
     }
 
-    /// R-20261216-004：标准文件夹识别（attrs 优先，名称回退）。
+    /// 相关改进：标准文件夹识别（attrs 优先，名称回退）。
     ///
     /// - LIST 属性已声明特殊用途时直接采用（attrs 声明不被名字覆盖）；
     /// - 属性缺省（未声明特殊用途，含只有 `\HasNoChildren` 等）时，将
@@ -368,7 +371,7 @@ impl SpecialUse {
     }
 }
 
-/// R-20261216-004：仅用于标准夹名称匹配的 modified UTF-7 解码。
+/// 相关改进：仅用于标准夹名称匹配的 modified UTF-7 解码。
 ///
 /// 依赖方向为 jmail-mail → jmail-model，故模型层保留一份最小解码实现
 /// （与 `jmail_mail::decode_modified_utf7` 同口径：`&-` 字面 &、UTF-16BE、
@@ -493,7 +496,7 @@ impl Default for FetchState {
     }
 }
 
-/// 待上推操作类型（`sync_op.op_type` TEXT，D-13/D-14）。
+/// 待上推操作类型（`sync_op.op_type` TEXT，增量同步/冲突回放）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
 pub enum SyncOpType {
     Flags,
@@ -599,7 +602,7 @@ pub struct Account {
     pub email: String,
     pub display_name: Option<String>,
     pub color: Option<String>,
-    /// OAuth 提供方（`gmail`/`outlook`…；D-03，07 §6）。
+    /// OAuth 提供方（`gmail`/`outlook`…；协议栈，07 §6）。
     pub oauth_provider: Option<String>,
     /// OAuth subject（token sub 声明，防账号错配）。
     pub oauth_subject: Option<String>,
@@ -609,12 +612,12 @@ pub struct Account {
     pub smtp_host: Option<String>,
     pub smtp_port: Option<i64>,
     pub smtp_security: Option<Security>,
-    /// POP3 接收侧（R-20261211-026 / schema v9）：`provider = POP3` 时使用；
+    /// POP3 接收侧（相关改进 / schema v9）：`provider = POP3` 时使用；
     /// 非 POP3 账户为 NULL。与 imap/smtp 分离，避免把 POP3 端口写进 `imap_*`。
     pub pop3_host: Option<String>,
     pub pop3_port: Option<i64>,
     pub pop3_security: Option<Security>,
-    /// KeyStore 键名（D-15：DB 只存 cred_ref，不存凭据材料）。
+    /// KeyStore 键名（凭据保管：DB 只存 cred_ref，不存凭据材料）。
     pub cred_ref: String,
     pub sync_window_days: i64,
     pub is_enabled: bool,
@@ -636,8 +639,8 @@ pub struct Identity {
     pub is_default: bool,
 }
 
-/// 文件夹（`folder` 表全列；uidvalidity 变更 = 新 generation，D-13）。
-/// W12 R-20261204-011：parent_id 支持自定义文件夹嵌套（建 INBOX 之下）；
+/// 文件夹（`folder` 表全列；uidvalidity 变更 = 新 generation，增量同步）。
+/// 开发阶段 相关改进：parent_id 支持自定义文件夹嵌套（建 INBOX 之下）；
 /// is_protected = 默认五文件夹（INBOX/Drafts/Sent/Deleted/Spam）删除/改名保护。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
 pub struct Folder {
@@ -676,8 +679,8 @@ fn default_true() -> bool {
 
 /// 邮件（`message` 表全列；rowid 为 FTS5 外部内容表 content_rowid）。
 ///
-/// `from_text` / `recipients` / `snippet_text` / `fts_tokens` 为 M1 派生列：
-/// 前三者是人读展示文本，`fts_tokens` 为入库前预分词 token 列（维护人 M1-W1 预决策，
+/// `from_text` / `recipients` / `snippet_text` / `fts_tokens` 为 开发阶段 派生列：
+/// 前三者是人读展示文本，`fts_tokens` 为入库前预分词 token 列（维护人 开发阶段 预决策，
 /// ADR 登记由 维护人负责）；`snippet` 原列名按 ADR 改为 `snippet_text`。
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, uniffi::Record)]
 pub struct Message {
@@ -714,7 +717,7 @@ pub struct Message {
     pub flags: i64,
     pub has_attachments: bool,
     pub body_html_ref: Option<String>,
-    /// raw MIME 内容寻址引用：`blobs/<account>/<aa>/<bb>/<sha256>.zst`（D-04）。
+    /// raw MIME 内容寻址引用：`blobs/<account>/<aa>/<bb>/<sha256>.zst`（本地存储）。
     pub raw_ref: Option<String>,
     pub thread_id: i64,
     pub fetch_state: FetchState,
@@ -738,14 +741,14 @@ pub struct Attachment {
     pub content_id: Option<String>,
     pub is_inline: bool,
     pub blob_ref: String,
-    /// IMAP BODY[part] 部件路径（R-20261203-018：按需 FETCH 拉取依据；
+    /// IMAP BODY[part] 部件路径（相关改进：按需 FETCH 拉取依据；
     /// 空 = 顶层单部件附件，按 BODY[TEXT] 全段兜底；已落盘 blob 后无需再拉）。
     pub part_path: String,
     /// 部件传输编码（下载落地前按此解码 BODY[part] 编码态字节）。
     pub cte: String,
 }
 
-/// 会话（`thread` 表全列；list_threads 统一命名，D-24）。
+/// 会话（`thread` 表全列；list_threads 统一命名，统一标识）。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
 pub struct Thread {
     pub id: i64,
@@ -792,7 +795,7 @@ pub struct Rule {
     pub stop_processing: bool,
 }
 
-/// 草稿（`draft` 表全列；body_ref 指向 blobs/ 逐文件 AEAD 密文，D-04a）。
+/// 草稿（`draft` 表全列；body_ref 指向 blobs/ 逐文件 AEAD 密文，分级加密）。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
 pub struct Draft {
     pub id: i64,
@@ -821,7 +824,7 @@ pub struct OutboxItem {
     pub sent_message_id: Option<i64>,
 }
 
-/// 待上推同步操作（`sync_op` 表全列；先落队列再批量上推，D-13/D-14）。
+/// 待上推同步操作（`sync_op` 表全列；先落队列再批量上推，增量同步/冲突回放）。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
 pub struct SyncOp {
     pub id: i64,
@@ -855,7 +858,7 @@ pub struct PgpKey {
     pub secret_armored: Option<String>,
 }
 
-/// 通讯录联系人（`contact` 表全列，迁移 v6；R-052 P3⑦ 完整链路）。
+/// 通讯录联系人（`contact` 表全列，迁移 v6；相关改进 P3⑦ 完整链路）。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
 pub struct Contact {
     pub id: i64,
@@ -871,7 +874,7 @@ pub struct Contact {
     pub updated_at: i64,
 }
 
-/// 绑定设备（`device` 表全列，迁移 v5；R-052 P3⑨ Pro 设备绑定）。
+/// 绑定设备（`device` 表全列，迁移 v5；相关改进 P3⑨ Pro 设备绑定）。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
 pub struct DeviceInfo {
     pub id: i64,
@@ -937,6 +940,11 @@ mod tests {
         assert_eq!(OpState::from_db("in_flight"), Some(OpState::InFlight));
         assert_eq!(SyncOpType::from_db("append"), Some(SyncOpType::Append));
         assert_eq!(SpecialUse::from_db("junk"), Some(SpecialUse::Junk));
+        // 角色归一化：兼容 `\Sent` 前缀/大小写/空白（不依赖展示名）。
+        assert_eq!(SpecialUse::from_db("\\Sent"), Some(SpecialUse::Sent));
+        assert_eq!(SpecialUse::from_db("  DRAFTS "), Some(SpecialUse::Drafts));
+        assert_eq!(SpecialUse::from_db("\\Inbox"), Some(SpecialUse::Inbox));
+        assert_eq!(SpecialUse::from_db("\\\\Trash"), Some(SpecialUse::Trash));
         assert_eq!(Provider::from_db("bogus"), None);
     }
 
@@ -949,7 +957,7 @@ mod tests {
         assert_eq!(SpecialUse::from_imap_attrs(&[]), None);
     }
 
-    /// R-20261216-004：attrs 缺失时按名称精确回退——INBOX 仅精确匹配。
+    /// 相关改进：attrs 缺失时按名称精确回退——INBOX 仅精确匹配。
     #[test]
     fn r004_resolve_special_use_inbox_exact() {
         let none: Vec<String> = Vec::new();
@@ -979,7 +987,7 @@ mod tests {
         }
     }
 
-    /// R-20261216-004：全部英文/中文别名（含 mUTF-7 编码形态）逐项断言。
+    /// 相关改进：全部英文/中文别名（含 mUTF-7 编码形态）逐项断言。
     #[test]
     fn r004_resolve_special_use_aliases() {
         let none: Vec<String> = Vec::new();
@@ -1028,7 +1036,7 @@ mod tests {
         );
     }
 
-    /// R-20261216 层级文件夹补全：Foxmail 实测别名 + RFC 6154 `\All/\Flagged/\Important`。
+    /// 相关改进 层级文件夹补全：Foxmail 实测别名 + RFC 6154 `\All/\Flagged/\Important`。
     #[test]
     fn r20261216_special_use_foxmail_aliases_and_rfc6154_attrs() {
         let none: Vec<String> = Vec::new();
@@ -1109,7 +1117,7 @@ mod tests {
         }
     }
 
-    /// R-20261216-004：attrs 优先且不被名称覆盖；只有无关属性时仍走名称回退。
+    /// 相关改进：attrs 优先且不被名称覆盖；只有无关属性时仍走名称回退。
     #[test]
     fn r004_resolve_special_use_attrs_priority() {
         let sent = vec!["\\Sent".to_string()];

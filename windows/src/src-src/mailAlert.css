@@ -1,0 +1,156 @@
+/* 新邮件浮动提醒窗（相关改进）。
+   数值全部经 design/tokens.json 注入的 CSS 变量（--c-* / --fs-* / --sp-* / --r-*）；
+   透明窗由 HTML/Rust 保证，卡片本体承担背景（surface + hairline border）。
+   阴影沿用 DESIGN.md toast 档位；动画：420ms 浮起 / 6s 停留（JS 计时）/ 220ms 退出。 */
+html,
+body,
+#root {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+}
+
+body {
+  font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.mail-alert-root {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  box-sizing: border-box;
+}
+
+.mail-alert-card {
+  appearance: none;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-md);
+  padding: var(--sp-md) var(--sp-lg);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-lg);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  animation: mail-alert-in 420ms ease-out both;
+  will-change: transform, opacity;
+}
+
+.mail-alert-card:hover {
+  background: var(--c-surface-alt);
+}
+
+.mail-alert-card:focus-visible {
+  outline: 2px solid var(--c-primary);
+  outline-offset: -2px;
+}
+
+.mail-alert-card.leaving {
+  animation: mail-alert-out 220ms ease-in both;
+}
+
+@keyframes mail-alert-in {
+  from {
+    transform: translateY(18px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes mail-alert-out {
+  from {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateY(18px);
+    opacity: 0;
+  }
+}
+
+.mail-alert-logo {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-md);
+  display: block;
+}
+
+.mail-alert-body {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  overflow: hidden;
+}
+
+.mail-alert-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-sm);
+  min-width: 0;
+}
+
+.mail-alert-account {
+  min-width: 0;
+  flex: 1 1 auto;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  color: var(--c-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mail-alert-unread {
+  flex: 0 0 auto;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  color: var(--c-primary);
+  white-space: nowrap;
+}
+
+.mail-alert-sender {
+  font-size: var(--fs-sm);
+  line-height: 17px;
+  font-weight: 600;
+  color: var(--c-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mail-alert-subject {
+  font-size: var(--fs-base);
+  line-height: 19px;
+  font-weight: 400;
+  color: var(--c-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mail-alert-more {
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  color: var(--c-danger);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

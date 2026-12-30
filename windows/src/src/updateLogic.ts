@@ -2,7 +2,7 @@
 // 独立成文件的理由：行为断言脚本（verify/updateBanner.assert.ts）用 tsc 单独编译
 // 本文件 + 断言文件后由 node 执行，不牵入 @tauri-apps 依赖；且替身形状用
 // satisfies UpdateInfo 类型约束，与真实门面 api.checkUpdate（client.ts L166-168）
-// 返回 {version, notes, url, forced, minVersion} | null 逐层一致（W42 D-08）。
+// 返回 {version, notes, url, forced, minVersion} | null 逐层一致（开发阶段 设计决策）。
 
 /** 更新信息——与真实门面 api.checkUpdate 的返回形状逐字段一致（client.ts L166-168）。 */
 export interface UpdateInfo {
@@ -16,14 +16,14 @@ export interface UpdateInfo {
 export type BannerDecision = { show: boolean; closable: boolean };
 
 /** 横幅可见性判定：有新版且未被忽略即显示；forced（低于强更线）无视忽略记忆，
- * 且不可关闭（W42 D-08 升级动线不可关闭同口径）。info=null（无新版）→ 不显示。 */
+ * 且不可关闭（开发阶段 设计决策 升级动线不可关闭同口径）。info=null（无新版）→ 不显示。 */
 export function decideBanner(info: UpdateInfo | null, ignored: string): BannerDecision {
   if (!info) return { show: false, closable: false };
   const show = info.forced || info.version !== ignored;
   return { show, closable: !info.forced };
 }
 
-// ── R-20261214-008：横幅内嵌升级进度（纯状态映射，参照 XDownload 横幅 UX）──
+// ── 相关改进：横幅内嵌升级进度（纯状态映射，参照 XDownload 横幅 UX）──
 // XDownload 参照要点（XDownload/web/dist/app.js UPDPROG-20261209 renderUpdProgress）：
 // ① 横幅内嵌细进度条：percent 已知=确定进度（宽度=百分比）；总大小未知=不定态滚动条；
 // ② 阶段文案机 stage→短文案（checking/verifying/replacing/restarting/done）；

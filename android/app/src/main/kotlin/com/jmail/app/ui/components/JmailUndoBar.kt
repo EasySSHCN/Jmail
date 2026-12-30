@@ -22,7 +22,7 @@ import com.jmail.app.ui.theme.JmailTokens
 import kotlinx.coroutines.delay
 
 /**
- * 撤销提示条（docs/10 §5.6，W5-W6 交互波）：
+ * 撤销提示条（docs/10 §5.6，开发阶段 交互波）：
  * surfaceAlt 底 + pill 形（radius.pill）+「撤销」primary 文字按钮；5s 自动消失。
  * 摆放：底部导航条/批量条上方 8dp（宿主 bottomBar Column 顺序保证）；存在期间 FAB
  * 经 Scaffold bottomBar 自动避让。core 无专用 undo → 撤销 = 反向 moveMessage（repo 注释）。

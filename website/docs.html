@@ -56,7 +56,7 @@
     <p class="sub" data-i18n="docs.sub">上手 5 分钟，用得安心一辈子</p>
   </section>
 
-  <!-- 文档主体：左侧导航菜单 + 右侧内容标签页（R-site-layout-b 2026-12-15）
+  <!-- 文档主体：左侧导航菜单 + 右侧内容标签页（2026-12-15）
        桌面：左 sticky 导航，右侧单面板显示（JS 增强；无 JS 全面板顺序展示、锚点可用）。
        移动 ≤860px：导航折叠为可展开菜单（.doc-nav-toggle；无 JS 默认展开可读）。 -->
   <div class="container" style="padding-bottom:40px;">
@@ -159,7 +159,7 @@
           </div>
         </section>
 
-        <!-- VIP 版本兼容口径（承载 docs/VIP-版本兼容口径-0.8.11.md，项目协调 2026-12-15 批复页面承载；R-site-layout-b 迁移：内容逐字保留） -->
+        <!-- VIP 版本兼容口径（承载 docs/VIP-版本兼容口径-0.8.11.md，协调方 2026-12-15 批复页面承载； 迁移：内容逐字保留） -->
         <section class="doc-panel" id="vip-compat">
           <h2>VIP 版本兼容口径</h2>
           <p class="muted">口径版本 0.8.11 · 2026-12-15。明确 VIP 构建版本号与父级 update 通道的关系，避免「父级升版把 VIP 构建判为旧版本」。上游依据：<code class="inline">windows/src-tauri/src/updater/guard.rs</code>（更新域名白名单）、<code class="inline">scripts/verify-version-sync.ps1</code>、<code class="inline">website/update/*.json</code>。</p>
@@ -199,7 +199,7 @@
                 <li><strong>降级语义</strong>：404 / 网络失败 / 验签失败一律保留本地旧表继续使用，清空或回退到「无撤销表」均不允许；进程内存表（core <code class="inline">vip.rs</code> OnceLock）重启后为 NO_TABLE，属设计内最终一致降级，下次成功合并即重建。</li>
                 <li><strong>离线兜底</strong>：离线验签架构下已发激活码物理不可吊销——撤销能力只在「下一次联网合并清单 + 下一次许可校验」时生效；空签占位版（generation=0, signature=""）验签必败即无害降级，生产签发版替换后闭环。</li>
               </ul>
-              <p style="margin-top:10px;"><strong>责任面</strong>：latest.json 生成/上传/线上回读由父级发布口负责（生成唯一允许路径见 Jmail/AGENTS.md 硬规则）；生产 revoke.json 产签由子级 Jmail.VIP 持口令产签交件、父级替换上传。通道语义变更须更新本节并在发布说明披露。</p>
+              <p style="margin-top:10px;"><strong>责任面</strong>：latest.json 生成/上传/线上回读由父级发布口负责（生成唯一允许路径见 Jmail/项目工程规范 硬规则）；生产 revoke.json 产签由子级 Jmail.VIP 持口令产签交件、父级替换上传。通道语义变更须更新本节并在发布说明披露。</p>
             </div>
           </div>
         </section>
@@ -209,7 +209,7 @@
           <h2 data-i18n="docs.cover.h2">文档将覆盖</h2>
           <p data-i18n-html="docs.cover.list.html">
             ✓ 添加邮箱账户（授权码 / OAuth 图文步骤）　✓ 快捷键与命令面板　✓ 便携模式与 U 盘使用<br>
-            ✓ SmartScreen 弹窗处理与杀软误报申诉　✓ 更新与回滚说明（jmail.old.exe）　✓ Foxmail/Outlook/Thunderbird 迁移指引（M4）
+            ✓ SmartScreen 弹窗处理与杀软误报申诉　✓ 更新与回滚说明（jmail.old.exe）　✓ Foxmail/Outlook/Thunderbird 迁移指引
           </p>
         </section>
 
@@ -229,7 +229,7 @@
   <div class="footer-grid">
     <div>
       <h4><span class="bw-j" style="color:var(--brand-red);">J</span><span class="bw-mail">mail</span> · <span data-i18n="idx.sub" style="font-weight:400;">多账户聚合 · 本地优先 · 绿色免安装</span></h4>
-      <p data-i18n="footer.brand.desc">Jmail（捷妹儿）——多账户聚合、本地优先的邮件客户端。单文件绿色免安装，邮件只存在你自己的设备里。</p>
+      <p data-i18n="footer.brand.desc">Jmail——多账户聚合、本地优先的邮件客户端。单文件绿色免安装，邮件只存在你自己的设备里。</p>
     </div>
     <div>
       <h4 data-i18n="footer.col.product">产品</h4>
@@ -268,7 +268,7 @@
   <div class="friend-links"><span data-i18n="footer.friends">友情链接</span>：<a href="https://easyssh.cn/" target="_blank" rel="noopener">EasySSH官网</a> · <a href="https://easyrdp.cn/" target="_blank" rel="noopener">EasyRDP官网</a> · <a href="https://xdownload.cn/" target="_blank" rel="noopener">XDownload官网</a></div>
   <div class="footer-bottom">
     <span data-i18n="footer.copyright">© 2026 Jmail · 本页与 update/latest.json 清单同源发布</span>
-    <span id="icp-slot"><!-- ICP备案号占位：待备案后替换；运行时可配置（/api/site/config.php ← jmail-data/site-config.json，site.js initIcpSlot；无 JS/接口异常保持占位） --><span data-i18n="footer.icp">ICP 备案号占位</span></span>
+    <span id="icp-slot"><!-- ICP备案号占位：部署时替换 --><span data-i18n="footer.icp">ICP 备案号占位</span></span>
     <button type="button" class="theme-btn lang-cycle" aria-label="切换语言">🌐 中文繁体</button>
   </div>
 </footer>
@@ -276,7 +276,7 @@
 
 
 
-<script src="assets/i18n.js?v=20261223b"></script>
+<script src="assets/i18n.js?v=20261223c"></script>
 <script src="assets/site.js?v=20261219"></script>
 </body>
 </html>

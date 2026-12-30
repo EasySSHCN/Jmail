@@ -101,11 +101,11 @@ internal fun vibrateTick(context: Context) {
 }
 
 /**
- * 邮箱 Tab 页（docs/10 §2.1/§4，M2 W3-W4 真数据 + W5-W6 交互波）：
+ * 邮箱 Tab 页（docs/10 §2.1/§4，开发阶段 开发阶段 真数据 + 开发阶段 交互波）：
  * 顶栏 56dp（expanded 时右上角撰写按钮替代 FAB，A2）→ 离线芯片（§5.7）→ 同步芯片行
  * → PullToRefreshBox 下拉刷新（syncAccount，进度走芯片行）→ 会话列表。
  *
- * W5-W6 手势四件套（§5.1）：行左滑=归档（success 绿底白图标）/右滑=删除（danger 红底白图标）
+ * 开发阶段 手势四件套（§5.1）：行左滑=归档（success 绿底白图标）/右滑=删除（danger 红底白图标）
  * ——两动作均走撤销条（§5.6，反向 moveMessage）；combinedClickable 长按 → 多选模式（震动 10ms）；
  * 「列表手势」关闭时长按 = 等价动作菜单（无障碍冗余）。多选点击切换选中（jmailSelectedRow 视觉）。
  *
@@ -129,6 +129,8 @@ fun MailboxScreen(
     onEnterMultiSelect: () -> Unit = {},
     focusedId: Long? = null,
     onFocus: (Long) -> Unit = {},
+    /** 用户显式刷新/重试同步前的回调（expanded 三栏用它清右阅读窗格，防旧详情残留）。 */
+    onUserRefresh: () -> Unit = {},
 ) {
     val state by repo.state.collectAsState()
     val coreReady by CoreRuntime.core.collectAsState()
@@ -164,7 +166,7 @@ fun MailboxScreen(
                     },
                 )
             }
-            // ② 无账户：空态体系 用例4（品牌灰阶 + primary 引导按钮）
+            // ② 无账户：空态体系 设计项（品牌灰阶 + primary 引导按钮）
             state.accounts.isEmpty() -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     JmailEmptyState(kind = JmailEmptyKind.NO_ACCOUNT, onPrimary = onOpenWizard)
@@ -174,10 +176,13 @@ fun MailboxScreen(
             else -> Column(modifier = Modifier.fillMaxSize()) {
                 if (!online) OfflineChipRow()
                 ConflictsBanner(repo = repo)
-                SyncChipRow(repo = repo)
+                SyncChipRow(repo = repo, onRetry = onUserRefresh)
                 PullToRefreshBox(
                     isRefreshing = state.sync is MailRepository.SyncUiState.Syncing,
-                    onRefresh = { repo.syncNow() }, // 下拉刷新当前文件夹 = syncAccount（进度走芯片行）
+                    onRefresh = {
+                        onUserRefresh()
+                        repo.syncNow()
+                    }, // 下拉刷新当前文件夹 = syncAccount（进度走芯片行）
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     ThreadList(
@@ -195,6 +200,7 @@ fun MailboxScreen(
                         },
                         onToggleSelect = onToggleSelect,
                         onEnterMultiSelect = onEnterMultiSelect,
+                        onRetrySync = onUserRefresh,
                     )
                 }
             }
@@ -210,6 +216,7 @@ fun MailboxScreen(
                 canMarkAllRead = state.currentFolderId != null,
                 showComposeButton = isExpanded, // expanded：FAB 退役 → 顶部撰写按钮（A2）
                 onCompose = onCompose,
+                onSyncNow = onUserRefresh,
             )
             content()
         }
@@ -301,6 +308,7 @@ private fun MailboxTopBar(
     canMarkAllRead: Boolean,
     showComposeButton: Boolean = false,
     onCompose: () -> Unit = {},
+    onSyncNow: () -> Unit = {},
 ) {
     val state by repo.state.collectAsState()
     val scope = rememberCoroutineScope()
@@ -345,6 +353,7 @@ private fun MailboxTopBar(
                 leadingIcon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
                 onClick = {
                     menuOpen = false
+                    onSyncNow()
                     repo.syncNow()
                 },
             )
@@ -367,7 +376,7 @@ private fun MailboxTopBar(
  * Syncing = 旋转圆环 + 账户/文件夹 detail；Failed = warning 芯片点击重试；Idle/Success 短暂态。
  */
 @Composable
-internal fun SyncChipRow(repo: MailRepository) {
+internal fun SyncChipRow(repo: MailRepository, onRetry: () -> Unit = {}) {
     val state by repo.state.collectAsState()
     val scope = rememberCoroutineScope()
     when (val sync = state.sync) {
@@ -402,7 +411,10 @@ internal fun SyncChipRow(repo: MailRepository) {
                     .fillMaxWidth()
                     .height(JmailTokens.syncChipHeight)
                     .padding(horizontal = JmailTokens.spacingLg)
-                    .clickable { repo.syncNow() },
+                    .clickable {
+                        onRetry()
+                        repo.syncNow()
+                    },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(JmailTokens.spacingSm),
             ) {
@@ -531,7 +543,7 @@ private fun ConflictsBanner(repo: MailRepository) {
 }
 
 /**
- * 会话列表：无限滚动（hasMore 且尾部 item 组合即加载下一页）+ 文件夹空态/无网络空态（用例4）。
+ * 会话列表：无限滚动（hasMore 且尾部 item 组合即加载下一页）+ 文件夹空态/无网络空态（设计项）。
  * 行渲染复用 JmailThreadRow（Mailbox/Search 共用）；手势四件套挂载。
  */
 @Composable
@@ -548,13 +560,14 @@ private fun ThreadList(
     onSelectThread: (Long) -> Unit,
     onToggleSelect: (Long) -> Unit,
     onEnterMultiSelect: () -> Unit,
+    onRetrySync: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         itemsIndexed(threads, key = { _, it -> it.threadId }) { index, thread ->
             val id = thread.threadId
-            // R-20261211-019 ②：手势开/关**同一个行组件**——长按一律先出菜单，菜单里含「多选」，
+            // 相关改进 ②：手势开/关**同一个行组件**——长按一律先出菜单，菜单里含「多选」，
             // 于是「标签」「稍后」在手势开启（默认配置）下也可达；手势滑动仍是快捷路径，不丢。
             ThreadMailRow(
                 thread = thread,
@@ -578,13 +591,16 @@ private fun ThreadList(
                     contentAlignment = Alignment.Center,
                 ) {
                     if (!online) {
-                        // 无网络空态（用例4）：重试按钮 = 重新同步
+                        // 无网络空态（设计项）：重试按钮 = 重新同步
                         JmailEmptyState(
                             kind = JmailEmptyKind.NO_NETWORK,
-                            onPrimary = { repo.syncNow() },
+                            onPrimary = {
+                                onRetrySync()
+                                repo.syncNow()
+                            },
                         )
                     } else {
-                        // 文件夹空态（用例4）
+                        // 文件夹空态（设计项）
                         JmailEmptyState(kind = JmailEmptyKind.FOLDER)
                     }
                 }
@@ -689,7 +705,7 @@ private fun SwipeMailRow(
 }
 
 /**
- * 列表行统一组件（R-20261211-019 ②）：手势开 → 滑动快捷 + 长按菜单；手势关 → 仅长按菜单。
+ * 列表行统一组件（相关改进 ②）：手势开 → 滑动快捷 + 长按菜单；手势关 → 仅长按菜单。
  *
  * **为什么改**：原实现二选一 —— 手势开时长按直接进多选（吞掉菜单），于是「标签」「稍后处理」
  * 在**默认配置（手势开）下完全不可达**，只有手动去设置里关掉手势才能碰到，等于把两个功能藏起来。

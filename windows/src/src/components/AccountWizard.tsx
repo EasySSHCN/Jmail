@@ -45,15 +45,15 @@ export function AccountWizard() {
   } | null>(null);
   const [adding, setAdding] = React.useState(false);
   const [localErr, setLocalErr] = React.useState<string | null>(null);
-  // R-20261221-001：添加账户→首同步分阶段进度反馈。
+  // 相关改进：添加账户→首同步分阶段进度反馈。
   // 阶段事件全部复用既有 SyncEvent 事件源（core Started/FolderSynced/MessageFetched/Cancelled，
   // 壳侧 EventBridge → `sync-event`），取消复用既有 cancel_sync 语义（安全终止、保留已拉取数据、
-  // 账户不落幽灵态可重试）；TS 侧零协议零 SQL，只消费事件流（红线 2）。
+  // 账户不落幽灵态可重试）；TS 侧零协议零 SQL，只消费事件流（规范 2）。
   type WizardStage = "idle" | "adding" | "connecting" | "syncing" | "done" | "cancelled";
   const [stage, setStage] = React.useState<WizardStage>("idle");
   const [fetched, setFetched] = React.useState(0);
   const [cancelRequested, setCancelRequested] = React.useState(false);
-  // 项目协调 16:37 补充指令：确定性进度条——FolderSynced 逐夹完成数 / 账户总夹数。
+  // 协调方 16:37 补充指令：确定性进度条——FolderSynced 逐夹完成数 / 账户总夹数。
   // total 在添加成功后取自 listFolders（快照口径）；取不到 = null → 半确定条 + 「已收 N 封」。
   const [foldersDone, setFoldersDone] = React.useState(0);
   const [foldersTotal, setFoldersTotal] = React.useState<number | null>(null);
@@ -211,7 +211,7 @@ export function AccountWizard() {
           <button className="ghost" onClick={s.closeWizard}>✕</button>
         </div>
         <div className="m-body">
-          {/* W25 R-052：免费版账户数 5 上限——前置拦截态（表单整体替换）：
+          {/* 开发阶段 相关改进：免费版账户数 5 上限——前置拦截态（表单整体替换）：
               提示 + jmail.vip Pro 升级引导（openExternal 走壳侧系统浏览器） */}
           {overLimit ? (
             <div className="wizard-limit">
@@ -266,7 +266,7 @@ export function AccountWizard() {
               >
                 <option value="app_password">{t("wizard.authAppPassword")}</option>
                 <option value="password">{t("wizard.authPassword")}</option>
-                <option value="oauth2" disabled>OAuth2（M1.5）</option>
+                <option value="oauth2" disabled>OAuth2（开发阶段）</option>
               </select>
             </div>
             <div className="field">
@@ -331,7 +331,7 @@ export function AccountWizard() {
             )}
           </div>
           {localErr && <div style={{ color: "var(--c-danger)", fontSize: 13 }}>{localErr}</div>}
-          {/* R-20261221-001：分阶段进度 + 取消（视觉零新色值，复用 muted/ghost 与既有令牌） */}
+          {/* 相关改进：分阶段进度 + 取消（视觉零新色值，复用 muted/ghost 与既有令牌） */}
           {stageText && (
             <div className="testline" role="status">
               <span className="muted">{stageText}</span>
@@ -342,7 +342,7 @@ export function AccountWizard() {
               )}
             </div>
           )}
-          {/* 项目协调 16:37 补充指令：首同步真进度条——夹级确定条（FolderSynced/总夹数），
+          {/* 协调方 16:37 补充指令：首同步真进度条——夹级确定条（FolderSynced/总夹数），
               total 取不到退半确定条（is-indeterminate 滚动）；类复用 updatebanner 同组 token，
               零新色值（styles.css 规则组追加 .wizard-progress 别名）。 */}
           {(stage === "connecting" || stage === "syncing") && (() => {

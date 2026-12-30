@@ -1,5 +1,5 @@
 /**
- * 首启隐私同意门（H7 / R-20261211-022）。
+ * 首启隐私同意门（H7 / 相关改进）。
  *
  * 时序契约（Index.aboutToAppear 强制执行）：
  *   未同意 → 只渲染本全屏层，**不调 bootstrap()（不 init 核心）、不注册网络监听、不读账户**
@@ -57,7 +57,7 @@ export class PrivacyPrefs {
 
 /**
  * 全屏隐私同意层（覆盖整个窗口；不透明底色挡住下层空壳）。
- * 品牌区遵守红线 8：logo_plate + 「J」(brand_j) + 「mail」(brand_mail) 双 Text，不整串拼接。
+ * 品牌区遵守规范 8：logo_plate + 「J」(brand_j) + 「mail」(brand_mail) 双 Text，不整串拼接。
  */
 @ComponentV2
 export struct PrivacyGate {
@@ -101,7 +101,7 @@ export struct PrivacyGate {
         Column({ space: 10 }) {
           Text($r('app.string.privacy_gate_body'))
             .fontSize(14)
-            // ArkUI lineHeight 为 fp 绝对值，禁倍率（同 R-20261221-002）：= 14 × 1.5
+            // ArkUI lineHeight 为 fp 绝对值，禁倍率（同 相关改进）：= 14 × 1.5
             .lineHeight(21)
             .fontColor($r('app.color.c_text'))
             .width('100%')

@@ -1,10 +1,10 @@
 //! # jmail-search
 //!
-//! FTS5 查询语法解析与搜索入口（D-04）：把用户查询编译为 FTS5 MATCH 表达式。
-//! 性能门禁：10 万封搜索 P95 ≤ 100ms（01 M1 硬指标；SQLCipher 开启同门槛，07 §10.3）。
+//! FTS5 查询语法解析与搜索入口（本地存储）：把用户查询编译为 FTS5 MATCH 表达式。
+//! 性能门禁：10 万封搜索 P95 ≤ 100ms（01 开发阶段 硬指标；SQLCipher 开启同门槛，07 §10.3）。
 //!
 //! 分词器：`jmail` 自定义分词器（ASCII unicode61 规则 + CJK jieba 切词 + bigram 兜底）
-//! 于 M1 注册（07 §12），M0 验证 FTS5 模块在 SQLCipher 构建中可用（见 jmail-store 测试）。
+//! 于 开发阶段 注册（07 §12），M0 验证 FTS5 模块在 SQLCipher 构建中可用（见 jmail-store 测试）。
 
 /// 一次搜索命中（列表投影；正文命中给 snippet）。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

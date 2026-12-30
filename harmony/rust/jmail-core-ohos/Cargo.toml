@@ -2,7 +2,7 @@
 name = "jmail-core-ohos"
 version = "0.4.0"
 edition = "2021"
-license = "LicenseRef-Proprietary"
+license = "MIT"
 description = "Jmail 鸿蒙 NAPI 绑定（libjmail_core_ohos.so）：jmail-api 门面子集 → ArkTS Promise/ThreadsafeFunction（docs/06 §4.4 路径 B 手写 NAPI）"
 
 [lib]
@@ -11,7 +11,7 @@ name = "jmail_core_ohos"
 crate-type = ["cdylib"]
 
 [dependencies]
-# 门面直链（架构红线 2：UI → core 单向；本 crate 即 core/bindings 产物角色）
+# 门面直链（架构规范 2：UI → core 单向；本 crate 即 core/bindings 产物角色）
 # path 相对基准 = 本 crate 目录（harmony/rust/jmail-core-ohos/）→ ../../../ = Jmail/
 jmail-api = { path = "../../../core/crates/jmail-api" }
 jmail-model = { path = "../../../core/crates/jmail-model" }

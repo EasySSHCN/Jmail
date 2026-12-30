@@ -1,5 +1,5 @@
 // 顶栏：品牌 · 搜索框(Ctrl+F 实时) · 写邮件(Ctrl+N) · 刷新(F5) · 全部同步 · 主题 · 设置 · 折叠左栏（01 §3.1）
-// R-20261203-004：无边框窗口（decorations:false）——
+// 相关改进：无边框窗口（decorations:false）——
 //   * 整行 data-tauri-drag-region（Tauri2 要求属性在元素本身；按钮/输入框不加 → 点击不被拦截）
 //   * 双击顶栏空白区 = 最大化切换（drag-region 自带 dblclick 行为）
 //   * 右端窗口控制按钮组：最小化/最大化(还原双态)/关闭，SVG 内联图标，关闭钮 hover 红
@@ -42,12 +42,12 @@ function IconClose() {
   );
 }
 
-// 品牌位（W10 R-20261204-005 定格）：**<img> PNG 资产按主题切换**，弃用 z12 内联 SVG 映射
-//   （该 SVG 板路径本身即三腿 M 切口板——W9 v1.2 任务栏图标错形的源头，本轮全部移除）。
+// 品牌位（开发阶段 相关改进 定格）：**<img> PNG 资产按主题切换**，弃用 z12 内联 SVG 映射
+//   （该 SVG 板路径本身即三腿 M 切口板——开发阶段 v1.2 任务栏图标错形的源头，本轮全部移除）。
 //   资产 = canonical preview/LOGO1.png / LOGO2.png 64px 缩放（规整圆角方板）：
 //   亮色主题 = LOGO1（红板白 J，logo-plate-light.png）；暗色主题 = LOGO2（白板红 J，logo-plate-dark.png）。
 //   对比反转策略不变：暗环境用亮板、亮环境用暗板。exe/任务栏图标源同轮修正为 LOGO1.png
-//   （tauri icon 全套重生成 + tauri-build 资源缓存清理，见 docs/m1-w10-report.md）。
+//   （tauri icon 全套重生成 + tauri-build 资源缓存清理，见 历史设计记录）。
 function LogoMark({ theme }: { theme: "light" | "dark" }) {
   return (
     <span className="logo-mark">
@@ -67,7 +67,7 @@ export function TopBar() {
   const s = useStore();
   const winRef = React.useRef(getCurrentWindow());
   const [maximized, setMaximized] = React.useState(false);
-  // W12 R-20261204-034：版本号徽章（getVersion() = tauri.conf version 单一来源）
+  // 开发阶段 相关改进：版本号徽章（getVersion() = tauri.conf version 单一来源）
   const [version, setVersion] = React.useState("");
   React.useEffect(() => {
     void getVersion()
@@ -112,10 +112,10 @@ export function TopBar() {
           <span className="bw-j">J</span>
           <span className="bw-mail">mail</span>
         </span>
-        {/* W12 R-20261204-034：版本号徽章（排序定稿：LOGO → Jmail 文字 → 徽章；
+        {/* 开发阶段 相关改进：版本号徽章（排序定稿：LOGO → Jmail 文字 → 徽章；
             配色择优：亮色 = 品牌红底白字（与红 J 呼应、白字对比达标），
             暗色 = 半透明白底白字（暗底红底刺眼、半透明白更稳）——报告说明） */}
-        {/* 0.8.21 R-20261220-005：VIP 已激活（effectiveLimit < 0，core 现验签）→ vip 金色徽章；
+        {/* 0.8.21 相关改进：VIP 已激活（effectiveLimit < 0，core 现验签）→ vip 金色徽章；
             非 VIP 不加类、外观与 0.8.20 一致；store 订阅使激活/解除即时响应 */}
         {version && (
           <span className={`version-badge${s.effectiveLimit < 0 ? " vip" : ""}`}>v{version}</span>
@@ -152,7 +152,7 @@ export function TopBar() {
       >
         {s.theme === "dark" ? "☀" : "☾"}
       </button>
-      {/* W14 R-067：顶栏发件箱入口移除（功能保留——状态栏角标 + 工具栏自定义可选项） */}
+      {/* 开发阶段 相关改进：顶栏发件箱入口移除（功能保留——状态栏角标 + 工具栏自定义可选项） */}
       <button
         className={s.view === "settings" ? "active" : ""}
         onClick={() => s.setView(s.view === "settings" ? "mail" : "settings")}

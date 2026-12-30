@@ -1,4 +1,4 @@
-// W14 R-20261204-046：命令面板（Foxmail/Spotlight 同构）——输入过滤 + ↑↓ 选择 +
+// 开发阶段 相关改进：命令面板（Foxmail/Spotlight 同构）——输入过滤 + ↑↓ 选择 +
 // Enter 执行 + Esc 关闭。入口 = 顶栏 Ctrl+K 按钮 + 键盘 Ctrl+K / Ctrl+Shift+F
 // （§3.4-命令面板：均由 hooks/useHotkeys.ts 派发同一 jmail-open-palette 事件）
 // + 面板内含「搜索邮件」动作回指工具栏搜索框。
@@ -94,7 +94,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       className="dlg-overlay"
       role="dialog"
       aria-modal="true"
-      // W14 R-084：点弹窗外区域关闭（overlay 自身命中才关——面板内点击放行）
+      // 开发阶段 相关改进：点弹窗外区域关闭（overlay 自身命中才关——面板内点击放行）
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -102,7 +102,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       <div className="dlg palette">
         <h3 style={{ display: "flex", alignItems: "center" }}>
           <span style={{ flex: 1 }}>{t("palette.title")}</span>
-          {/* W14 R-084：关闭按钮（原缺 handler——点关闭无效根因） */}
+          {/* 开发阶段 相关改进：关闭按钮（原缺 handler——点关闭无效根因） */}
           <button className="ghost" style={{ padding: "2px 10px" }} onClick={onClose} aria-label={t("common.cancel")}>
             ✕
           </button>

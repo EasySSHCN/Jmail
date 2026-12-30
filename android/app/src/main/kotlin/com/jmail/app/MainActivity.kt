@@ -19,9 +19,9 @@ import com.jmail.app.ui.nav.JmailApp
 import com.jmail.app.ui.theme.UiPrefs
 
 /**
- * Jmail Android 入口（M2 W5-W6 交互波；本波挂后台收信/通知/应用锁生命周期）。
+ * Jmail Android 入口（开发阶段 开发阶段 交互波；本波挂后台收信/通知/应用锁生命周期）。
  *
- * 骨架红线（AGENTS.md 架构红线 2）：UI 层零协议、零 SQL；数据一律经 core/bindings（UniFFI）
+ * 骨架规范（项目工程规范 架构规范 2）：UI 层零协议、零 SQL；数据一律经 core/bindings（UniFFI）
  * → data 层 MailRepository（05 §2：feature 只依赖 data，data 只依赖 core）。
  *
  * 为什么是 FragmentActivity：`androidx.biometric.BiometricPrompt` 只接受 FragmentActivity/Fragment
@@ -39,8 +39,8 @@ class MainActivity : FragmentActivity() {
         private const val TAG = "JmailNative"
 
         init {
-            // M1-W14b 冒烟：显式 dlopen UniFFI cdylib（cargo-ndk 三 ABI 产物）。
-            // M2 W3-W4 起 JNA Native.load("jmail_api") 接管业务加载；本块保留为 so 存在性
+            // 开发阶段 冒烟：显式 dlopen UniFFI cdylib（cargo-ndk 三 ABI 产物）。
+            // 开发阶段 开发阶段 起 JNA Native.load("jmail_api") 接管业务加载；本块保留为 so 存在性
             // 早期冒烟（失败仅告警不阻塞，降级链路见 CoreRuntime.initialize）。
             try {
                 System.loadLibrary("jmail_api")
@@ -63,7 +63,7 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         // 通知五渠道（05 §6）：幂等创建，早于任何通知发出
         NotifyChannels.ensure(this)
-        // 隐私同意状态进 data 层缓存（R-20261211-022：MailRepository 无 Context，
+        // 隐私同意状态进 data 层缓存（相关改进：MailRepository 无 Context，
         // 其联网门禁只读这份缓存；必须早于任何 core/网络调用）
         PrivacyState.refresh(this)
         // 外观偏好（主题/字号/密度）装载到可观察层

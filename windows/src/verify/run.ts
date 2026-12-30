@@ -41,10 +41,14 @@ useStore.setState({ junkAskKind: "junk" } as never);
 await useStore.getState().runJunkMove();
 const err1 = (globalThis as any).__lastErr;
 
-const moved = calls.filter((c) => c.fn === "moveMessage");
+const moved = calls.filter((c) => c.fn === "moveMessagesLocalFirst");
 const flagCleared = calls.filter((c) => c.fn === "setMessageFlags");
 check("①a 已删除视图点标记垃圾：不报错", err1 == null, err1 ? `err=${err1}` : "");
-check("①b 确实移动到垃圾夹", moved.length === 1 && moved[0].args[1] === JUNK, JSON.stringify(moved));
+check(
+  "①b 确实移动到垃圾夹",
+  moved.length === 1 && (moved[0].args[0] as { targetFolderId?: number }).targetFolderId === JUNK,
+  JSON.stringify(moved),
+);
 check("①c 清除了 DELETED 位（flags & ~DELETED）", flagCleared.length === 1 && (Number(flagCleared[0].args[1]) & (1 << 3)) === 0, JSON.stringify(flagCleared));
 
 // 场景 2（回归）：收件箱里点标记垃圾仍成功
@@ -58,7 +62,7 @@ useStore.setState({
 });
 useStore.setState({ junkAskKind: "junk" } as never);
 await useStore.getState().runJunkMove();
-const moved2 = calls.filter((c) => c.fn === "moveMessage");
+const moved2 = calls.filter((c) => c.fn === "moveMessagesLocalFirst");
 check("② 收件箱标记垃圾仍成功（回归）", (globalThis as any).__lastErr == null && moved2.length === 1, JSON.stringify(moved2));
 
 // 场景 3（边界）：trash 夹 0 命中 且 lastMessageId 也为空 ⇒ 必须仍计失败

@@ -1,9 +1,9 @@
 //! # jmail-rules
 //!
 //! 规则/过滤器引擎（02 §5.1 `rule` 表）：优先级排序、条件匹配、动作执行、
-//! `stop_processing` 短路；trigger ∈ {incoming, manual, both}。纯本地数据，无冲突（D-14）。
+//! `stop_processing` 短路；trigger ∈ {incoming, manual, both}。纯本地数据，无冲突（冲突回放）。
 //!
-//! R-052 P1②（M1-W25）：过滤规则设置页 core 支撑——条件/动作集合对齐 Foxmail 语义：
+//! 相关改进 P1②（开发阶段）：过滤规则设置页 core 支撑——条件/动作集合对齐 Foxmail 语义：
 //! - 条件：**发件人**（from）、**主题**（subject）、**收件人**（to）、**附件**（has_attachment）、
 //!   风险位（risk_flags）；匹配方式 contains / equals / starts_with / is_set；
 //! - 动作：**移动**（move_to_folder）、**标记**（mark_read/mark_starred）、**删除**（delete_local）、
@@ -177,7 +177,7 @@ pub fn evaluate(rules: &mut [LoadedRule], ctx: &MatchContext) -> Vec<i64> {
 /// 使"免费 10 条"可判定、可测试；VIP → 不限）。
 ///
 /// 计数口径：**全局（跨账户累计）**——判界取 `jmail-store::count_rules_all()`（全库 `COUNT(*)`），
-/// 多账户不能逐账户绕过（R-20261213-001 已实施；此前"按账户计数"的口径缺口已闭合）。
+/// 多账户不能逐账户绕过（相关改进 已实施；此前"按账户计数"的口径缺口已闭合）。
 /// 注意 `jmail-store::list_rules(account_id)` 是**单账户清单**口径，仅供设置页展示，勿用于判界。
 pub const FREE_RULE_LIMIT: i64 = 10;
 
@@ -242,16 +242,16 @@ mod tests {
         assert!(!rule_matches(&r, &ctx));
     }
 
-    // ── R-052 P1②：Foxmail 语义补全 ────────────────────────────────
+    // ── 相关改进 P1②：Foxmail 语义补全 ────────────────────────────────
 
     /// 发件人 equals/starts_with（设置页条件下拉三方式）。
     #[test]
     fn from_equals_and_starts_with() {
-        let ctx = MatchContext { from: Some("张三 <zhangsan@qq.com>".into()), ..Default::default() };
-        let mut r = rule(1, 1, "from", Some("zhangsan@qq.com"));
+        let ctx = MatchContext { from: Some("张三 <zhangsan@example.test>".into()), ..Default::default() };
+        let mut r = rule(1, 1, "from", Some("zhangsan@example.test"));
         r.conditions[0].op = "equals".into();
         assert!(!rule_matches(&r, &ctx), "equals 是全串等值（展示串≠地址）");
-        r.conditions[0].value = Some("张三 <zhangsan@qq.com>".into());
+        r.conditions[0].value = Some("张三 <zhangsan@example.test>".into());
         assert!(rule_matches(&r, &ctx));
         r.conditions[0].op = "starts_with".into();
         r.conditions[0].value = Some("张三".into());

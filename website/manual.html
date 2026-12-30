@@ -28,7 +28,7 @@
   "@context": "https://schema.org",
   "@type": "WebPage",
   "name": "Jmail 操作手册",
-  "description": "Jmail（捷妹儿）操作手册：安装、账户、收发、快捷键、代理、PGP、规则、定时发送与升级。",
+  "description": "Jmail 操作手册：安装、账户、收发、快捷键、代理、PGP、规则、定时发送与升级。",
   "url": "https://www.jmail.cn/manual.html",
   "inLanguage": "zh-CN",
   "isPartOf": { "@type": "WebSite", "name": "Jmail", "url": "https://www.jmail.cn/" }
@@ -37,7 +37,7 @@
 <link rel="stylesheet" href="assets/style.css?v=20261219b">
 <script>(function(){try{var q=location.search,t=localStorage.getItem("jmail-theme");if(q.indexOf("theme=dark")>=0)t="dark";else if(q.indexOf("theme=light")>=0)t="light";if(t==="dark"||(!t&&window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}})();</script>
   <style>
-  /* 手册标签页（R-20261208-114）：目录改页签，单节显示 */
+  /* 手册标签页：目录改页签，单节显示 */
   .doc-layout { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 28px; align-items: start; }
   .doc-toc { position: sticky; top: 84px; display: block; padding: 14px 12px; margin-bottom: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
   .doc-toc .toc-title { display: block; font-size: 13px; font-weight: 600; color: var(--text-secondary); margin: 0 0 8px; }
@@ -205,7 +205,7 @@
             <li data-i18n-html="mn.kb3"><kbd>J</kbd> / <kbd>K</kbd> —— 列表向下 / 向上移动</li>
             <li data-i18n-html="mn.kb4"><kbd>Enter</kbd> —— 打开选中邮件</li>
             <li data-i18n-html="mn.kb5"><kbd>R</kbd> —— 回复；<kbd>F</kbd> 转发；<kbd>Esc</kbd> 关闭 / 返回列表</li>
-            <li data-i18n-html="mn.kb6">多选 ≥2 封后批量操作：<kbd>E</kbd> 归档 · <kbd>#</kbd> 删除 · <kbd>!</kbd> 标记垃圾 · <kbd>S</kbd> 星标 · <kbd>U</kbd> 标未读（自定义快捷键规划于 M4）</li>
+            <li data-i18n-html="mn.kb6">多选 ≥2 封后批量操作：<kbd>E</kbd> 归档 · <kbd>#</kbd> 删除 · <kbd>!</kbd> 标记垃圾 · <kbd>S</kbd> 星标 · <kbd>U</kbd> 标未读（自定义快捷键规划于）</li>
           </ul>
           <p class="muted" style="font-size:13px;" data-i18n="mn.kb.note">阅读窗内另有「阅读快捷键提示」；四套预设（Jmail / Gmail / Outlook / Foxmail 风格）可在设置中切换。</p>
         </section>
@@ -314,7 +314,7 @@
   <div class="footer-grid">
     <div>
       <h4><span class="bw-j" style="color:var(--brand-red);">J</span><span class="bw-mail">mail</span> · <span data-i18n="idx.sub" style="font-weight:400;">多账户聚合 · 本地优先 · 绿色免安装</span></h4>
-      <p data-i18n="footer.brand.desc">Jmail（捷妹儿）——多账户聚合、本地优先的邮件客户端。单文件绿色免安装，邮件只存在你自己的设备里。</p>
+      <p data-i18n="footer.brand.desc">Jmail——多账户聚合、本地优先的邮件客户端。单文件绿色免安装，邮件只存在你自己的设备里。</p>
     </div>
     <div>
       <h4 data-i18n="footer.col.product">产品</h4>
@@ -353,7 +353,7 @@
   <div class="friend-links"><span data-i18n="footer.friends">友情链接</span>：<a href="https://easyssh.cn/" target="_blank" rel="noopener">EasySSH官网</a> · <a href="https://easyrdp.cn/" target="_blank" rel="noopener">EasyRDP官网</a> · <a href="https://xdownload.cn/" target="_blank" rel="noopener">XDownload官网</a></div>
   <div class="footer-bottom">
     <span data-i18n="footer.copyright">© 2026 Jmail · 本页与 update/latest.json 清单同源发布</span>
-    <span id="icp-slot"><!-- ICP备案号占位：待备案后替换；运行时可配置（/api/site/config.php ← jmail-data/site-config.json，site.js initIcpSlot；无 JS/接口异常保持占位） --><span data-i18n="footer.icp">ICP 备案号占位</span></span>
+    <span id="icp-slot"><!-- ICP备案号占位：部署时替换 --><span data-i18n="footer.icp">ICP 备案号占位</span></span>
     <button type="button" class="theme-btn lang-cycle" aria-label="切换语言">🌐 中文繁体</button>
   </div>
 </footer>
@@ -361,10 +361,10 @@
 
 
 
-<script src="assets/i18n.js?v=20261223b"></script>
+<script src="assets/i18n.js?v=20261223c"></script>
 <script src="assets/site.js?v=20261219"></script>
 <script>
-/* 操作手册标签页：按目录分页签显示（R-20261208-114）；无 JS 时全节可见 */
+/* 操作手册标签页：按目录分页签显示；无 JS 时全节可见 */
 (function () {
   "use strict";
   var tabs = Array.prototype.slice.call(document.querySelectorAll(".doc-toc nav a"));

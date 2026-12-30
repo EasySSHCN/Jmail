@@ -1,7 +1,7 @@
 /**
  * 轻量 toast（§4 #16：底部居中 pill，导航条上方）。
  *
- * 统一出口的理由：M3-W3 之前多处 catch 里既无 toast 也无状态上报（空 catch 吞异常），
+ * 统一出口的理由：开发阶段 之前多处 catch 里既无 toast 也无状态上报（空 catch 吞异常），
  * 现全部改为「错误原文上浮」——本文件是 UI 侧唯一 toast 调用点，便于后续换自定义提示条。
  *
  * 实现：走 UIContext.getPromptAction()（API 12+ 推荐路径；旧的模块级 promptAction.showToast

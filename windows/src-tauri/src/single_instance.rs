@@ -1,4 +1,4 @@
-//! 单实例守卫与托盘唯一性的壳侧可测逻辑（R-20261218）。
+//! 单实例守卫与托盘唯一性的壳侧可测逻辑（相关改进）。
 //!
 //! 锁与跨实例消息通道由 tauri-plugin-single-instance（Windows 实现）提供：
 //!   - 命名互斥量 `<identifier>-sim`（identifier = com.jmail.app）判定是否已有实例；
@@ -97,8 +97,8 @@ pub enum WakeTarget {
 
 /// 唤醒目标选择纯函数：已就绪主窗优先 → 启动窗 → 主窗加载中不动窗口。
 ///
-/// 关键约束：主窗存在但尚未 ready 时不得 show——W23 实证 WebView2 pre-paint 期
-/// 显窗会整窗白屏（R-023 v2「先隐后显」）。此时候选启动窗（splash/unlock）前置。
+/// 关键约束：主窗存在但尚未 ready 时不得 show——开发阶段 实证 WebView2 pre-paint 期
+/// 显窗会整窗白屏（相关改进 v2「先隐后显」）。此时候选启动窗（splash/unlock）前置。
 pub fn wake_target(
     has_main: bool,
     main_ready: bool,
@@ -147,7 +147,7 @@ mod tests {
 
     #[test]
     fn unready_main_window_is_not_shown_to_avoid_white_flash() {
-        // W23：主窗 pre-paint 期显窗会白屏 → 改前置启动窗；无启动窗则不动。
+        // 开发阶段：主窗 pre-paint 期显窗会白屏 → 改前置启动窗；无启动窗则不动。
         assert_eq!(wake_target(true, false, false, true), WakeTarget::Splash);
         assert_eq!(wake_target(true, false, true, false), WakeTarget::Unlock);
         assert_eq!(

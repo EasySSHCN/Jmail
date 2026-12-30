@@ -1,6 +1,6 @@
-// W26 接线（R-052 P1②）：过滤规则设置页——数据面 = core 门面五用例
+// 开发阶段 接线（相关改进 P1②）：过滤规则设置页——数据面 = core 门面五用例
 //（rules_list/create/update/delete/toggle，壳命令 rules_*）；执行引擎 =
-// core jmail-rules（sync 收信链已挂接：移动/标记已读/星标/删除，W26 交付）。
+// core jmail-rules（sync 收信链已挂接：移动/标记已读/星标/删除，开发阶段 交付）。
 // 表单模型 = 门面 RuleInput（条件 spec field/op/value 三元 + 动作 spec kind/param）；
 // 设置页提供 from/subject/hasAttachment 三类条件 + 单动作（move/read/star/delete）。
 import React from "react";

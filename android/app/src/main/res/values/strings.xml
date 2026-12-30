@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 默认资源 = 简体中文（05 §2 i18n：交付简中/繁中/英/韩四语（2026-12-10 四语波）） -->
 <resources>
-    <string name="app_name">Jmail 捷妹儿</string>
+    <string name="app_name">Jmail</string>
     <string name="tagline">本地优先的多账户邮件客户端</string>
 
     <!-- 底部导航三 Tab（docs/10 §2.1） -->
@@ -19,6 +19,13 @@
     <string name="drawer_folder_inbox">收件箱</string>
     <string name="drawer_folder_sent">已发送</string>
     <string name="drawer_settings">设置</string>
+    <!-- 账号拖拽排序（0.8.25） -->
+    <string name="drawer_account_position">第 %1$d 位，共 %2$d 个账号</string>
+    <string name="drawer_account_header_cd">账号 %1$s，第 %2$d 位，共 %3$d 个账号，长按拖动排序</string>
+    <string name="drawer_account_moving">正在拖动 %1$s · 第 %2$d 位</string>
+    <string name="drawer_account_moved">已将 %1$s 移动至第 %2$d 位</string>
+    <string name="drawer_account_move_up">上移一位</string>
+    <string name="drawer_account_move_down">下移一位</string>
 
     <!-- 搜索 Tab 占位 -->
     <string name="search_query_hint">搜索邮件</string>
@@ -33,7 +40,7 @@
     <string name="settings_row_language">语言</string>
     <string name="settings_row_gestures">列表手势</string>
     <string name="settings_accounts_limit_reached">已达免费版账户上限（%1$d 个），开通 VIP 可添加更多</string>
-    <!-- R-20261214-001：账户管理（删除/重新授权） -->
+    <!-- 相关改进：账户管理（删除/重新授权） -->
     <string name="accounts_delete">删除账户</string>
     <string name="accounts_reauth">重新授权</string>
     <string name="accounts_delete_title">删除账户</string>
@@ -66,7 +73,7 @@
     <string name="read_body_placeholder">阅读区占位：正文经核心净化渲染，禁 JS（05 §4.1）</string>
     <string name="read_pane_empty">选择一封邮件阅读</string>
 
-    <!-- ===== M2 W3-W4 数据接线（四页真数据 + 账户向导）===== -->
+    <!-- ===== 开发阶段 开发阶段 数据接线（四页真数据 + 账户向导）===== -->
     <!-- 错误分型（CoreError 六型映射，标题三语 / detail 原文直出） -->
     <string name="err_store">存储错误</string>
     <string name="err_crypto">加解密错误</string>
@@ -112,7 +119,7 @@
     <string name="wizard_test_smtp_ok">SMTP 连接成功</string>
     <string name="wizard_test_smtp_fail">SMTP 连接失败</string>
 
-    <!-- 撰写页（docs/10 §5.5 全屏推栈；附件选择器后置 W6+） -->
+    <!-- 撰写页（docs/10 §5.5 全屏推栈；附件选择器后置 开发阶段+） -->
     <string name="compose_title">撰写</string>
     <string name="compose_to">收件人（逗号分隔）</string>
     <string name="compose_subject">主题</string>
@@ -160,7 +167,7 @@
     <string name="action_archive">归档</string>
     <string name="action_more">更多</string>
 
-    <!-- ===== M2 W5-W6 交互波：手势/批量/撤销（docs/10 §5.1/§5.2/§5.6）===== -->
+    <!-- ===== 开发阶段 开发阶段 交互波：手势/批量/撤销（docs/10 §5.1/§5.2/§5.6）===== -->
     <!-- 撤销提示条（core 无专用 undo，撤销 = 反向 moveMessage 回原夹，报告注明） -->
     <string name="undo_archived">已归档 %1$d 项</string>
     <string name="undo_deleted">已删除 %1$d 项</string>
@@ -193,12 +200,12 @@
     <!-- 离线态（§5.7） -->
     <string name="offline_banner">离线 · 邮件缓存可读</string>
 
-    <!-- 空态体系（用例4） -->
+    <!-- 空态体系（设计项） -->
     <string name="empty_no_network_title">暂无网络连接</string>
     <string name="empty_no_network_body">检查网络后重试；已缓存邮件仍可读可搜</string>
     <string name="empty_no_network_retry">重试</string>
 
-    <!-- ===== 阅读页 用例3 单封动作 / 用例5 上下封 ===== -->
+    <!-- ===== 阅读页 设计项 单封动作 / 设计项 上下封 ===== -->
     <string name="msg_menu_reply">回复此封</string>
     <string name="msg_menu_forward">转发此封</string>
     <string name="msg_menu_star">星标</string>
@@ -213,7 +220,7 @@
     <string name="cd_read_prev">上一封会话</string>
     <string name="cd_read_next">下一封会话</string>
 
-    <!-- ===== 命令面板 / 快捷键（desktop-eq，M4 候选顺延线 R-20261209-001/002）===== -->
+    <!-- ===== 命令面板 / 快捷键（desktop-eq，开发阶段 候选顺延线 相关改进）===== -->
     <string name="palette_search_hint">输入命令…</string>
     <string name="palette_compose">撰写新邮件</string>
     <string name="palette_sync">立即同步</string>
@@ -224,7 +231,7 @@
     <string name="palette_empty">无匹配命令</string>
     <string name="settings_gestures_summary">滑动归档/删除 · 长按多选</string>
 
-    <!-- ===== 设置中心子页 / 后台收信 / 通知 / 应用锁 / 附件 / 反钓鱼（W43 波新增）===== -->
+    <!-- ===== 设置中心子页 / 后台收信 / 通知 / 应用锁 / 附件 / 反钓鱼（相关开发批次新增）===== -->
     <!-- 设置中心：摘要与分组 -->
     <string name="settings_summary_on">已开启</string>
     <string name="settings_summary_off">已关闭</string>
@@ -236,7 +243,7 @@
     <string name="settings_row_applock">应用锁</string>
     <string name="settings_applock_summary">启动与回前台需指纹或锁屏密码</string>
     <string name="settings_row_stats">匿名使用统计</string>
-    <!-- R-20261221-003 会话聚合开关（默认关=逐封平铺） -->
+    <!-- 相关改进 会话聚合开关（默认关=逐封平铺） -->
     <string name="settings_row_thread_group">会话聚合</string>
     <string name="settings_thread_group_summary">开启后同主题往来邮件归并为一个会话条目；关闭后每封邮件独立一行显示（默认）</string>
     <string name="settings_stats_summary">匿名聚合设备信息（版本、系统、语言、启动次数），不含邮件内容与账户信息；关闭后立即停止上报</string>
@@ -380,7 +387,7 @@
     <!-- 关于 -->
     <string name="about_title">关于</string>
     <string name="about_group_version">版本信息</string>
-    <string name="about_app_line">Jmail 捷妹儿 %1$s</string>
+    <string name="about_app_line">Jmail %1$s</string>
     <string name="about_build_line">构建类型 %1$s · 渠道 %2$s</string>
     <string name="about_device_line">%1$s · Android %2$s (API %3$s)</string>
     <string name="about_version_code">版本号 %1$s</string>
@@ -404,7 +411,7 @@
     <string name="diag_export_failed">生成或保存失败：%1$s</string>
     <string name="diag_preview_title">内容预览</string>
 
-    <!-- ===== W44：身份/标签/稍后/定时/冲突/备份（core 新导出能力接入）===== -->
+    <!-- ===== 开发阶段：身份/标签/稍后/定时/冲突/备份（core 新导出能力接入）===== -->
     <string name="compose_account">发件账户</string>
     <string name="compose_identity_fallback">账户默认身份</string>
     <string name="compose_identity_default_badge">默认</string>
@@ -574,7 +581,7 @@
     <string name="cd_vip_paste">粘贴激活码</string>
     <string name="cd_vip_renew">续费 VIP</string>
     <string name="cd_vip_deactivate">解除 VIP 激活</string>
-    <!-- 0.8.20 OTA M2：应用内更新 -->
+    <!-- 0.8.20 OTA 开发阶段：应用内更新 -->
     <string name="ota_group_title">更新设置</string>
     <string name="ota_auto_check_title">自动检查更新</string>
     <string name="ota_auto_check_dialog_title">自动检查更新</string>

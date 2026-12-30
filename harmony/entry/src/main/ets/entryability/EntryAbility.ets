@@ -16,34 +16,34 @@ const TAG: string = 'EntryAbility';
 const DEEP_LINK_EVENT: string = 'jmail.deepLink.thread';
 
 /**
- * Jmail（捷妹儿）HAP 入口 Ability（Stage 模型，D-11）。
- * 架构红线 2（AGENTS.md）：一切数据经 commons/core（NAPI 封装）访问 Rust 核心；UI 层零协议零 SQL。
+ * Jmail（捷妹儿）HAP 入口 Ability（Stage 模型，设计决策）。
+ * 架构规范 2（项目工程规范）：一切数据经 commons/core（NAPI 封装）访问 Rust 核心；UI 层零协议零 SQL。
  */
 export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     hilog.info(DOMAIN, TAG, 'onCreate');
-    // 应用语言（M3 W2+ 四语言）：loadContent 之前按偏好应用，保证首帧即目标语言。
+    // 应用语言（开发阶段 开发阶段+ 四语言）：loadContent 之前按偏好应用，保证首帧即目标语言。
     // 'system' 档 → setAppPreferredLanguage('default') 恢复跟随系统；失败降级为系统默认语言，
     // 偏好仍保留（设置页与冷启均可重放）。
     const lang = LocalePrefs.getSync(this.context);
     LocalePrefs.applyToSystem(lang);
     hilog.info(DOMAIN, TAG, 'app preferred language = %{public}s', lang);
-    // 外观偏好（M3-W3 设置-外观子页）：loadContent 之前应用应用级 ColorMode，
+    // 外观偏好（开发阶段 设置-外观子页）：loadContent 之前应用应用级 ColorMode，
     // 保证首帧即目标主题（resources/dark 限定符整体切换，品牌区四色随之切换）。
     const theme = ThemePrefs.publishSync(this.context);
     ThemePrefs.applyTheme(this.context, theme.themeMode);
     hilog.info(DOMAIN, TAG, 'theme = %{public}s, font = %{public}s, density = %{public}s',
       theme.themeMode, theme.fontScale, theme.density);
-    // 通知深链（M3-W4）：通知点击带入 jmailThreadId → 写 AppStorage，Index 列表就绪后消费打开
+    // 通知深链（开发阶段）：通知点击带入 jmailThreadId → 写 AppStorage，Index 列表就绪后消费打开
     this.captureDeepLink(want);
-    // 核心初始化（M3 W1~W2）：libjmail_core_ohos.so 加载 + JmailCore::new（06 §4.3/§4.4）。
+    // 核心初始化（开发阶段 开发阶段）：libjmail_core_ohos.so 加载 + JmailCore::new（06 §4.3/§4.4）。
     // dataDir = filesDir/jmail；masterPassword 由 CredentialVault 持久化提供（H1 /
-    // R-20261211-004）——传主密码后 core 走 PortableStore + secrets.enc + 持久 SQLCipher 库
+    // 相关改进）——传主密码后 core 走 PortableStore + secrets.enc + 持久 SQLCipher 库
     // （keystoreKind="portable-master-password"），冷启不再丢数据。
     // init 异步自愈：失败时 Index 侧可重试并展示错误。
     const dataDir = this.context.filesDir + '/jmail';
     AppStorage.setOrCreate('jmailDataDir', dataDir);
-    // H7 / R-20261211-022：首启未同意隐私说明前**不初始化核心**（Index 会先渲染全屏同意层，
+    // H7 / 相关改进：首启未同意隐私说明前**不初始化核心**（Index 会先渲染全屏同意层，
     // 同意后由 Index.bootstrap 完成 init）。这里必须同步判一次，否则能力先于同意就开了库。
     if (!PrivacyPrefs.isAccepted(this.context)) {
       hilog.info(DOMAIN, TAG, 'privacy not accepted yet: defer core init to Index.bootstrap');
@@ -54,7 +54,7 @@ export default class EntryAbility extends UIAbility {
       return JmailRepository.init(dataDir, pw);
     }).then(() => {
       hilog.info(DOMAIN, TAG, 'JmailRepository init ok');
-      // 匿名统计上报接线（R-20261214-004）：core 就绪即记录启动事件并尝试刷新队列（fail-silent）
+      // 匿名统计上报接线（相关改进）：core 就绪即记录启动事件并尝试刷新队列（fail-silent）
       return StatsReport.onCoreReady(this.context);
     }).catch((e: Error) => {
       hilog.error(DOMAIN, TAG, 'JmailRepository init failed: %{public}s', e.message);
@@ -133,7 +133,7 @@ export default class EntryAbility extends UIAbility {
         return;
       }
       hilog.info(DOMAIN, TAG, 'loadContent succeeded');
-      // R-20261216-002：冷启锁闸（开关打开即上锁；Index 渲染 LockGate 全屏覆盖层拦截）。
+      // 相关改进：冷启锁闸（开关打开即上锁；Index 渲染 LockGate 全屏覆盖层拦截）。
       AppLock.lockIfEnabled(this.context);
     });
   }
@@ -144,13 +144,13 @@ export default class EntryAbility extends UIAbility {
 
   onForeground(): void {
     hilog.info(DOMAIN, TAG, 'onForeground');
-    // R-20261216-002：回前台重锁（后台停留超 GRACE_MS=30s 才拦，内部自判）。
+    // 相关改进：回前台重锁（后台停留超 GRACE_MS=30s 才拦，内部自判）。
     AppLock.onForeground(this.context);
   }
 
   onBackground(): void {
     hilog.info(DOMAIN, TAG, 'onBackground');
-    // R-20261216-002：记录后台时刻（配合 onForeground 宽限判定）。
+    // 相关改进：记录后台时刻（配合 onForeground 宽限判定）。
     AppLock.onBackground();
   }
 }

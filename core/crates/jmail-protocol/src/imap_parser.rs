@@ -275,7 +275,7 @@ pub fn parse_fetch_response(untagged: &[u8]) -> Result<Option<FetchAttrs>, Proto
                     other => other.as_str().map(|s| s.as_bytes().to_vec()),
                 }
             }
-            // R-20261203-018：任意部件请求（BODY[2]、BODY[2.1]、BODY.PEEK[1.2] 等）
+            // 相关改进：任意部件请求（BODY[2]、BODY[2.1]、BODY.PEEK[1.2] 等）
             // → 统一进 attrs.body（部件路径无关语义；fetch_body_part 用）。
             k if k.starts_with("BODY[") || k.starts_with("BODY.PEEK[") => {
                 if attrs.body.is_none() {
@@ -455,7 +455,7 @@ mod tests {
         let quoted = parse_list_response(b"LIST () \".\" \"Sent Items\"").unwrap();
         assert_eq!(quoted.1.as_deref(), Some("."));
         assert_eq!(quoted.2, "Sent Items");
-        // R-20261216: NIL 分隔符保留为 None（无层级），不得写死 "/"
+        // 相关改进: NIL 分隔符保留为 None（无层级），不得写死 "/"
         let nil = parse_list_response(b"LIST (\\Noselect) NIL \"Flat\"").unwrap();
         assert_eq!(nil.1, None);
         assert_eq!(nil.2, "Flat");

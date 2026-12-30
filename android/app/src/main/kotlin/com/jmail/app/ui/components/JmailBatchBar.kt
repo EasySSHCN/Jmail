@@ -45,7 +45,7 @@ import com.jmail.app.R
 import com.jmail.app.ui.theme.JmailTokens
 
 /**
- * 批量操作条（docs/10 §5.2，W5-W6）：surface 底 + 1px 顶描边 + 导航条 padding；
+ * 批量操作条（docs/10 §5.2，开发阶段）：surface 底 + 1px 顶描边 + 导航条 padding；
  * 左端「已选 N」xs + 全选本页；固定动作：已读/未读切换、星标、归档、删除、移动、
  * 更多（菜单：垃圾/标星切换）；窄屏动作横滑兜底（C10：默认不横滑，溢出仅兜底）。
  */

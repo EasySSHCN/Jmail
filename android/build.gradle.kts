@@ -5,6 +5,6 @@ plugins {
     // AGP 9.0 起内置 Kotlin 支持（org.jetbrains.kotlin.android 不再需要，见 AGP 9.4 release notes）；
     // Compose 编译器插件仍由 Kotlin 发行提供，在 app 模块应用。
     alias(libs.plugins.kotlin.compose) apply false
-    // TODO(M2): Hilt（05 §1 选型确认表 D-09）在 core/data 模块接入时启用
+    // TODO(开发阶段): Hilt（05 §1 选型确认表 设计决策）在 core/data 模块接入时启用
     // alias(libs.plugins.hilt) apply false
 }

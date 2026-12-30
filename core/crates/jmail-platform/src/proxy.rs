@@ -1,11 +1,11 @@
-//! M1-W34（R-20261204-102）：代理配置与系统代理探测。
+//! 开发阶段（相关改进）：代理配置与系统代理探测。
 //!
 //! 三态模型（网络 Tab 三按钮）：
 //! - `None`（不使用）→ 直连（现状回归）；
 //! - `System`（系统代理）→ 经 `ProxyProvider` 读 Windows WinINET 设置（注册表）；
 //! - `Custom`（自定义）→ SOCKS5 / HTTP CONNECT + 可选用户名密码认证。
 //!
-//! 结构归属（D-02 口径）：用户配置（`ProxyConfig`）与隧道目标（`ProxyTarget`）
+//! 结构归属（分层架构 口径）：用户配置（`ProxyConfig`）与隧道目标（`ProxyTarget`）
 //! 落本平台 crate；jmail-protocol 经 `ProxyTarget` 建隧道（rustls 链不变——
 //! 代理隧道建立后再 TLS 握手，v0.1j 协议栈自建 / v0.1h rustls 选型零变更）。
 //! SOCKS5 客户端**手写**（RFC 1928 CONNECT + RFC 1929 用户名密码认证，约 130 行，
@@ -14,7 +14,7 @@
 //!
 //! Windows 注册表读取走手写 advapi32 extern（RegOpenKeyExW/RegQueryValueExW/
 //! RegCloseKey），与 dpapi.rs 同款零额外依赖；非 Windows 平台 `system_proxy`
-//! 恒 None（Android/鸿蒙系统代理由各端壳实现本 trait 注入，D-02）。
+//! 恒 None（Android/鸿蒙系统代理由各端壳实现本 trait 注入，分层架构）。
 
 use serde::{Deserialize, Serialize};
 
@@ -80,7 +80,7 @@ impl ProxyKind {
 }
 
 /// 用户代理配置（持久化 data\proxy.json；密码明文落盘与 ui-config 同级——
-/// 代理凭据非账户凭据，不入 KeyStore（D-15 口径：cred_ref 只管邮件账户）；
+/// 代理凭据非账户凭据，不入 KeyStore（凭据保管 口径：cred_ref 只管邮件账户）；
 /// 报告注记后续可升级 DPAPI 包装）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct ProxyConfig {
@@ -177,7 +177,7 @@ pub struct ProxyTarget {
 }
 
 impl ProxyTarget {
-    /// 展示摘要（密码掩码；测试连接明细/日志用，D-19 脱敏口径）。
+    /// 展示摘要（密码掩码；测试连接明细/日志用，日志脱敏 脱敏口径）。
     pub fn display(&self) -> String {
         let auth = if self.username.is_some() { "+auth" } else { "" };
         format!("{} {}:{}{}", self.kind.as_str(), self.host, self.port, auth)
@@ -391,7 +391,7 @@ mod wininet {
     pub struct WininetSettings {
         pub proxy_enable: u32,
         pub proxy_server: String,
-        /// PAC 地址（AutoConfigURL）；M1-W34 不做 PAC 解析（wininet_proxy 对
+        /// PAC 地址（AutoConfigURL）；开发阶段 不做 PAC 解析（wininet_proxy 对
         /// ProxyServer 空即 None），字段保留供壳侧诊断显示。
         #[allow(dead_code)]
         pub auto_config_url: String,
@@ -446,7 +446,7 @@ pub fn wininet_proxy(scheme: &str) -> Option<String> {
 #[cfg(not(windows))]
 #[allow(unused_variables)]
 pub fn wininet_proxy(scheme: &str) -> Option<String> {
-    // 非 Windows：恒 None（Android/鸿蒙由各端壳实现 ProxyProvider 注入，D-02）。
+    // 非 Windows：恒 None（Android/鸿蒙由各端壳实现 ProxyProvider 注入，分层架构）。
     None
 }
 
@@ -526,10 +526,10 @@ mod tests {
     fn resolve_system_via_provider() {
         let cfg = ProxyConfig { mode: ProxyMode::System, custom: None };
         // 探测到代理 → 解析为目标
-        let p = FixedProvider(Some("10.0.0.2:7890".into()));
+        let p = FixedProvider(Some("203.0.113.2:7890".into()));
         let t = cfg.resolve(&p).unwrap().unwrap();
         assert_eq!(t.kind, ProxyKind::Http);
-        assert_eq!(t.host, "10.0.0.2");
+        assert_eq!(t.host, "203.0.113.2");
         assert_eq!(t.port, 7890);
         // 探测不到 → 直连
         assert!(cfg.resolve(&NoProxyProvider).unwrap().is_none());
@@ -537,9 +537,9 @@ mod tests {
 
     #[test]
     fn parse_wininet_total_proxy() {
-        let t = parse_proxy_url("<LAN_HOST>:8080").unwrap();
+        let t = parse_proxy_url("192.0.2.1:8080").unwrap();
         assert_eq!(t.kind, ProxyKind::Http);
-        assert_eq!(t.host, "<LAN_HOST>");
+        assert_eq!(t.host, "192.0.2.1");
         assert_eq!(t.port, 8080);
         // 缺端口 → 默认 80
         let t = parse_proxy_url("proxy.corp").unwrap();

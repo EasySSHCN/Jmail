@@ -1,10 +1,10 @@
-// 撰写窗（M1 纯文本编辑器）：Ctrl+Enter 发送 · Ctrl+S 存草稿 · Esc 关闭（01 §3.4 撰写预设）。
+// 撰写窗（开发阶段 纯文本编辑器）：Ctrl+Enter 发送 · Ctrl+S 存草稿 · Esc 关闭（01 §3.4 撰写预设）。
 // 发送回执 → outbox 状态条（queued/sent/retrying/failed + 重试）。
-// W26 接线（R-052 P1①）：定时发送——发送按钮旁「定时」下拉（原生 datetime-local）
+// 开发阶段 接线（相关改进 P1①）：定时发送——发送按钮旁「定时」下拉（原生 datetime-local）
 // →「定时发送」确认 → send_mail scheduledAt 分流入队（core 到点 process_outbox 投递）。
-// W28 R-085：附件全套——「添加附件」（rfd 多选 + 清单 + 移除 + 总大小）；
+// 开发阶段 相关改进：附件全套——「添加附件」（rfd 多选 + 清单 + 移除 + 总大小）；
 // 回复/转发弹窗勾选「带原邮件附件」（默认不带；发送时逐附件取字节随 multipart/mixed
-// 编码）。W28 R-088：「发送」改「立即发送」+ 定时态隐藏立即发送（取消定时恢复）。
+// 编码）。开发阶段 相关改进：「发送」改「立即发送」+ 定时态隐藏立即发送（取消定时恢复）。
 import React from "react";
 import { useT } from "../i18n";
 import { api } from "../api/client";
@@ -47,13 +47,13 @@ export function ComposeWindow() {
     state: string; detail: string; outboxId: number;
   } | null>(null);
   const [showCc, setShowCc] = React.useState(false);
-  // W26：定时发送（schedOpen = 选择器展开；schedAt = datetime-local 原生值）
-  // W28 R-088：schedOpen = true 即「定时态」——「立即发送」按钮隐藏，取消恢复。
+  // 开发阶段：定时发送（schedOpen = 选择器展开；schedAt = datetime-local 原生值）
+  // 开发阶段 相关改进：schedOpen = true 即「定时态」——「立即发送」按钮隐藏，取消恢复。
   const [schedOpen, setSchedOpen] = React.useState(false);
   const [schedAt, setSchedAt] = React.useState(defaultScheduleValue);
-  // W28 R-085：外发附件清单（rfd 多选加入；可逐个移除）
+  // 开发阶段 相关改进：外发附件清单（rfd 多选加入；可逐个移除）
   const [atts, setAtts] = React.useState<ComposeAttachment[]>([]);
-  // W28 R-085③：带原邮件附件（回复/转发弹窗；默认不带）
+  // 开发阶段 相关改进③：带原邮件附件（回复/转发弹窗；默认不带）
   const [bringSourceAtts, setBringSourceAtts] = React.useState(false);
   const toRef = React.useRef<HTMLInputElement>(null);
 
@@ -82,7 +82,7 @@ export function ComposeWindow() {
     }
   };
 
-  /** W28 R-085③：收集最终附件集 = 手动添加 + 原邮件附件（勾选时逐个取字节） */
+  /** 开发阶段 相关改进③：收集最终附件集 = 手动添加 + 原邮件附件（勾选时逐个取字节） */
   const collectAttachments = async (): Promise<ComposeAttachment[] | null> => {
     const out: ComposeAttachment[] = [...atts];
     if (bringSourceAtts && init?.mode && init.sourceMessageId != null) {
@@ -134,7 +134,7 @@ export function ComposeWindow() {
     }
   };
 
-  /** W26：定时发送确认（未来时刻 → scheduledAt 分流入队；过期 = 提示重选） */
+  /** 开发阶段：定时发送确认（未来时刻 → scheduledAt 分流入队；过期 = 提示重选） */
   const doSchedule = async () => {
     if (splitAddrs(to).length === 0) {
       s.showToast("compose.needTo");
@@ -176,7 +176,7 @@ export function ComposeWindow() {
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.ctrlKey && e.key === "Enter") {
       e.preventDefault();
-      // W28 R-088：定时态（schedOpen）下 Ctrl+Enter 不触发立即发送（按钮已隐藏）
+      // 开发阶段 相关改进：定时态（schedOpen）下 Ctrl+Enter 不触发立即发送（按钮已隐藏）
       if (!schedOpen) void doSend();
     } else if (e.ctrlKey && e.key.toLowerCase() === "s") {
       e.preventDefault();
@@ -243,7 +243,7 @@ export function ComposeWindow() {
             onChange={(e) => setBody(e.target.value)}
             placeholder={t("compose.body")}
           />
-          {/* W28 R-085：附件区（添加按钮 + 清单 + 移除 + 总大小） */}
+          {/* 开发阶段 相关改进：附件区（添加按钮 + 清单 + 移除 + 总大小） */}
           <div className="compose-att-row">
             <button className="ghost" onClick={() => void addAttachments()}>
               📎 {t("compose.attach")}
@@ -303,7 +303,7 @@ export function ComposeWindow() {
               <button className="primary" onClick={() => void doSchedule()} disabled={sending}>
                 {t("compose.schedConfirm")}
               </button>
-              {/* W28 R-088：取消定时 = 恢复立即发送态 */}
+              {/* 开发阶段 相关改进：取消定时 = 恢复立即发送态 */}
               <button className="ghost" onClick={() => setSchedOpen(false)}>
                 {t("rules.cancel")}
               </button>
@@ -324,7 +324,7 @@ export function ComposeWindow() {
           )}
         </div>
         <div className="m-foot">
-          {/* W28 R-088：定时态隐藏「立即发送」；取消定时恢复 */}
+          {/* 开发阶段 相关改进：定时态隐藏「立即发送」；取消定时恢复 */}
           {!schedOpen && (
             <button className="primary" onClick={() => void doSend()} disabled={sending}>
               {sending ? "…" : `➤ ${t("compose.sendNow")}`}
@@ -348,7 +348,7 @@ export function ComposeWindow() {
   );
 }
 
-/** 常见扩展名 → MIME（R-085；未命中回落 application/octet-stream，core 同口径兜底） */
+/** 常见扩展名 → MIME（相关改进；未命中回落 application/octet-stream，core 同口径兜底） */
 function guessMime(name: string): string {
   const ext = name.split(".").pop()?.toLowerCase() ?? "";
   const map: Record<string, string> = {

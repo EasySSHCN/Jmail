@@ -1,4 +1,4 @@
-//! W15 R-W4#2：便携主密码三选一门面流（设置/解锁/改密/切回/错误密码拒绝）。
+//! 开发阶段 开发阶段#2：便携主密码三选一门面流（设置/解锁/改密/切回/错误密码拒绝）。
 //! Windows 真机 DPAPI 段 cfg(windows)（安装模式仅 Windows）；portable/ephemeral
 //! 段全平台可跑。数据目录全部测试临时目录（真实库快照纪律：零生产数据触碰）。
 
@@ -10,7 +10,7 @@ fn cfg() -> AccountConfig {
         provider: Provider::Imap,
         auth_type: AuthType::AppPassword,
         email: "w15@jmail.test".into(),
-        display_name: Some("W15 测试".into()),
+        display_name: Some("开发阶段 测试".into()),
         color: Some("#c0392b".into()),
         imap_host: Some("imap.jmail.test".into()),
         imap_port: Some(993),
@@ -39,7 +39,7 @@ fn fresh_dir(tag: &str) -> (String, String) {
 async fn w15_portable_wrong_password_rejected_at_open() {
     let (db, data) = fresh_dir("wrongpw");
     {
-        let core = JmailCore::new(db.clone(), data.clone(), Some("正确主密码W15".into()))
+        let core = JmailCore::new(db.clone(), data.clone(), Some("正确主密码开发阶段".into()))
             .expect("首建 portable");
         assert_eq!(
             core.master_password_mode().await,
@@ -49,7 +49,7 @@ async fn w15_portable_wrong_password_rejected_at_open() {
     }
     let wrong = JmailCore::new(db.clone(), data.clone(), Some("错的密码".into()));
     assert!(wrong.is_err(), "错误主密码必须拒绝开库");
-    let right = JmailCore::new(db, data, Some("正确主密码W15".into()));
+    let right = JmailCore::new(db, data, Some("正确主密码开发阶段".into()));
     assert!(right.is_ok(), "正确主密码可开库");
 }
 
@@ -83,11 +83,11 @@ async fn w15_master_password_set_change_remove_flow() {
     assert_eq!(core.master_password_mode().await, "windows-dpapi");
     core.add_account(cfg(), "s3cret-w15".into()).await.expect("入账");
     // ② 设置便携主密码（就地重包装）
-    core.set_master_password("主密码W15".into()).await.expect("设置主密码");
+    core.set_master_password("主密码开发阶段".into()).await.expect("设置主密码");
     assert_eq!(core.master_password_mode().await, "portable-master-password");
     drop(core);
     // ③ 主密码解锁（数据完好：同 db_key）
-    let core = JmailCore::new(db.clone(), data.clone(), Some("主密码W15".into()))
+    let core = JmailCore::new(db.clone(), data.clone(), Some("主密码开发阶段".into()))
         .expect("主密码解锁");
     assert_eq!(core.list_accounts().await.unwrap().len(), 1, "数据跨模式完好");
     // ④ 改密：旧密码错误 → 拒绝（零写盘）
@@ -97,12 +97,12 @@ async fn w15_master_password_set_change_remove_flow() {
         .expect_err("旧密码错误必须拒绝");
     assert!(err.to_string().contains("主密码错误"), "错误文案: {err}");
     // ⑤ 改密成功 → 新旧验证（新密码 ≥6 字符）
-    core.change_master_password("主密码W15".into(), "主密码V2xy".into())
+    core.change_master_password("主密码开发阶段".into(), "主密码V2xy".into())
         .await
         .expect("改密");
     drop(core);
     assert!(
-        JmailCore::new(db.clone(), data.clone(), Some("主密码W15".into())).is_err(),
+        JmailCore::new(db.clone(), data.clone(), Some("主密码开发阶段".into())).is_err(),
         "旧密码已失效"
     );
     let core = JmailCore::new(db.clone(), data.clone(), Some("主密码V2xy".into()))

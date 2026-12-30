@@ -1,12 +1,12 @@
 /**
- * JmailRepository —— Rust 核心（libjmail_core_ohos.so）ArkTS 封装（M3 W1~W2，单例）。
+ * JmailRepository —— Rust 核心（libjmail_core_ohos.so）ArkTS 封装（开发阶段 开发阶段，单例）。
  *
  * 职责（docs/06 §4.3）：
  * - import so + Promise 直通：全部导出已是 async（Rust 侧自管 tokio + threadsafe function
  *   回投），UI 线程零阻塞（06 §4.4 线程规则）。
  * - 进度回调注册：syncAccount 经 threadsafe function 实时投递 JSON 事件。
  * - 错误映射：so reject 的 Error(message) → JmailError（message 归一化，UI 直接展示）。
- * - 架构红线 2：UI 层唯一数据入口（UI → core 单向；零协议零 SQL）。
+ * - 架构规范 2：UI 层唯一数据入口（UI → core 单向；零协议零 SQL）。
  */
 
 import jmailNative from 'libjmail_core_ohos.so';
@@ -49,7 +49,7 @@ interface JmailNativeApi {
   testConnection(cfgJson: string, secret: string): Promise<string>;
   addAccount(cfgJson: string, secret: string): Promise<number>;
   listAccounts(): Promise<string>;
-  /** 删除账户（R-20261214-002；实现在 libjmail_core_ohos.so）。 */
+  /** 删除账户（相关改进；实现在 libjmail_core_ohos.so）。 */
   deleteAccount(accountId: number, purge?: boolean): Promise<string>;
   listFolders(accountId: number): Promise<string>;
   listThreads(accountId: number, folderId?: number, offset?: number, limit?: number): Promise<string>;
@@ -58,7 +58,7 @@ interface JmailNativeApi {
   getMessage(messageId: number): Promise<string>;
   searchThreads(query: string, offset?: number, limit?: number, accountId?: number): Promise<string>;
   searchThreadsCount(query: string, accountId?: number): Promise<number>;
-  /** R-20261221-003「会话聚合开关」off 态：逐封平铺。 */
+  /** 相关改进「会话聚合开关」off 态：逐封平铺。 */
   listThreadsFlat(accountId: number, folderId?: number, offset?: number, limit?: number): Promise<string>;
   listThreadsFlatCount(accountId: number, folderId?: number): Promise<number>;
   searchThreadsFlat(query: string, offset?: number, limit?: number, accountId?: number): Promise<string>;
@@ -66,7 +66,7 @@ interface JmailNativeApi {
   saveDraft(composeJson: string): Promise<number>;
   /** 草稿就地更新（同 id 覆盖；草稿不存在 → reject）。 */
   updateDraft(draftId: number, composeJson: string): Promise<number>;
-  /** 草稿清单（DraftRecord[] JSON；R-20261211-008）。 */
+  /** 草稿清单（DraftRecord[] JSON；相关改进）。 */
   listDrafts(accountId: number): Promise<string>;
   /** 删除草稿（幂等）。 */
   deleteDraft(draftId: number): Promise<string>;
@@ -338,7 +338,7 @@ export class JmailRepository {
         method: http.RequestMethod.GET,
         connectTimeout: 5000,
         readTimeout: 5000,
-        // 裸 GET：不带设备/账号/码标识（§11.3.3 隐私红线）
+        // 裸 GET：不带设备/账号/码标识（§11.3.3 隐私规范）
         header: { 'Accept': 'application/json' },
       });
       if (resp.responseCode !== 200) {
@@ -408,7 +408,7 @@ export class JmailRepository {
   }
 
   /**
-   * 删除账户（R-20261214-002 已实装：核心 NAPI deleteAccount(accountId, purge)）。
+   * 删除账户（相关改进 已实装：核心 NAPI deleteAccount(accountId, purge)）。
    *
    * 口径：purge=false 软删（删本机账户配置；邮件数据保留可恢复，重新添加账户可恢复访问）
    * ——与 Windows SettingsView 三端统一。核心返回 AccountDeleteReport JSON（mode/blobFilesRemoved）。
@@ -490,7 +490,7 @@ export class JmailRepository {
     }
   }
 
-  // ── 逐封平铺（R-20261221-003「会话聚合开关」off 态；行身份 = message.id）──
+  // ── 逐封平铺（相关改进「会话聚合开关」off 态；行身份 = message.id）──
 
   static async listThreadsFlat(accountId: number, folderId: number | null, offset: number,
     limit: number): Promise<ThreadDto[]> {
@@ -548,7 +548,7 @@ export class JmailRepository {
   }
 
   /**
-   * 草稿箱清单（R-20261211-008）。正文（bodyText）与 to/cc/bcc 已由核心组装完毕，
+   * 草稿箱清单（相关改进）。正文（bodyText）与 to/cc/bcc 已由核心组装完毕，
    * UI 直接渲染，不再二次读 blob/JSON。
    */
   static async listDrafts(accountId: number): Promise<DraftDto[]> {
@@ -569,11 +569,11 @@ export class JmailRepository {
     }
   }
 
-  /** 发送（attachments 为空走纯文本/HTML 通道；非空 multipart/mixed，R-085）。 */
+  /** 发送（attachments 为空走纯文本/HTML 通道；非空 multipart/mixed，相关改进）。 */
   static async sendMail(compose: ComposeInput,
     attachments: MailAttachmentInput[] = []): Promise<SendReceiptDto> {
     try {
-      // 外发附件载荷 = filename/mimeType/dataB64（base64 字节），读文件 + b64 随 W3+ picker 波次
+      // 外发附件载荷 = filename/mimeType/dataB64（base64 字节），读文件 + b64 随 开发阶段+ picker 波次
       const json = await jmail.sendMail(JSON.stringify(compose), JSON.stringify(attachments));
       return JSON.parse(json) as object as SendReceiptDto;
     } catch (e) {
@@ -629,7 +629,7 @@ export class JmailRepository {
     }
   }
 
-  // ── IDLE 实时收听（M3-W4 后台收信线）──
+  // ── IDLE 实时收听（开发阶段 后台收信线）──
 
   /** 当前 IDLE 模式：'idle'（core 原生 IDLE）/ 'polling'（降级 60s 轮询）/ 'unknown'（未启动）。 */
   static idleMode(): string {
@@ -727,7 +727,7 @@ export class JmailRepository {
     }
   }
 
-  // ── core-cap 26 项（M3-W4：按需正文 / 图片代理 / 备份恢复 / 导出 / 标签 / 稍后 / 冲突 / 身份 / 定时）──
+  // ── core-cap 26 项（开发阶段：按需正文 / 图片代理 / 备份恢复 / 导出 / 标签 / 稍后 / 冲突 / 身份 / 定时）──
 
   /** 按需取正文（header_only 补拉一次并落库）；返回 null = 邮件不存在。 */
   static async getMessageBody(messageId: number): Promise<MessageDto | null> {

@@ -3,17 +3,17 @@ package com.jmail.app.ui.read
 import java.util.Base64
 
 /**
- * 正文远程图片策略接缝（docs/10 UC-11「图片代理默认关」+ 07 §13 追踪像素红线）。
+ * 正文远程图片策略接缝（docs/10 UC-11「图片代理默认关」+ 07 §13 追踪像素规范）。
  *
- * **R-20261211-012 修复（安全硬缺口）**：原实现 `PROXY_ENABLED = false`，用户点「显示图片」后
+ * **相关改进 修复（安全硬缺口）**：原实现 `PROXY_ENABLED = false`，用户点「显示图片」后
  * WebView **直连发件服务器**拉图 —— 这等于把「用户已读、读了几次、几点读的、公网 IP」重新
  * 交给发件方，追踪像素的阻断形同虚设。本版把「放行」重定义为：
  *
  *   放行 ≠ 直连，放行 = **经 core 取字节（`JmailCore.fetchRemoteImage`）后内联成 `data:` URI**。
  *
- * 为什么必须走 core（AGENTS 红线 2 + 07 §13）：
+ * 为什么必须走 core（AGENTS 规范 2 + 07 §13）：
  * - core 侧是 reqwest 无 cookie jar、UA `Jmail/1.0 (+https://jmail.cn)`、10MB/15s、重定向 ≤3 的
- *   受控通道；UI 层自己再写一套 HTTP 客户端就是第二条协议栈（红线 2 明确禁止）。
+ *   受控通道；UI 层自己再写一套 HTTP 客户端就是第二条协议栈（规范 2 明确禁止）。
  * - core 取回的字节不回传 cookie，不携带 WebView 的 Referer/UA 指纹，不暴露 WebView cookie 罐。
  *
  * 三层防线（默认与放行态都保留，且放行态更强）：

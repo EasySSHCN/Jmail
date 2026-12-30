@@ -5,7 +5,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
- * R-20261221-001 项目协调 16:37 补充指令：向导首同步进度条——确定性进度纯函数单测
+ * 相关改进 协调方 16:37 补充指令：向导首同步进度条——确定性进度纯函数单测
  * （逻辑层，无 Robolectric/Compose；口径与 Windows wizardProgress.ts / Harmony
  * WizardProgress.ets 三端对齐：total 未知→null 半确定；done 越界钳 100 不回退）。
  */

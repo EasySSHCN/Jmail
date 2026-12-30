@@ -12,7 +12,7 @@
     "pages": "$profile:main_pages",
     "requestPermissions": [
       {
-        // 权限最小化红线（06 §2.2）：仅 INTERNET + KEEP_BACKGROUND_RUNNING；不申请通讯录/存储全量权限
+        // 权限最小化规范（06 §2.2）：仅 INTERNET + KEEP_BACKGROUND_RUNNING；不申请通讯录/存储全量权限
         "name": "ohos.permission.INTERNET",
         "reason": "$string:perm_internet",
         "usedScene": {
@@ -21,7 +21,7 @@
         }
       },
       {
-        // TODO(M3 §5)：长时任务 DATA_TRANSFER 跑 IDLE 时启用（后台收信三层，D-12）
+        // TODO(开发阶段 §5)：长时任务 DATA_TRANSFER 跑 IDLE 时启用（后台收信三层，设计决策）
         "name": "ohos.permission.KEEP_BACKGROUND_RUNNING",
         "reason": "$string:perm_bgrun",
         "usedScene": {
@@ -30,7 +30,7 @@
         }
       },
       {
-        // 离线态判定（M3-W3，docs/10 §5.7 用例2）：@kit.NetworkKit connection 订阅默认网络变化
+        // 离线态判定（开发阶段，docs/10 §5.7 设计项）：@kit.NetworkKit connection 订阅默认网络变化
         // （netAvailable/netLost + getDefaultNetSync）需 GET_NETWORK_INFO（normal 级，无弹窗）。
         // 仅读取网络连通性，不采集任何网络内容。
         "name": "ohos.permission.GET_NETWORK_INFO",
@@ -41,7 +41,7 @@
         }
       },
       {
-        // R-20261216-002 hotfix：userAuth.getEnrolledState（API 12+）需要 ACCESS_BIOMETRIC
+        // 相关改进 hotfix：userAuth.getEnrolledState（API 12+）需要 ACCESS_BIOMETRIC
         // （normal 级，install 时静默授予，无弹窗）。缺此权限时调用抛 BusinessError 201，
         // probeEnrolled 三类全 false → 已录人脸/指纹仍误报"未录入"。
         // 仅探测本机已录入凭证数（credentialCount），不采集任何生物特征内容。

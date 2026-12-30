@@ -1,4 +1,4 @@
-//! M1-W25 / R-052 Pro 能力 roadmap core 侧集成测试：
+//! 开发阶段 Pro 能力 roadmap core 侧集成测试：
 //! ①定时发送（到点才发/未到点不发/取消定时）；②过滤规则 CRUD + 载荷校验；
 //! ③OpenPGP 门面（密钥对/导入导出/加解密验签/Autocrypt）；④Pro 设备绑定（≤5 台挤最旧）。
 
@@ -48,7 +48,7 @@ fn compose(account_id: i64, subject: &str) -> ComposeInput {
     }
 }
 
-// ── ①定时发送（R-052 P1①）─────────────────────────────────────────────
+// ── ①定时发送（相关改进 P1①）─────────────────────────────────────────────
 
 /// 到点才发：未来时刻 → queued 且 process_outbox 0 条；过去时刻 → process_outbox 即投递 sent。
 #[tokio::test(flavor = "multi_thread")]
@@ -108,7 +108,7 @@ async fn w25_scheduled_send_due_gate_and_dispatch() {
     assert_eq!(r3.state, "queued");
 }
 
-// ── ②过滤规则 CRUD（R-052 P1②）───────────────────────────────────────
+// ── ②过滤规则 CRUD（相关改进 P1②）───────────────────────────────────────
 
 fn rule_input(account_id: i64) -> RuleInput {
     RuleInput {
@@ -189,7 +189,7 @@ async fn w25_rule_crud_and_payload_validation() {
     assert!(core.set_rule_enabled(99_999, true).await.is_err());
 }
 
-// ── ③OpenPGP 门面（R-052 P3⑦）────────────────────────────────────────
+// ── ③OpenPGP 门面（相关改进 P3⑦）────────────────────────────────────────
 
 #[tokio::test(flavor = "multi_thread")]
 async fn w25_pgp_facade_keypair_import_export_roundtrip() {
@@ -279,7 +279,7 @@ async fn w25_pgp_facade_keypair_import_export_roundtrip() {
     assert!(core.pgp_list_keys().await.unwrap().is_empty());
 }
 
-// ── ④Pro 设备绑定（R-052 P3⑨）────────────────────────────────────────
+// ── ④Pro 设备绑定（相关改进 P3⑨）────────────────────────────────────────
 
 #[tokio::test(flavor = "multi_thread")]
 async fn w25_device_register_limit_and_eviction() {

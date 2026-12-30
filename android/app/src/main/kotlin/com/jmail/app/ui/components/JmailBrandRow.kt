@@ -21,9 +21,9 @@ import com.jmail.app.ui.theme.JmailTokens
 import com.jmail.app.ui.theme.LocalJmailDarkTheme
 
 /**
- * 品牌区（LOGO 图标 + 「Jmail」字符 · AGENTS.md 红线 8 / DESIGN.md §4 品牌区，永久强制）。
+ * 品牌区（LOGO 图标 + 「Jmail」字符 · 项目工程规范 规范 8 / DESIGN.md §4 品牌区，永久强制）。
  *
- * 红线自检（逐条）：
+ * 规范自检（逐条）：
  * 1. 「Jmail」拆双 Text（等效 web 端 bw-j/bw-mail 拆分纪律，禁整串拼接）；
  * 2. 浅色：LOGO 图标 + 「J」#ef5350 红 + 「mail」正文色（onBackground）；
  * 3. 暗色：LOGO 图标 + 「J」#ffffff 白 + 「mail」#ef5350 红；
@@ -52,7 +52,7 @@ fun JmailBrandRow(modifier: Modifier = Modifier) {
             modifier = Modifier.size(JmailTokens.avatarSize), // 40dp 图标位（token 复用）
         )
         Spacer(Modifier.width(JmailTokens.spacingSm))
-        // 双 Text 红线：「J」与「mail」禁止整串拼接
+        // 双 Text 规范：「J」与「mail」禁止整串拼接
         Text(text = "J", color = jColor, style = brandTextStyle)
         Text(text = "mail", color = mailColor, style = brandTextStyle)
     }

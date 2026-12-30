@@ -1,4 +1,4 @@
-﻿# Jmail 鸿蒙 NAPI 交叉编译脚本（M3 W1~W2）
+﻿# Jmail 鸿蒙 NAPI 交叉编译脚本（开发阶段 开发阶段）
 # 配方（四坑全修）：
 #   ① M0 链接器配方（.cargo/config.toml）+ OHOS_NDK_HOME
 #   ② cc-rs 显式 CC/AR/CFLAGS（按 target；8.3 短路径消空格）

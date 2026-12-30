@@ -37,7 +37,7 @@ import java.util.Locale
  * - 免打扰时段（起/止，支持跨零点，如 22:00–08:00）；
  * - 锁屏预览（关 = PublicVersion 只显示「新邮件 N 封」）；
  * - 智能通知 Pro（占位：规则判定由 core 后续波次提供；渠道 `mail_important` 已按
- *   R-20261111-011 ④ 移除 —— 无判定源时它只会是一个空转渠道，待 Pro 判定源落地再连同生产者加回）。
+ *   相关改进 ④ 移除 —— 无判定源时它只会是一个空转渠道，待 Pro 判定源落地再连同生产者加回）。
  */
 @Composable
 fun NotificationSettingsScreen(repo: MailRepository, onBack: () -> Unit) {

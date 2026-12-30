@@ -1,5 +1,5 @@
 /**
- * 邮件聚合显示开关（R-20261221-003 · 0.8.22 批次）——鸿蒙侧。
+ * 邮件聚合显示开关（相关改进 · 0.8.22 批次）——鸿蒙侧。
  *
  * 纯本地偏好（preferences `mail_aggregate_enabled`，默认 true = 聚合口径现行为）：
  *   - 聚合（true）：抽屉显示「聚合收件箱」跨账户合并视图，默认进入聚合态（现行为）；
@@ -17,7 +17,7 @@ const STORE: string = 'jmail_display';
 const KEY_AGGREGATE: string = 'mail_aggregate_enabled';
 /** 默认值：true = 聚合（现行为）；项目负责人 终裁后在此单点改。 */
 const DEFAULT_AGGREGATE: boolean = true;
-/** R-20261221-003「会话聚合开关」：preferences `mail_thread_group_enabled`，
+/** 相关改进「会话聚合开关」：preferences `mail_thread_group_enabled`，
  *  默认 false = 逐封平铺（项目负责人 终裁口径）。区别于 KEY_AGGREGATE（账户层开关）。 */
 const KEY_THREAD_GROUP: string = 'mail_thread_group_enabled';
 const DEFAULT_THREAD_GROUP: boolean = false;
@@ -45,7 +45,7 @@ export class MailDisplayPrefs {
     }
   }
 
-  /** 读会话聚合开关（R-20261221-003；fail-silent 回默认 false=平铺）。 */
+  /** 读会话聚合开关（相关改进；fail-silent 回默认 false=平铺）。 */
   static async getThreadGroup(context: common.Context): Promise<boolean> {
     try {
       const store = await preferences.getPreferences(context, STORE);

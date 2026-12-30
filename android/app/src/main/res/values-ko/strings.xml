@@ -19,6 +19,13 @@
     <string name="drawer_folder_inbox">받은 편지함</string>
     <string name="drawer_folder_sent">보낸 편지함</string>
     <string name="drawer_settings">설정</string>
+    <!-- 계정 드래그 순서 변경(0.8.25) -->
+    <string name="drawer_account_position">전체 %2$d개 계정 중 %1$d번째</string>
+    <string name="drawer_account_header_cd">계정 %1$s, 전체 %3$d개 중 %2$d번째, 길게 눌러 순서 변경</string>
+    <string name="drawer_account_moving">%1$s 이동 중 · %2$d번째</string>
+    <string name="drawer_account_moved">%1$s을(를) %2$d번째로 이동함</string>
+    <string name="drawer_account_move_up">위로 이동</string>
+    <string name="drawer_account_move_down">아래로 이동</string>
 
     <!-- 검색 탭 -->
     <string name="search_query_hint">메일 검색</string>
@@ -33,7 +40,7 @@
     <string name="settings_row_language">언어</string>
     <string name="settings_row_gestures">목록 제스처</string>
     <string name="settings_accounts_limit_reached">무료 계정 한도(%1$d개)에 도달했습니다. VIP를 가입하면 더 추가할 수 있습니다.</string>
-    <!-- R-20261214-001: 계정 관리(삭제 / 재인증) -->
+    <!-- 相关改进: 계정 관리(삭제 / 재인증) -->
     <string name="accounts_delete">계정 삭제</string>
     <string name="accounts_reauth">재인증</string>
     <string name="accounts_delete_title">계정 삭제</string>
@@ -66,7 +73,7 @@
     <string name="read_body_placeholder">읽기 영역 자리표시자: 본문은 핵심 정화 렌더링을 거치며 JS 금지 (05 §4.1)</string>
     <string name="read_pane_empty">읽을 메일을 선택하세요</string>
 
-    <!-- ===== M2 W3-W4 데이터 연결（네 화면 실데이터 + 계정 마법사）===== -->
+    <!-- ===== 开发阶段 开发阶段 데이터 연결（네 화면 실데이터 + 계정 마법사）===== -->
     <!-- 오류 분류（CoreError 6형 매핑, 제목 번역 / detail 원문 직출） -->
     <string name="err_store">저장소 오류</string>
     <string name="err_crypto">암호화 오류</string>
@@ -112,7 +119,7 @@
     <string name="wizard_test_smtp_ok">SMTP 연결 성공</string>
     <string name="wizard_test_smtp_fail">SMTP 연결 실패</string>
 
-    <!-- 작성 화면（docs/10 §5.5 전면 푸시; 첨부 선택기는 W6+ 후순위） -->
+    <!-- 작성 화면（docs/10 §5.5 전면 푸시; 첨부 선택기는 开发阶段+ 후순위） -->
     <string name="compose_title">작성</string>
     <string name="compose_to">받는 사람 (쉼표로 구분)</string>
     <string name="compose_subject">제목</string>
@@ -160,7 +167,7 @@
     <string name="action_archive">보관</string>
     <string name="action_more">더보기</string>
 
-    <!-- ===== M2 W5-W6 인터랙션 웨이브: 제스처/일괄/실행 취소（docs/10 §5.1/§5.2/§5.6）===== -->
+    <!-- ===== 开发阶段 开发阶段 인터랙션 웨이브: 제스처/일괄/실행 취소（docs/10 §5.1/§5.2/§5.6）===== -->
     <!-- 실행 취소 바（core 전용 undo 없음, 실행 취소 = 역방향 moveMessage 원래 폴더 복귀） -->
     <string name="undo_archived">%1$d개 항목 보관됨</string>
     <string name="undo_deleted">%1$d개 항목 삭제됨</string>
@@ -193,12 +200,12 @@
     <!-- 오프라인 상태（§5.7） -->
     <string name="offline_banner">오프라인 · 캐시된 메일을 읽을 수 있음</string>
 
-    <!-- 빈 상태 체계（用例4） -->
+    <!-- 빈 상태 체계（设计项） -->
     <string name="empty_no_network_title">네트워크에 연결되어 있지 않습니다</string>
     <string name="empty_no_network_body">네트워크 확인 후 재시도하세요. 캐시된 메일은 계속 읽고 검색할 수 있습니다</string>
     <string name="empty_no_network_retry">재시도</string>
 
-    <!-- ===== 읽기 화면 用例3 단일 메일 동작 / 用例5 이전·다음 ===== -->
+    <!-- ===== 읽기 화면 设计项 단일 메일 동작 / 设计项 이전·다음 ===== -->
     <string name="msg_menu_reply">이 메일에 답장</string>
     <string name="msg_menu_forward">이 메일 전달</string>
     <string name="msg_menu_star">별표</string>
@@ -213,7 +220,7 @@
     <string name="cd_read_prev">이전 대화</string>
     <string name="cd_read_next">다음 대화</string>
 
-    <!-- ===== 명령 팔레트 / 단축키（desktop-eq, M4 후순위 R-20261209-001/002）===== -->
+    <!-- ===== 명령 팔레트 / 단축키（desktop-eq, 开发阶段 후순위 相关改进）===== -->
     <string name="palette_search_hint">명령 입력…</string>
     <string name="palette_compose">새 메일 작성</string>
     <string name="palette_sync">지금 동기화</string>
@@ -224,7 +231,7 @@
     <string name="palette_empty">일치하는 명령 없음</string>
     <string name="settings_gestures_summary">스와이프 보관/삭제 · 길게 눌러 다중 선택</string>
 
-    <!-- ===== 설정 하위 페이지 / 백그라운드 수신 / 알림 / 앱 잠금 / 첨부 / 피싱 방지 (W43) ===== -->
+    <!-- ===== 설정 하위 페이지 / 백그라운드 수신 / 알림 / 앱 잠금 / 첨부 / 피싱 방지 (开发阶段) ===== -->
     <string name="settings_summary_on">켜짐</string>
     <string name="settings_summary_off">꺼짐</string>
     <string name="settings_group_background">백그라운드 및 보안</string>
@@ -235,7 +242,7 @@
     <string name="settings_row_applock">앱 잠금</string>
     <string name="settings_applock_summary">실행 및 복귀 시 지문 또는 화면 잠금 암호 필요</string>
     <string name="settings_row_stats">익명 사용 통계</string>
-    <!-- R-20261221-003 대화 그룹화 토글(기본 꺼짐 = 개별 행) -->
+    <!-- 相关改进 대화 그룹화 토글(기본 꺼짐 = 개별 행) -->
     <string name="settings_row_thread_group">대화 그룹화</string>
     <string name="settings_thread_group_summary">켜면 같은 제목의 메일이 하나의 대화로 묶입니다. 끄면(기본값) 각 메일이 별도의 행으로 표시됩니다.</string>
     <string name="settings_stats_summary">버전·시스템·언어·실행 횟수만 익명 집계하며 메일 내용과 계정 정보는 수집하지 않습니다. 끄면 즉시 중단됩니다</string>
@@ -394,7 +401,7 @@
     <string name="diag_export_failed">생성 또는 저장 실패: %1$s</string>
     <string name="diag_preview_title">내용 미리보기</string>
 
-    <!-- ===== W44: 발신 신원/라벨/미루기/예약/충돌/백업 ===== -->
+    <!-- ===== 开发阶段: 발신 신원/라벨/미루기/예약/충돌/백업 ===== -->
     <string name="compose_account">보내는 계정</string>
     <string name="compose_identity_fallback">계정 기본 신원</string>
     <string name="compose_identity_default_badge">기본</string>
@@ -564,7 +571,7 @@
     <string name="cd_vip_paste">활성화 코드 붙여넣기</string>
     <string name="cd_vip_renew">VIP 갱신</string>
     <string name="cd_vip_deactivate">VIP 활성화 해제</string>
-    <!-- 0.8.20 OTA M2 -->
+    <!-- 0.8.20 OTA 开发阶段 -->
     <string name="ota_group_title">업데이트 설정</string>
     <string name="ota_auto_check_title">자동 업데이트 확인</string>
     <string name="ota_auto_check_dialog_title">자동 업데이트 확인</string>

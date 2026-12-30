@@ -7,8 +7,8 @@ import uniffi.jmail_api.FolderRecord
 import uniffi.jmail_model.SpecialUse
 
 /**
- * R-20261215-005（用例1）回归：侧栏文件夹同 special_use 双行去重（唯一性断言）。
- * 桩用真实类型（uniffi.jmail_api.FolderRecord，项目负责人/项目协调 2026-12-13 21:20 验证替身纪律）。
+ * 相关改进（设计项）回归：侧栏文件夹同 special_use 双行去重（唯一性断言）。
+ * 桩用真实类型（uniffi.jmail_api.FolderRecord，项目负责人/协调方 2026-12-13 21:20 验证替身纪律）。
  */
 class FolderListDeduperTest {
 
@@ -30,7 +30,7 @@ class FolderListDeduperTest {
 
     @Test
     fun sentJunkTrashDuplicates_collapseToOne() {
-        // 复现 R-20261215-005 真机形态：protected 默认夹（本地建档）+ 服务器自报夹（LIST upsert）
+        // 复现 相关改进 真机形态：protected 默认夹（本地建档）+ 服务器自报夹（LIST upsert）
         val input = listOf(
             folder(1, remoteName = "INBOX", displayName = "收件箱", specialUse = SpecialUse.INBOX, isSynced = true, isProtected = true),
             folder(2, remoteName = "Sent Messages", displayName = "已发送", specialUse = SpecialUse.SENT, isProtected = true),

@@ -1,4 +1,4 @@
-// R-20261216-004 前端行为验证：文件夹映射缺陷修复
+// 相关改进 前端行为验证：文件夹映射缺陷修复
 //   A. mUTF-7 显示解码（wire 名 → 可读名）
 //   B. selectAccount 无 specialUse:inbox 时回退 remoteName 精确 INBOX（不是 folders[0]）
 //   C. syncAccount 失败（编排上抛）后 finally 仍刷新 folders + threads
@@ -170,7 +170,11 @@ check(
 );
 check(
   "C3 失败后 listThreads 仍执行且 threads 已刷新（threadId=9）",
-  idxThreadsC > idxSyncC && st.threads.length === 1 && st.threads[0].threadId === 9,
+  // 相关改进 后默认 flatMode：刷新走 listThreadsFlat（同一刷新语义，端点名不同）
+  (calls.findIndex((c) => c.fn === "listThreads") > idxSyncC ||
+    calls.findIndex((c) => c.fn === "listThreadsFlat") > idxSyncC) &&
+    st.threads.length === 1 &&
+    st.threads[0].threadId === 9,
   `threads=${st.threads.map((t) => t.threadId).join(",")}`,
 );
 check(
@@ -198,17 +202,20 @@ const idxSyncD = calls.findIndex((c) => c.fn === "syncAllSequential");
 const idxFoldersD = calls.findIndex((c) => c.fn === "listFolders");
 const idxThreadsD = calls.findIndex((c) => c.fn === "listThreads");
 check(
-  "用例1 全账号 sync 编排失败后 listFolders 仍执行",
+  "设计项 全账号 sync 编排失败后 listFolders 仍执行",
   idxSyncD >= 0 && idxFoldersD > idxSyncD && st.folders.length === fullFolders.length,
   JSON.stringify(calls.map((c) => c.fn)),
 );
 check(
-  "用例2 全账号 sync 失败后 threads 已刷新（threadId=11）",
-  idxThreadsD > idxSyncD && st.threads.length === 1 && st.threads[0].threadId === 11,
+  "设计项 全账号 sync 失败后 threads 已刷新（threadId=11）",
+  (idxThreadsD > idxSyncD ||
+    calls.findIndex((c) => c.fn === "listThreadsFlat") > idxSyncD) &&
+    st.threads.length === 1 &&
+    st.threads[0].threadId === 11,
   `threads=${st.threads.map((t) => t.threadId).join(",")}`,
 );
 
-// ── E. R-20261216 层级文件夹（parent_id 建树 / delimiter / Noselect）────────────
+// ── E. 相关改进 层级文件夹（parent_id 建树 / delimiter / Noselect）────────────
 const inbox = folder(1, "INBOX", "收件箱", "inbox");
 const github = folder(2, "INBOX.GitHub", "GitHub", null, 1);
 const npm = folder(3, "INBOX.npm", "npm", null, 1);
@@ -287,7 +294,7 @@ check(
   `selected=${st.selectedFolderId}`,
 );
 
-// 追加（项目协调 20:59）：无属性 INBOX 作父、INBOX.npm 层级、非 INBOX 前缀不误挂
+// 追加（协调方 20:59）：无属性 INBOX 作父、INBOX.npm 层级、非 INBOX 前缀不误挂
 const inboxNoAttr = folder(60, "INBOX", "收件箱", null);
 const npmChild = folder(61, "INBOX.npm", "npm", null, 60);
 const otherRoot = folder(62, "Other", "Other", null, null);
@@ -307,13 +314,13 @@ check(
   folderPathLabel([inboxNoAttr, npmChild], npmChild),
 );
 
-// ── F. R-20261218 QQ 根夹「其他文件夹」形态（项目负责人 0.8.14 截图）──────────────
+// ── F. 相关改进 QQ 根夹「其他文件夹」形态（项目负责人 0.8.14 截图）──────────────
 const qqRoot = folder(70, "&UXZO1mWHTvZZOQ-", "其他文件夹", null, null, "/", false);
 const qqKeep = folder(71, "&UXZO1mWHTvZZOQ-/&T911WQ-", "保留", null, 70, "/");
 const qqSub = folder(72, "&UXZO1mWHTvZZOQ-/QQ&kK5O9ouilgU-", "QQ邮件订阅", null, 70, "/");
 const qqSms = folder(73, "&UXZO1mWHTvZZOQ-/&d+1P4ZAad+U-", "短信通知", null, 70, "/");
 const qqMon = folder(74, "&UXZO1mWHTvZZOQ-/&dtFjpw-", "监控", null, 70, "/");
-const qqMail = folder(75, "&UXZO1mWHTvZZOQ-/oksmtp@yeah.net", "oksmtp@yeah.net", null, 70, "/");
+const qqMail = folder(75, "&UXZO1mWHTvZZOQ-/oksmtp@example.test", "oksmtp@example.test", null, 70, "/");
 const qqFolders = [qqRoot, qqKeep, qqSub, qqSms, qqMon, qqMail];
 const qqTree = buildFolderTree(qqFolders);
 const qqLayout = otherGroupLayout(qqTree, qqTree.roots, "其他文件夹");
@@ -355,6 +362,50 @@ const plainLayout = otherGroupLayout(plainTree, plainTree.roots, "其他文件�
 check(
   "F5 无同名真实根夹时沿用虚拟组头（entries=根夹，行为不回退）",
   plainLayout.headerRoot === null && plainLayout.entries.map((f) => f.id).join(",") === "90",
+);
+
+// ── G. 相关改进 Bug② 组头计数与组内条目同源（6xm 形态：2 根夹 + 5 个 INBOX.* 子夹）
+// 修复前：Sidebar 组头数 = acctFolders.filter(!specialUse).length = 7（把收件箱下
+//   5 个 INBOX.* 子夹也计入），组内渲染 = otherGroupLayout.entries = 2 → 7≠2。
+// 修复后：组头数 = otherLayout.entries.length（单一来源）。
+const gInbox = folder(110, "INBOX", "收件箱", "inbox");
+const gA1 = folder(111, "JmailTestA1", "JmailTestA1", null, null, ".");
+const gA2 = folder(112, "JmailTestA2", "JmailTestA2", null, null, ".");
+const gChildren = [1, 2, 3, 4, 5].map((n) =>
+  folder(120 + n, `INBOX.JmailTestA${n}`, `JmailTestA${n}`, null, 110, "."),
+);
+const gFolders = [gInbox, gA1, gA2, ...gChildren];
+const gTree = buildFolderTree(gFolders);
+// 复刻 Sidebar 侧栏两种口径（修复前 / 修复后）：
+const gSpecialRootIds = new Set(gTree.roots.filter((f) => f.specialUse).map((f) => f.id));
+const gOtherRoots = gTree.roots.filter((f) => !gSpecialRootIds.has(f.id));
+const gOldCount = gFolders.filter((f) => !f.specialUse).length; // 修复前口径（缺陷）
+const gLayout = otherGroupLayout(gTree, gOtherRoots, "其他文件夹");
+const gNewCount = gLayout.entries.length; // 修复后口径（单一来源）
+check(
+  "G1 修复前口径复现缺陷：全量 non-special 计数 7（2 根夹+5 收件箱子夹）≠ 组内条目 2",
+  gOldCount === 7 &&
+    gLayout.entries.map((f) => f.id).join(",") === "111,112" &&
+    gOldCount !== gLayout.entries.length,
+  `old=${gOldCount} entries=${gLayout.entries.length}`,
+);
+check(
+  "G2 修复后口径：组头数 == 组内条目数（otherGroupLayout.entries.length，单一来源）",
+  gNewCount === gLayout.entries.length && gNewCount === 2,
+  `new=${gNewCount}`,
+);
+check(
+  "G3 收件箱子夹不进组：5 个 INBOX.JmailTestA* 挂 INBOX 下且不在 entries",
+  gTree.childrenOf.get(110)?.length === 5 &&
+    gLayout.entries.every((f) => !f.remoteName.startsWith("INBOX.")),
+  JSON.stringify([...gTree.childrenOf.get(110) ?? []].map((f) => f.remoteName)),
+);
+// QQ 形态（真实「其他文件夹」根夹作组头）同口径：组头数=entries（其子夹+其余根夹）
+const gQqLayout = otherGroupLayout(qqTree, qqTree.roots, "其他文件夹");
+check(
+  "G4 QQ 根夹形态组头数 == 组内条目数（entries=5 子夹）",
+  gQqLayout.headerRoot?.id === 70 && gQqLayout.entries.length === 5,
+  `entries=${gQqLayout.entries.length}`,
 );
 
 console.log(results.join("\n"));

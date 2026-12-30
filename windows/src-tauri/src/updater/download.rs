@@ -1,7 +1,7 @@
-// W42 D-08 updater · download.rs —— 更新包 HTTPS 分段读流下载。
+// 开发阶段 设计决策 updater · download.rs —— 更新包 HTTPS 分段读流下载。
 //
 // HTTP 栈选型：**复用 core 同款 TLS 底座**（jmail-crypto::tls::connector = rustls +
-// webpki-roots 强校验，D-17 同源零关闭开关；与 jmail-protocol https_get/https_get_bytes
+// webpki-roots 强校验，设计决策 同源零关闭开关；与 jmail-protocol https_get/https_get_bytes
 // 同族形态）——不引入 reqwest 等新第三方 HTTP 栈（任务约束：避免重复 HTTP 栈；core/**
 // 本波禁写，流式接口下沉留待后续波次 ADR）。
 // 行为契约（04 §6.2-3 + updater-research.md §4.1）：

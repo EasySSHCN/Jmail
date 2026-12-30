@@ -31,7 +31,7 @@ class SyncWorker(
 
     override suspend fun doWork(): Result {
         val context = applicationContext
-        // R-20261211-022 第二道门禁：注册层已挡，但 Worker 可能在「同意 → 撤销同意/清数据」
+        // 相关改进 第二道门禁：注册层已挡，但 Worker 可能在「同意 → 撤销同意/清数据」
         // 之前就被系统排上队，故执行层再判一次（纵深防御，且不消耗重试配额）。
         if (!PrivacyGate.evaluate(
                 privacyAccepted = PrefsStore.privacyAccepted(context),
@@ -61,7 +61,7 @@ class SyncWorker(
                 }
             }.getOrElse { e ->
                 DiagLog.add(TAG, "周期同步：账户 ${account.id} 失败 ${e.javaClass.simpleName}")
-                // R-20261111-011 ③：`security` 渠道在 TOFU/证书异常时真发（此前无生产者）。
+                // 相关改进 ③：`security` 渠道在 TOFU/证书异常时真发（此前无生产者）。
                 // core 目前不经回调上报"证书指纹变了"，最直接的可观测信号就是同步失败的原文；
                 // 用关键词判定 + 每账户进程内去重，宁可少发不误报。
                 val detail = e.message.orEmpty()

@@ -1,5 +1,5 @@
 /* ============================================================
-   Jmail 官网样式 · assets/style.css（M1-W37 全站梳理版）
+   Jmail 官网样式 · assets/style.css（全站梳理版）
    颜色/圆角/间距全部取自 design/tokens.json（三端视觉单一来源）
    品牌红渐变 #EF5350->#C62828 来自 LOGO 定稿（同 EasySSH 站做法，
    仅作点缀 hover/高亮，非动作色；唯一动作色仍是 --primary 蓝）
@@ -66,7 +66,7 @@ h2 { font-size: 26px; margin: 0 0 16px; }
 h3 { font-size: 18px; margin: 0 0 8px; }
 .container { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
 .section { padding: 56px 0; }
-/* R-W38（项目负责人 反馈）：底色带宽度与内容栏（1080）对齐——全站 13 处统一限宽圆角 */
+/* （项目负责人 反馈）：底色带宽度与内容栏（1080）对齐——全站 13 处统一限宽圆角 */
 .section.alt { background: var(--surface); border: 1px solid var(--border); max-width: 1080px; margin: 0 auto; border-radius: var(--radius-lg); overflow: hidden; }
 .muted { color: var(--text-secondary); }
 .lead { color: var(--text-secondary); font-size: 17px; }
@@ -107,7 +107,7 @@ html.dark .brand .bw-mail { color: var(--brand-red); }
   padding: 5px 12px; font-size: 13px; cursor: pointer; white-space: nowrap;
 }
 .theme-btn:hover { border-color: var(--primary); color: var(--primary); }
-/* 页头语言直选三按钮（简/繁/EN，R-20261208-112）：当前语言 aria-pressed 高亮 */
+/* 页头语言直选三按钮（简/繁/EN）：当前语言 aria-pressed 高亮 */
 .lang-group { display: inline-flex; gap: 4px; }
 .lang-btn { padding: 5px 10px; font-size: 13px; }
 .lang-btn[aria-pressed="true"] { color: var(--primary); border-color: var(--primary); font-weight: 600; }
@@ -143,7 +143,7 @@ html.dark .brand-chip { color: var(--brand-red); border-color: rgba(239,83,80,.5
 }
 .status-badge.ok { color: var(--success); }
 
-/* hero 品牌红氛围光（R-W38 项目负责人 反馈：渐变升全宽层，原挂 1080 容器在宽屏右缘出现硬色差竖线；两套主题各调） */
+/* hero 品牌红氛围光（项目负责人 反馈：渐变升全宽层，原挂 1080 容器在宽屏右缘出现硬色差竖线；两套主题各调） */
 .hero-band {
   position: relative;
   background:
@@ -190,12 +190,12 @@ html.dark .btn-primary { color: #111827; }
 .trustbar span::before { content: "✓ "; color: var(--success); font-weight: 700; }
 
 /* ---------- 6. 卡片（通用 + 特性网格带版本标注） ----------
-   R-site-layout-b 2026-12-15：卡片横置化（图左文右）——带 .icon 的卡片改
+    2026-12-15：卡片横置化（图左文右）——带 .icon 的卡片改
    两列 grid（icon 占左列，其余内容右列）；≤720px 回落纵置（图上文下）。
    不带 .icon 的卡片保持纵置（:has 兜底，旧浏览器自动回落单列）。 */
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
 
-/* 下载页三平台通栏行（项目负责人/项目协调 2026-12-18 19:5x 定稿）：三列并排 → 三条全宽横向通栏行，
+/* 下载页三平台通栏行（项目负责人/协调方 2026-12-18 19:5x 定稿）：三列并排 → 三条全宽横向通栏行，
    固定顺序 Windows → 鸿蒙 HarmonyOS → Android；每行三段：左=图标+名称+简述、
    中=版本/日期/SHA（哈希窄屏 32+32 折行、任意宽度均不溢出）、右=下载按钮组（右对齐）；
    行底通栏=镜像/备注；行间等距、三行等高（1fr 轨道拉伸）；窄屏纵排降级。
@@ -369,7 +369,7 @@ code.inline {
 /* ---------- 14. 页脚（四列，参照 EasySSH/EasyRDP 成熟骨架） ---------- */
 .site-footer {
   border-top: 1px solid var(--border); background: var(--surface);
-  padding: 36px 0 24px; margin-top: 48px;   /* R-20261208-117: 页脚上缘空隙分隔（项目负责人 docs.html 反馈） */
+  padding: 36px 0 24px; margin-top: 48px; /* : 页脚上缘空隙分隔（项目负责人 docs.html 反馈） */
 }
 .footer-grid {
   max-width: 1080px; margin: 0 auto; padding: 0 24px;
@@ -393,7 +393,7 @@ code.inline {
 }
 .footer-bottom p { margin: 4px 0; }
 
-/* ---------- 15. 真实界面截图（Windows 测试机 实机素材 hero-win-0.8.9：2290x1231 ≈ 1145/615） ---------- */
+/* ---------- 15. 真实界面截图（测试通道 实机素材 hero-win-0.8.9：2290x1231 ≈ 1145/615） ---------- */
 .shot {
   max-width: 980px; margin: 0 auto; background: var(--surface);
   border: 1px solid var(--border); border-radius: var(--radius-lg);
@@ -474,7 +474,7 @@ html.dark .price-card .p-flag { color: #111827; }
   h2 { font-size: 22px; }
   .footer-grid { grid-template-columns: 1fr; }
   .story { padding: 20px; font-size: 15px; }
-  /* R-site-layout-b：窄屏卡片回落纵置（icon 上、文字下） */
+  /*：窄屏卡片回落纵置（icon 上、文字下） */
   .card:has(> .icon) { grid-template-columns: 1fr; }
   .card:has(> .icon) > .icon { grid-column: 1; grid-row: auto; margin-bottom: 8px; }
   .card:has(> .icon) > :not(.icon) { grid-column: 1; }
@@ -488,9 +488,9 @@ html.dark .price-card .p-flag { color: #111827; }
 }
 
 /* ============================================================
-   20. M1-W38 新页专用样式（changelog / manual / migration /
+   20. 新页专用样式（changelog / manual / migration /
        compare / contributing / agreement / coc / security）
-   仅文件尾部追加：既有规则（含 W38 .section.alt 限宽圆角）零改动。
+   仅文件尾部追加：既有规则（含 .section.alt 限宽圆角）零改动。
    色值全部复用既有 CSS 变量 / 品牌红 rgba（见文件头注释）。
    ============================================================ */
 
@@ -545,7 +545,7 @@ html.dark .page-banner { color: var(--brand-red); }
 }
 
 /* ============================================================
-   21. 公告页版本卡片折叠 + 完整分页（R-20261208-113）
+   21. 公告页版本卡片折叠 + 完整分页
    折叠：.an-collapsible 默认展开；.collapsed 隐藏 .cl-head 以外全部子节点
    分页：.pager 由 changelog.html 内联脚本渲染（首页/上一页/页码/下一页/末页+每页条数+摘要）
    ============================================================ */
@@ -622,7 +622,7 @@ body.docs-tabbed .doc-panels .doc-panel.active { display: block; }
 
 /* ============================================================
    23. 首页 Windows 动画大图框架（site-layout-b · 2026-12-15，实现框架，
-       图片本体待 Windows 测试机 截图素材到位后替换）
+       图片本体待 测试通道 截图素材到位后替换）
    规范：WebP 优先 + JPEG fallback（<picture> 两级 source）；
    1x/2x 双分辨率 srcset + sizes 响应式；容器 aspect-ratio 锁版面。
    体积纪律（素材替换时执行）：单图 ≤300KB（WebP，质量 ~82）；2x 源图

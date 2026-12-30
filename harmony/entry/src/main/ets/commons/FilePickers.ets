@@ -1,5 +1,5 @@
 /**
- * 文件选择 / 读取工具（M3-W4：撰写附件、备份目录、恢复包、导出目录、附件下载）。
+ * 文件选择 / 读取工具（开发阶段：撰写附件、备份目录、恢复包、导出目录、附件下载）。
  *
  * 统一收口理由：picker 的 uri ↔ 沙箱路径转换、二进制读 + base64 三件事每个入口都要一遍，
  * 且都带 @throws（用户取消 / 无权限 / 文件被占用），必须统一 try/catch 并返回可判定的结果。
@@ -245,7 +245,7 @@ export async function saveFileAs(context: common.UIAbilityContext, nameHint: str
 }
 
 /**
- * 用系统「打开方式」打开刚落盘的文件（H3 / R-20261211-009：保存后无系统打开）。
+ * 用系统「打开方式」打开刚落盘的文件（H3 / 相关改进：保存后无系统打开）。
  *
  * 口径：
  *   - 能力门禁：`canIUse('SystemCapability.Applications.FileAccess')`（全局声明见

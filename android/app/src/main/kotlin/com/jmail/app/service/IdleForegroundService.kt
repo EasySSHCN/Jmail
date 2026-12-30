@@ -116,7 +116,7 @@ class IdleForegroundService : Service() {
         }
 
     private suspend fun runLoop() {
-        // R-20261211-022 第三道门禁：服务可能被 START_STICKY 复活或从设置页开关拉起，
+        // 相关改进 第三道门禁：服务可能被 START_STICKY 复活或从设置页开关拉起，
         // 未同意隐私时立即自停（IMAP 长连接是本产品最大的出站面）。
         val decision = PrivacyGate.evaluate(
             privacyAccepted = PrefsStore.privacyAccepted(this),

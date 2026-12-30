@@ -1,5 +1,5 @@
 /**
- * Jmail Harmony OTA 交付层（0.8.20 M3b）：把已下载并校验通过的 HAP 保存到用户可见目录，
+ * Jmail Harmony OTA 交付层（0.8.20 开发阶段）：把已下载并校验通过的 HAP 保存到用户可见目录，
  * 并 best-effort 尝试用系统「打开方式」打开 HAP URI；最终安装由系统确认，普通应用无法直接安装。
  *
  * 现实边界（docs/0.8.20-harmony-ota-download-plan.md §4）：

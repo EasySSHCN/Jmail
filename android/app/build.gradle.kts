@@ -1,22 +1,22 @@
-// Jmail Android — app/build.gradle.kts（M4 工程骨架）
-// 对齐 docs/05-android.md：D-09（Kotlin+Compose+UniFFI）、D-10（后台收信权限）、
-// §7.1 双 flavor 构建矩阵、§2 minSdk 29 / targetSdk 35。
+// Jmail Android 鈥?app/build.gradle.kts锛圡4 宸ョ▼楠ㄦ灦锛?
+// 瀵归綈 docs/05-android.md锛欴-09锛圞otlin+Compose+UniFFI锛夈€丏-10锛堝悗鍙版敹淇℃潈闄愶級銆?
+// 搂7.1 鍙?flavor 鏋勫缓鐭╅樀銆伮? minSdk 29 / targetSdk 35銆?
 import java.io.File
 import java.io.FileInputStream
 import java.security.KeyStore
 import java.util.Properties
 
 plugins {
-    alias(libs.plugins.android.application)   // AGP 9.4：内置 Kotlin 支持，无需 org.jetbrains.kotlin.android
-    alias(libs.plugins.kotlin.compose)        // Compose 编译器插件（Kotlin 2.x 随发行提供）
+    alias(libs.plugins.android.application)   // AGP 9.4锛氬唴缃?Kotlin 鏀寔锛屾棤闇€ org.jetbrains.kotlin.android
+    alias(libs.plugins.kotlin.compose)        // Compose 缂栬瘧鍣ㄦ彃浠讹紙Kotlin 2.x 闅忓彂琛屾彁渚涳級
 }
 
-// ===== D-20 签名（android/keystore/ 离线保管，不入 git）=====
-// 0.8.20 起 release 签名硬失败（OTA 评审结论①）：
-//   - keystore.properties 键：storeFile（可选，默认 jmail-release.jks）/ storePassword / keyAlias / keyPassword；
-//   - keyAlias 必须为 jmail_release；
-//   - 任何缺失 / 口令或别名不符 → GradleException，禁止回退 debug 签名；Debug 任务不受影响。
-//   - 期望 release 证书 SHA-256（构建后用 apksigner verify --print-certs 断言）：
+// ===== 设计决策 绛惧悕锛坅ndroid/keystore/ 绂荤嚎淇濈锛屼笉鍏?git锛?====
+// 0.8.20 璧?release 绛惧悕纭け璐ワ紙OTA 瑁佸畾鈶狅級锛?
+//   - keystore.properties 閿細storeFile锛堝彲閫夛紝榛樿 jmail-release.jks锛? storePassword / keyAlias / keyPassword锛?
+//   - keyAlias 蹇呴』涓?jmail_release锛?
+//   - 浠讳綍缂哄け / 鍙ｄ护鎴栧埆鍚嶄笉绗?鈫?GradleException锛岀姝㈠洖閫€ debug 绛惧悕锛汥ebug 浠诲姟涓嶅彈褰卞搷銆?
+//   - 鏈熸湜 release 璇佷功 SHA-256锛堟瀯寤哄悗鐢?apksigner verify --print-certs 鏂█锛夛細
 //     613272222baff00b5d555240d8fd9a2fe8ba71bb1d32052e961497c9024a7be0
 val keystoreDirOverride = providers.gradleProperty("jmailKeystoreDir").orNull
 val keystoreDir: File =
@@ -42,25 +42,25 @@ fun loadReleaseKeyStore(file: File, password: String, type: String): KeyStore {
 fun validateReleaseSigning() {
     if (!keystorePropsFile.exists()) {
         throw GradleException(
-            "release 签名硬失败：缺少 ${keystorePropsFile.absolutePath}（0.8.20 起禁止回退 debug 签名）",
+            "release 绛惧悕纭け璐ワ細缂哄皯 ${keystorePropsFile.absolutePath}锛?.8.20 璧风姝㈠洖閫€ debug 绛惧悕锛?,
         )
     }
     val missing = listOf("storePassword", "keyAlias", "keyPassword")
         .filter { keystoreProps.getProperty(it).isNullOrBlank() }
     if (missing.isNotEmpty()) {
         throw GradleException(
-            "release 签名硬失败：keystore.properties 缺少属性 ${missing.joinToString("/")}（不得回退 debug 签名）",
+            "release 绛惧悕纭け璐ワ細keystore.properties 缂哄皯灞炴€?${missing.joinToString("/")}锛堜笉寰楀洖閫€ debug 绛惧悕锛?,
         )
     }
     if (releaseKeyAlias != "jmail_release") {
-        throw GradleException("release 签名硬失败：keyAlias 必须为 jmail_release（当前=${releaseKeyAlias}）")
+        throw GradleException("release 绛惧悕纭け璐ワ細keyAlias 蹇呴』涓?jmail_release锛堝綋鍓?${releaseKeyAlias}锛?)
     }
     if (!releaseStoreFile.exists()) {
         throw GradleException(
-            "release 签名硬失败：缺少 keystore 文件 ${releaseStoreFile.absolutePath}（不得回退 debug 签名）",
+            "release 绛惧悕纭け璐ワ細缂哄皯 keystore 鏂囦欢 ${releaseStoreFile.absolutePath}锛堜笉寰楀洖閫€ debug 绛惧悕锛?,
         )
     }
-    // 配置期提前校验 store 口令 / 别名 / key 口令；错误信息不回显任何口令
+    // 閰嶇疆鏈熸彁鍓嶆牎楠?store 鍙ｄ护 / 鍒悕 / key 鍙ｄ护锛涢敊璇俊鎭笉鍥炴樉浠讳綍鍙ｄ护
     val loaded: KeyStore = try {
         try {
             loadReleaseKeyStore(releaseStoreFile, releaseStorePassword, "JKS")
@@ -69,24 +69,24 @@ fun validateReleaseSigning() {
         }
     } catch (e: Exception) {
         throw GradleException(
-            "release 签名硬失败：keystore 无法打开（storePassword 错误或文件损坏；alias=jmail_release）",
+            "release 绛惧悕纭け璐ワ細keystore 鏃犳硶鎵撳紑锛坰torePassword 閿欒鎴栨枃浠舵崯鍧忥紱alias=jmail_release锛?,
         )
     }
     if (!loaded.containsAlias(releaseKeyAlias)) {
-        throw GradleException("release 签名硬失败：keystore 中不存在别名 jmail_release")
+        throw GradleException("release 绛惧悕纭け璐ワ細keystore 涓笉瀛樺湪鍒悕 jmail_release")
     }
     try {
         if (loaded.getKey(releaseKeyAlias, releaseKeyPassword.toCharArray()) == null) {
-            throw GradleException("release 签名硬失败：keyPassword 错误（alias=jmail_release）")
+            throw GradleException("release 绛惧悕纭け璐ワ細keyPassword 閿欒锛坅lias=jmail_release锛?)
         }
     } catch (g: GradleException) {
         throw g
     } catch (e: Exception) {
-        throw GradleException("release 签名硬失败：keyPassword 错误或私钥不可用（alias=jmail_release）")
+        throw GradleException("release 绛惧悕纭け璐ワ細keyPassword 閿欒鎴栫閽ヤ笉鍙敤锛坅lias=jmail_release锛?)
     }
 }
 
-// 仅在请求 release 构建（含裸 assemble/build/bundle）时校验；Debug 任务不触碰 keystore
+// 浠呭湪璇锋眰 release 鏋勫缓锛堝惈瑁?assemble/build/bundle锛夋椂鏍￠獙锛汥ebug 浠诲姟涓嶈Е纰?keystore
 val requestedTaskNamesForSigning = gradle.startParameter.taskNames
 val releaseRequested = requestedTaskNamesForSigning.any { t ->
     val short = t.substringAfterLast(':')
@@ -97,34 +97,34 @@ val releaseRequested = requestedTaskNamesForSigning.any { t ->
 }
 if (releaseRequested) validateReleaseSigning()
 
-// OTA 移动清单基址（§2.1：https://<域名>/ota/mobile/manifest.json；debug 可用 -PjmailOtaBaseUrl 覆盖联调）
+// OTA 绉诲姩娓呭崟鍩哄潃锛埪?.1锛歨ttps://<鍩熷悕>/ota/mobile/manifest.json锛沝ebug 鍙敤 -PjmailOtaBaseUrl 瑕嗙洊鑱旇皟锛?
 val otaBaseUrl: String =
     (providers.gradleProperty("jmailOtaBaseUrl").orNull ?: "https://jmail.cn/ota/mobile/").trimEnd('/') + "/"
 
 android {
     namespace = "com.jmail.app"
-    // W14：compileSdk 36 → 37（Compose BOM 2026.09.00 → Compose 1.12.x AAR 元数据要求
-    // compileSdk ≥ 37，checkCnDebugAarMetadata 11 项 fail）。API 37 起平台目录带 minor 版本
-    // 命名（本机 platforms/android-37.0），AGP 按 apiLevel=37 解析匹配，DSL 仅收 Int。
-    // targetSdk 保持 35（05 §2 口径：targetSdk 独立于 compileSdk，随 Play 要求）。
+    // 开发阶段锛歝ompileSdk 36 鈫?37锛圕ompose BOM 2026.09.00 鈫?Compose 1.12.x AAR 鍏冩暟鎹姹?
+    // compileSdk 鈮?37锛宑heckCnDebugAarMetadata 11 椤?fail锛夈€侫PI 37 璧峰钩鍙扮洰褰曞甫 minor 鐗堟湰
+    // 鍛藉悕锛堟湰鏈?platforms/android-37.0锛夛紝AGP 鎸?apiLevel=37 瑙ｆ瀽鍖归厤锛孌SL 浠呮敹 Int銆?
+    // targetSdk 淇濇寔 35锛?5 搂2 鍙ｅ緞锛歵argetSdk 鐙珛浜?compileSdk锛岄殢 Play 瑕佹眰锛夈€?
     compileSdk = 37
 
     defaultConfig {
-        // 基座 applicationId（占位，实际由 flavor 覆盖；对齐 05 §7.1 双包名）
+        // 鍩哄骇 applicationId锛堝崰浣嶏紝瀹為檯鐢?flavor 瑕嗙洊锛涘榻?05 搂7.1 鍙屽寘鍚嶏級
         applicationId = "com.jmail.app"
-        minSdk = 29        // Android 10（05 §2：与 08 §5.2 兼容矩阵 10/12/14/15 对齐）
-        targetSdk = 35     // 05 §2：随当期 Play 要求（API 35）
-        versionCode = 80203    // AGENTS.md 红线 5：与 tauri.conf.json/Cargo.toml/app.json5 四处一致
-        versionName = "0.8.23"
-        // 0.8.20 OTA：移动清单基址（release 固定 https://jmail.cn/ota/mobile/；debug 可 -PjmailOtaBaseUrl 覆盖）
+        minSdk = 29        // Android 10锛?5 搂2锛氫笌 08 搂5.2 鍏煎鐭╅樀 10/12/14/15 瀵归綈锛?
+        targetSdk = 35     // 05 搂2锛氶殢褰撴湡 Play 瑕佹眰锛圓PI 35锛?
+        versionCode = 80205    // 项目负责人 17:5x 钦定表（协调方 2026-12-29 20:5x 裁定：90000/9000 作废；钦定表为唯一权威，改动须先报 协调方）
+        versionName = "0.8.25"
+        // 0.8.20 OTA锛氱Щ鍔ㄦ竻鍗曞熀鍧€锛坮elease 鍥哄畾 https://jmail.cn/ota/mobile/锛沝ebug 鍙?-PjmailOtaBaseUrl 瑕嗙洊锛?
         buildConfigField("String", "JMAIL_OTA_BASE_URL", "\"$otaBaseUrl\"")
-        // 05 §7.1：versionCode = (major*1_000_000 + minor*1_000 + patch)*10 + channelIdx（M2 打包时启用）
+        // 05 搂7.1锛歷ersionCode = (major*1_000_000 + minor*1_000 + patch)*10 + channelIdx锛圡2 鎵撳寘鏃跺惎鐢級
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    // ===== 签名（D-20）：正式 keystore 离线保管于 android/keystore/（目录整体不入 git）=====
-    // keystore.properties（storeFile 可选 / storePassword / keyAlias / keyPassword）+ jmail-release.jks；
-    // 0.8.20 起 release 配置无条件指向 release（不再回退 debug）；release 任务在配置期先 validateReleaseSigning()。
+    // ===== 绛惧悕锛圖-20锛夛細姝ｅ紡 keystore 绂荤嚎淇濈浜?android/keystore/锛堢洰褰曟暣浣撲笉鍏?git锛?====
+    // keystore.properties锛坰toreFile 鍙€?/ storePassword / keyAlias / keyPassword锛? jmail-release.jks锛?
+    // 0.8.20 璧?release 閰嶇疆鏃犳潯浠舵寚鍚?release锛堜笉鍐嶅洖閫€ debug锛夛紱release 浠诲姟鍦ㄩ厤缃湡鍏?validateReleaseSigning()銆?
     signingConfigs {
         create("release") {
             storeFile = releaseStoreFile
@@ -136,30 +136,30 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = true         // R8 fullMode（05 §7.1）
+            isMinifyEnabled = true         // R8 fullMode锛?5 搂7.1锛?
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // 0.8.20 硬失败改造：release 只使用 release 签名配置（缺密钥/口令不对已在配置期抛 GradleException）
+            // 0.8.20 纭け璐ユ敼閫狅細release 鍙娇鐢?release 绛惧悕閰嶇疆锛堢己瀵嗛挜/鍙ｄ护涓嶅宸插湪閰嶇疆鏈熸姏 GradleException锛?
             signingConfig = signingConfigs.getByName("release")
-            // 0.8.11 发布修复（release-0811 2026-12-15）：release buildType 也须生成这两个字段，
-            // 否则 compileCnReleaseKotlin 对 BuildConfig.JMAIL_*_DEBUG 的引用无法解析。
-            // release 运行语义不变：BuildConfig.DEBUG 恒 false ⇒ if 分支被 R8 静态折叠删除，
-            // 实际取值路径恒为 Kotlin 侧硬编码 https://jmail.cn 常量（与历史版本逐字节等价）。
+            // 0.8.11 鍙戝竷淇锛坮elease-0811 2026-12-15锛夛細release buildType 涔熼』鐢熸垚杩欎袱涓瓧娈碉紝
+            // 鍚﹀垯 compileCnReleaseKotlin 瀵?BuildConfig.JMAIL_*_DEBUG 鐨勫紩鐢ㄦ棤娉曡В鏋愩€?
+            // release 杩愯璇箟涓嶅彉锛欱uildConfig.DEBUG 鎭?false 鈬?if 鍒嗘敮琚?R8 闈欐€佹姌鍙犲垹闄わ紝
+            // 瀹為檯鍙栧€艰矾寰勬亽涓?Kotlin 渚х‖缂栫爜 https://jmail.cn 甯搁噺锛堜笌鍘嗗彶鐗堟湰閫愬瓧鑺傜瓑浠凤級銆?
             buildConfigField("String", "JMAIL_UPDATE_URL_DEBUG", "\"http://dbg-update.jmail.test:8080/update/latest.json\"")
             buildConfigField("String", "JMAIL_REVOKE_URL_DEBUG", "\"http://dbg-update.jmail.test:8080/update/revoke.json\"")
         }
         debug {
-            applicationIdSuffix = ".debug" // 避免与正式包共存冲突
-            // ── 联测端点覆盖开关（项目协调 2026-12-15 10:29 评审结论 + 11:4x 选 A；仅 debug buildType 生成）──
-            // release buildType 不生成这两个字段，release 取值路径为 Kotlin 侧硬编码常量
-            // （AboutScreen.kt / MailRepository.kt），行为与历史版本逐字节等价。
-            // 默认占位 .test 域（非真实地址，公开仓零内网 IP）——实际测试端点由 VIP 执行单定，
-            // 构建时覆盖机制：
+            applicationIdSuffix = ".debug" // 閬垮厤涓庢寮忓寘鍏卞瓨鍐茬獊
+            // 鈹€鈹€ 鑱旀祴绔偣瑕嗙洊寮€鍏筹紙鍗忚皟鏂?2026-12-15 10:29 瑁佸畾 + 11:4x 閫?A锛涗粎 debug buildType 鐢熸垚锛夆攢鈹€
+            // release buildType 涓嶇敓鎴愯繖涓や釜瀛楁锛宺elease 鍙栧€艰矾寰勪负 Kotlin 渚х‖缂栫爜甯搁噺
+            // 锛圓boutScreen.kt / MailRepository.kt锛夛紝琛屼负涓庡巻鍙茬増鏈€愬瓧鑺傜瓑浠枫€?
+            // 榛樿鍗犱綅 .test 鍩燂紙闈炵湡瀹炲湴鍧€锛屽叕寮€浠撻浂鍐呯綉 IP锛夆€斺€斿疄闄呮祴璇曠鐐圭敱 VIP 鎵ц鍗曞畾锛?
+            // 鏋勫缓鏃惰鐩栨満鍒讹細
             //   ./gradlew -PjmailDebugUpdateHost=http://<LAN-HOST>:<PORT> \
             //             -PjmailDebugRevokeHost=http://<LAN-HOST>:<PORT> assembleCnDebug
-            // （-P 值可为内网 IP，属构建时注入，不进源码不进公开仓）
+            // 锛?P 鍊煎彲涓哄唴缃?IP锛屽睘鏋勫缓鏃舵敞鍏ワ紝涓嶈繘婧愮爜涓嶈繘鍏紑浠擄級
             val debugUpdateHost = providers.gradleProperty("jmailDebugUpdateHost").orNull
-                ?: "http://dbg-update.jmail.test:8080" // 占位：.test 保留域，非真实地址
+                ?: "http://dbg-update.jmail.test:8080" // 鍗犱綅锛?test 淇濈暀鍩燂紝闈炵湡瀹炲湴鍧€
             val debugRevokeHost = providers.gradleProperty("jmailDebugRevokeHost").orNull
                 ?: debugUpdateHost
             buildConfigField("String", "JMAIL_UPDATE_URL_DEBUG", "\"$debugUpdateHost/update/latest.json\"")
@@ -167,38 +167,38 @@ android {
         }
     }
 
-    // ===== 双 flavor 单核心（D-09；05 §7.1 构建矩阵） =====
+    // ===== 鍙?flavor 鍗曟牳蹇冿紙设计决策锛?5 搂7.1 鏋勫缓鐭╅樀锛?=====
     flavorDimensions += "channel"
     productFlavors {
         create("cn") {
             dimension = "channel"
-            applicationId = "cn.jmail.app"      // 05 §7.1 国内轨包名
+            applicationId = "cn.jmail.app"      // 05 搂7.1 鍥藉唴杞ㄥ寘鍚?
             versionNameSuffix = "-cn"
-            // TODO(M2)：挂 push-huawei/xiaomi/oppo/vivo/honor 模块依赖（Hilt multi-bindings，05 §5.3）。
-            // 厂商推送 SDK 国内仓库坐标占位（启用 settings.gradle.kts 内 aliyun 镜像后按各家 SDK 坐标补）：
+            // TODO(开发阶段)锛氭寕 push-huawei/xiaomi/oppo/vivo/honor 妯″潡渚濊禆锛圚ilt multi-bindings锛?5 搂5.3锛夈€?
+            // 鍘傚晢鎺ㄩ€?SDK 鍥藉唴浠撳簱鍧愭爣鍗犱綅锛堝惎鐢?settings.gradle.kts 鍐?aliyun 闀滃儚鍚庢寜鍚勫 SDK 鍧愭爣琛ワ級锛?
             // implementation("com.huawei.hms:push:PLACEHOLDER")
             // implementation("com.xiaomi.mipush:sdk:PLACEHOLDER")
         }
         create("global") {
             dimension = "channel"
-            applicationId = "app.jmail.global"  // 05 §7.1 海外轨包名
+            applicationId = "app.jmail.global"  // 05 搂7.1 娴峰杞ㄥ寘鍚?
             versionNameSuffix = "-global"
-            // TODO(M2)：挂 push-fcm 依赖（Play App Signing + AAB，05 §7.1/§7.2）
+            // TODO(开发阶段)锛氭寕 push-fcm 渚濊禆锛圥lay App Signing + AAB锛?5 搂7.1/搂7.2锛?
             // implementation(platform("com.google.firebase:firebase-bom:PLACEHOLDER"))
         }
     }
 
-    // ===== ABI 拆分（05 §7.1：cn 出 per-ABI APK，global 走 AAB）=====
-    // 门禁真实化（本波）：release 出 arm64-v8a / armeabi-v7a 两个 per-ABI APK，x86_64 仅 debug；
-    // isUniversalApk=false 保证不再产出整包（CI per-ABI 体积断言 ≤30MB 才有意义，见 ci-android.yml）。
+    // ===== ABI 鎷嗗垎锛?5 搂7.1锛歝n 鍑?per-ABI APK锛実lobal 璧?AAB锛?====
+    // 闂ㄧ鐪熷疄鍖栵紙鏈尝锛夛細release 鍑?arm64-v8a / armeabi-v7a 涓や釜 per-ABI APK锛寈86_64 浠?debug锛?
+    // isUniversalApk=false 淇濊瘉涓嶅啀浜у嚭鏁村寘锛圕I per-ABI 浣撶Н鏂█ 鈮?0MB 鎵嶆湁鎰忎箟锛岃 ci-android.yml锛夈€?
     //
-    // ⚠ AGP 9 硬约束：`splits.abi` 与 `ndk.abiFilters` **互斥**（同时设置直接 fail：
-    // "Conflicting configuration … cannot be present when splits abi filters are set"）。
-    // 因此 release 的 ABI 裁剪只能落在 splits 的 include 上——按本次构建请求的任务集合决定：
-    //   · 全 release 构建（assembleCnRelease / assembleGlobalRelease / assembleRelease）→ 2 ABI（不含 x86_64）
-    //   · 其他（含 debug、混跑）→ 3 ABI（debug 需 x86_64 供模拟器）
-    // 这样 `assembleCnDebug` 出 3 个 debug per-ABI 包、`assembleCnRelease` 出 2 个 release per-ABI 包，
-    // 且不违反 AGP 互斥约束；CI 以 release-only 任务调用（见 ci-android.yml）。
+    // 鈿?AGP 9 纭害鏉燂細`splits.abi` 涓?`ndk.abiFilters` **浜掓枼**锛堝悓鏃惰缃洿鎺?fail锛?
+    // "Conflicting configuration 鈥?cannot be present when splits abi filters are set"锛夈€?
+    // 鍥犳 release 鐨?ABI 瑁佸壀鍙兘钀藉湪 splits 鐨?include 涓娾€斺€旀寜鏈鏋勫缓璇锋眰鐨勪换鍔￠泦鍚堝喅瀹氾細
+    //   路 鍏?release 鏋勫缓锛坅ssembleCnRelease / assembleGlobalRelease / assembleRelease锛夆啋 2 ABI锛堜笉鍚?x86_64锛?
+    //   路 鍏朵粬锛堝惈 debug銆佹贩璺戯級鈫?3 ABI锛坉ebug 闇€ x86_64 渚涙ā鎷熷櫒锛?
+    // 杩欐牱 `assembleCnDebug` 鍑?3 涓?debug per-ABI 鍖呫€乣assembleCnRelease` 鍑?2 涓?release per-ABI 鍖咃紝
+    // 涓斾笉杩濆弽 AGP 浜掓枼绾︽潫锛汣I 浠?release-only 浠诲姟璋冪敤锛堣 ci-android.yml锛夈€?
     val requestedTasks = gradle.startParameter.taskNames
     val releaseOnlyBuild = requestedTasks.isNotEmpty() &&
         requestedTasks.all { it.contains("Release", ignoreCase = true) } &&
@@ -216,24 +216,24 @@ android {
         }
     }
 
-    // ===== UniFFI 绑定源集挂载（05 §3.1：生成代码提交仓库，勿改绑定文件本身）=====
-    // srcDir 指向 core/bindings/android 后 uniffi.jmail_api / uniffi.jmail_model 两包随工程编译；
-    // so 已在 app/src/main/jniLibs/<abi>/（默认 jniLibs 目录，无需额外配置）。
-    // AGP 9 内置 Kotlin：Kotlin 编译任务只消费 kotlin 源集（java.srcDirs 不再传递），双挂载保险。
+    // ===== UniFFI 缁戝畾婧愰泦鎸傝浇锛?5 搂3.1锛氱敓鎴愪唬鐮佹彁浜や粨搴擄紝鍕挎敼缁戝畾鏂囦欢鏈韩锛?====
+    // srcDir 鎸囧悜 core/bindings/android 鍚?uniffi.jmail_api / uniffi.jmail_model 涓ゅ寘闅忓伐绋嬬紪璇戯紱
+    // so 宸插湪 app/src/main/jniLibs/<abi>/锛堥粯璁?jniLibs 鐩綍锛屾棤闇€棰濆閰嶇疆锛夈€?
+    // AGP 9 鍐呯疆 Kotlin锛欿otlin 缂栬瘧浠诲姟鍙秷璐?kotlin 婧愰泦锛坖ava.srcDirs 涓嶅啀浼犻€掞級锛屽弻鎸傝浇淇濋櫓銆?
     //
-    // `-PjmailBindingsPath=<相对 android/ 的路径>`：供「绑定物临时不可用」时做壳侧编译验证
-    // （例如 core 线正在重新生成绑定、工作树里是半写状态）；缺省 = 仓库内 core/bindings/android，
-    // CI 与正式出包一律走缺省值。
+    // `-PjmailBindingsPath=<鐩稿 android/ 鐨勮矾寰?`锛氫緵銆岀粦瀹氱墿涓存椂涓嶅彲鐢ㄣ€嶆椂鍋氬３渚х紪璇戦獙璇?
+    // 锛堜緥濡?core 绾挎鍦ㄩ噸鏂扮敓鎴愮粦瀹氥€佸伐浣滄爲閲屾槸鍗婂啓鐘舵€侊級锛涚己鐪?= 浠撳簱鍐?core/bindings/android锛?
+    // CI 涓庢寮忓嚭鍖呬竴寰嬭蛋缂虹渷鍊笺€?
     val bindingsPath = (providers.gradleProperty("jmailBindingsPath").orNull
         ?: "../../core/bindings/android")
     sourceSets {
-        // 注意：srcDirs(...) 是「赋值」不是「追加」——必须把默认源集写全，
-        // 否则应用自身源码（src/main/kotlin）不参与编译，表现为满屏 Unresolved reference。
+        // 娉ㄦ剰锛歴rcDirs(...) 鏄€岃祴鍊笺€嶄笉鏄€岃拷鍔犮€嶁€斺€斿繀椤绘妸榛樿婧愰泦鍐欏叏锛?
+        // 鍚﹀垯搴旂敤鑷韩婧愮爜锛坰rc/main/kotlin锛変笉鍙備笌缂栬瘧锛岃〃鐜颁负婊″睆 Unresolved reference銆?
         getByName("main") {
             java.srcDirs("src/main/java", "src/main/kotlin", bindingsPath)
             kotlin.srcDirs("src/main/java", "src/main/kotlin", bindingsPath)
         }
-        // 单元测试源集（MasterSecretPolicyTest 等纯 JVM 用例）
+        // 鍗曞厓娴嬭瘯婧愰泦锛圡asterSecretPolicyTest 绛夌函 JVM 鐢ㄤ緥锛?
         getByName("test") {
             java.srcDirs("src/test/java", "src/test/kotlin")
             kotlin.srcDirs("src/test/java", "src/test/kotlin")
@@ -255,8 +255,8 @@ android {
     }
 }
 
-// JVM 目标 17 与 compileOptions 对齐；AGP 9 内置 Kotlin 后 kotlinOptions DSL 移除，
-// 05 §3.2 约定（核心调用固定 Dispatchers.IO）在 data 层接入时以协程规范落实。
+// JVM 鐩爣 17 涓?compileOptions 瀵归綈锛汚GP 9 鍐呯疆 Kotlin 鍚?kotlinOptions DSL 绉婚櫎锛?
+// 05 搂3.2 绾﹀畾锛堟牳蹇冭皟鐢ㄥ浐瀹?Dispatchers.IO锛夊湪 data 灞傛帴鍏ユ椂浠ュ崗绋嬭鑼冭惤瀹炪€?
 
 dependencies {
     implementation(libs.androidx.core.ktx)
@@ -267,36 +267,36 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.compose.material.window)   // 三栏断点 WindowSizeClass（05 §3 折叠屏/平板）
-    // M2 W1-2 导航骨架（docs/10 §10）：NavHost 推栈 + material3 原生组件同语义骨架
-    // （material3-adaptive 库 W5 medium 波再锁版引入，本波用 NavigationBar+ModalNavigationDrawer+NavHost）
+    implementation(libs.androidx.compose.material.window)   // 涓夋爮鏂偣 WindowSizeClass锛?5 搂3 鎶樺彔灞?骞虫澘锛?
+    // 开发阶段 开发阶段-2 瀵艰埅楠ㄦ灦锛坉ocs/10 搂10锛夛細NavHost 鎺ㄦ爤 + material3 鍘熺敓缁勪欢鍚岃涔夐鏋?
+    // 锛坢aterial3-adaptive 搴?开发阶段 medium 娉㈠啀閿佺増寮曞叆锛屾湰娉㈢敤 NavigationBar+ModalNavigationDrawer+NavHost锛?
     implementation(libs.androidx.navigation.compose)
-    implementation(libs.androidx.compose.material.icons.extended)   // 随 Compose BOM 管理版本
+    implementation(libs.androidx.compose.material.icons.extended)   // 闅?Compose BOM 绠＄悊鐗堟湰
     debugImplementation(libs.androidx.compose.ui.tooling)
 
-    // ===== 后台收信 / 通知 / 应用锁（05 §5/§6；本波新增依赖）=====
-    // WorkManager 周期同步底座（第 1 级，15/30/60 min）
+    // ===== 鍚庡彴鏀朵俊 / 閫氱煡 / 搴旂敤閿侊紙05 搂5/搂6锛涙湰娉㈡柊澧炰緷璧栵級=====
+    // WorkManager 鍛ㄦ湡鍚屾搴曞骇锛堢 1 绾э紝15/30/60 min锛?
     implementation(libs.androidx.work.runtime.ktx)
-    // 应用锁 BiometricPrompt（弱生物识别 + 设备凭据；依赖 FragmentActivity）
+    // 搴旂敤閿?BiometricPrompt锛堝急鐢熺墿璇嗗埆 + 璁惧鍑嵁锛涗緷璧?FragmentActivity锛?
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.fragment.ktx)
 
-    // ===== 单元测试（P0 主密码决策表回归护栏；纯 JVM，无 Robolectric）=====
+    // ===== 鍗曞厓娴嬭瘯锛圥0 涓诲瘑鐮佸喅绛栬〃鍥炲綊鎶ゆ爮锛涚函 JVM锛屾棤 Robolectric锛?====
     testImplementation("junit:junit:4.13.2")
 
-    // ===== M2 W3-W4 数据接线（05 §3.1/§3.2）=====
-    // UniFFI Kotlin 绑定走 JNA（com.sun.jna）；Android 端必须取 @aar 变体
-    // （jar 变体不含 android-<abi>/libjnidispatch.so，真机报 "Native library
-    // com/sun/jna/android-aarch64/libjnidispatch.so not found"，首装实证）。
+    // ===== 开发阶段 开发阶段 鏁版嵁鎺ョ嚎锛?5 搂3.1/搂3.2锛?====
+    // UniFFI Kotlin 缁戝畾璧?JNA锛坈om.sun.jna锛夛紱Android 绔繀椤诲彇 @aar 鍙樹綋
+    // 锛坖ar 鍙樹綋涓嶅惈 android-<abi>/libjnidispatch.so锛岀湡鏈烘姤 "Native library
+    // com/sun/jna/android-aarch64/libjnidispatch.so not found"锛岄瑁呭疄璇侊級銆?
     implementation("net.java.dev.jna:jna:5.14.0@aar")
-    // uniffi 生成代码 async 导出 suspend（内部 GlobalScope.launch/suspendCancellableCoroutine）。
+    // uniffi 鐢熸垚浠ｇ爜 async 瀵煎嚭 suspend锛堝唴閮?GlobalScope.launch/suspendCancellableCoroutine锛夈€?
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
-    // ===== UniFFI 生成物接入（D-09；未生成前禁引用，防编译报错） =====
-    // TODO(M0-2/M2 W1-2)：core/bindings 产物生成后启用以下配置（05 §3.1 绑定流水线）：
-    // 1) cargo-ndk 出 libjmail_core.so（aarch64/armv7/x86_64 三 ABI，release strip+lto=fat+panic=abort）
-    //    放 core/src/main/jniLibs/<abi>/；
-    // 2) uniffi-bindgen 生成 Kotlin 提交仓库，目录 Jmail/core/bindings/android/：
+    // ===== UniFFI 鐢熸垚鐗╂帴鍏ワ紙设计决策锛涙湭鐢熸垚鍓嶇寮曠敤锛岄槻缂栬瘧鎶ラ敊锛?=====
+    // TODO(M0-2/开发阶段 开发阶段-2)锛歝ore/bindings 浜х墿鐢熸垚鍚庡惎鐢ㄤ互涓嬮厤缃紙05 搂3.1 缁戝畾娴佹按绾匡級锛?
+    // 1) cargo-ndk 鍑?libjmail_core.so锛坅arch64/armv7/x86_64 涓?ABI锛宺elease strip+lto=fat+panic=abort锛?
+    //    鏀?core/src/main/jniLibs/<abi>/锛?
+    // 2) uniffi-bindgen 鐢熸垚 Kotlin 鎻愪氦浠撳簱锛岀洰褰?Jmail/core/bindings/android/锛?
     // android {
     //     sourceSets {
     //         getByName("main") {
@@ -305,5 +305,5 @@ dependencies {
     //         }
     //     }
     // }
-    // 3) so 内嵌 core_version + schema_version 启动校验 fail-fast（05 §3.1 版本防错配）。
+    // 3) so 鍐呭祵 core_version + schema_version 鍚姩鏍￠獙 fail-fast锛?5 搂3.1 鐗堟湰闃查敊閰嶏級銆?
 }

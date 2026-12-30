@@ -37,7 +37,7 @@ object DiagLog {
     private fun stamp(): String =
         SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(Date())
 
-    /** 邮箱打码：`alice@qq.com` → `a***@qq.com`（保留域名与首字符，便于定位服务商）。 */
+    /** 邮箱打码：`alice@example.test` → `a***@qq.com`（保留域名与首字符，便于定位服务商）。 */
     fun maskEmail(raw: String): String =
         emailRegex.replace(raw) { m -> "${m.groupValues[1]}***@${m.groupValues[2]}" }
 

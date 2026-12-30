@@ -1,8 +1,8 @@
-# ADR v0.3a：跨端备份互导（D-23）暂缓 —— 当前仅同机恢复
+# ADR v0.3a：跨端备份互导（设计决策）暂缓 —— 当前仅同机恢复
 
 > 状态：**暂缓（Deferred · 2026-12-11）**· 触发原因：独立安全复审 P1-5（备份包不含 db_key）
-> 影响面：`core/crates/jmail-api`（backup/restore 门面）· 关联决策：docs/02 **D-23**（三端同一 schema / 互导）
-> 登记：docs/02 §9.2 ADR 表（建议由 项目协调 补登一行）
+> 影响面：`core/crates/jmail-api`（backup/restore 门面）· 关联决策：docs/02 **设计决策**（三端同一 schema / 互导）
+> 登记：docs/02 §9.2 ADR 表（建议由 协调方 补登一行）
 
 ## 1. 缺陷事实（复审 P1-5）
 
@@ -11,7 +11,7 @@
 - `restore()` 用**本机** `db_key` 打开源库 → 跨端备份（另一台设备/另一个平台产出的包）必然打不开。
 - 旧实现的表现最差：先写库、再重开、重开失败才回滚 —— 用户只看到一句 SQLCipher 报错（"file is not a database"），既没说清是跨端问题，还白走一遍换库/回滚。
 
-结论：docs/02 D-23 承诺的「Windows / Android / 鸿蒙互导」**当前不成立**，属于文档与实现不一致。
+结论：docs/02 设计决策 承诺的「Windows / Android / 鸿蒙互导」**当前不成立**，属于文档与实现不一致。
 
 ## 2. 为何不在本波硬做
 
@@ -23,7 +23,7 @@
 卡点不在算法，而在**导出面**：
 
 - `backup(dir)` / `restore(zipPath)` 的签名里**没有主密码**。主密码只在 `JmailCore::new(db_path, data_dir, master_password)` 构造期出现一次，之后不驻留（便携档 `PortableStore` 只持有由主密码派生的 KEK，不持有主密码本身）。
-- 因此「备份时主密码」这个输入**在现有方法内部拿不到**。硬做的唯一办法是给 `backup`/`restore` 加 `master_password` 参数 —— 这是导出面签名变更（UniFFI/NAPI/Kotlin/ArkTS 全链重生成），本波明确禁止（由 项目协调 统一改）。
+- 因此「备份时主密码」这个输入**在现有方法内部拿不到**。硬做的唯一办法是给 `backup`/`restore` 加 `master_password` 参数 —— 这是导出面签名变更（UniFFI/NAPI/Kotlin/ArkTS 全链重生成），本波明确禁止（由 协调方 统一改）。
 - 另一条路（把 db_key 用本机 db_key 自封）在跨端场景无意义：对方没有这把钥匙。
 
 ## 3. 本波实际交付（最低正确行为）
@@ -42,10 +42,10 @@
 
 | # | 事项 | 归属 |
 |---|---|---|
-| 1 | `backup(dir, master_password?)` / `restore(zip_path, master_password?)` 导出面扩参（可选参，保持向后兼容） | 项目协调（导出面） |
+| 1 | `backup(dir, master_password?)` / `restore(zip_path, master_password?)` 导出面扩参（可选参，保持向后兼容） | 协调方（导出面） |
 | 2 | 包内 `db_key.wrapped`（KEK = 主密码 Argon2id 派生；`secrets.enc` v1 同源 KDF 参数） | core |
 | 3 | `restore` 侧 `PRAGMA rekey` 到本机 db_key 后再落位（`EphemeralStore`/`PortableStore` 两条路径都要覆盖） | core |
 | 4 | 跨端 e2e：Android 备份 → Windows 恢复 → 邮件/附件/标签全量可用 | 双端联调 |
-| 5 | 回写 docs/02 D-23 状态（由「已实现」改为「同机恢复已实现，跨端待 v0.3a 落地」） | 项目协调 |
+| 5 | 回写 docs/02 设计决策 状态（由「已实现」改为「同机恢复已实现，跨端待 v0.3a 落地」） | 协调方 |
 
 > 在此之前：UI 侧「恢复备份」入口应把 `cross_device_unsupported` 展示为明确提示，而不是通用失败 toast。

@@ -1,6 +1,6 @@
 //! 自建 IMAP 客户端状态机（tokio + rustls 强校验，02 §1.1 兼容性完全掌控）。
 //!
-//! 命令面（M1-W1）：CAPABILITY / LOGIN / AUTHENTICATE XOAUTH2 / LIST / SELECT /
+//! 命令面（开发阶段）：CAPABILITY / LOGIN / AUTHENTICATE XOAUTH2 / LIST / SELECT /
 //! UID SEARCH / UID FETCH (ENVELOPE+BODY.PEEK[HEADER]) / BODY.PEEK[TEXT] / IDLE（DONE 收尾）/
 //! APPEND / LOGOUT。29 分钟 IDLE 预算与重连退避由调用方（jmail-sync）编排（07 §3.3）。
 //!
@@ -26,7 +26,7 @@ use tokio_rustls::client::TlsStream;
 /// literal **空闲**超时（3s）：首字节等待，以及每个 chunk 之间“无新字节”的最长间隔。
 ///
 /// 0.8.20 及以前把整段 `read_exact(n)` 包在 3s 超时里：28.9MB 的正常大邮件
-/// （实测 CTO@trae.email 的 Sent/Drafts 附件信 28,962,727 字节）在多网络下
+/// （实测 cto@example.test 的 Sent/Drafts 附件信 28,962,727 字节）在多网络下
 /// 3s 内必然收不齐 → 被误判为“字面量读取超时”并整轮失败。
 /// 现在 3s 只约束**无进展**：每收到一块数据重新计时；总时长另按大小给预算
 /// （见 [`literal_total_budget`]）。这样“声明 `{n}` 却一字节不发”的 6xm
@@ -175,7 +175,7 @@ async fn read_logical_line(
             None => read.await.map_err(ProtocolError::from_io)?,
         };
         if n == 0 {
-            // R-20261216-004：对端 EOF 明确分类为 ConnectionClosed（可重连）。
+            // 相关改进：对端 EOF 明确分类为 ConnectionClosed（可重连）。
             return Err(ProtocolError::ConnectionClosed("连接关闭（EOF）".into()));
         }
         out.extend_from_slice(&line);
@@ -265,7 +265,7 @@ pub struct ImapConfig {
     pub security: Security,
     /// 连接超时（默认 15s）。
     pub connect_timeout: Option<Duration>,
-    /// M1-W34（R-20261204-102）：代理隧道目标（None = 直连）。
+    /// 开发阶段（相关改进）：代理隧道目标（None = 直连）。
     /// 隧道建立后再 TLS/STARTTLS 握手（07 §8.3 架构不变）。
     pub proxy: Option<ProxyTarget>,
     /// 控制行读空闲超时覆盖（None = [`LINE_IDLE_TIMEOUT`] 30s）。
@@ -285,7 +285,7 @@ impl ImapConfig {
         }
     }
 
-    /// M1-W34：带代理目标构造（test_connection / 门面注入用）。
+    /// 开发阶段：带代理目标构造（test_connection / 门面注入用）。
     pub fn with_proxy(mut self, proxy: Option<ProxyTarget>) -> Self {
         self.proxy = proxy;
         self
@@ -336,7 +336,7 @@ impl ImapClient {
         conn.get_mut().flush().await.map_err(ProtocolError::from_io)
     }
 
-    /// 读一行；行尾 `{n}` → 内联读 n 字节继续拼行（字面量内联，M1 解析器约定）。
+    /// 读一行；行尾 `{n}` → 内联读 n 字节继续拼行（字面量内联，开发阶段 解析器约定）。
     ///
     /// 任何读取错误（literal 空闲超时/超上限/总时长超限/声明长度未收齐/截断/断线）
     /// 都意味着流已错位或不可用 → 丢弃连接（conn=None、selected=None），
@@ -443,7 +443,7 @@ impl ImapClient {
     async fn establish(&mut self) -> Result<(), ProtocolError> {
         let cfg = &self.config;
         let timeout = cfg.connect_timeout.unwrap_or(Duration::from_secs(15));
-        // M1-W34：代理经 dial_with_proxy（None = 直连回归路径）
+        // 开发阶段：代理经 dial_with_proxy（None = 直连回归路径）
         let tcp = dial_with_proxy(cfg.proxy.as_ref(), &cfg.host, cfg.port, timeout)
             .await
             .map_err(|e| match e {
@@ -467,7 +467,7 @@ impl ImapClient {
             rd.read_until(b'\n', &mut greeting).await.map_err(ProtocolError::from_io)?;
         }
         if greeting.is_empty() {
-            // R-20261216-004：连接建立后对端立即 EOF（无问候）——归为断线而非协议异常。
+            // 相关改进：连接建立后对端立即 EOF（无问候）——归为断线而非协议异常。
             return Err(ProtocolError::ConnectionClosed("问候前连接关闭（EOF）".into()));
         }
         let g = String::from_utf8_lossy(&greeting);
@@ -576,7 +576,7 @@ impl MailProvider for ImapClient {
         for l in &lines {
             if let LineKind::Untagged(u) = imap_parser::classify_line(l) {
                 if let Some((attrs, delimiter, name)) = imap_parser::parse_list_response(&u) {
-                    // R-20261216-004：attrs 优先；缺省时按解码后的名称精确回退
+                    // 相关改进：attrs 优先；缺省时按解码后的名称精确回退
                     // （INBOX.* 不做标准识别，见 SpecialUse::resolve_special_use）。
                     let special_use =
                         jmail_model::SpecialUse::resolve_special_use(&attrs, &name);
@@ -608,7 +608,7 @@ impl MailProvider for ImapClient {
                     if rest.contains("EXISTS") {
                         sel.exists = n;
                     } else if rest.contains("RECENT") {
-                        // W2 计入未读统计
+                        // 开发阶段 计入未读统计
                     }
                 }
                 if let Some(idx) = s.find("[UIDVALIDITY ") {
@@ -640,9 +640,9 @@ impl MailProvider for ImapClient {
         Ok(sel)
     }
 
-    /// T2（R-20261211-007）：首同步 `SINCE` 窗口 → 窗口内最小 uid。
+    /// T2（相关改进）：首同步 `SINCE` 窗口 → 窗口内最小 uid。
     ///
-    /// **R-20261211-021 补齐接线**：固有实现 `ImapClient::first_uid_since` 早已存在，
+    /// **相关改进 补齐接线**：固有实现 `ImapClient::first_uid_since` 早已存在，
     /// 但此前没有转发到 trait 面 → `MailProvider` 的默认实现恒返回 `Unsupported`，
     /// 引擎（`apply_since_window`）据此**静默回退**「最近 N 封」口径，收信窗口在
     /// 真实 IMAP 路径上从未生效（`cargo test -p jmail-protocol` 的 dead_code 警告
@@ -746,7 +746,7 @@ impl MailProvider for ImapClient {
         Err(ProtocolError::Proto("响应未含 BODY[TEXT]".into()))
     }
 
-    /// UID 窗口批量正文（M1-W3 缺口 #9）：`UID FETCH {a}:{b} (UID BODY.PEEK[TEXT])`
+    /// UID 窗口批量正文（开发阶段 缺口 #9）：`UID FETCH {a}:{b} (UID BODY.PEEK[TEXT])`
     /// 单 RTT 拉整窗正文；逐行解析 FETCH 响应提取 (uid, body)。
     async fn fetch_body_range(
         &mut self,
@@ -773,7 +773,7 @@ impl MailProvider for ImapClient {
         Ok(out)
     }
 
-    /// R-20261203-018：按需拉取指定 MIME 部件（附件下载）。
+    /// 相关改进：按需拉取指定 MIME 部件（附件下载）。
     /// `part` 为 RFC 3501 部件路径（"2"、"1.2"）；空串 = BODY[TEXT] 全段兜底。
     /// 发送 BODY.PEEK（不改 \Seen 标志）；响应 `BODY[2] {n}` 字面量进 attrs.body。
     async fn fetch_body_part(
@@ -917,7 +917,7 @@ impl MailProvider for ImapClient {
         }
     }
 
-    /// R-20261204-100⑤：删除文件夹（幂等语义）——远端返回 NONEXISTENT（夹已
+    /// 相关改进⑤：删除文件夹（幂等语义）——远端返回 NONEXISTENT（夹已
     /// 不存在：此前删过远端已生效但本地残留，或从未同步上去）时**视为删除成功**，
     /// 调用方（jmail-api delete_folder）继续本地级联清理，不再对用户弹错。
     /// 其余拒绝（NO/BAD 非幂等错误）照常报错。
@@ -952,15 +952,15 @@ impl MailProvider for ImapClient {
         }
     }
 
-    /// W14 R-048：UID COPY（转移；先 SELECT 源再 COPY）。
-    /// R-20261204-103⑤⑥：实现转调固有 `copy_uid_with_copyuid` 并丢弃 COPYUID
+    /// 开发阶段 相关改进：UID COPY（转移；先 SELECT 源再 COPY）。
+    /// 相关改进⑤⑥：实现转调固有 `copy_uid_with_copyuid` 并丢弃 COPYUID
     /// 返回值——trait 签名保持原样（既有调用面零变化），真实 (uidvalidity, uid)
     /// 由固有方法供新调用面使用。
     async fn copy_uid(&mut self, from: &str, uid: u32, to: &str) -> Result<(), ProtocolError> {
         self.copy_uid_with_copyuid(from, uid, to).await.map(|_| ())
     }
 
-    /// R-20261204-103⑪：trait 面委托固有方法——sync 回放 move/copy 意图经
+    /// 相关改进⑪：trait 面委托固有方法——sync 回放 move/copy 意图经
     /// MailProvider 泛型调用时同样拿到真实 COPYUID。
     async fn copy_uid_with_copyuid(
         &mut self,
@@ -971,7 +971,7 @@ impl MailProvider for ImapClient {
         ImapClient::copy_uid_with_copyuid(self, from, uid, to).await
     }
 
-    /// W14 R-048：CLOSE（隐式 EXPUNGE + 退出选中态；无 untagged 响应）。
+    /// 开发阶段 相关改进：CLOSE（隐式 EXPUNGE + 退出选中态；无 untagged 响应）。
     async fn expunge_folder(&mut self, folder: &str) -> Result<(), ProtocolError> {
         self.selected_or_err(folder)?;
         let (_lines, ok, text) = self.command("CLOSE").await?;
@@ -984,7 +984,7 @@ impl MailProvider for ImapClient {
     }
 }
 
-// ── R-20261204-103⑤⑥：UIDPLUS 扩展原语（固有方法，非 MailProvider 面）──────
+// ── 相关改进⑤⑥：UIDPLUS 扩展原语（固有方法，非 MailProvider 面）──────
 // 调用方（jmail-api move/copy 路径）均持具体 ImapClient，不走 trait 对象；
 // trait copy_uid 签名保持原样（上方 impl 已转调本块方法，行为零变化）。
 
@@ -1014,7 +1014,7 @@ fn parse_copyuid(lines: &[Vec<u8>]) -> Option<(u32, u32)> {
 }
 
 impl ImapClient {
-    /// R-20261204-103⑤⑥：UID COPY（同 trait copy_uid 语义），额外解析 COPYUID
+    /// 相关改进⑤⑥：UID COPY（同 trait copy_uid 语义），额外解析 COPYUID
     /// 响应码 → `(new_uid_validity, new_uid)`（多目标取 dst 最后一个）。服务器未
     /// 回 COPYUID（无 UIDPLUS 老服务器）→ `(0, 0)`，调用方回退 UIDNEXT-1 推定。
     pub async fn copy_uid_with_copyuid(
@@ -1033,7 +1033,7 @@ impl ImapClient {
         }
     }
 
-    /// R-20261204-103⑤⑥：`UID SEARCH HEADER Message-ID "<mid>"`——源夹内按
+    /// 相关改进⑤⑥：`UID SEARCH HEADER Message-ID "<mid>"`——源夹内按
     /// Message-ID 复核真实 uid。QQ 反垃圾把原件服务端清理/过滤后本地 uid 失联，
     /// COPY 被拒 `[NONEXISTENT] Mails not exist` 时先复核：命中 = 服务端仍有
     /// 原件（本地 uid 错位），可改真实 uid 重试 COPY；零命中 = 确已清理。
@@ -1060,7 +1060,7 @@ impl ImapClient {
         Ok(hits)
     }
 
-    /// T2（R-20261211-007 收信窗口）：`UID SEARCH SINCE <d-Mon-yyyy>` → 窗口内
+    /// T2（相关改进 收信窗口）：`UID SEARCH SINCE <d-Mon-yyyy>` → 窗口内
     /// 最小 UID（`None` = 该文件夹窗口内无邮件）。
     ///
     /// 只用于**首同步**裁剪（引擎在非增量路径调用）；增量路径按 last_uid 续拉，
@@ -1325,4 +1325,4 @@ pub async fn connect_and_login_xoauth2(
     Ok((c, caps))
 }
 
-// AUTH PLAIN 通道（AUTHENTICATE PLAIN b64）由 SMTP 侧与 M1-W2 IMAP 扩展复用 crate 根的 sasl_plain。
+// AUTH PLAIN 通道（AUTHENTICATE PLAIN b64）由 SMTP 侧与 开发阶段 IMAP 扩展复用 crate 根的 sasl_plain。

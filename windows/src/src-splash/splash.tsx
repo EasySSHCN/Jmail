@@ -1,4 +1,4 @@
-// W12 R-024：启动画面（独立入口）——居中品牌 LOGO（随系统深浅色选 LOGO1/LOGO2）
+// 开发阶段 相关改进：启动画面（独立入口）——居中品牌 LOGO（随系统深浅色选 LOGO1/LOGO2）
 // + 真实启动阶段进度条（boot-stage 事件：db_opened → migration_done →
 // main_window_ready，folders_ready 由主窗 init 完成 invoke 前自报）。
 // 不可拖动、不可调整大小（壳侧 decorations:false + resizable:false 锁定）；
@@ -23,7 +23,7 @@ function App() {
   );
   const [pct, setPct] = React.useState(8); // 起步可见最小值
   const [stage, setStage] = React.useState("正在启动…");
-  // R-023 v2（W23 二轮）：splash 首绘就绪显窗——mount 后 120ms（React 已提交
+  // 相关改进 v2（开发阶段 二轮）：splash 首绘就绪显窗——mount 后 120ms（React 已提交
   // LOGO/进度/文案 DOM）调用壳侧 splash_ready：打点 splash_visible（语义 =
   // 真实可见）并 show 窗口。配合壳侧 visible(false)，pre-paint 白窗结构上不可能。
   // 120ms 而非 rAF：WebView2 隐藏窗页面 document.hidden=true 会挂起 rAF。
@@ -81,7 +81,6 @@ function App() {
       <img src={dark ? logoDarkUrl : logoLightUrl} width={72} height={72} alt="Jmail" />
       <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.5 }}>
         <span style={{ color: accent }}>J</span>mail
-        <span style={{ fontSize: 14, fontWeight: 400, marginLeft: 8, color: sub }}>捷妹儿</span>
       </div>
       <div style={{ width: 220, height: 5, borderRadius: 3, background: dark ? "#39404d" : "#e6e8ee", overflow: "hidden" }}>
         <div style={{ width: `${pct}%`, height: "100%", background: accent, transition: "width .35s ease" }} />

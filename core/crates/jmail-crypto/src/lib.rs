@@ -1,13 +1,13 @@
 //! # jmail-crypto
 //!
-//! 密钥体系与加密原语封装（D-04a / D-15 / D-16 / D-17）：
+//! 密钥体系与加密原语封装（分级加密 / 凭据保管 / 传输安全 / 端到端加密）：
 //! - `db_key`：32B 随机库密钥（非主密码直连，07 §10.2），由 KEK 或 DPAPI 包装保存（`secrets.enc`）；
 //! - blobs/ 逐文件 AEAD：XChaCha20-Poly1305，文件头 magic + version + nonce（07 §10.1）；
-//! - 主密码 KDF：Argon2id（64MB / 3 迭代 / p=1，D-15）；
+//! - 主密码 KDF：Argon2id（64MB / 3 迭代 / p=1，凭据保管）；
 //! - 凭据库：`CredentialStore` trait（07 §9.1 `KeyStore` 同义面）+ Windows DPAPI / 便携主密码 /
 //!   内存（"不保存凭据"）三实现；
-//! - TLS 连接器（D-16）：rustls 强校验（webpki-roots），无校验开关，TOFU 指纹策略钩子；
-//! - OpenPGP：`pgp` crate（R-052 P3⑦ 端到端加密，`pgp` 模块：密钥/加解密/签名/Autocrypt）。
+//! - TLS 连接器（传输安全）：rustls 强校验（webpki-roots），无校验开关，TOFU 指纹策略钩子；
+//! - OpenPGP：`pgp` crate（相关改进 P3⑦ 端到端加密，`pgp` 模块：密钥/加解密/签名/Autocrypt）。
 
 pub mod kdf;
 pub mod keystore;
@@ -19,7 +19,7 @@ pub use keystore::{CredentialStore, EphemeralStore, SecretVec};
 pub use kdf::{derive_kek, MasterPasswordParams};
 pub use secrets::SecretsFile;
 
-// M1-W3（D-02 修正）：DpapiStore 全平台可编译（平台 FFI 已归位 jmail-platform，
+// 开发阶段（分层架构 修正）：DpapiStore 全平台可编译（平台 FFI 已归位 jmail-platform，
 // Windows 默认实现由该 crate 提供；测试注入内存 mock provider）。
 pub use keystore::DpapiStore;
 
@@ -57,7 +57,7 @@ pub enum CryptoError {
     NotFound(String),
     #[error("凭据库处于锁定状态，需要先解锁")]
     Locked,
-    /// OpenPGP（R-052 P3⑦）：密钥/加解密/签名/Autocrypt 任意失败。
+    /// OpenPGP（相关改进 P3⑦）：密钥/加解密/签名/Autocrypt 任意失败。
     #[error("pgp: {0}")]
     Pgp(String),
 }
@@ -101,7 +101,7 @@ pub fn aead_open(key: &[u8; 32], sealed: &[u8]) -> Result<Vec<u8>, CryptoError> 
         .map_err(|_| CryptoError::Aead)
 }
 
-/// blobs/ 逐文件 AEAD 密文（D-04a / 07 §10.1）：`JMIL1` + ver1 + nonce24 + ct。
+/// blobs/ 逐文件 AEAD 密文（分级加密 / 07 §10.1）：`JMIL1` + ver1 + nonce24 + ct。
 pub fn seal_blob(plaintext: &[u8], kek: &[u8; 32]) -> Vec<u8> {
     let mut out = Vec::with_capacity(BLOB_MAGIC.len() + 1 + plaintext.len() + 40);
     out.extend_from_slice(BLOB_MAGIC);

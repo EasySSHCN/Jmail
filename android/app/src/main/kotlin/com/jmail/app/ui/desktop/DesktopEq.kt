@@ -6,7 +6,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalConfiguration
 
 /**
- * desktop-eq 检测（docs/10 §1.1/§10，C4 口径；M4 候选顺延线 R-20261209-001/002）：
+ * desktop-eq 检测（docs/10 §1.1/§10，C4 口径；开发阶段 候选顺延线 相关改进）：
  * expanded 宽度基础上检测物理键盘/2in1 接入：
  *   Configuration.hardKeyboardHidden != HARDKEYBOARDHIDDEN_YES
  *   || Configuration.keyboard != KEYBOARD_NOKEYS

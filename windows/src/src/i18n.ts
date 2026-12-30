@@ -1,5 +1,5 @@
-// 三语 i18n（01 §2.1 M1：简中完整为基线，繁中/英文全词条跟随；切换无需重启）。
-// M1-W2 交付中文全量 + zh-TW/en 全量直译；后续词条增补以 zh 为源。
+// 三语 i18n（01 §2.1 开发阶段：简中完整为基线，繁中/英文全词条跟随；切换无需重启）。
+// 开发阶段 交付中文全量 + zh-TW/en 全量直译；后续词条增补以 zh 为源。
 import React from "react";
 
 export type Lang = "zh" | "zh-TW" | "en";
@@ -125,6 +125,7 @@ const zh: Record<string, string> = {
 "sync.doneNew": "同步完成 · 新邮件 {n} 封",
 "sync.failedRetry": "同步失败，点击重试",
 "sync.cancelled": "已取消（已收取数据保留）",
+"sync.foldersScan": "检查所有文件夹（第 {n} 个/共 {m} 个）",
 "settings.tabGeneral": "常用",
 "settings.tabAccounts": "账号",
 "settings.tabCompose": "写邮件",
@@ -198,10 +199,10 @@ const zh: Record<string, string> = {
 "advanced.off": "关",
 "advanced.on": "开",
 "advanced.markReadOnView": "阅读后立即标为已读",
-  // R-20261221-003「会话聚合开关」：ON=会话线程聚合；OFF（默认）=每封邮件独立一行
+  // 相关改进「会话聚合开关」：ON=会话线程聚合；OFF（默认）=每封邮件独立一行
   "advanced.threadGroup": "会话聚合",
   "advanced.threadGroupTip": "开启后同主题往来邮件归并为一个会话条目；关闭后每封邮件独立一行显示（默认）",
-"advanced.shortcutNote": "快捷键：Ctrl+K/Ctrl+F 搜索 · Ctrl+N 写邮件 · J/K 列表 · Enter 打开 · R 回复 · Esc 关闭 · 多选 2+：E/#/!/S/U 批量归档删垃圾星未读（自定义 M4）",
+"advanced.shortcutNote": "快捷键：Ctrl+K/Ctrl+F 搜索 · Ctrl+N 写邮件 · J/K 列表 · Enter 打开 · R 回复 · Esc 关闭 · 多选 2+：E/#/!/S/U 批量归档删垃圾星未读（自定义 开发阶段）",
 // ── 2026-12-14：设置→高级→VIP 卡（标题去括号注 + 卡内激活码认证）──
 "vip.title": "VIP",
 "vip.desc": "在本卡直接输入激活码完成离线认证（Ed25519 验签，无需走账户向导）；购买与许可说明见 jmail.vip。",
@@ -221,28 +222,28 @@ const zh: Record<string, string> = {
 "about.privacy": "本地优先 · 无广告 · 邮件不经 Jmail 服务器",
   "settings.stats": "匿名使用统计",
   "settings.statsDesc": "匿名聚合设备信息（版本 / 系统架构 / 系统语言 / 启动次数），不含任何邮件内容与账户信息；关闭后立即清空队列且不再发送。",
-// ── W14 R-20261204-043/047：列头 + 文件夹树 ──
+// ── 开发阶段 相关改进：列头 + 文件夹树 ──
 "list.colFrom": "发件人",
 "list.colSubject": "主题 / 摘要",
 "list.colSubjectOnly": "主题",
 "list.colTime": "时间",
 "list.colSize": "大小",
 "folder.otherGroup": "其他文件夹",
-// ── W28 R-090：文件夹右键菜单规范 ──
+// ── 开发阶段 相关改进：文件夹右键菜单规范 ──
 "ctx.markAllUnread": "全部未读",
 "ctx.unjunk": "取消标记垃圾",
 "ctx.newCustomFolder": "新建自定义文件夹",
 "folder.markedUnread": "文件夹已全部标记为未读",
-// ── R-20261204-100⑧：取消标记垃圾确认 ──
+// ── 相关改进⑧：取消标记垃圾确认 ──
 "junk.unjunkTitle": "取消标记垃圾",
 "junk.unjunkBody": "将该邮件标记为非垃圾并移回收件箱。",
 "junk.unjunkBodyBatch": "将把这 {n} 封邮件标记为非垃圾并移回收件箱。",
 "junk.unjunkOk": "取消标记垃圾",
-// ── W14 R-20261204-046：命令面板 ──
+// ── 开发阶段 相关改进：命令面板 ──
 "palette.title": "命令面板",
 "palette.placeholder": "输入命令名过滤（↑↓ 选择，Enter 执行，Esc 关闭）",
 "palette.empty": "无匹配命令",
-// ── W14 R-20261204-040：进度小窗 ──
+// ── 开发阶段 相关改进：进度小窗 ──
 "sync.cancelling": "正在取消…",
   "settings.appearance": "外观",
   "settings.theme": "主题",
@@ -265,7 +266,7 @@ const zh: Record<string, string> = {
   "err.close": "关闭",
   "toast.copied": "已复制",
   "outbox.retried": "发件队列已重试",
-  // W15 R-W4#3：发件箱独立页
+  // 开发阶段 开发阶段#3：发件箱独立页
   "nav.outbox": "发件箱",
   "outbox.title": "发件箱",
   "outbox.hint": "共 {n} 封待发/已发队列项（跨重启保留；SMTP 已投递不可撤回）",
@@ -277,7 +278,7 @@ const zh: Record<string, string> = {
   "outbox.showing": "当前显示第 {from} - {to} 条 · 共 {total} 条 · 第 {cur} / {pages} 页",
   "outbox.perLabel": "每页",
   "outbox.perUnit": "条",
-  // W15 R-W4#2：便携主密码三选一
+  // 开发阶段 开发阶段#2：便携主密码三选一
   "master.title": "主密码与凭据",
   "master.mode": "当前模式",
   "master.modeDpapi": "安装模式（Windows 凭据保护）",
@@ -325,10 +326,10 @@ const zh: Record<string, string> = {
   "toolbar.down": "下移",
   "toolbar.show": "显示",
   "toolbar.needSelection": "请先在列表中选择邮件",
-  "toolbar.deletedNote": "已标记删除（服务端 STORE 回放 W4 生效）",
-  "toolbar.junkedNote": "已标记垃圾（本地标记，服务端回放 W4 生效）",
+  "toolbar.deletedNote": "已标记删除（服务端 STORE 回放 开发阶段 生效）",
+  "toolbar.junkedNote": "已标记垃圾（本地标记，服务端回放 开发阶段 生效）",
   "toolbar.receiveNone": "当前为聚合视图，无可收取账户",
-  // ── R-20261203-017（评审细化）：HTML 邮件默认纯文本 + 显式确认切换 ──
+  // ── 相关改进（评审细化）：HTML 邮件默认纯文本 + 显式确认切换 ──
   "reader.htmlOffer": "此邮件含 HTML 版式",
   "reader.showHtml": "显示 HTML 邮件",
   "reader.htmlWarnTitle": "显示 HTML 邮件的风险",
@@ -337,7 +338,7 @@ const zh: Record<string, string> = {
   "reader.htmlConfirm": "仍要显示 HTML",
   "reader.htmlKeepPlain": "保持纯文本",
   "reader.htmlOnNote": "HTML 视图（已净化：脚本剥离 / 远程图片阻断）",
-  // ── R-20261203-019：链接内联确认框 ──
+  // ── 相关改进：链接内联确认框 ──
   "reader.linkConfirmTitle": "打开外部链接前请确认",
   "reader.linkRealUrl": "真实地址",
   "reader.linkRiskyWarn": "该链接显示文本与实际地址不一致，谨防钓鱼！",
@@ -348,7 +349,7 @@ const zh: Record<string, string> = {
   "reader.linkShowList": "展开",
   "reader.linkHideList": "收起",
   "reader.linksFooterNote": "链接不会在阅读窗内直接打开：点击链接均弹出确认框",
-  // ── R-20261203-018：附件区 ──
+  // ── 相关改进：附件区 ──
   "reader.attSection": "附件",
   "reader.attDownload": "下载",
   "reader.attDownloading": "下载中…",
@@ -358,23 +359,23 @@ const zh: Record<string, string> = {
   "reader.attOfflineHint": "离线状态：附件下载需要联网",
   "attachment.saved": "附件已保存到本地",
   "attachment.refreshed": "附件信息已更新",
-  // ── W9：R-023 自动附件 + R-025 附件分页 + R-026 总大小 + R-024 右键菜单 ──
+  // ── 开发阶段：相关改进 自动附件 + 相关改进 附件分页 + 相关改进 总大小 + 相关改进 右键菜单 ──
   "reader.attTitle": "附件（{n}个）",
   "reader.attPrev": "上一页",
   "reader.attNext": "下一页",
   "reader.attPage": "第 {cur} / {total} 页",
-  // ── W10 R-20261204-006：完整分页（三要素） ──
+  // ── 开发阶段 相关改进：完整分页（三要素） ──
   "reader.attShowing": "当前显示第 {from} - {to} 条 · 共 {total} 条 · 第 {cur} / {pages} 页",
   "reader.attFirst": "首页",
   "reader.attLast": "末页",
   "reader.attPerPageLabel": "每页",
   "reader.attPerPageUnit": "条",
-  // ── W11 R-20261204-009：附件批量选择/批量下载 ──
+  // ── 开发阶段 相关改进：附件批量选择/批量下载 ──
   "reader.attSelectAll": "全选/反选",
   "reader.attBatchDownload": "下载所选 ({n})",
   "reader.attBatchProgress": "下载中 {done}/{total}…",
   "reader.attBatchDone": "所选附件已全部下载",
-  // ── W11 R-20261204-010：列表多选 + 批量删除 ──
+  // ── 开发阶段 相关改进：列表多选 + 批量删除 ──
   "list.multiSelected": "已选 {n} 封",
   "list.batchDelete": "删除所选",
   "list.multiCancel": "取消多选",
@@ -383,12 +384,12 @@ const zh: Record<string, string> = {
   "toolbar.batchDeleted": "所选邮件已删除（可从服务器垃圾箱恢复）",
   "toolbar.batchDeletedPartial": "部分邮件删除失败，其余已完成",
   "common.cancel": "取消",
-  // ── W11 R-20261204-011：左栏 ──
+  // ── 开发阶段 相关改进：左栏 ──
   "sidebar.expand": "展开左栏",
   "sidebar.resizeHint": "拖拽调宽 · 点击收起",
   "sidebar.expandAcct": "展开文件夹",
   "sidebar.collapseAcct": "收起文件夹",
-  // ── W11 R-20261204-012：布局三模式 ──
+  // ── 开发阶段 相关改进：布局三模式 ──
   "settings.layout": "界面布局",
   "settings.layoutBottom": "底部预览",
   "settings.layoutRight": "右侧预览",
@@ -396,10 +397,10 @@ const zh: Record<string, string> = {
   "settings.layoutHint": "切换即时生效并记忆；右侧/底部模式可用边缘条拖拽调宽/高、点击收起",
   "layout.resizeHint": "拖拽调整 · 点击收起",
   "layout.expandHint": "点击展开内容区",
-  // ── W11 R-20261204-013：列表分页 ──
+  // ── 开发阶段 相关改进：列表分页 ──
   "list.showing": "当前显示第 {from} - {to} 条 · 共 {total} 条 · 第 {cur} / {pages} 页",
   "list.perPageUnit": "封",
-  // ── W12 R-20261204-010：右键菜单 + 对话框 ──
+  // ── 开发阶段 相关改进：右键菜单 + 对话框 ──
   "ctx.receiveMail": "收取邮件",
   "ctx.newFolder": "新建文件夹",
   "ctx.accountLock": "账号访问密码",
@@ -453,7 +454,7 @@ const zh: Record<string, string> = {
   "folder.needAccount": "请先选择账号",
   "folder.markedRead": "文件夹已全部标记为已读",
   "folder.imported": "导入完成",
-  // ── W12 R-20261204-021：阅读窗头部结构化信息区 ──
+  // ── 开发阶段 相关改进：阅读窗头部结构化信息区 ──
   "reader.metaFrom": "发件人:",
   "reader.metaTo": "收件人:",
   "reader.metaTime": "时间:",
@@ -494,11 +495,11 @@ const zh: Record<string, string> = {
   "pgp.sig.invalid": "签名无效",
   "pgp.sig.unknown": "签名无法核验",
   "pgp.sig.missing": "无签名",
-// ── W14 R-048：工具栏三项 ──
+// ── 开发阶段 相关改进：工具栏三项 ──
 "toolbar.send": "发送",
 "toolbar.print": "打印",
 "toolbar.moveTo": "转移",
-// ── W23（m1-w23-fix）：P1 修复接线与附带 i18n 补齐 ──
+// ── 开发阶段（m1-w23-fix）：P1 修复接线与附带 i18n 补齐 ──
 "toolbar.starred": "星标",
 "toolbar.markRead": "标记已读",
 "toolbar.markUnread": "标记未读",
@@ -518,13 +519,21 @@ const zh: Record<string, string> = {
 "folder.moveTo": "转移到",
 "folder.moveOk": "转移",
 "folder.moved": "邮件已转移",
-  // ── 0.8.21 Windows 三项需求：多选/拖拽/批量移动（R-20261220-006）──
+  // ── 0.8.21 Windows 三项需求：多选/拖拽/批量移动（相关改进）──
   "folder.movePartial": "部分邮件转移失败",
   "folder.dropForbiddenContainer": "虚拟文件夹仅作容器，不能接收邮件",
   "folder.dropForbiddenCrossAccount": "不能跨账号移动邮件",
   "folder.dropForbiddenSameFolder": "邮件已在该文件夹中",
   "folder.dropForbiddenNoRemote": "文件夹缺少服务器映射，无法移动",
   "folder.dropForbiddenNotFound": "目标文件夹不可用",
+  "folder.dropForbiddenNotImap": "目标账号不是 IMAP 账号，无法复制到该账号文件夹",
+  "folder.crossCopyTitle": "跨账号复制确认",
+  "folder.crossCopyBody": "从账号「{from}」→ 到账号「{to}」，所选 {n} 封邮件。本次仅复制上传，不会移除源账号原文件夹中的这 {n} 封邮件。",
+  "folder.crossCopyConfirm": "复制",
+  "folder.crossCopyDone": "已复制 {copied} 封，跳过 {skipped} 封（源邮件保留）",
+  "folder.crossCopyPartial": "复制完成：成功 {copied} 封，跳过 {skipped} 封，失败 {failed} 封。{errors}",
+  "folder.crossCopyFailedItem": "邮件 {id}：{err}",
+  "folder.moveFailedItem": "邮件 {id}：{err}",
   "folder.dropMovedN": "已移动 {n} 封邮件到「{name}」",
   "folder.dropMovePartialN": "{ok} 封已移动，{fail} 封失败",
   "folder.dropHint": "拖到左侧文件夹即可移动邮件",
@@ -535,6 +544,9 @@ const zh: Record<string, string> = {
   "folder.moveNoTarget": "未选中可移动的邮件",
   "folder.movePartialDetail": "部分邮件转移失败：{err}",
   "toast.movePartialDetail": "部分邮件移动失败：{err}",
+  // 2026-12-30 R8：移动后台失败且已全部自动移回 → 非阻塞 toast（10s 自动消失）；
+  // {message} = 后端组合文案（含服务器报错原文与已移回提示）。
+  "folder.moveRolledBack": "{message}",
   "folder.moveResync": "已移动，详情稍后同步",
 "folder.unreadBadge": "{n} 封未读",
   "reader.attAutoFetching": "正在自动获取附件信息…",
@@ -543,7 +555,7 @@ const zh: Record<string, string> = {
   "ctx.reply": "回复",
   "ctx.forward": "转发",
   "ctx.delete": "删除",
-  // ── W25 R-052（Pro 能力补全·前端域）：过滤规则 / 账户上限 / 主题色 / 智能通知 / 追踪像素 / Hello ──
+  // ── 开发阶段 相关改进（Pro 能力补全·前端域）：过滤规则 / 账户上限 / 主题色 / 智能通知 / 追踪像素 / Hello ──
   "settings.tabRules": "过滤规则",
   "settings.tabSecurity": "安全",
   "rules.title": "过滤规则",
@@ -590,12 +602,18 @@ const zh: Record<string, string> = {
   "color.reset": "恢复默认",
   "color.hint": "主色即时生效（按钮/链接/选中态高亮），随数据目录记忆；深浅主题自动适配。",
   "notify.title": "智能通知",
-  "notify.enable": "新邮件到达时系统通知（默认开）",
-  "notify.note": "点击通知可聚焦主窗口；首次收取时系统将请求通知权限。",
+  "notify.enable": "新邮件到达时浮动提醒（默认开）",
+  "notify.note": "新邮件以桌面右下角浮动提醒展示；点击提醒可定位邮件。系统通知仅用于错误与提醒窗显示失败时兜底。",
   "notify.unavailable": "当前环境不支持系统通知。",
   "notify.denied": "通知权限已被拒绝：可在系统设置中为 Jmail 重新允许。",
   "notify.newMail": "您收到 {n} 封新邮件。",
-  "notify.appTitle": "Jmail 捷妹儿",
+  "notify.appTitle": "Jmail",
+  "tray.unreadTooltip": "Jmail · 您有 {n} 封未读邮件",
+  "mailAlert.title": "新邮件",
+  "mailAlert.more": "另有 {n} 封新邮件",
+  "mailAlert.accountUnread": "未读 {n} 封",
+  "mailAlert.noSubject": "（无主题）",
+  "mailAlert.fallbackAccount": "账号 {id}",
   "reader.trackers": "此邮件含 {n} 个追踪像素",
   "reader.trackersTip": "追踪像素 = 1x1 尺寸的远程图片，用于统计打开行为；远程图片默认已阻断。",
   "hello.title": "Windows Hello 解锁",
@@ -603,10 +621,10 @@ const zh: Record<string, string> = {
   "hello.probing": "正在探测平台认证器…",
   "hello.available": "已检测到平台认证器（Windows Hello），解锁窗按钮已接线。",
   "hello.unavailable": "未检测到平台认证器：需要已配置 Windows Hello 的设备与支持的浏览器环境。",
-  "hello.pending": "前端预留项：Hello 认证执行待壳侧 plugin/W24 协调交付。",
-  "hello.enabledToast": "已开启：解锁窗将显示 Windows Hello 按钮（W26 已全链接线）",
+  "hello.pending": "前端预留项：Hello 认证执行待壳侧 plugin/开发阶段 协调交付。",
+  "hello.enabledToast": "已开启：解锁窗将显示 Windows Hello 按钮（开发阶段 已全链接线）",
   "hello.disabledToast": "已关闭 Windows Hello 解锁入口",
-  // ── W26 接线（R-052）：定时发送 / 规则接线 / PGP 管理 / 设备管理 / Hello 全链 ──
+  // ── 开发阶段 接线（相关改进）：定时发送 / 规则接线 / PGP 管理 / 设备管理 / Hello 全链 ──
   "compose.schedToggle": "定时",
   "compose.schedAt": "发送时间",
   "compose.schedConfirm": "定时发送",
@@ -806,6 +824,7 @@ const zhTW: Record<string, string> = {
 "sync.doneNew": "同步完成 · 新郵件 {n} 封",
 "sync.failedRetry": "同步失敗，點擊重試",
 "sync.cancelled": "已取消（已收取資料保留）",
+"sync.foldersScan": "檢查所有資料夾（第 {n} 個/共 {m} 個）",
 "settings.tabGeneral": "常用",
 "settings.tabAccounts": "帳號",
 "settings.tabCompose": "寫郵件",
@@ -881,7 +900,7 @@ const zhTW: Record<string, string> = {
 "advanced.markReadOnView": "閱讀後立即標為已讀",
   "advanced.threadGroup": "會話彙總",
   "advanced.threadGroupTip": "開啟後同主題往來郵件彙總為一個會話條目；關閉後每封郵件獨立一行顯示（預設）",
-"advanced.shortcutNote": "快速鍵：Ctrl+K/Ctrl+F 搜尋 · Ctrl+N 寫郵件 · J/K 清單 · Enter 開啟 · R 回覆 · Esc 關閉 · 多選 2+：E/#/!/S/U 批量歸檔刪垃圾星未讀（自訂 M4）",
+"advanced.shortcutNote": "快速鍵：Ctrl+K/Ctrl+F 搜尋 · Ctrl+N 寫郵件 · J/K 清單 · Enter 開啟 · R 回覆 · Esc 關閉 · 多選 2+：E/#/!/S/U 批量歸檔刪垃圾星未讀（自訂 开发阶段）",
 // ── 2026-12-14：設定→進階→VIP 卡（標題去括號註 + 卡內啟用碼認證）──
 "vip.title": "VIP",
 "vip.desc": "在本卡直接輸入啟用碼完成離線認證（Ed25519 驗簽，無需走帳戶精靈）；購買與授權說明見 jmail.vip。",
@@ -907,12 +926,12 @@ const zhTW: Record<string, string> = {
 "list.colTime": "時間",
 "list.colSize": "大小",
 "folder.otherGroup": "其他資料夾",
-// ── W28 R-090：資料夾右鍵選單規範 ──
+// ── 开发阶段 相关改进：資料夾右鍵選單規範 ──
 "ctx.markAllUnread": "全部未讀",
 "ctx.unjunk": "取消標記垃圾",
 "ctx.newCustomFolder": "新建自訂資料夾",
 "folder.markedUnread": "資料夾已全部標記為未讀",
-// ── R-20261204-100⑧：取消標記垃圾確認 ──
+// ── 相关改进⑧：取消標記垃圾確認 ──
 "junk.unjunkTitle": "取消標記垃圾",
 "junk.unjunkBody": "將該郵件標記為非垃圾並移回收件匣。",
 "junk.unjunkBodyBatch": "將把這 {n} 封郵件標記為非垃圾並移回收件匣。",
@@ -942,7 +961,7 @@ const zhTW: Record<string, string> = {
   "err.close": "關閉",
   "toast.copied": "已複製",
   "outbox.retried": "寄件佇列已重試",
-  // W15 R-W4#3：發件箱獨立頁
+  // 开发阶段 开发阶段#3：發件箱獨立頁
   "nav.outbox": "寄件匣",
   "outbox.title": "寄件匣",
   "outbox.hint": "共 {n} 封待發/已發佇列項（跨重啟保留；SMTP 已投遞不可撤回）",
@@ -954,7 +973,7 @@ const zhTW: Record<string, string> = {
   "outbox.showing": "目前顯示第 {from} - {to} 條 · 共 {total} 條 · 第 {cur} / {pages} 頁",
   "outbox.perLabel": "每頁",
   "outbox.perUnit": "條",
-  // W15 R-W4#2：便攜主密碼三選一
+  // 开发阶段 开发阶段#2：便攜主密碼三選一
   "master.title": "主密碼與憑證",
   "master.mode": "目前模式",
   "master.modeDpapi": "安裝模式（Windows 憑證保護）",
@@ -1002,10 +1021,10 @@ const zhTW: Record<string, string> = {
   "toolbar.down": "下移",
   "toolbar.show": "顯示",
   "toolbar.needSelection": "請先在清單中選擇郵件",
-  "toolbar.deletedNote": "已標記刪除（伺服器 STORE 回放 W4 生效）",
-  "toolbar.junkedNote": "已標記垃圾（本地標記，伺服器回放 W4 生效）",
+  "toolbar.deletedNote": "已標記刪除（伺服器 STORE 回放 开发阶段 生效）",
+  "toolbar.junkedNote": "已標記垃圾（本地標記，伺服器回放 开发阶段 生效）",
   "toolbar.receiveNone": "目前為聚合檢視，無可收取帳戶",
-  // ── R-20261203-017（評審細化）：HTML 郵件預設純文字 + 顯式確認切換 ──
+  // ── 相关改进（評審細化）：HTML 郵件預設純文字 + 顯式確認切換 ──
   "reader.htmlOffer": "此郵件含 HTML 版式",
   "reader.showHtml": "顯示 HTML 郵件",
   "reader.htmlWarnTitle": "顯示 HTML 郵件的風險",
@@ -1014,7 +1033,7 @@ const zhTW: Record<string, string> = {
   "reader.htmlConfirm": "仍要顯示 HTML",
   "reader.htmlKeepPlain": "保持純文字",
   "reader.htmlOnNote": "HTML 檢視（已淨化：腳本剝離 / 遠端圖片封鎖）",
-  // ── R-20261203-019：連結內聯確認框 ──
+  // ── 相关改进：連結內聯確認框 ──
   "reader.linkConfirmTitle": "開啟外部連結前請確認",
   "reader.linkRealUrl": "真實地址",
   "reader.linkRiskyWarn": "該連結顯示文字與實際地址不一致，謹防釣魚！",
@@ -1025,7 +1044,7 @@ const zhTW: Record<string, string> = {
   "reader.linkShowList": "展開",
   "reader.linkHideList": "收起",
   "reader.linksFooterNote": "連結不會在閱讀窗內直接開啟：點擊連結均彈出確認框",
-  // ── R-20261203-018：附件區 ──
+  // ── 相关改进：附件區 ──
   "reader.attSection": "附件",
   "reader.attDownload": "下載",
   "reader.attDownloading": "下載中…",
@@ -1035,7 +1054,7 @@ const zhTW: Record<string, string> = {
   "reader.attOfflineHint": "離線狀態：附件下載需要連網",
   "attachment.saved": "附件已儲存到本機",
   "attachment.refreshed": "附件資訊已更新",
-  // ── W9：R-023 自動附件 + R-025 附件分頁 + R-026 總大小 + R-024 右鍵選單 ──
+  // ── 开发阶段：相关改进 自動附件 + 相关改进 附件分頁 + 相关改进 總大小 + 相关改进 右鍵選單 ──
   "reader.attTitle": "附件（{n}個）",
   "reader.attPrev": "上一頁",
   "reader.attNext": "下一頁",
@@ -1166,7 +1185,7 @@ const zhTW: Record<string, string> = {
 "toolbar.send": "傳送",
 "toolbar.print": "列印",
 "toolbar.moveTo": "轉移",
-// ── W23（m1-w23-fix）：P1 修復接線與附帶 i18n 補齊 ──
+// ── 开发阶段（m1-w23-fix）：P1 修復接線與附帶 i18n 補齊 ──
 "toolbar.starred": "星號",
 "toolbar.markRead": "標記已讀",
 "toolbar.markUnread": "標記未讀",
@@ -1186,13 +1205,21 @@ const zhTW: Record<string, string> = {
 "folder.moveTo": "轉移到",
 "folder.moveOk": "轉移",
 "folder.moved": "郵件已轉移",
-  // ── 0.8.21 Windows 三項需求：多選/拖拽/批次移動（R-20261220-006）──
+  // ── 0.8.21 Windows 三項需求：多選/拖拽/批次移動（相关改进）──
   "folder.movePartial": "部分郵件轉移失敗",
   "folder.dropForbiddenContainer": "虛擬資料夾僅作容器，不能接收郵件",
   "folder.dropForbiddenCrossAccount": "不能跨帳號移動郵件",
   "folder.dropForbiddenSameFolder": "郵件已在此資料夾中",
   "folder.dropForbiddenNoRemote": "資料夾缺少伺服器對應，無法移動",
   "folder.dropForbiddenNotFound": "目標資料夾不可用",
+  "folder.dropForbiddenNotImap": "目標帳號不是 IMAP 帳號，無法複製到該帳號資料夾",
+  "folder.crossCopyTitle": "跨帳號複製確認",
+  "folder.crossCopyBody": "從帳號「{from}」→ 到帳號「{to}」，所選 {n} 封郵件。本次僅複製上傳，不會移除來源帳號原資料夾中的這 {n} 封郵件。",
+  "folder.crossCopyConfirm": "複製",
+  "folder.crossCopyDone": "已複製 {copied} 封，略過 {skipped} 封（來源郵件保留）",
+  "folder.crossCopyPartial": "複製完成：成功 {copied} 封，略過 {skipped} 封，失敗 {failed} 封。{errors}",
+  "folder.crossCopyFailedItem": "郵件 {id}：{err}",
+  "folder.moveFailedItem": "郵件 {id}：{err}",
   "folder.dropMovedN": "已移動 {n} 封郵件到「{name}」",
   "folder.dropMovePartialN": "{ok} 封已移動，{fail} 封失敗",
   "folder.dropHint": "拖到左側資料夾即可移動郵件",
@@ -1203,6 +1230,7 @@ const zhTW: Record<string, string> = {
   "folder.moveNoTarget": "未選中可移動的郵件",
   "folder.movePartialDetail": "部分郵件轉移失敗：{err}",
   "toast.movePartialDetail": "部分郵件移動失敗：{err}",
+  "folder.moveRolledBack": "{message}",
   "folder.moveResync": "已移動，詳情稍後同步",
 "folder.unreadBadge": "{n} 封未讀",
   "reader.attAutoFetching": "正在自動取得附件資訊…",
@@ -1211,7 +1239,7 @@ const zhTW: Record<string, string> = {
   "ctx.reply": "回覆",
   "ctx.forward": "轉寄",
   "ctx.delete": "刪除",
-  // ── W25 R-052（Pro 能力補全·前端域）：過濾規則 / 帳戶上限 / 主題色 / 智能通知 / 追蹤像素 / Hello ──
+  // ── 开发阶段 相关改进（Pro 能力補全·前端域）：過濾規則 / 帳戶上限 / 主題色 / 智能通知 / 追蹤像素 / Hello ──
   "settings.tabRules": "過濾規則",
   "settings.tabSecurity": "安全",
   "rules.title": "過濾規則",
@@ -1258,12 +1286,18 @@ const zhTW: Record<string, string> = {
   "color.reset": "恢復預設",
   "color.hint": "主色即時生效（按鈕/連結/選取態高亮），隨資料目錄記憶；深淺主題自動適配。",
   "notify.title": "智能通知",
-  "notify.enable": "新郵件到達時系統通知（預設開）",
-  "notify.note": "點擊通知可聚焦主視窗；首次收取時系統將請求通知權限。",
+  "notify.enable": "新郵件到達時浮動提醒（預設開）",
+  "notify.note": "新郵件以桌面右下角浮動提醒顯示；點擊提醒可定位郵件。系統通知僅用於錯誤與提醒視窗顯示失敗時備援。",
   "notify.unavailable": "目前環境不支援系統通知。",
   "notify.denied": "通知權限已被拒絕：可在系統設定中為 Jmail 重新允許。",
   "notify.newMail": "您收到 {n} 封新郵件。",
-  "notify.appTitle": "Jmail 捷妹兒",
+  "notify.appTitle": "Jmail",
+  "tray.unreadTooltip": "Jmail · 您有 {n} 封未讀郵件",
+  "mailAlert.title": "新郵件",
+  "mailAlert.more": "另有 {n} 封新郵件",
+  "mailAlert.accountUnread": "未讀 {n} 封",
+  "mailAlert.noSubject": "（無主旨）",
+  "mailAlert.fallbackAccount": "帳號 {id}",
   "reader.trackers": "此郵件含 {n} 個追蹤像素",
   "reader.trackersTip": "追蹤像素 = 1x1 尺寸的遠端圖片，用於統計開啟行為；遠端圖片預設已阻擋。",
   "hello.title": "Windows Hello 解鎖",
@@ -1271,10 +1305,10 @@ const zhTW: Record<string, string> = {
   "hello.probing": "正在探測平台驗證器…",
   "hello.available": "已偵測到平台驗證器（Windows Hello），解鎖窗按鈕已接線。",
   "hello.unavailable": "未偵測到平台驗證器：需要已設定 Windows Hello 的裝置與支援的瀏覽器環境。",
-  "hello.pending": "前端預留項：Hello 驗證執行待殼層 plugin/W24 協調交付。",
+  "hello.pending": "前端預留項：Hello 驗證執行待殼層 plugin/开发阶段 協調交付。",
   "hello.enabledToast": "已開啟：解鎖窗將顯示 Windows Hello 按鈕",
   "hello.disabledToast": "已關閉 Windows Hello 解鎖入口",
-  // ── W26 接線（R-052）：定時發送 / 規則接線 / PGP 管理 / 裝置管理 / Hello 全鏈 ──
+  // ── 开发阶段 接線（相关改进）：定時發送 / 規則接線 / PGP 管理 / 裝置管理 / Hello 全鏈 ──
   "compose.schedToggle": "定時",
   "compose.schedAt": "發送時間",
   "compose.schedConfirm": "定時發送",
@@ -1475,6 +1509,7 @@ const en: Record<string, string> = {
 "sync.doneNew": "Sync complete · {n} new",
 "sync.failedRetry": "Sync failed — click to retry",
 "sync.cancelled": "Cancelled (fetched data kept)",
+"sync.foldersScan": "Checking all folders ({n} of {m})",
 "settings.tabGeneral": "General",
 "settings.tabAccounts": "Accounts",
 "settings.tabCompose": "Compose",
@@ -1550,7 +1585,7 @@ const en: Record<string, string> = {
 "advanced.markReadOnView": "Mark read immediately on view",
   "advanced.threadGroup": "Conversation grouping",
   "advanced.threadGroupTip": "When on, related messages with the same subject are grouped into a conversation; when off (default), each message is a separate row",
-"advanced.shortcutNote": "Shortcuts: Ctrl+K/Ctrl+F search · Ctrl+N compose · J/K list · Enter open · R reply · Esc close · multi-select 2+: E/#/!/S/U batch archive/delete/junk/star/unread (custom in M4)",
+"advanced.shortcutNote": "Shortcuts: Ctrl+K/Ctrl+F search · Ctrl+N compose · J/K list · Enter open · R reply · Esc close · multi-select 2+: E/#/!/S/U batch archive/delete/junk/star/unread (custom in 开发阶段)",
 // ── 2026-12-14: Settings → Advanced → VIP card (title note removed + in-card activation code auth) ──
 "vip.title": "VIP",
 "vip.desc": "Enter the activation code directly in this card for offline authentication (Ed25519 verification, no account wizard needed); purchase and licensing details at jmail.vip.",
@@ -1576,10 +1611,10 @@ const en: Record<string, string> = {
 "list.colTime": "Date",
 "list.colSize": "Size",
 "folder.otherGroup": "Other folders",
-// ── W28 R-090: folder context menu rules ──
+// ── 开发阶段 相关改进: folder context menu rules ──
 "ctx.markAllUnread": "Mark all unread",
 "ctx.unjunk": "Un-mark junk",
-// R-20261204-100⑧：unjunk confirm
+// 相关改进⑧：unjunk confirm
 "junk.unjunkTitle": "Un-mark junk",
 "junk.unjunkBody": "This will mark the message as not junk and move it back to the Inbox.",
 "junk.unjunkBodyBatch": "This will mark {n} messages as not junk and move them back to the Inbox.",
@@ -1611,7 +1646,7 @@ const en: Record<string, string> = {
   "err.close": "Close",
   "toast.copied": "Copied",
   "outbox.retried": "Outbox retried",
-  // W15 R-W4#3: outbox page
+  // 开发阶段 开发阶段#3: outbox page
   "nav.outbox": "Outbox",
   "outbox.title": "Outbox",
   "outbox.hint": "{n} queued/sent item(s) (kept across restarts; delivered mail cannot be recalled)",
@@ -1623,7 +1658,7 @@ const en: Record<string, string> = {
   "outbox.showing": "Showing {from} - {to} of {total} · page {cur} / {pages}",
   "outbox.perLabel": "Per page",
   "outbox.perUnit": "items",
-  // W15 R-W4#2: master password
+  // 开发阶段 开发阶段#2: master password
   "master.title": "Master password & credentials",
   "master.mode": "Current mode",
   "master.modeDpapi": "Installed mode (Windows credential protection)",
@@ -1671,10 +1706,10 @@ const en: Record<string, string> = {
   "toolbar.down": "Move down",
   "toolbar.show": "Show",
   "toolbar.needSelection": "Select a message first",
-  "toolbar.deletedNote": "Marked deleted (server STORE replay ships in W4)",
-  "toolbar.junkedNote": "Marked junk (local flag; server replay ships in W4)",
+  "toolbar.deletedNote": "Marked deleted (server STORE replay ships in 开发阶段)",
+  "toolbar.junkedNote": "Marked junk (local flag; server replay ships in 开发阶段)",
   "toolbar.receiveNone": "Unified view selected — no account to fetch",
-  // ── R-20261203-017 (review refinement): HTML mail defaults to plain text ──
+  // ── 相关改进 (review refinement): HTML mail defaults to plain text ──
   "reader.htmlOffer": "This message has an HTML version",
   "reader.showHtml": "Show HTML message",
   "reader.htmlWarnTitle": "Risks of showing HTML messages",
@@ -1683,7 +1718,7 @@ const en: Record<string, string> = {
   "reader.htmlConfirm": "Show HTML anyway",
   "reader.htmlKeepPlain": "Keep plain text",
   "reader.htmlOnNote": "HTML view (sanitized: scripts stripped / remote images blocked)",
-  // ── R-20261203-019: inline link confirmation ──
+  // ── 相关改进: inline link confirmation ──
   "reader.linkConfirmTitle": "Confirm before opening external link",
   "reader.linkRealUrl": "Real address",
   "reader.linkRiskyWarn": "The link text does not match its real address — beware of phishing!",
@@ -1694,7 +1729,7 @@ const en: Record<string, string> = {
   "reader.linkShowList": "Show",
   "reader.linkHideList": "Hide",
   "reader.linksFooterNote": "Links never open directly from the reading pane: every click asks for confirmation",
-  // ── R-20261203-018: attachments ──
+  // ── 相关改进: attachments ──
   "reader.attSection": "Attachments",
   "reader.attDownload": "Download",
   "reader.attDownloading": "Downloading…",
@@ -1704,7 +1739,7 @@ const en: Record<string, string> = {
   "reader.attOfflineHint": "Offline: downloading attachments requires network",
   "attachment.saved": "Attachment saved",
   "attachment.refreshed": "Attachment details updated",
-  // ── W9: R-023 auto attachments + R-025 pagination + R-026 sizes + R-024 context menu ──
+  // ── 开发阶段: 相关改进 auto attachments + 相关改进 pagination + 相关改进 sizes + 相关改进 context menu ──
   "reader.attTitle": "Attachments ({n})",
   "reader.attPrev": "Previous",
   "reader.attNext": "Next",
@@ -1835,7 +1870,7 @@ const en: Record<string, string> = {
 "toolbar.send": "Send",
 "toolbar.print": "Print",
 "toolbar.moveTo": "Move to",
-// ── W23 (m1-w23-fix): P1 wiring and supplementary i18n keys ──
+// ── 开发阶段 (m1-w23-fix): P1 wiring and supplementary i18n keys ──
 "toolbar.starred": "Star",
 "toolbar.markRead": "Mark read",
 "toolbar.markUnread": "Mark unread",
@@ -1855,13 +1890,21 @@ const en: Record<string, string> = {
 "folder.moveTo": "Move to",
 "folder.moveOk": "Move",
 "folder.moved": "Message moved",
-  // ── 0.8.21 Windows 3 features: multi-select / drag-and-drop / batch move (R-20261220-006) ──
+  // ── 0.8.21 Windows 3 features: multi-select / drag-and-drop / batch move (相关改进) ──
   "folder.movePartial": "Some messages could not be moved",
   "folder.dropForbiddenContainer": "Virtual folders are containers only and cannot receive messages",
   "folder.dropForbiddenCrossAccount": "Messages cannot be moved across accounts",
   "folder.dropForbiddenSameFolder": "Messages are already in this folder",
   "folder.dropForbiddenNoRemote": "Folder has no server mapping; messages cannot be moved",
   "folder.dropForbiddenNotFound": "Target folder is unavailable",
+  "folder.dropForbiddenNotImap": "The target account is not an IMAP account; copying to its folders is unsupported",
+  "folder.crossCopyTitle": "Confirm cross-account copy",
+  "folder.crossCopyBody": "From account \"{from}\" → to account \"{to}\", {n} selected message(s). This only uploads copies; the {n} message(s) in the source account's original folder will not be removed.",
+  "folder.crossCopyConfirm": "Copy",
+  "folder.crossCopyDone": "Copied {copied}, skipped {skipped} (source messages kept)",
+  "folder.crossCopyPartial": "Copy finished: {copied} copied, {skipped} skipped, {failed} failed. {errors}",
+  "folder.crossCopyFailedItem": "Message {id}: {err}",
+  "folder.moveFailedItem": "Message {id}: {err}",
   "folder.dropMovedN": "Moved {n} message(s) to \"{name}\"",
   "folder.dropMovePartialN": "{ok} moved, {fail} failed",
   "folder.dropHint": "Drag onto a folder on the left to move messages",
@@ -1872,6 +1915,7 @@ const en: Record<string, string> = {
   "folder.moveNoTarget": "No messages selected to move",
   "folder.movePartialDetail": "Some messages could not be moved: {err}",
   "toast.movePartialDetail": "Some messages failed to move: {err}",
+  "folder.moveRolledBack": "{message}",
   "folder.moveResync": "Moved — details will sync shortly",
 "folder.unreadBadge": "{n} unread",
   "reader.attAutoFetching": "Fetching attachment details…",
@@ -1880,7 +1924,7 @@ const en: Record<string, string> = {
   "ctx.reply": "Reply",
   "ctx.forward": "Forward",
   "ctx.delete": "Delete",
-  // ── W25 R-052 (Pro capability completion, frontend scope) ──
+  // ── 开发阶段 相关改进 (Pro capability completion, frontend scope) ──
   "settings.tabRules": "Rules",
   "settings.tabSecurity": "Security",
   "rules.title": "Filter rules",
@@ -1927,12 +1971,18 @@ const en: Record<string, string> = {
   "color.reset": "Reset to default",
   "color.hint": "Applies instantly (buttons/links/selection highlights) and is remembered with the data directory; adapts to light/dark themes.",
   "notify.title": "Smart notifications",
-  "notify.enable": "System notification on new mail (default on)",
-  "notify.note": "Clicking a notification focuses the main window; the system asks for permission on first fetch.",
+  "notify.enable": "Floating alert on new mail (default on)",
+  "notify.note": "New mail appears as a floating alert at the lower right of the desktop; click it to open the message. System notifications are used only for errors and as a fallback when the alert window fails to show.",
   "notify.unavailable": "System notifications are unavailable in this environment.",
   "notify.denied": "Notification permission was denied; re-allow Jmail in system settings.",
   "notify.newMail": "You received {n} new message(s).",
   "notify.appTitle": "Jmail",
+  "tray.unreadTooltip": "Jmail · You have {n} unread message(s)",
+  "mailAlert.title": "New mail",
+  "mailAlert.more": "Plus {n} more new message(s)",
+  "mailAlert.accountUnread": "Unread {n}",
+  "mailAlert.noSubject": "(No subject)",
+  "mailAlert.fallbackAccount": "Account {id}",
   "reader.trackers": "This message contains {n} tracking pixel(s)",
   "reader.trackersTip": "Tracking pixels are 1x1 remote images used to log opens; remote images are blocked by default.",
   "hello.title": "Windows Hello unlock",
@@ -1940,10 +1990,10 @@ const en: Record<string, string> = {
   "hello.probing": "Probing platform authenticator…",
   "hello.available": "Platform authenticator detected (Windows Hello); the unlock-window button is wired.",
   "hello.unavailable": "No platform authenticator detected: requires a device with Windows Hello configured and a supported browser environment.",
-  "hello.pending": "Frontend placeholder: Hello verification awaits the shell plugin (W24 coordination).",
+  "hello.pending": "Frontend placeholder: Hello verification awaits the shell plugin (开发阶段 coordination).",
   "hello.enabledToast": "Enabled: the unlock window will show the Windows Hello button",
   "hello.disabledToast": "Windows Hello unlock entry disabled",
-  // ── W26 wiring (R-052): scheduled send / rules / PGP / devices / Hello full chain ──
+  // ── 开发阶段 wiring (相关改进): scheduled send / rules / PGP / devices / Hello full chain ──
   "compose.schedToggle": "Schedule",
   "compose.schedAt": "Send time",
   "compose.schedConfirm": "Schedule send",

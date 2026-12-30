@@ -1,4 +1,4 @@
-// Windows 0.8.21（R-20261220-006）批量 move store 行为验证。
+// Windows 0.8.21（相关改进）批量 move store 行为验证。
 // 被测 = 真实 store.ts（脚本替换 api/event import 为 batch_move_stub）+ 类型对齐桩。
 import { useStore } from "../src/_store.verify_batch_move";
 import { calls, state } from "./batch_move_stub";
@@ -92,9 +92,14 @@ function reset(opts: {
   state.foldersUnread = "[]";
   state.moveHandler = null;
   useStore.setState({
+    crossCopyAsk: null,
+    winMoveHandledBatchIds: [],
     selectedAccountId: 1,
     selectedFolderId: 10,
     folders,
+    // 2026-12-27 测试同步：会话聚合开关默认 false（store 初始值）→ loadThreads 走 listThreadsFlat 门面。
+    // 显式固定，避免用例间继承导致口径漂移。
+    threadGroupOn: false,
     searchActive: false,
     searchQuery: "",
     threads: opts.threads,
@@ -109,6 +114,7 @@ function reset(opts: {
     selectedThreadId: opts.selectedThreadId ?? null,
     messageLoading: false,
     toast: null,
+    toastVars: null,
     err: null,
     moveAsk: false,
     moveAskMode: "move",
@@ -118,7 +124,7 @@ function reset(opts: {
   });
 }
 
-const moveCalls = () => calls.filter((c) => c.fn === "moveMessages");
+const moveCalls = () => calls.filter((c) => c.fn === "moveMessagesLocalFirst");
 
 // ── ① 全成：单次批量调用（所见即所移）+ 成功项移除/清选/关详情（在成功集）──────
 {
@@ -135,9 +141,9 @@ const moveCalls = () => calls.filter((c) => c.fn === "moveMessages");
       { id: 103, subject: "C" },
     ],
   });
-  state.moveHandler = async (ids) => {
-    state.threads = all.filter((t) => !ids.includes(t.lastMessageId));
-    return { moved: ids, failed: [] };
+  state.moveHandler = async (input) => {
+    state.threads = all.filter((t) => !input.messageIds.includes(t.lastMessageId));
+    return { batchId: "b-1", moved: [...input.messageIds], alreadyInTarget: [] };
   };
   await useStore.getState().moveThreadsTo([1, 2], 20);
   const st = useStore.getState();
@@ -145,15 +151,40 @@ const moveCalls = () => calls.filter((c) => c.fn === "moveMessages");
   check("①a 单次批量调用（非逐条 loop）", mc.length === 1, `calls=${mc.length}`);
   check(
     "①b 批量参数=当前夹 subject 定位的消息 id + 目标夹",
-    JSON.stringify(mc[0]?.args?.[0]) === JSON.stringify([101, 102]) && mc[0]?.args?.[1] === 20,
+    JSON.stringify(mc[0]?.args?.[0]?.messageIds) === JSON.stringify([101, 102]) &&
+      mc[0]?.args?.[0]?.targetFolderId === 20,
     JSON.stringify(mc[0]?.args),
+  );
+  check(
+    "①b2 每次用户操作带 requestId（幂等键）且不走旧 moveMessages",
+    typeof mc[0]?.args?.[0]?.requestId === "string" &&
+      mc[0].args[0].requestId.length > 0 &&
+      !calls.some((c) => c.fn === "moveMessages"),
   );
   check("①c 成功后列表刷新为剩余 thread", st.threads.length === 1 && st.threads[0].threadId === 3 && st.threadsTotal === 1);
   check("①d 成功后多选清空（含锚点）", st.multiSelectedIds.length === 0 && st.shiftAnchor === null);
   check("①e 当前打开详情在成功集 → 关闭", st.message === null && st.selectedThreadId === null);
   check("①f 全成 toast=toast.moveDone", st.toast === "toast.moveDone", String(st.toast));
-  check("①g 刷新走 listThreads", calls.some((c) => c.fn === "listThreads"));
+  // 2026-12-27 测试同步：默认 threadGroupOn=false（平铺口径 相关改进）⇒ 刷新走 listThreadsFlat/FlatCount。
+  // 补一条聚合口径（threadGroupOn=true）反向断言，两种口径都锁，非降门槛。
+  check(
+    "①g 刷新走 listThreadsFlat（threadGroupOn=false 默认平铺口径）",
+    calls.some((c) => c.fn === "listThreadsFlat") && calls.some((c) => c.fn === "listThreadsFlatCount"),
+  );
   check("①h 刷新不报错", st.err === null);
+  calls.length = 0;
+  useStore.setState({ threadGroupOn: true });
+  await useStore.getState().loadThreads(true);
+  const stG = useStore.getState();
+  check(
+    "①g2 threadGroupOn=true 聚合口径刷新走 listThreads/listThreadsCount（互斥不串门）",
+    calls.some((c) => c.fn === "listThreads") &&
+      calls.some((c) => c.fn === "listThreadsCount") &&
+      !calls.some((c) => c.fn.startsWith("listThreadsFlat")) &&
+      stG.err === null,
+    JSON.stringify(calls.filter((c) => c.fn.startsWith("listThreads")).map((c) => c.fn)),
+  );
+  useStore.setState({ threadGroupOn: false });
 }
 
 // ── ② 部分失败：失败项保留选中 + toast.movePartial；详情仅当在成功集才关 ──────
@@ -173,12 +204,17 @@ const moveCalls = () => calls.filter((c) => c.fn === "moveMessages");
   });
   state.moveHandler = async () => {
     state.threads = [t2];
-    return { moved: [201], failed: [{ messageId: 202, error: "boom" }] };
+    // 2026-12-27 相关改进：受理回执可只覆盖部分 id（正常契约全迁；此处锁防御分支）
+    return { batchId: "b-2", moved: [201], alreadyInTarget: [] };
   };
   await useStore.getState().moveThreadsTo([1, 2], 20);
   const st = useStore.getState();
   check("②a 失败项保留选中（成功项移除）", JSON.stringify(st.multiSelectedIds) === JSON.stringify([2]), JSON.stringify(st.multiSelectedIds));
-  check("②b 部分失败 toast=toast.movePartial", st.toast === "toast.movePartial", String(st.toast));
+  check(
+    "②b 受理回执未覆盖项 → toast.movePartialDetail",
+    st.toast === "toast.movePartialDetail",
+    `${String(st.toast)} / ${String(st.toastVars?.err)}`,
+  );
   check("②c 当前详情=失败项 → 保持（不悬挂误关）", st.message?.record.id === 202 && st.selectedThreadId === 2);
   check("②d 列表刷新保留失败 thread", st.threads.length === 1 && st.threads[0].threadId === 2);
 }
@@ -198,13 +234,17 @@ const moveCalls = () => calls.filter((c) => c.fn === "moveMessages");
   });
   state.moveHandler = async () => {
     state.threads = [t2];
-    return { moved: [211], failed: [{ messageId: 212, error: "x" }] };
+    return { batchId: "b-3", moved: [211], alreadyInTarget: [] };
   };
   await useStore.getState().moveThreadsTo([1, 2], 20);
   const st = useStore.getState();
-  check("②e 部分失败但当前详情在成功集 → 关闭", st.message === null && st.selectedThreadId === null);
+  check("②e 部分受理但当前详情在成功集 → 关闭", st.message === null && st.selectedThreadId === null);
   check("②f 失败项仍保留选中", JSON.stringify(st.multiSelectedIds) === JSON.stringify([2]));
-  check("②g 部分失败 toast=toast.movePartial", st.toast === "toast.movePartial");
+  check(
+    "②g 部分受理 toast=toast.movePartialDetail",
+    st.toast === "toast.movePartialDetail",
+    `${String(st.toast)} / ${String(st.toastVars?.err)}`,
+  );
   check("②h 锚点不在保留选中集 → 置空", st.shiftAnchor === null, String(st.shiftAnchor));
 }
 
@@ -231,7 +271,12 @@ const moveCalls = () => calls.filter((c) => c.fn === "moveMessages");
   check("③a 整批 reject：调用一次批量", moveCalls().length === 1);
   check("③b 整批 reject：选中全部保留", JSON.stringify(st.multiSelectedIds) === JSON.stringify([1, 2]));
   check("③c 整批 reject：详情保持", st.message?.record.id === 222 && st.selectedThreadId === 2);
-  check("③d 整批 reject：toast=toast.moveFailed", st.toast === "toast.moveFailed", String(st.toast));
+  // 2026-12-27 测试同步：整批 reject（吞错点 C）当前契约 = toast.movePartialDetail + IPC 异常文本透传。
+  check(
+    "③d 整批 reject：toast=toast.movePartialDetail 且 err 透传 IPC 错误",
+    st.toast === "toast.movePartialDetail" && (st.toastVars?.err ?? "").includes("offline"),
+    `${String(st.toast)} / ${String(st.toastVars?.err)}`,
+  );
   check("③e 整批 reject：列表未被伪刷新", st.threads.length === 2);
   check("③f 整批 reject：不写 moveDone/Partial", st.toast !== "toast.moveDone" && st.toast !== "toast.movePartial");
 }
@@ -250,17 +295,15 @@ const moveCalls = () => calls.filter((c) => c.fn === "moveMessages");
       { id: 232, subject: "B" },
     ],
   });
-  state.moveHandler = async () => ({
-    moved: [],
-    failed: [
-      { messageId: 231, error: "e1" },
-      { messageId: 232, error: "e2" },
-    ],
-  });
+  state.moveHandler = async () => ({ batchId: "b-4", moved: [], alreadyInTarget: [] });
   await useStore.getState().moveThreadsTo([1, 2], 20);
   const st = useStore.getState();
   check("④a 全失败：选中保留", JSON.stringify(st.multiSelectedIds) === JSON.stringify([1, 2]));
-  check("④b 全失败：toast=toast.moveFailed", st.toast === "toast.moveFailed", String(st.toast));
+  check(
+    "④b 受理回执全空：toast=toast.movePartialDetail",
+    st.toast === "toast.movePartialDetail",
+    `${String(st.toast)} / ${String(st.toastVars?.err)}`,
+  );
   check("④c 全失败：详情保持", st.message?.record.id === 231);
 }
 
@@ -275,9 +318,9 @@ const moveCalls = () => calls.filter((c) => c.fn === "moveMessages");
       { id: 302, subject: "Same" },
     ],
   });
-  state.moveHandler = async () => ({ moved: [301, 302], failed: [] });
+  state.moveHandler = async (input) => ({ batchId: "b-5", moved: [...input.messageIds], alreadyInTarget: [] });
   await useStore.getState().moveThreadsTo([1], 20);
-  const arg = moveCalls()[0]?.args?.[0];
+  const arg = moveCalls()[0]?.args?.[0]?.messageIds;
   check("⑤ subject 等值定位当前夹消息（非 lastMessageId）", JSON.stringify(arg) === JSON.stringify([301, 302]), JSON.stringify(arg));
 }
 
@@ -323,10 +366,9 @@ const moveCalls = () => calls.filter((c) => c.fn === "moveMessages");
   s().toggleMultiSelectAt(2, { ctrl: true });
   check("⑦a Ctrl 点选加入 + 锚点=目标", JSON.stringify(s().multiSelectedIds) === "[2]" && s().shiftAnchor === 2);
   s().toggleMultiSelectAt(1, { ctrl: true });
-  check("⑦b Ctrl 再点按可见顺序排序", JSON.stringify(s().multiSelectedIds) === "[1,2]" && s().shiftAnchor === 1);
+  check("⑦b Ctrl 继续追加保序 + 锚点保持第一项（2）", JSON.stringify(s().multiSelectedIds) === "[2,1]" && s().shiftAnchor === 2);
   s().toggleMultiSelectAt(2, { ctrl: true });
-  check("⑦c Ctrl 取消选中", JSON.stringify(s().multiSelectedIds) === "[1]" && s().shiftAnchor === 2);
-  s().toggleMultiSelectAt(1, { ctrl: true });
+  check("⑦c Ctrl 取消锚点 → 选中 [1]、锚点迁移到剩余第一项 1", JSON.stringify(s().multiSelectedIds) === "[1]" && s().shiftAnchor === 1);
   s().toggleMultiSelectAt(3, { shift: true, orderedIds: [1, 2, 3] });
   check(
     "⑦d Shift 区间=锚点..目标（锚点保持）",
@@ -347,7 +389,7 @@ const moveCalls = () => calls.filter((c) => c.fn === "moveMessages");
   reset({ threads: [t1], multi: [42], message: msgView(601), selectedThreadId: 1 });
   await useStore.getState().moveThreadsTo([42], 20);
   const st = useStore.getState();
-  check("⑧ 不可见 thread 不发 moveMessages 调用", moveCalls().length === 0);
+  check("⑧ 不可见 thread 不发本地先行移动调用", moveCalls().length === 0);
   check("⑧b toast=toast.moveFailed 且详情保持", st.toast === "toast.moveFailed" && st.message?.record.id === 601);
   check("⑧c 原选中不被误加", JSON.stringify(st.multiSelectedIds) === JSON.stringify([42]));
 }

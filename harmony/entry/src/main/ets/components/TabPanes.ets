@@ -1,6 +1,6 @@
 /**
  * 搜索 Tab / 设置 Tab（docs/10 §2.1 / §4 #13-#14 / §5.4）。
- * M3 W1~W2 搜索接真数据：TextInput 防抖 300ms → searchThreads（核心 FTS5 预分词匹配语法）
+ * 开发阶段 开发阶段 搜索接真数据：TextInput 防抖 300ms → searchThreads（核心 FTS5 预分词匹配语法）
  * → 结果会话行（复用 72px 行语义）；返回保持状态（Tab 常驻）。
  * 结果点击 → onOpenThread(threadId) 宿主编排（推阅读页）。
  * 语法提示 chips（§5.4 C9：与 docs/07 核心搜索语法一致性核验后冻结——from:/to:/subject:/has:attachment）。
@@ -28,10 +28,10 @@ export struct SearchPane {
   /** 结果点击 → 宿主切邮箱 Tab 并打开会话（保持搜索状态：Tab 常驻不清空）。 */
   @Param onOpenThread: (threadId: number) => void = (threadId: number) => {
   };
-  /** 结果点击（整行 DTO 版，R-20261221-003）：宿主可直接按行打开（平铺行不在当前 rawThreads 也能打开）。 */
+  /** 结果点击（整行 DTO 版，相关改进）：宿主可直接按行打开（平铺行不在当前 rawThreads 也能打开）。 */
   @Param onOpenThreadDto: (t: ThreadDto) => void = (t: ThreadDto) => {
   };
-  /** 会话聚合开关回读（R-20261221-003）：false（默认）= 平铺搜索（searchThreadsFlat）。 */
+  /** 会话聚合开关回读（相关改进）：false（默认）= 平铺搜索（searchThreadsFlat）。 */
   @Local threadGroupOn: boolean = false;
   @Local query: string = '';
   @Local results: ThreadDto[] = [];
@@ -42,7 +42,7 @@ export struct SearchPane {
   private debounceId: number = -1;
 
   aboutToAppear(): void {
-    // R-20261221-003：会话聚合开关回读（fail-silent 保持默认平铺）
+    // 相关改进：会话聚合开关回读（fail-silent 保持默认平铺）
     const ctx = this.getUIContext().getHostContext();
     if (ctx !== undefined) {
       MailDisplayPrefs.getThreadGroup(ctx).then((v: boolean) => {
@@ -72,7 +72,7 @@ export struct SearchPane {
   private async runSearch(q: string): Promise<void> {
     this.searchError = '';
     try {
-      // R-20261221-003：平铺口径（默认）逐封命中；聚合口径按会话归并
+      // 相关改进：平铺口径（默认）逐封命中；聚合口径按会话归并
       const rows = this.threadGroupOn
         ? await JmailRepository.searchThreads(q, 0, 50, null)
         : await JmailRepository.searchThreadsFlat(q, 0, 50, null);
@@ -321,7 +321,7 @@ function formatTime(epochMs: number): string {
 @ComponentV2
 export struct SettingsPane {
   /** 子页跳转（accounts / appearance / outbox / about → Index 的 NavPathStack 推栈）。
-   *  M3-W3 修复：此参数不存在时四行只有语言行有线，其余三行（账户管理/外观/发件箱/关于）
+   *  开发阶段 修复：此参数不存在时四行只有语言行有线，其余三行（账户管理/外观/发件箱/关于）
    *  点击完全无反应（项目负责人 真机实测缺陷根因）。 */
   @Param onOpenPage: (name: string) => void = (name: string) => {
   };
@@ -338,11 +338,11 @@ export struct SettingsPane {
   @Local themeLabel: ResourceStr = $r('app.string.appearance_theme_system');
   /** 2026-12-12: app lock switch state (userAuth ATL1) */
   @Local appLockOn: boolean = false;
-  /** 匿名使用统计开关（R-20261214-004 · 0.8.22）：Preferences stats_enabled 回读 */
+  /** 匿名使用统计开关（相关改进 · 0.8.22）：Preferences stats_enabled 回读 */
   @Local statsOn: boolean = true;
-  /** 邮件聚合显示开关（R-20261221-003 · 0.8.22）：聚合收件箱/各账户独立，Preferences 回读 */
+  /** 邮件聚合显示开关（相关改进 · 0.8.22）：聚合收件箱/各账户独立，Preferences 回读 */
   @Local aggregateOn: boolean = true;
-  /** 会话聚合开关（R-20261221-003 · 0.8.22）：false（默认）= 逐封平铺。Preferences 回读 */
+  /** 会话聚合开关（相关改进 · 0.8.22）：false（默认）= 逐封平铺。Preferences 回读 */
   @Local threadGroupOn: boolean = false;
 
   aboutToAppear(): void {
@@ -350,7 +350,7 @@ export struct SettingsPane {
     if (ctx !== undefined) {
       this.currentLang = LocalePrefs.getSync(ctx);
       this.themeLabel = themeLabelOf(ThemePrefs.readSync(ctx).themeMode);
-      // R-20261216-002：应用锁开关态重启回读（旧实现 @Local 初值恒 false，
+      // 相关改进：应用锁开关态重启回读（旧实现 @Local 初值恒 false，
       // 已开启的应用锁在重启后设置页仍显示"关"，与真实状态两层不一致）。
       this.appLockOn = AppLock.isEnabled(ctx);
       // 匿名统计开关回读（StatsReport.isEnabled 异步；fail-silent 保持默认）
@@ -361,14 +361,14 @@ export struct SettingsPane {
       MailDisplayPrefs.getAggregate(ctx).then((v: boolean) => {
         this.aggregateOn = v;
       });
-      // 会话聚合开关回读（R-20261221-003；fail-silent 默认平铺）
+      // 会话聚合开关回读（相关改进；fail-silent 默认平铺）
       MailDisplayPrefs.getThreadGroup(ctx).then((v: boolean) => {
         this.threadGroupOn = v;
       });
     }
   }
 
-  /** 匿名使用统计开关（R-20261214-004）：关闭 ⇒ core 清空队列且零外发（fail-silent）。 */
+  /** 匿名使用统计开关（相关改进）：关闭 ⇒ core 清空队列且零外发（fail-silent）。 */
   private toggleStats(): void {
     const ctx = this.getUIContext().getHostContext();
     if (ctx === undefined) {
@@ -379,7 +379,7 @@ export struct SettingsPane {
     StatsReport.setEnabled(ctx, want);
   }
 
-  /** 邮件聚合显示开关（R-20261221-003）：聚合收件箱 vs 各账户独立视图；生效于下次列表路由。 */
+  /** 邮件聚合显示开关（相关改进）：聚合收件箱 vs 各账户独立视图；生效于下次列表路由。 */
   private toggleAggregate(): void {
     const ctx = this.getUIContext().getHostContext();
     if (ctx === undefined) {
@@ -390,7 +390,7 @@ export struct SettingsPane {
     MailDisplayPrefs.setAggregate(ctx, want);
   }
 
-  /** 会话聚合开关（R-20261221-003）：ON=会话线程聚合；OFF（默认）=逐封平铺；生效于下次列表加载。 */
+  /** 会话聚合开关（相关改进）：ON=会话线程聚合；OFF（默认）=逐封平铺；生效于下次列表加载。 */
   private toggleThreadGroup(): void {
     const ctx = this.getUIContext().getHostContext();
     if (ctx === undefined) {
@@ -568,7 +568,7 @@ export struct SettingsPane {
           .strokeWidth(1)
       }
 
-      // 0.8.22 设置分类归类（项目负责人 19:39 指令，参照 移动端联调线 方案 B：卡片分组+吸顶组头）：
+      // 0.8.22 设置分类归类（项目负责人 19:39 指令，参照 相关移动项目 方案 B：卡片分组+吸顶组头）：
       // List + ListItemGroup，组头 sticky(StickyStyle.Header) 吸顶；组头纯展示不承载交互
       // （禁可点组头——a11y 命中区重叠前例）。行组件 SettingsRow 原样复用，持久化键零改动，
       // 行内 accessibilityText 随行迁移（行未改名未改语义，锚点随卡整体平移）。
@@ -604,7 +604,7 @@ export struct SettingsPane {
               }
             })
           }
-          // 匿名使用统计开关（R-20261214-004 · 0.8.22）：行点击切换
+          // 匿名使用统计开关（相关改进 · 0.8.22）：行点击切换
           // StatsReport.setEnabled（关闭=core 清队列零外发；口径同 Android/Windows）
           ListItem() {
             SettingsRow({
@@ -618,7 +618,7 @@ export struct SettingsPane {
               }
             })
           }
-          // 邮件聚合显示开关（R-20261221-003 · 0.8.22）：聚合/独立（默认聚合 = 现行为，待 项目负责人 终裁改默认）
+          // 邮件聚合显示开关（相关改进 · 0.8.22）：聚合/独立（默认聚合 = 现行为，待 项目负责人 终裁改默认）
           ListItem() {
             SettingsRow({
               icon: '🗂',
@@ -631,7 +631,7 @@ export struct SettingsPane {
               }
             })
           }
-          // 会话聚合开关（R-20261221-003 · 0.8.22）：默认平铺；生效于下次列表加载/路由
+          // 会话聚合开关（相关改进 · 0.8.22）：默认平铺；生效于下次列表加载/路由
           ListItem() {
             SettingsRow({
               icon: '🧵',
@@ -648,7 +648,7 @@ export struct SettingsPane {
 
         // 账户：账户管理 / VIP
         ListItemGroup({ header: this.groupHeader($r('app.string.settings_group_account')) }) {
-          // 五行全部接线（M3-W3：账户管理/外观/发件箱/关于 四行此前缺 onSelectRow → 点击无反应）
+          // 五行全部接线（开发阶段：账户管理/外观/发件箱/关于 四行此前缺 onSelectRow → 点击无反应）
           ListItem() {
             SettingsRow({
               icon: '👥',
@@ -674,7 +674,7 @@ export struct SettingsPane {
 
         // 数据：标签 / 规则 / 备份
         ListItemGroup({ header: this.groupHeader($r('app.string.settings_group_data')) }) {
-          // R-20261221-006（项目负责人 0.8.22 实测）：设置菜单「发件箱」入口移除
+          // 相关改进（项目负责人 0.8.22 实测）：设置菜单「发件箱」入口移除
           // （发件箱子页 OutboxPane 保留，收件动线走撰写页，不再从设置进入）
           ListItem() {
             SettingsRow({
@@ -707,7 +707,7 @@ export struct SettingsPane {
 
         // 更新与安全：检查更新 / 应用锁
         ListItemGroup({ header: this.groupHeader($r('app.string.settings_group_update_security')) }) {
-          // 0.8.20 OTA M3：检查更新入口（设置 → 检查更新；当前/最新/notes/自动检查/beta 在子页）
+          // 0.8.20 OTA 开发阶段：检查更新入口（设置 → 检查更新；当前/最新/notes/自动检查/beta 在子页）
           ListItem() {
             SettingsRow({
               icon: '⬆',
@@ -744,7 +744,7 @@ export struct SettingsPane {
               }
             })
           }
-          // H6 / R-20261211-020：诊断包入口（bundle/版本/凭据形态/设备/计数/最近错误 + 打码导出）
+          // H6 / 相关改进：诊断包入口（bundle/版本/凭据形态/设备/计数/最近错误 + 打码导出）
           ListItem() {
             SettingsRow({
               icon: '🩺',
@@ -833,7 +833,7 @@ function themeLabelOf(mode: string): ResourceStr {
 const LOCALE_OPTIONS: LocaleOption[] = LocalePrefs.ALL.map((tag: string): LocaleOption => new LocaleOption(tag, localeLabel(tag)));
 
 /** 设置分组行：行高 56vp（mobile.setting_row_height），触控目标满足 ≥44（UC-3）。
- *  onSelectRow 用 @Require @Param 强制父组件传入（M3-W3 修复：默认空函数会让"忘了传"静默
+ *  onSelectRow 用 @Require @Param 强制父组件传入（开发阶段 修复：默认空函数会让"忘了传"静默
  *  退化成死行——账户管理/外观/发件箱/关于四行就是这么失灵的；现在漏传直接编译报错）。
  *  summary 缺省空串不渲染（其他行零影响）；渲染时行内 xs 灰摘要（fontSize 12 + c_text_secondary，
  *  maxLines(1)+Ellipsis），flexShrink(0) 保证不被长标签挤压（Android settings summary 同位）。
@@ -860,7 +860,7 @@ struct SettingsRow {
         .layoutWeight(1)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
-        // R-20261221-005（项目负责人 0.8.22 实测「label 缺失」根因）：有 summary 时 label 不再
+        // 相关改进（项目负责人 0.8.22 实测「label 缺失」根因）：有 summary 时 label 不再
         // layoutWeight(1)——旧布局下长状态文案 summary flexShrink(0) 把 label 挤到 0 宽，
         // 行内只剩状态文案（应用锁/匿名统计两行复现）。改为 label 定宽不收缩、summary 收缩截断。
         .flexShrink(this.summary === '' ? 1 : 0)

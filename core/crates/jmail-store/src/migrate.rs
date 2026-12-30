@@ -1,4 +1,4 @@
-//! schema 迁移框架：`PRAGMA user_version` + 按序迁移脚本（D-23 单一迁移入口）。
+//! schema 迁移框架：`PRAGMA user_version` + 按序迁移脚本（三端同库 单一迁移入口）。
 //! 新版本只在 `MIGRATIONS` 尾部追加；每个脚本必须幂等性为真（仅在新版本执行一次）。
 
 use rusqlite::Connection;
@@ -27,9 +27,9 @@ pub struct GuardedColumn {
     pub sql: &'static str,
 }
 
-/// FTS5 外部内容表 DDL（02 §5.1 形状 + M1 两项变更）：
-/// - 第 5 列 `snippet` → **`snippet_text`**（项目协调 M1-W1 ADR：避开 FTS5 aux 函数 `snippet()` 同名冲突）；
-/// - 追加第 6 列 **`fts_tokens`**（项目协调 M1-W1 预决策：入库前 Rust 侧预分词 token 列，
+/// FTS5 外部内容表 DDL（02 §5.1 形状 + 开发阶段 两项变更）：
+/// - 第 5 列 `snippet` → **`snippet_text`**（lead 开发阶段 ADR：避开 FTS5 aux 函数 `snippet()` 同名冲突）；
+/// - 追加第 6 列 **`fts_tokens`**（lead 开发阶段 预决策：入库前 Rust 侧预分词 token 列，
 ///   jieba+bigram+ASCII，空格拼接；查询走 unicode61。rusqlite 0.32.1 无 FTS5 扩展 API，
 ///   原生注册 tokenizer 不可行，故选预分词——选型理由见 docs/m1-core-report.md）。
 /// `from_text`/`recipients` 为 UNINDEXED 展示列（索引输入已在 fts_tokens 内）。
@@ -255,7 +255,7 @@ INSERT OR REPLACE INTO meta(key, value) VALUES ('created_at', '1');
 /// 迁移脚本表（追加式）。
 pub const MIGRATIONS: &[Migration] = &[
     Migration { version: 1, sql: V1_SQL, guarded: &[] },
-    // R-20261203-018：附件按需下载需要 IMAP BODY[part] 部件路径（raw MIME 不入库，
+    // 相关改进：附件按需下载需要 IMAP BODY[part] 部件路径（raw MIME 不入库，
     // body_text 为解码后文本无法事后重算 part 号）→ attachment 表补 part_path 列；
     // CTE 列：BODY[part] 返回的是编码态字节，下载落地前按部件 CTE 解码。
     Migration {
@@ -274,7 +274,7 @@ pub const MIGRATIONS: &[Migration] = &[
             },
         ],
     },
-    // W12 R-20261204-011：文件夹体系定格——parent_id 支持自定义文件夹嵌套
+    // 开发阶段 相关改进：文件夹体系定格——parent_id 支持自定义文件夹嵌套
     // （建 INBOX 之下）；is_protected 标记默认五文件夹（INBOX/Drafts/Sent
     // Messages/Deleted Messages/Spam）删除/改名保护（special_use 绑定仍可编辑）。
     Migration {
@@ -293,7 +293,7 @@ pub const MIGRATIONS: &[Migration] = &[
             },
         ],
     },
-    // R-052 P3⑦（M1-W25）：OpenPGP 联系人公钥存储（独立表——schema 无 contact 表，
+    // 相关改进 P3⑦（开发阶段）：OpenPGP 联系人公钥存储（独立表——schema 无 contact 表，
     // 按"联系人邮箱唯一键"建表；私钥不落库由用户自管）。source ∈ {manual, autocrypt}。
     Migration {
         version: 4,
@@ -309,7 +309,7 @@ pub const MIGRATIONS: &[Migration] = &[
               CREATE INDEX IF NOT EXISTS idx_pgp_key_email ON pgp_key(email);",
         guarded: &[],
     },
-    // R-052 P3⑨（M1-W25）：Pro 设备绑定（VIP 账号 ≤5 台；超出最旧设备失效）。
+    // 相关改进 P3⑨（开发阶段）：Pro 设备绑定（VIP 账号 ≤5 台；超出最旧设备失效）。
     // device_id = 客户端生成的稳定设备指纹（ULID）；is_active=0 即被新设备挤下线。
     Migration {
         version: 5,
@@ -325,7 +325,7 @@ pub const MIGRATIONS: &[Migration] = &[
               CREATE INDEX IF NOT EXISTS idx_device_account ON device(account_id, last_seen);",
         guarded: &[],
     },
-    // R-052 P3⑦（W25 v1.1 追加）：OpenPGP 完整端到端链路——
+    // 相关改进 P3⑦（开发阶段 v1.1 追加）：OpenPGP 完整端到端链路——
     // ① contact 通讯录表（pgp_pubkey/pgp_fingerprint 冗余列：设置页联系人编辑录入
     //    对方公钥后本地直查，加密发送按收件人地址匹配）；
     // ② pgp_key 表补 secret_armored 列（本账号私钥 armor，NULL=联系人行/未导入；
@@ -397,8 +397,8 @@ pub const MIGRATIONS: &[Migration] = &[
             },
         ],
     },
-    // R-20261211-026（方案 §2.1「账户 IMAP/POP3/SMTP」M2/M3 = ✅）：POP3 账户存储补齐。
-    // 之前 `Account` 无 pop3_* 列，POP3 档只能靠 UI 隐藏（R-025 收窄）；本迁移把
+    // 相关改进（方案 §2.1「账户 IMAP/POP3/SMTP」开发阶段 = ✅）：POP3 账户存储补齐。
+    // 之前 `Account` 无 pop3_* 列，POP3 档只能靠 UI 隐藏（相关改进 收窄）；本迁移把
     // 接收侧协议配置独立成列，使 POP3 账户可真实落库并被 `Pop3SyncEngine` 使用。
     // `pop3_security` 语义与 imap/smtp 一致（tls/starttls/none），缺省 NULL 表示
     // 「非 POP3 账户」，读取方需按 provider 判定而非仅看 NULL。
@@ -423,7 +423,7 @@ pub const MIGRATIONS: &[Migration] = &[
             },
         ],
     },
-    // R-034（HTML 撰写）：draft 表补 `body_html_ref` —— HTML 正文与纯文本正文
+    // 相关改进（HTML 撰写）：draft 表补 `body_html_ref` —— HTML 正文与纯文本正文
     // 同走内容寻址 blobs（body_ref 存 text，body_html_ref 存 html），草稿重开后
     // 「HTML/纯文本」模式与两种正文都能还原。NULL = 纯文本草稿（含全部存量草稿）。
     Migration {
@@ -435,7 +435,7 @@ pub const MIGRATIONS: &[Migration] = &[
             sql: "ALTER TABLE draft ADD COLUMN body_html_ref TEXT;",
         }],
     },
-    // R-20261216-004 / R-20261216 层级文件夹补全：
+    // 相关改进 层级文件夹补全：
     // folder.delimiter = LIST 返回的账号分隔符（NULL = NIL/无层级/未同步）；
     // folder.is_selectable = \Noselect 与虚拟容器（0 = 不可 SELECT、不抓取）；
     // folder.is_noinferiors = \Noinferiors（不得再有子夹）。
@@ -517,7 +517,7 @@ fn apply_one(conn: &Connection, m: &Migration) -> rusqlite::Result<()> {
 
 /// 按序执行缺失迁移；返回本次实际应用的版本号列表。每条迁移在单事务内执行
 /// （DDL 与 `user_version` 同事务，P1-13）。
-/// W8 修复：`current` 必须随迁移推进——旧实现循环外只读一次，单迁移时代不可见；
+/// 开发阶段 修复：`current` 必须随迁移推进——旧实现循环外只读一次，单迁移时代不可见；
 /// 两条及以上时第二脚本误判「断档」（v0→v2）拒绝迁移。
 pub fn run_migrations(conn: &Connection) -> rusqlite::Result<Vec<i64>> {
     let mut applied = Vec::new();
@@ -559,14 +559,14 @@ mod tests {
         conn.execute_batch("PRAGMA key = \"x'00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff'\";")
             .unwrap();
         let applied = run_migrations(&conn).unwrap();
-        // W12 R-20261204-011：迁移链现为 v1→v2→v3（v2 = attachment 部件列；
+        // 开发阶段 相关改进：迁移链现为 v1→v2→v3（v2 = attachment 部件列；
         // v3 = folder.parent_id + folder.is_protected）；
-        // W25 R-052：迁移链现为 v1→…→v6（v4 = pgp_key 联系人公钥表；
+        // 开发阶段 相关改进：迁移链现为 v1→…→v6（v4 = pgp_key 联系人公钥表；
         // v5 = device Pro 设备绑定表；v6 = contact 通讯录 + pgp_key.secret_armored）；
         // core-cap：v7 = thread.snoozed_until（稍后处理）。
         // P1-14：v8 = draft.cc_json/bcc_json/scheduled_at/encrypt（草稿覆盖更新）。
-        // R-20261211-026：v9 = account.pop3_host/pop3_port/pop3_security（POP3 档落库）。
-        // R-034：v10 = draft.body_html_ref；R-20261216：v11 = folder.delimiter/
+        // 相关改进：v9 = account.pop3_host/pop3_port/pop3_security（POP3 档落库）。
+        // 相关改进：v10 = draft.body_html_ref；相关改进：v11 = folder.delimiter/
         // is_selectable/is_noinferiors（层级文件夹、Noselect/Noinferiors）。
         assert_eq!(applied, vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
         assert_eq!(current_version(&conn).unwrap(), 11);

@@ -7,7 +7,7 @@ import java.io.FileNotFoundException
 import java.lang.SecurityException
 
 /**
- * R-20261215-007（用例3，项目负责人 主旨口径）：备份/导出失败文案本地化 + 失败分类。
+ * 相关改进（设计项，项目负责人 主旨口径）：备份/导出失败文案本地化 + 失败分类。
  *
  * 原实现把 `t.message` 原文塞进 `backup_failed`，裸英文（如 "Operation not permitted"）
  * 直接透传 UI。本映射器把异常**分类**后映射到四语言资源键：
@@ -47,7 +47,7 @@ object BackupErrorMapper {
 }
 
 /**
- * 导出入口禁用规则（R-007 附带）：无会话上下文（文件夹列表为空）时禁用导出入口，
+ * 导出入口禁用规则（相关改进 附带）：无会话上下文（文件夹列表为空）时禁用导出入口，
  * 而非放行后展示无意义的「0 封」。
  */
 object BackupExportRules {

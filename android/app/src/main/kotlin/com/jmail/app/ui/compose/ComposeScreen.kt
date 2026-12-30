@@ -120,7 +120,7 @@ fun ComposeScreen(
     var to by rememberSaveable { mutableStateOf("") }
     var subject by rememberSaveable { mutableStateOf("") }
     var body by rememberSaveable { mutableStateOf("") }
-    // R-034（HTML 撰写）：编辑模式 = 纯文本 / HTML 源码。切到 HTML 时 `body` 存 HTML 源码，
+    // 相关改进（HTML 撰写）：编辑模式 = 纯文本 / HTML 源码。切到 HTML 时 `body` 存 HTML 源码，
     // 下发 `ComposeInput.bodyHtml`（core 走 multipart/alternative），纯文本兜底由
     // `htmlToPlainFallback` 去标签生成。`htmlSource` 保留上次的 HTML 源码，
     // 让「HTML → 纯文本 → 又切回 HTML」不丢格式（纯文本阶段编辑的内容以它为准回填）。
@@ -138,7 +138,7 @@ fun ComposeScreen(
     var attachmentError by remember { mutableStateOf<String?>(null) }
     var quoteApplied by rememberSaveable { mutableStateOf(false) }
 
-    // ===== 草稿去重（R-20261211-008 ②）：首存 INSERT 记住 draftId，之后一律 UPDATE =====
+    // ===== 草稿去重（相关改进 ②）：首存 INSERT 记住 draftId，之后一律 UPDATE =====
     // 现状缺陷：5s 防抖每次都 saveDraft（纯 INSERT），一封信写几分钟就堆出 N 行只差半句的草稿。
     // 修法：draftId 一旦拿到就只走 updateDraft（core 覆盖 subject/正文/收件人，保留归属与创建时间）。
     var draftId by rememberSaveable { mutableStateOf(-1L) }
@@ -171,7 +171,7 @@ fun ComposeScreen(
     // 回复/转发/续写草稿预填（引用最新一封：头部 > 前缀，docs/10 §5.5 草稿缓冲前置：进页即有内容）
     LaunchedEffect(quoteMessageId, quoteThreadId, draftMessageId) {
         if (quoteApplied) return@LaunchedEffect
-        // 续写草稿：参数是 **core 草稿表 rowid**（R-20261211-008 数据源纠偏后，
+        // 续写草稿：参数是 **core 草稿表 rowid**（相关改进 数据源纠偏后，
         // 发件箱页草稿区来自 list_drafts，不再是 IMAP DRAFTS 会话的 message id）。
         // 拿到即回填 draftId → 之后的每次保存都 UPDATE 这份草稿，不会另起新行。
         if (draftMessageId != null) {
@@ -181,7 +181,7 @@ fun ComposeScreen(
                 accountId = draft.accountId
                 identityId = draft.identityId ?: -1L
                 subject = draft.subject ?: ""
-                // R-034：存过 HTML 正文 = 上次编辑在 HTML 模式，优先回填 HTML 源码
+                // 相关改进：存过 HTML 正文 = 上次编辑在 HTML 模式，优先回填 HTML 源码
                 val draftHtml = draft.bodyHtml
                 body = draftHtml ?: draft.bodyText
                 htmlSource = draftHtml ?: ""
@@ -218,7 +218,7 @@ fun ComposeScreen(
         cc = emptyList(),
         bcc = emptyList(),
         subject = subject.takeIf { it.isNotBlank() },
-        // R-034：HTML 模式下 body 是 HTML 源码 → bodyHtml 带上（core 发
+        // 相关改进：HTML 模式下 body 是 HTML 源码 → bodyHtml 带上（core 发
         // multipart/alternative），bodyText 用去标签兜底（不支持 HTML 的客户端可读）。
         bodyText = if (bodyIsHtml) htmlToPlainFallback(body) else body,
         bodyHtml = body.takeIf { bodyIsHtml && it.isNotBlank() },
@@ -481,7 +481,7 @@ fun ComposeScreen(
             }
         }
 
-        // 签名去向说明（R-20261211-021 ②）：core do_send_mail 会自动把身份签名拼到正文尾部
+        // 签名去向说明（相关改进 ②）：core do_send_mail 会自动把身份签名拼到正文尾部
         // （`-- ` 分隔，已核对 lib.rs），因此这里**只提示不预填** —— 预填会变双签名。
         val sigSummary = SignaturePlan.summary(currentIdentity?.signatureText)
         if (sigSummary != null) {
@@ -528,7 +528,7 @@ fun ComposeScreen(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            // R-034（HTML 撰写）：纯文本 / HTML 源码切换（最小可用，不做富文本工具栏）。
+            // 相关改进（HTML 撰写）：纯文本 / HTML 源码切换（最小可用，不做富文本工具栏）。
             // 切到 HTML 后正文框里就是 HTML 源码原样编辑；发送时 core 组
             // multipart/alternative（text/html + 去标签 text/plain 兜底）。
             Row(
@@ -635,7 +635,7 @@ fun ComposeScreen(
                     }
                 }
             }
-            // 大附件风险提示（R-20261211-021 ④，**不阻断**）：
+            // 大附件风险提示（相关改进 ④，**不阻断**）：
             // core 不暴露服务器 SIZE 上限 → 用经验阈值 25MB + base64 膨胀口径估算投递体积，
             // 超阈值给橙字提示，发送按钮照常可用（用户自己决定）。
             if (attachments.isNotEmpty()) {
@@ -804,7 +804,7 @@ fun ComposeScreen(
 }
 
 /**
- * R-034：HTML 源码 → 纯文本兜底（multipart/alternative 的 `text/plain` 部件）。
+ * 相关改进：HTML 源码 → 纯文本兜底（multipart/alternative 的 `text/plain` 部件）。
  *
  * 极简实现（不做完整 HTML 解析）：剥 `<style>`/`<script>` 整块 + 注释 → 标签
  * 换成换行/空格 → 解常用实体 → 压掉连续空行。目的是让不支持 HTML 的客户端

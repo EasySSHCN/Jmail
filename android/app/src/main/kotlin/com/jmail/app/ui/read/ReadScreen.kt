@@ -79,10 +79,10 @@ import uniffi.jmail_model.SpecialUse
 
 /**
  * 阅读页（docs/10 §5.3 compact 形态）：
- * 顶部线程条 56dp（返回 + 「N 封 · 发件人」+ ‹ › 上下封切换 用例5）→ 反钓鱼横幅 → 邮件卡堆叠 → 底部动作栏。
- * 用例5 上下封导航：‹ › 在**列表序列**内切换前后会话——保持本阅读页实例只换 threadId 数据，
+ * 顶部线程条 56dp（返回 + 「N 封 · 发件人」+ ‹ › 上下封切换 设计项）→ 反钓鱼横幅 → 邮件卡堆叠 → 底部动作栏。
+ * 设计项 上下封导航：‹ › 在**列表序列**内切换前后会话——保持本阅读页实例只换 threadId 数据，
  * 到头置灰（enabled=false）。列表序列 = 邮箱 Tab 当前已加载 threads（repo.state）。
- * 打开延迟 1s 整会话标记已读；删除/归档统一走撤销条模式（用例1：反向 moveMessage，不弹确认卡）。
+ * 打开延迟 1s 整会话标记已读；删除/归档统一走撤销条模式（设计项：反向 moveMessage，不弹确认卡）。
  */
 @Composable
 fun ReadScreen(
@@ -92,7 +92,7 @@ fun ReadScreen(
     onReply: (replyToMessageId: Long, threadId: Long) -> Unit,
     onForward: (replyToMessageId: Long, threadId: Long) -> Unit,
 ) {
-    // 用例5：本实例持有当前 threadId；‹ › 仅换数据不重建页面
+    // 设计项：本实例持有当前 threadId；‹ › 仅换数据不重建页面
     var currentThreadId by remember(threadId) { mutableStateOf(threadId) }
     val state by repo.state.collectAsState()
     val (prevId, nextId) = remember(state.threads, currentThreadId) {
@@ -100,7 +100,7 @@ fun ReadScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // 顶部线程条 56dp（mobile.topBarHeight）：返回 / 标题 / ‹ ›（用例5）
+        // 顶部线程条 56dp（mobile.topBarHeight）：返回 / 标题 / ‹ ›（设计项）
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -145,7 +145,7 @@ fun ReadScreen(
     }
 }
 
-/** 用例5 邻居：列表序列内 ‹=上一条（idx-1，更新）/ ›=下一条（idx+1，更旧）；越界 null（置灰）。 */
+/** 设计项 邻居：列表序列内 ‹=上一条（idx-1，更新）/ ›=下一条（idx+1，更旧）；越界 null（置灰）。 */
 internal fun threadNeighbors(
     threads: List<ThreadSummaryRecord>,
     threadId: Long,
@@ -169,7 +169,7 @@ private fun rememberThreadHead(repo: MailRepository, threadId: Long): androidx.c
 /**
  * 阅读窗格本体（compact 推栈与 expanded 右窗格共用，docs/10 §3「三栏是同一组页面的三种摆放」）：
  * 反钓鱼三态横幅（0/黄/红）+ 邮件卡堆叠（最新在下）+ 底部动作栏 56dp 纯图标（B5）。
- * 单封动作 用例3：邮件卡头 [⋯] —— 回复此封/转发此封/星标/标未读/删除此封/查看原始（纯文本 dialog）。
+ * 单封动作 设计项：邮件卡头 [⋯] —— 回复此封/转发此封/星标/标未读/删除此封/查看原始（纯文本 dialog）。
  */
 @Composable
 fun ReadThreadContent(
@@ -219,7 +219,7 @@ fun ReadThreadContent(
         val list = messages
         // 反钓鱼：会话级风险位取并集（任一封命中即提示；明细逐项列出）
         val riskFlags = list?.fold(0L) { acc, m -> acc or m.riskFlags } ?: 0L
-        // R-20261111-011 ③：`security` 渠道的真实生产者之一 —— 高危 riskFlags（仿冒/SPF/DKIM/DMARC fail）
+        // 相关改进 ③：`security` 渠道的真实生产者之一 —— 高危 riskFlags（仿冒/SPF/DKIM/DMARC fail）
         // 发一次系统安全提醒（同会话去重），用户锁屏/后台时也能被提醒到。
         LaunchedEffect(threadId, riskFlags) {
             if (riskFlags != 0L) {
@@ -292,7 +292,7 @@ fun ReadThreadContent(
                             },
                             onDelete = {
                                 scope.launch {
-                                    // 删除此封 → 垃圾夹 + 撤销条（用例1 统一撤销模式，反向 moveMessage）
+                                    // 删除此封 → 垃圾夹 + 撤销条（设计项 统一撤销模式，反向 moveMessage）
                                     val ok = repo.moveSingleMessage(
                                         m.id, m.folderId, SpecialUse.TRASH, R.string.undo_deleted,
                                     )
@@ -336,7 +336,7 @@ fun ReadThreadContent(
                 }
                 IconButton(onClick = {
                     scope.launch {
-                        // 整会话归档 → 撤销条 + 回列表（用例1 撤销模式）
+                        // 整会话归档 → 撤销条 + 回列表（设计项 撤销模式）
                         if (repo.moveThreads(listOf(threadId), SpecialUse.ARCHIVE, R.string.undo_archived)) {
                             onEmpty()
                         }
@@ -382,7 +382,7 @@ fun ReadThreadContent(
                             text = { Text(stringResource(R.string.read_menu_delete)) },
                             onClick = {
                                 menuOpen = false
-                                // 整会话删除 → 撤销条（用例1：不再弹确认卡）
+                                // 整会话删除 → 撤销条（设计项：不再弹确认卡）
                                 scope.launch {
                                     if (repo.moveThreads(listOf(threadId), SpecialUse.TRASH, R.string.undo_deleted)) {
                                         onEmpty()
@@ -396,7 +396,7 @@ fun ReadThreadContent(
         }
     }
 
-    // 查看原始（用例3）：正文原文 dialog，纯文本
+    // 查看原始（设计项）：正文原文 dialog，纯文本
     rawFor?.let { m ->
         AlertDialog(
             onDismissRequest = { rawFor = null },
@@ -430,7 +430,7 @@ fun ReadThreadContent(
                     HorizontalDivider(color = scheme.outlineVariant)
                     Spacer(Modifier.height(JmailTokens.spacingSm))
                     Text(
-                        // R-20261215-006：与正文卡同口径——显示前规范化防排版叠字
+                        // 相关改进：与正文卡同口径——显示前规范化防排版叠字
                         text = BodyTextFormatter.normalize(
                             buildString {
                                 if (m.pgpLocked) append("[加密邮件 · 需口令解锁]\n")
@@ -452,7 +452,7 @@ fun ReadThreadContent(
 }
 
 /**
- * 邮件卡：发件人 600 + 时间 xs 灰 + 头部 [⋯] 单封菜单（用例3）+ 「显示图片」（UC-11）
+ * 邮件卡：发件人 600 + 时间 xs 灰 + 头部 [⋯] 单封菜单（设计项）+ 「显示图片」（UC-11）
  * + 正文（safeHtml WebView 五禁 / 纯文本 Text）+ 附件条（05 §4）。
  */
 @Composable
@@ -485,7 +485,7 @@ private fun MessageCard(
     val html = fetched?.safeHtml ?: record.safeHtml
     val hasImages = html?.contains("<img", ignoreCase = true) == true
 
-    // ===== R-20261211-012：放行后经 core 取图并内联成 data: URI（不再直连发件服务器）=====
+    // ===== 相关改进：放行后经 core 取图并内联成 data: URI（不再直连发件服务器）=====
     // 状态机：
     //   未放行            → inline = null，正文原样进 WebView（CSP img-src 'none' + blockNetworkImage 拦死）
     //   刚放行、取图中    → still null，正文仍按「阻断态」加载（**期间零网络图片请求**）
@@ -532,7 +532,7 @@ private fun MessageCard(
                     style = MaterialTheme.typography.labelMedium, // xs 灰
                     color = scheme.onSurfaceVariant,
                 )
-                // 用例3 单封菜单 [⋯]
+                // 设计项 单封菜单 [⋯]
                 Box {
                     IconButton(onClick = { menuOpen = true }) {
                         Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_more))
@@ -619,7 +619,7 @@ private fun MessageCard(
             if (!html.isNullOrBlank()) {
                 // 净化 HTML：WebView 五禁 + loadDataWithBaseURL（https 本地源，不落临时文件）
                 // 主题色变量随 tokens colorScheme 注入（docs/10 §7-4）；外链拦截系统浏览器（C5）。
-                // 图片三层（R-20261211-012）：
+                // 图片三层（相关改进）：
                 //   ① blockNetworkImage **恒 true** —— WebView 永不发图片网络请求（放行态也一样，
                 //      放行后图片是内联 data: URI，不需要网络）；
                 //   ② CSP img-src：未放行/取图未完成 = 'none'，内联就绪 = data:（不放 http/https）；
@@ -638,7 +638,7 @@ private fun MessageCard(
                                 settings.forceDark = WebSettings.FORCE_DARK_OFF
                             }
                             settings.loadsImagesAutomatically = true
-                            // 恒 true：图片只能来自内联 data:（R-20261211-012，见卡内注释）
+                            // 恒 true：图片只能来自内联 data:（相关改进，见卡内注释）
                             settings.blockNetworkImage = true
                             webViewClient = object : WebViewClient() {
                                 override fun shouldOverrideUrlLoading(
@@ -647,7 +647,7 @@ private fun MessageCard(
                                 ): Boolean {
                                     val url = request?.url ?: return true
                                     if (url.scheme == "http" || url.scheme == "https") {
-                                        // 外链接管：系统浏览器打开（确认卡 W6 波补齐，内测直开登记）
+                                        // 外链接管：系统浏览器打开（确认卡 相关开发批次补齐，内测直开登记）
                                         context.startActivity(Intent(Intent.ACTION_VIEW, url))
                                     }
                                     return true // 应用内 WebView 一律不加载外链
@@ -690,7 +690,7 @@ private fun MessageCard(
                 )
             } else {
                 // 纯文本正文（pgp 解锁态内测提示于正文前缀）
-                // R-20261215-006：显示前规范化（裸 CR/控制字符剥离，防排版叠字）+ 显式 softWrap
+                // 相关改进：显示前规范化（裸 CR/控制字符剥离，防排版叠字）+ 显式 softWrap
                 Text(
                     text = BodyTextFormatter.normalize(
                         buildString {
@@ -724,7 +724,7 @@ private fun MessageCard(
  * 同时注入 CSP（UC-11 第二层防线）：`img-src` 未放行为 `'none'`，放行（且内联就绪）为 `data:`；
  * `script-src 'none'`/`connect-src 'none'` 兜住任何净化漏网的内联脚本与外部请求。
  *
- * R-20261211-012：正文先过 [ImageProxy.stripSrcset]（srcset 无法逐候选代理，且是绕过 src 改写的
+ * 相关改进：正文先过 [ImageProxy.stripSrcset]（srcset 无法逐候选代理，且是绕过 src 改写的
  * 追踪像素通道）；放行态下的实际内联由 [ImageProxy.buildInlineHtml] 在进 WebView 前完成，
  * 本函数只负责 CSP 与主题注入。
  */
@@ -738,7 +738,7 @@ private fun wrapSanitizedHtml(
 ): String {
     fun hex(c: androidx.compose.ui.graphics.Color): String =
         "#" + Integer.toHexString(c.toArgb()).padStart(8, '0').substring(2).uppercase()
-    // 暗色外链色 dark.primary 由 colorScheme 承载（red line：暗色链接随主题槽位）
+    // 暗色外链色 dark.primary 由 colorScheme 承载（约束：暗色链接随主题槽位）
     @Suppress("UNUSED_VARIABLE") val themeNote: String = if (dark) "dark" else "light"
     val csp = buildString {
         append("default-src 'none'; ")

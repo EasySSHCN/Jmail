@@ -1,4 +1,4 @@
-// W12 R-010/011：右键菜单对话框群——名称输入（新建/重命名共用）、special_use
+// 开发阶段 相关改进：右键菜单对话框群——名称输入（新建/重命名共用）、special_use
 // 映射（账号级 special_use→remote_name 绑定编辑，Foxmail 同构四项）、邮件统计
 // （总数+库内占用+各文件夹表格）、账号访问密码（本地 UI 软锁，localStorage hash；
 // 非安全边界，报告注明）。全部 dlg-overlay 风格与既有对话框一致。
@@ -10,9 +10,9 @@ import { fmtSize, decodeImapUtf7 } from "./format";
 import { folderDisplayLabel, folderPathLabel } from "./folderTree";
 import type { FolderDto, FolderStats, SpecialUse } from "../api/types";
 
-/** W35⑩：弹窗选项名——按 parent_id 显示层级路径（各段为叶名/特殊夹本地化名）；
- * R-101⑨：括号内服务器真实名不显示，远端 wire 全名放 option title 悬浮提示。
- * R-20261216：绑定值仍是 folder.id，core 映射落完整 remote_name。 */
+/** 开发阶段⑩：弹窗选项名——按 parent_id 显示层级路径（各段为叶名/特殊夹本地化名）；
+ * 相关改进⑨：括号内服务器真实名不显示，远端 wire 全名放 option title 悬浮提示。
+ * 相关改进：绑定值仍是 folder.id，core 映射落完整 remote_name。 */
 function optionBaseName(f: FolderDto): string {
   return folderDisplayLabel(f);
 }
@@ -21,7 +21,7 @@ function optionLabel(f: FolderDto, folders: FolderDto[]): string {
   return folderPathLabel(folders, f);
 }
 
-/** W35 B4：远端名≠显示名时作为 option title 提示；同名返回 undefined 不加 title */
+/** 开发阶段 B4：远端名≠显示名时作为 option title 提示；同名返回 undefined 不加 title */
 function optionTitle(f: FolderDto): string | undefined {
   const remote = decodeImapUtf7(f.remoteName);
   return remote === optionBaseName(f) ? undefined : remote;
@@ -111,7 +111,7 @@ export function MappingDialog({
 }) {
   const t = useT();
   const s = useStore();
-  // R-20261216-004：打开时重新 listFolders 一次——防同步刚落库的文件夹
+  // 相关改进：打开时重新 listFolders 一次——防同步刚落库的文件夹
   // 因 store 旧 state 未进候选（列表初值用 props，拉取成功后替换）。
   const initialAssign = (fs: FolderDto[]): Record<string, number | null> => {
     const init: Record<string, number | null> = {};
@@ -167,7 +167,7 @@ export function MappingDialog({
           await api.setFolderMapping(f.id, null);
         }
       }
-      // W14 R-047：映射保存联动中文 display_name（UI 左栏显示 displayName——
+      // 开发阶段 相关改进：映射保存联动中文 display_name（UI 左栏显示 displayName——
       // 映射后中文即时可见，无需等远端重同步）
       for (const su of SPECIAL_USES) {
         const target = assign[su.key];
@@ -178,7 +178,7 @@ export function MappingDialog({
           }
         }
       }
-      // W14 R-080：归档重复去重保护——保存后同 special_use 出现多夹时，仅保留
+      // 开发阶段 相关改进：归档重复去重保护——保存后同 special_use 出现多夹时，仅保留
       // 本轮指定目标，其余清除绑定（转普通夹）→「点击一个两个都选中」联动消失。
       // （根因防御：映射「归档→其他文件夹下某夹」时旧夹绑定清除与远端同步竞态
       // 可产生第二归档夹——此处二次收敛。）
@@ -298,7 +298,7 @@ export function StatsDialog({
   );
 }
 
-/** W14 R-048/R-081：转移/复制对话框（目标文件夹选择——同账号；mode 定文案与执行） */
+/** 开发阶段 相关改进：转移/复制对话框（目标文件夹选择——同账号；mode 定文案与执行） */
 export function MoveDialog({
   folders,
   mode = "move",
@@ -323,7 +323,7 @@ export function MoveDialog({
           <span className="label">{mode === "copy" ? t("folder.copyTo") : t("folder.moveTo")}</span>
           <select
             className="att-perselect"
-            /* W35⑩：下拉宽度钳制（flex:1 铺满整行 = 项目负责人「下拉过宽」；上限 360px） */
+            /* 开发阶段⑩：下拉宽度钳制（flex:1 铺满整行 = 项目负责人「下拉过宽」；上限 360px） */
             style={{ flex: 1, minWidth: 200, maxWidth: 360, fontSize: "var(--fs-sm)" }}
             value={target ?? ""}
             onChange={(e) => setTarget(Number(e.target.value))}

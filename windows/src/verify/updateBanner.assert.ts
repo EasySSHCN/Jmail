@@ -77,7 +77,7 @@ check("⑤ 长 notes 截 80+…", (() => {
 })());
 check("⑤ trim", truncateNotes("  hi  ") === "hi");
 
-// ── R-20261214-008：横幅升级进度四态映射（桩形状 satisfies 真实事件 payload）──
+// ── 相关改进：横幅升级进度四态映射（桩形状 satisfies 真实事件 payload）──
 // 桩形状纪律：UpdateProgressPayload / UpdateResultPayload 与壳侧 update-progress /
 // update-result 事件（api/client.ts，单一定义 updateLogic.ts）逐字段一致。
 const pCheck = { phase: "CHECK", percent: null, message: "checking" } satisfies UpdateProgressPayload;

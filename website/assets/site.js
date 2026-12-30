@@ -1,5 +1,5 @@
 /* ============================================================
-   Jmail 官网脚本 · assets/site.js（M1-W37 梳理版）
+   Jmail 官网脚本 · assets/site.js（梳理版）
    职责：① 导航高亮（按 body[data-page] 匹配 nav[data-nav]）
          ② 主题切换（dark class + localStorage，配合 <head> 内联预置防闪烁）
          ③ 下载/购买按钮事件（data-download / data-coming-soon → toast）
@@ -254,34 +254,9 @@
       .catch(function () { /* 静态兜底：HTML 内置版本号 */ });
   }
 
-  /* ---------- ⑥ 页脚 ICP 备案号配置化渲染（site-layout-b · 2026-12-15） ----------
-     数据源：GET /api/site/config.php（读 webroot 外 jmail-data/site-config.json）
-     两字段：icp.enabled（是否显示）+ icp.text（备案号文本）。
-     行为：enabled && text 非空 → 替换 #icp-slot 文案；否则保留 HTML 占位。
-     缓存：sessionStorage 10 分钟；file:// / 接口异常 / 无 JS → 均保持占位（渐进增强）。 */
-  var ICP_KEY = "jmail-site-config-icp";
+  /* ---------- ⑥ 页脚 ICP 备案号占位（本源码包仅保留静态占位） ---------- */
   function initIcpSlot() {
-    var slot = document.getElementById("icp-slot");
-    if (!slot) return;
-    var inner = slot.querySelector("[data-i18n='footer.icp']");
-    var apply = function (icp) {
-      if (icp && icp.enabled && icp.text) {
-        (inner || slot).textContent = icp.text;
-        slot.removeAttribute("data-i18n-pending");
-      }
-    };
-    var cached = null;
-    try { cached = JSON.parse(sessionStorage.getItem(ICP_KEY) || "null"); } catch (e) { /* file:// 隐私模式忽略 */ }
-    if (cached && cached.at && (Date.now() - cached.at) < 10 * 60 * 1000 && cached.data) { apply(cached.data.icp); return; }
-    fetch("api/site/config.php", { cache: "no-store" })
-      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
-      .then(function (j) {
-        if (j && j.ok && j.icp) {
-          try { sessionStorage.setItem(ICP_KEY, JSON.stringify({ at: Date.now(), data: { icp: j.icp } })); } catch (e) { /* 忽略 */ }
-          apply(j.icp);
-        }
-      })
-      .catch(function () { /* 占位兜底：保留 HTML 内静态占位文案 */ });
+    /* 部署环境可直接在 HTML 中替换占位文案；本包未包含站点配置后端。 */
   }
 
   /* ---------- ⑦ docs.html 左导航标签页 + 移动端折叠菜单（site-layout-b · 2026-12-15） ----------

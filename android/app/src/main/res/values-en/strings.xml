@@ -19,6 +19,13 @@
     <string name="drawer_folder_inbox">Inbox</string>
     <string name="drawer_folder_sent">Sent</string>
     <string name="drawer_settings">Settings</string>
+    <!-- Account drag reorder (0.8.25) -->
+    <string name="drawer_account_position">Position %1$d of %2$d accounts</string>
+    <string name="drawer_account_header_cd">Account %1$s, position %2$d of %3$d, long press to reorder</string>
+    <string name="drawer_account_moving">Moving %1$s · position %2$d</string>
+    <string name="drawer_account_moved">Moved %1$s to position %2$d</string>
+    <string name="drawer_account_move_up">Move up</string>
+    <string name="drawer_account_move_down">Move down</string>
 
     <!-- Search tab placeholder -->
     <string name="search_query_hint">Search mail</string>
@@ -33,7 +40,7 @@
     <string name="settings_row_language">Language</string>
     <string name="settings_row_gestures">List gestures</string>
     <string name="settings_accounts_limit_reached">Free tier account limit reached (%1$d). Get VIP to add more.</string>
-    <!-- R-20261214-001: Account management (delete / re-authorize) -->
+    <!-- 相关改进: Account management (delete / re-authorize) -->
     <string name="accounts_delete">Delete account</string>
     <string name="accounts_reauth">Re-authorize</string>
     <string name="accounts_delete_title">Delete account</string>
@@ -66,7 +73,7 @@
     <string name="read_body_placeholder">Reading pane placeholder: body is sanitized by the core and rendered with JS disabled (05 §4.1)</string>
     <string name="read_pane_empty">Select a message to read</string>
 
-    <!-- M2 W3-W4 data wiring -->
+    <!-- 开发阶段 开发阶段 data wiring -->
     <string name="err_store">Storage error</string>
     <string name="err_crypto">Crypto error</string>
     <string name="err_protocol">Protocol/network error</string>
@@ -154,7 +161,7 @@
     <string name="action_archive">Archive</string>
     <string name="action_more">More</string>
 
-    <!-- ===== M2 W5-W6 interaction wave: gestures/batch/undo (docs/10 §5.1/§5.2/§5.6) ===== -->
+    <!-- ===== 开发阶段 开发阶段 interaction wave: gestures/batch/undo (docs/10 §5.1/§5.2/§5.6) ===== -->
     <!-- Undo bar (core has no dedicated undo; undo = reverse moveMessage back to origin folder) -->
     <string name="undo_archived">Archived %1$d item(s)</string>
     <string name="undo_deleted">Deleted %1$d item(s)</string>
@@ -187,12 +194,12 @@
     <!-- Offline state (§5.7) -->
     <string name="offline_banner">Offline · cached mail readable</string>
 
-    <!-- Empty states (用例4) -->
+    <!-- Empty states (设计项) -->
     <string name="empty_no_network_title">No network connection</string>
     <string name="empty_no_network_body">Check your network and retry; cached mail stays readable and searchable</string>
     <string name="empty_no_network_retry">Retry</string>
 
-    <!-- ===== Read page 用例3 per-message actions / 用例5 prev-next ===== -->
+    <!-- ===== Read page 设计项 per-message actions / 设计项 prev-next ===== -->
     <string name="msg_menu_reply">Reply to this message</string>
     <string name="msg_menu_forward">Forward this message</string>
     <string name="msg_menu_star">Star</string>
@@ -218,7 +225,7 @@
     <string name="palette_empty">No matching commands</string>
     <string name="settings_gestures_summary">Swipe archive/delete · long-press multi-select</string>
 
-    <!-- ===== Settings sub-pages / background sync / notifications / app lock / attachments / anti-phishing (W43) ===== -->
+    <!-- ===== Settings sub-pages / background sync / notifications / app lock / attachments / anti-phishing (开发阶段) ===== -->
     <string name="settings_summary_on">On</string>
     <string name="settings_summary_off">Off</string>
     <string name="settings_group_background">Background &amp; security</string>
@@ -229,7 +236,7 @@
     <string name="settings_row_applock">App lock</string>
     <string name="settings_applock_summary">Require fingerprint or device PIN on launch and when returning</string>
     <string name="settings_row_stats">Anonymous usage stats</string>
-    <!-- R-20261221-003 conversation grouping toggle (default off = flat list) -->
+    <!-- 相关改进 conversation grouping toggle (default off = flat list) -->
     <string name="settings_row_thread_group">Conversation grouping</string>
     <string name="settings_thread_group_summary">When on, related messages with the same subject are grouped into a conversation; when off (default), each message is a separate row</string>
     <string name="settings_stats_summary">Anonymously aggregated device info (version, system, language, launch count); no mail content or account data. Turning off stops reporting immediately</string>
@@ -388,7 +395,7 @@
     <string name="diag_export_failed">Generation or save failed: %1$s</string>
     <string name="diag_preview_title">Preview</string>
 
-    <!-- ===== W44: identities / labels / snooze / scheduled / conflicts / backup ===== -->
+    <!-- ===== 开发阶段: identities / labels / snooze / scheduled / conflicts / backup ===== -->
     <string name="compose_account">Sending account</string>
     <string name="compose_identity_fallback">Account default identity</string>
     <string name="compose_identity_default_badge">default</string>
@@ -558,7 +565,7 @@
     <string name="cd_vip_paste">Paste activation code</string>
     <string name="cd_vip_renew">Renew VIP</string>
     <string name="cd_vip_deactivate">Deactivate VIP</string>
-    <!-- 0.8.20 OTA M2 -->
+    <!-- 0.8.20 OTA 开发阶段 -->
     <string name="ota_group_title">Update settings</string>
     <string name="ota_auto_check_title">Automatically check for updates</string>
     <string name="ota_auto_check_dialog_title">Automatically check for updates</string>

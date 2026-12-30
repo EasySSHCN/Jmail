@@ -4,7 +4,7 @@
 
     <!-- 收发邮件（用户自己的 IMAP/SMTP 服务器） -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- W5-W6 离线态（docs/10 §5.7）：ConnectivityManager 网络状态监听 -->
+    <!-- 开发阶段 离线态（docs/10 §5.7）：ConnectivityManager 网络状态监听 -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Android 13+ 运行时通知权限（05 §6：隐私同意后弹一次） -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -16,11 +16,11 @@
     <!-- 应用锁（05 §6）：BiometricPrompt（弱生物识别 / 设备凭据），不用硬件强生物识别 -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.USE_FINGERPRINT" />
-    <!-- TODO(M2 §5.2)：REQUEST_IGNORE_BATTERY_OPTIMIZATIONS 仅在用户点击"开启实时收信"时定向弹一次，届时按 05 §5.2 声明 -->
+    <!-- TODO(开发阶段 §5.2)：REQUEST_IGNORE_BATTERY_OPTIMIZATIONS 仅在用户点击"开启实时收信"时定向弹一次，届时按 05 §5.2 声明 -->
 
-    <!-- W9 R-20261204-001 LOGO 应用：mipmap-* 五密度 LOGO1 占位已放置
+    <!-- 开发阶段 相关改进 LOGO 应用：mipmap-* 五密度 LOGO1 占位已放置
          （48/72/96/144/192，源 design/logo/logo-z12.svg）——骨架阶段占位，
-         正式工程化（自适应图标 ic_launcher_foreground/background + 商店图）待 M2 -->
+         正式工程化（自适应图标 ic_launcher_foreground/background + 商店图）待 开发阶段 -->
     <application
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -54,7 +54,7 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
-        <!-- 通知内联动作（R-20261111-011 ①）：系统通知栏「标记已读 / 归档」→ 显式广播
+        <!-- 通知内联动作（相关改进 ①）：系统通知栏「标记已读 / 归档」→ 显式广播
              只接受本应用发出的显式 Intent（exported=false），不做隐式 action 匹配 -->
         <receiver
             android:name=".notify.NotifyActionReceiver"

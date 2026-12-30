@@ -10,7 +10,7 @@ import java.lang.RuntimeException
 import java.lang.SecurityException
 
 /**
- * R-20261215-007（用例3）回归：备份/导出失败分类与本地化键映射。
+ * 相关改进（设计项）回归：备份/导出失败分类与本地化键映射。
  * 桩用真实异常类型（SecurityException/IOException/FileNotFoundException），断言裸英文
  * "Operation not permitted" 归入 SAF_PERMISSION（本地化键），不再透传 UI。
  */

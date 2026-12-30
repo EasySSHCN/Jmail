@@ -1,33 +1,33 @@
 # Jmail 协议与安全设计（07）
 
 > 版本 v0.1 · 2026-12-03 · 专项档（协议与安全）· 上游输入：brief、01、02、03
-> 本文服从 02-技术架构.md D-01～D-24（全项目选型权威）；如有差异仅登记于 §17，不另起炉灶。
+> 本文服从 02-技术架构.md 相关设计决策（全项目选型权威）；如有差异仅登记于 §17，不另起炉灶。
 
 ## 0. 结论先行
 
-1. **协议栈四通道**：IMAP（主力）→ POP3（兼容兜底）→ SMTP（发送）→ Gmail API（公测主通道）；JMAP 编译期 feature gate 预留（D-03），UI 不露出。
-2. **IMAP 增量同步**以 CONDSTORE/QRESYNC 为主干、UID 窗口为退化路径、IDLE 为实时通道（29 分钟保活重连），能力探测结果缓存于账户级 `extra`（D-13）。
-3. **默认全 TLS**：993/465 隐式 TLS；143/587 强制 STARTTLS（升级后二次 CAPABILITY 防降级剥离）；明文仅用户显式开启且 OAuth 账户硬禁；证书强校验无任何远程开关，仅允许按服务器 TOFU 信任（D-16）。
-4. **凭据三端系统级加密**：Win DPAPI / Android Keystore AES-GCM / 鸿蒙 Asset Store；便携模式主密码 Argon2id + XChaCha20-Poly1305；DB 只存 `cred_ref`（D-15）。
-5. **本地数据分级加密（D-04a 已通过）**：SQLite 走 SQLCipher，blobs/（raw MIME）逐文件 AEAD（XChaCha20-Poly1305），密钥由 KEK 派生；默认开启，性能敏感设备可整体降级关闭（降级时首启强提示）。与 FTS5 外部内容表共存：bundled-sqlcipher 构建链启用 FTS5 宏，`jmail` 分词为入库前预分词（02 §9.2 ADR v0.1g），不依赖连接级注册、不受 codec 影响；`db_key` 独立随机生成、由主密码派生 KEK 包装，改主密码无需重写库——已按 02 §9.2 登记 ADR D-04a（§17）。
+1. **协议栈四通道**：IMAP（主力）→ POP3（兼容兜底）→ SMTP（发送）→ Gmail API（公测主通道）；JMAP 编译期 feature gate 预留（设计决策），UI 不露出。
+2. **IMAP 增量同步**以 CONDSTORE/QRESYNC 为主干、UID 窗口为退化路径、IDLE 为实时通道（29 分钟保活重连），能力探测结果缓存于账户级 `extra`（设计决策）。
+3. **默认全 TLS**：993/465 隐式 TLS；143/587 强制 STARTTLS（升级后二次 CAPABILITY 防降级剥离）；明文仅用户显式开启且 OAuth 账户硬禁；证书强校验无任何远程开关，仅允许按服务器 TOFU 信任（设计决策）。
+4. **凭据三端系统级加密**：Win DPAPI / Android Keystore AES-GCM / 鸿蒙 Asset Store；便携模式主密码 Argon2id + XChaCha20-Poly1305；DB 只存 `cred_ref`（设计决策）。
+5. **本地数据分级加密（设计决策 已通过）**：SQLite 走 SQLCipher，blobs/（raw MIME）逐文件 AEAD（XChaCha20-Poly1305），密钥由 KEK 派生；默认开启，性能敏感设备可整体降级关闭（降级时首启强提示）。与 FTS5 外部内容表共存：bundled-sqlcipher 构建链启用 FTS5 宏，`jmail` 分词为入库前预分词（02 §9.2 ADR v0.1g），不依赖连接级注册、不受 codec 影响；`db_key` 独立随机生成、由主密码派生 KEK 包装，改主密码无需重写库——已按 02 §9.2 登记 ADR 设计决策（§17）。
 6. **OAuth2**：Gmail 内测走 IMAP XOAUTH2（受限范围 `mail.google.com/`）、公测切 Gmail API 敏感范围；Outlook 用 Entra 公共客户端 + PKCE；QQ/163/126 走授权码向导（无 OAuth，01 附录 B）。token/refresh 一律入 KeyStore，401 触发单次静默刷新。
 7. **发送队列**：outbox 状态机（queued→sending→sent/failed，retrying 指数退避 ≤5 次），发送前 SIZE 探测服务器限额，超限明确报错；成功后后台 APPEND 副本到 Sent，不阻塞返回。
 8. **反钓鱼**：解析 Authentication-Results（SPF/DKIM/DMARC）+ 9 位 `risk_flags`，阅读页三态横幅（绿/黄/红）；危险附件与仿冒域名打开前二次确认。
 9. **远程内容默认阻断**：sandbox iframe + CSP + 禁 JS；图片经 Rust 代理（无 cookie、最小 UA、10MB/15s 限额）后以 `jmail-img://` 提供；白名单按发件域 opt-in。
-10. **隐私基线**：邮件数据不出站（仅用户自己的邮件服务商）；更新检查零标识；推送中继/崩溃统计 opt-in 默认关（D-18/D-19）；清单见 §14。
+10. **隐私基线**：邮件数据不出站（仅用户自己的邮件服务商）；更新检查零标识；推送中继/崩溃统计 opt-in 默认关（相关设计决策）；清单见 §14。
 
 ## 1. 选型确认（对齐 02 决策表）
 
 | 本专项关注点 | 权威依据 | 确认与落实 |
 |---|---|---|
-| 协议适配器 / JMAP 预留 | D-03 | `trait MailProvider` 统一"资源 + 变更流 + 批量变更"；imap/pop3/smtp/gmail-api 落地，jmap 仅编译期 |
-| 增量同步 | D-13 | CONDSTORE/QRESYNC 优先 → UID 窗口退化 → POP3 UIDL；UIDVALIDITY 变更 = 新 generation |
-| 冲突 | D-14 | 待上推 sync_op 优先重放、以服务器响应为准；不可应用 → failed + 通知 |
-| 凭据加密 | D-15 | KeyStore trait 三端注入；便携主密码 Argon2id + XChaCha20-Poly1305；密钥材料 zeroize |
-| TLS | D-16 | rustls 统一实现；TLS1.2+ 优先 1.3；强校验硬下线；TOFU 指纹；企业 CA 导入 |
-| 本地库 | D-04 | SQLite(rusqlite bundled) + FTS5 + `jmail` 分词（入库前预分词，02 §9.2 ADR v0.1f/v0.1g）；全库加密为本专项扩展（§17） |
-| 推送中继 / 日志 | D-18/D-19 | 中继零邮件内容 opt-in；日志子系统分文件 + 地址脱敏；禁第三方统计 SDK |
-| E2E | D-17 | rpgp + Autocrypt（M4 Pro），密钥入平台密钥库，本文只预留挂接点 |
+| 协议适配器 / JMAP 预留 | 设计决策 | `trait MailProvider` 统一"资源 + 变更流 + 批量变更"；imap/pop3/smtp/gmail-api 落地，jmap 仅编译期 |
+| 增量同步 | 设计决策 | CONDSTORE/QRESYNC 优先 → UID 窗口退化 → POP3 UIDL；UIDVALIDITY 变更 = 新 generation |
+| 冲突 | 设计决策 | 待上推 sync_op 优先重放、以服务器响应为准；不可应用 → failed + 通知 |
+| 凭据加密 | 设计决策 | KeyStore trait 三端注入；便携主密码 Argon2id + XChaCha20-Poly1305；密钥材料 zeroize |
+| TLS | 设计决策 | rustls 统一实现；TLS1.2+ 优先 1.3；强校验硬下线；TOFU 指纹；企业 CA 导入 |
+| 本地库 | 设计决策 | SQLite(rusqlite bundled) + FTS5 + `jmail` 分词（入库前预分词，02 §9.2 ADR v0.1f/v0.1g）；全库加密为本专项扩展（§17） |
+| 推送中继 / 日志 | 相关设计决策 | 中继零邮件内容 opt-in；日志子系统分文件 + 地址脱敏；禁第三方统计 SDK |
+| E2E | 设计决策 | rpgp + Autocrypt（Pro），密钥入平台密钥库，本文只预留挂接点 |
 | 协议依赖 | 02 §1.1 | `imap-proto`/`async-imap` 解析底座 + 自建客户端状态机；`lettre`（SMTP）；`mail-parser`（MIME）；`reqwest`(rustls)；POP3 自研 |
 
 ## 2. 模块与目录结构
@@ -57,14 +57,14 @@ crates/
       master_password.rs   # Argon2id KDF、限速校验
       secrets.rs           # secrets.enc 格式（wrap db_key + cred_ref 条目）
       db_cipher.rs         # SQLCipher PRAGMA 封装、db_key 生成/包装
-      pgp.rs               # rpgp 挂接点（M4）
+      pgp.rs # rpgp 挂接点
   平台侧注入（不在核心内）：
     windows/ keystore_win.rs   # DPAPI CryptProtectData（用户范围）
     android/ Keystore 实现（Kotlin↔UniFFI 回调）
     ohos/    Asset Store 实现（ArkTS↔NAPI 回调）
 ```
 
-规则沿用 D-01/D-02：UI 层禁直连协议、禁直开 SQLite；平台差异全部经 trait 注入。
+规则沿用 相关设计决策：UI 层禁直连协议、禁直开 SQLite；平台差异全部经 trait 注入。
 
 ## 3. IMAP 增量同步（IDLE / CONDSTORE / QRESYNC）
 
@@ -157,26 +157,26 @@ IMAP/SMTP SASL XOAUTH2 构造同 6.1；发布商验证完成后消除"未验证"
 向导页：图文引导"网页设置开启 IMAP/SMTP → 生成授权码" → 表单录入
 auth_type=app_password → LOGIN/AUTH LOGIN → KeyStore
 授权码错误 → 明确区分"密码错误/未开 IMAP/授权码过期"三类文案
-若厂商未来开放 OAuth → providers.rs 新增常量即可接入，不改状态机（D-03 预留）
+若厂商未来开放 OAuth → providers.rs 新增常量即可接入，不改状态机（设计决策 预留）
 ```
 
 **token 生命周期统一规则**：过期前 5 分钟主动刷新；所有 token 只进 KeyStore、DB 与日志零落地；刷新失败限 1 次，避免锁号；多账户 token 隔离，单账户失败不影响其他账户同步。
 
-## 7. JMAP 预留接口设计（D-03）
+## 7. JMAP 预留接口设计（设计决策）
 
 ```rust
 #[cfg(feature = "jmap")]
 pub struct JmapProvider { /* session: Session, account_id: String, bearer: CredRef */ }
 // GET {server}/.well-known/jmap → capabilities / accounts / primary accounts / eventSourceUrl
 // Email/query(filter,sort) → ids；Email/get(ids, properties) → 映射 message 表
-// Email/changes(sinceState) → created/updated/destroyed → 复用 sync_op 语义与冲突策略(D-14)
+// Email/changes(sinceState) → created/updated/destroyed → 复用 sync_op 语义与冲突策略(设计决策)
 // EventSource push → state 变化事件 → 触发增量（语义对齐 IMAP IDLE）
 ```
 
-- M1 编译期 feature gate，默认 binary 不含 jmap 模块；UI 不露出任何入口（01 §2.1）。
+- 编译期 feature gate，默认 binary 不含 jmap 模块；UI 不露出任何入口（01 §2.1）。
 - Bearer token 与 OAuth 通道同库存储；`trait MailProvider` 已抽象"资源+变更流+批量变更"，JMAP 适配器只需实现 trait，不动同步引擎与 UI。
 
-## 8. TLS 策略（D-16）
+## 8. TLS 策略（设计决策）
 
 ### 8.1 连接器与证书校验
 
@@ -211,7 +211,7 @@ a1 CAPABILITY            # 明文第1次
 
 - 明文连接：默认禁止；仅用户显式开启（设置页红色警示 + 二次确认）；**OAuth 账户硬禁明文**。
 
-## 9. 凭据加密三端实现（D-15）
+## 9. 凭据加密三端实现（设计决策）
 
 ### 9.1 核心接口与密文格式
 
@@ -237,13 +237,13 @@ pub trait KeyStore: Send + Sync {
 
 - DB 与日志只存 `cred_ref`（02 §6.1）；密码输入错误限速（100ms 起指数递增）；主密码不参与 DB 加密直连（见 §10 wrap 设计），改主密码只需重包装 `db_key`。
 
-## 10. 本地库 SQLCipher 加密与 blobs 逐文件 AEAD（ADR D-04a 已通过）
+## 10. 本地库 SQLCipher 加密与 blobs 逐文件 AEAD（ADR 设计决策 已通过）
 
 ### 10.1 构建与启用
 
 - 依赖：`rusqlite` 走 `bundled-sqlcipher` 构建链（libsqlite3-sys 源码编译，`SQLITE_HAS_CODEC`），并在构建 flag 追加 `-DSQLITE_ENABLE_FTS5`（分词为 Rust 侧入库前预分词，02 §9.2 ADR v0.1g，与 codec 无关）。
-- blobs/（raw MIME）逐文件 AEAD（D-04a）：XChaCha20-Poly1305，密钥由 KEK 派生（与 db_key 同一密钥体系，§9.1 wrap 设计）；文件头存 nonce + AEAD tag，密文落 `blobs/<account>/<aa>/<bb>/<sha256>.zst`；D-23 备份包内 blobs 保持密文，恢复需 KEK/db_key。
-- 与 D-04 的 `rusqlite(bundled)` 单一依赖面保持一致：同一 libsqlite3-sys 供应商版本，M0 用 50 万封基准库验证编译链与损耗。
+- blobs/（raw MIME）逐文件 AEAD（设计决策）：XChaCha20-Poly1305，密钥由 KEK 派生（与 db_key 同一密钥体系，§9.1 wrap 设计）；文件头存 nonce + AEAD tag，密文落 `blobs/<account>/<aa>/<bb>/<sha256>.zst`；设计决策 备份包内 blobs 保持密文，恢复需 KEK/db_key。
+- 与 设计决策 的 `rusqlite(bundled)` 单一依赖面保持一致：同一 libsqlite3-sys 供应商版本，M0 用 50 万封基准库验证编译链与损耗。
 
 ### 10.2 打开序列（连接后立即、任何业务语句前）
 
@@ -255,28 +255,28 @@ SELECT count(*) FROM sqlite_master;       -- 触发首次解密校验，失败�
 ```
 
 - `db_key` 生成规则：首次建库随机 32B；安装模式由 DPAPI 加密后入 `secrets.enc`；便携模式由主密码 KEK 包装（§9.1）→ **改主密码/换机 DPAPI 环境变化均无需重写全库**。
-- WAL 兼容：SQLCipher 支持 WAL，`jmail.db-wal` 同密；D-23 备份 zip 中 `jmail.db` 保持密文，`manifest.json` 增记 `encryption: {scheme:"sqlcipher-v1", kdf:"argon2id-wrap-v1"}`，恢复需 db_key（便携=主密码）。
+- WAL 兼容：SQLCipher 支持 WAL，`jmail.db-wal` 同密；设计决策 备份 zip 中 `jmail.db` 保持密文，`manifest.json` 增记 `encryption: {scheme:"sqlcipher-v1", kdf:"argon2id-wrap-v1"}`，恢复需 db_key（便携=主密码）。
 
 ### 10.3 分级策略与性能预算
 
 | 场景 | 默认 | 理由 |
 |---|---|---|
-| Windows / Android / 鸿蒙 全端 | **默认开启**（D-04a 统一口径） | SQLite 走 SQLCipher + blobs/ 逐文件 AEAD，正文/附件/索引全密文落盘；数据随身走，设备丢失即裸奔 |
+| Windows / Android / 鸿蒙 全端 | **默认开启**（设计决策 统一口径） | SQLite 走 SQLCipher + blobs/ 逐文件 AEAD，正文/附件/索引全密文落盘；数据随身走，设备丢失即裸奔 |
 | 性能敏感设备（低端机/老机型） | 可整体降级关闭（设置项） | 降级时首启强提示（明文落盘风险告知）；M0 基准实测超预算（写入 +15% 上限）的机型给出降级建议 |
 
-- 预算：写入 +5~15%、FTS 索引构建同步受影响；**门禁不变**：10 万封搜索 P95 ≤ 100ms（01 M1 硬指标），M0 基准实测超预算则回退为"仅便携模式开启"。
+- 预算：写入 +5~15%、FTS 索引构建同步受影响；**门禁不变**：10 万封搜索 P95 ≤ 100ms（01 硬指标），M0 基准实测超预算则回退为"仅便携模式开启"。
 
 ## 11. 附件与超大邮件策略
 
 | 场景 | 策略 |
 |---|---|
 | 收：附件清单 | FETCH 头时解析 `BODYSTRUCTURE`，列表/阅读页先展示附件条目，`attachment.blob_ref` 惰性填充 |
-| 收：大附件 | >10MB 点击才下载；流式 zstd 解压落 `blobs/<account>/<aa>/<bb>/<sha256>.zst`（内容寻址去重，D-04） |
+| 收：大附件 | >10MB 点击才下载；流式 zstd 解压落 `blobs/<account>/<aa>/<bb>/<sha256>.zst`（内容寻址去重，设计决策） |
 | 收：超大邮件 | >50MB MIME 不整体载入内存（mail-parser 流式）；仅头模式 + 提示 |
 | 发：限额探测 | EHLO `SIZE` 扩展取上限；无 SIZE 扩展按 25MB 预警（主流服务商 15~50MB 不等） |
 | 发：超限 | 本地直接报错并标注超限部分；**不做云中转**（01 附录 A：中转大附件 v2 另立项），提示用户用网盘链接 |
 | 发：Sent 副本 | IMAP APPEND 受服务器 SIZE 限制，失败后台重试，不阻塞发送结果 |
-| 内存红线 | 发送上传与接收下载全程流式（lettre/mail-parser stream），任何单邮件不触发全量内存拷贝 |
+| 内存规范 | 发送上传与接收下载全程流式（lettre/mail-parser stream），任何单邮件不触发全量内存拷贝 |
 
 ## 12. 反钓鱼：SPF / DKIM / DMARC 展示
 
@@ -311,13 +311,13 @@ SELECT count(*) FROM sqlite_master;       -- 触发首次解密校验，失败�
 
 | 数据类别 | 位置 | 保护 | 出站 | 目标 |
 |---|---|---|---|---|
-| 邮件正文/附件/索引 | `jmail.db` + `blobs/` | SQLCipher（§10，**ADR D-04a 已通过**）+ `blobs/` 逐文件 AEAD（XChaCha20-Poly1305，密钥由 KEK 派生），正文/附件/索引全部密文落盘 | 仅同步收发 | 用户自己的邮件服务商 |
+| 邮件正文/附件/索引 | `jmail.db` + `blobs/` | SQLCipher（§10，**ADR 设计决策 已通过**）+ `blobs/` 逐文件 AEAD（XChaCha20-Poly1305，密钥由 KEK 派生），正文/附件/索引全部密文落盘 | 仅同步收发 | 用户自己的邮件服务商 |
 | 凭据 / 授权码 | `secrets.enc` | DPAPI / Keystore / Asset Store / 主密码 KEK | 零 | — |
 | OAuth access/refresh token | KeyStore（cred_ref） | 同上 | 仅令牌交换 | Google / Microsoft |
-| 日志 | `data/logs/` | 子系统分文件，邮箱地址/IP 脱敏（D-19） | 零 | — |
+| 日志 | `data/logs/` | 子系统分文件，邮箱地址/IP 脱敏（设计决策） | 零 | — |
 | 更新检查 | 内存 | 无设备标识、无 cookie | GET latest.json | jmail.cn |
-| 推送 token / watch 注册 | opt-in（D-18） | 中继零邮件内容，元数据级 token | opt-in | jmail.cn 中继 → 厂商推送 |
-| 崩溃统计 | opt-in（D-19） | 自建接收端，地址脱敏 | opt-in | jmail.cn |
+| 推送 token / watch 注册 | opt-in（设计决策） | 中继零邮件内容，元数据级 token | opt-in | jmail.cn 中继 → 厂商推送 |
+| 崩溃统计 | opt-in（设计决策） | 自建接收端，地址脱敏 | opt-in | jmail.cn |
 | 行为遥测/广告 | **不存在** | 承诺写入隐私政策 | 零 | — |
 
 ## 15. 里程碑与验收标准（本专项门禁）
@@ -325,10 +325,10 @@ SELECT count(*) FROM sqlite_master;       -- 触发首次解密校验，失败�
 | 期 | 本专项交付 | 验收标准 |
 |---|---|---|
 | M0 | 4 家邮箱（QQ/163 授权码、Gmail/Outlook OAuth 测试模式）IMAP+SMTP 收发通；IDLE/CONDSTORE 探测；SQLCipher+FTS5 编译链 POC | 50 万封基准库：加密开/关搜索 P95 均达标，损耗 ≤15%；TLS 强校验骨架可拒绝自签 |
-| M1 | 增量同步全链路（3.2/3.3）；SMTP 队列与退避；反钓鱼横幅；图片代理；DPAPI+主密码两态；便携库默认加密 | 01 M1 硬指标：IDLE 新信 ≤5s；搜索 P95 ≤100ms；data 目录明文口令扫描=0；TLS 无任何关闭开关；STARTTLS 二次 CAPABILITY 断言生效 |
-| M1.5 | —（发布安全归更新专项，本文仅引用 02 §2.5 三重校验） | — |
-| M2/M3 | Android Keystore / 鸿蒙 Asset Store 注入；后台 IDLE（前台服务/长时任务）；中继零内容核对 | M2/M3 硬指标中同步与安全项；`allowBackup` 排除凭据与库；无 HMS 环境邮件功能可用 |
-| M4 | Gmail API 公测验证；OAuth 发布商验证；E2E 挂接（D-17） | Gmail 敏感范围验证通过；E2E 收发加解密与 Autocrypt 头互通 |
+| | 增量同步全链路（3.2/3.3）；SMTP 队列与退避；反钓鱼横幅；图片代理；DPAPI+主密码两态；便携库默认加密 | 01 硬指标：IDLE 新信 ≤5s；搜索 P95 ≤100ms；data 目录明文口令扫描=0；TLS 无任何关闭开关；STARTTLS 二次 CAPABILITY 断言生效 |
+| | —（发布安全归更新专项，本文仅引用 02 §2.5 三重校验） | — |
+| | Android Keystore / 鸿蒙 Asset Store 注入；后台 IDLE（前台服务/长时任务）；中继零内容核对 | 硬指标中同步与安全项；`allowBackup` 排除凭据与库；无 HMS 环境邮件功能可用 |
+| | Gmail API 公测验证；OAuth 发布商验证；E2E 挂接（设计决策） | Gmail 敏感范围验证通过；E2E 收发加解密与 Autocrypt 头互通 |
 
 ## 16. 风险与应对
 
@@ -337,7 +337,7 @@ SELECT count(*) FROM sqlite_master;       -- 触发首次解密校验，失败�
 | 国内服务器 IDLE 不稳 / 限频（QQ/163） | 高 | 能力探测缓存 + 账户级轮询降级 + 设置页提示；每账户单飞行（02 §5.2） |
 | QRESYNC 服务器实现差异（modseq 跳变/VANISHED 滥发） | 中 | 每文件夹 modseq 单调性校验，异常即重建 generation；24h FLAGS 全量校正兜底 |
 | STARTTLS 降级剥离（中间人剥明文） | 低 | 升级后二次 CAPABILITY 断言；143 端口无 STARTTLS 即拒绝；明文默认禁止 |
-| SQLCipher+FTS5 编译链冲突 / 损耗超预算 | 中 | M0 POC 用基准库实测；超预算回退"仅便携开启"；否则维持 D-04 原状（凭据加密已兜底） |
+| SQLCipher+FTS5 编译链冲突 / 损耗超预算 | 中 | M0 POC 用基准库实测；超预算回退"仅便携开启"；否则维持 设计决策 原状（凭据加密已兜底） |
 | TOFU 被用户盲目点击信任 | 中 | 弹窗强制展示指纹与告警文案；指纹变化硬阻断；TOFU 记录在账户设置可见可撤销 |
 | OAuth 审核周期拖累公测 | 高 | 内测测试模式 ≤100 用户先行（02 §7.3）；QQ/163 授权码向导为国内主力不受影响 |
 | token 经日志/崩溃转储泄露 | 中 | 日志脱敏层统一过滤 `Authorization/Bearer/token` 字段；密钥材料 zeroize；崩溃统计 opt-in 且默认关 |
@@ -347,4 +347,4 @@ SELECT count(*) FROM sqlite_master;       -- 触发首次解密校验，失败�
 
 | # | 差异点 | 对应权威 | 理由与 ADR 建议 |
 |---|---|---|---|
-| 1 | **本地数据分级加密（D-04a）**：D-04 原仅定义 SQLite+FTS5+jmail 分词器，未含数据库加密；brief/01 的"凭据系统级加密"与便携主密码承诺也只覆盖凭据层 | D-04 | 邮件正文/附件/索引若明文落盘，与 brief §1.2 B 画像（公用电脑、涉密、U 盘便携）及 01 §1.1 P1"邮件在自己手里"承诺存在缺口。**ADR D-04a 已通过（02 §9.2 v0.1a）**：SQLite 走 SQLCipher（bundled-sqlcipher + FTS5 宏），blobs/（raw MIME）逐文件 AEAD（XChaCha20-Poly1305），密钥由 KEK 派生；默认开启，性能敏感设备可整体降级关闭（降级时首启强提示）。本文 §0/§10/§14/§15 已按该口径落地。除本条外，本文全部服从 D-01～D-24，无其他矛盾。 |
+| 1 | **本地数据分级加密（设计决策）**：设计决策 原仅定义 SQLite+FTS5+jmail 分词器，未含数据库加密；brief/01 的"凭据系统级加密"与便携主密码承诺也只覆盖凭据层 | 设计决策 | 邮件正文/附件/索引若明文落盘，与 brief §1.2 B 画像（公用电脑、涉密、U 盘便携）及 01 §1.1 P1"邮件在自己手里"承诺存在缺口。**ADR 设计决策 已通过（02 §9.2 v0.1a）**：SQLite 走 SQLCipher（bundled-sqlcipher + FTS5 宏），blobs/（raw MIME）逐文件 AEAD（XChaCha20-Poly1305），密钥由 KEK 派生；默认开启，性能敏感设备可整体降级关闭（降级时首启强提示）。本文 §0/§10/§14/§15 已按该口径落地。除本条外，本文全部服从 相关设计决策，无其他矛盾。 |

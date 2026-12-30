@@ -1,4 +1,4 @@
-// R-20261221-008：新到达集合纯函数单测（node 直跑，esbuild bundle）。
+// 相关改进：新到达集合纯函数单测（node 直跑，esbuild bundle）。
 // 运行：esbuild bundle 后 node 执行（同 verify-win-0821-features.ps1 惯例）；
 // 桩形状 = 真实类型（SyncArrivalEventLike 是 SyncAllStateDto 的超集子字段）。
 import {

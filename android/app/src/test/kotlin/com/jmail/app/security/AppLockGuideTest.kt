@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * R-20261215-008（用例4）回归：无生物凭据时必须给可行动引导（跳系统设置），非死提示。
+ * 相关改进（设计项）回归：无生物凭据时必须给可行动引导（跳系统设置），非死提示。
  */
 class AppLockGuideTest {
 

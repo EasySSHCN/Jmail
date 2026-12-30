@@ -1,15 +1,15 @@
 //! # jmail-api
 //!
-//! 三端唯一门面（D-01/D-02）：账户/同步/会话/邮件/搜索/撰写发送 的用例入口，
+//! 三端唯一门面（本地优先/分层架构）：账户/同步/会话/邮件/搜索/撰写发送 的用例入口，
 //! async 用例（UniFFI `async_runtime = "tokio"` → Kotlin suspend）+ 同步进度事件流
-//! （tokio mpsc → 回调接口）。UI 层禁止直连 IMAP/SMTP/SQL（架构红线），只经本门面。
+//! （tokio mpsc → 回调接口）。UI 层禁止直连 IMAP/SMTP/SQL（架构规范），只经本门面。
 //!
 //! 绑定通道：
 //! - Windows：staticlib 同进程直链（04 §2.1，零 FFI）；
 //! - Android：UniFFI → Kotlin（05 §3.1；生成物提交 `core/bindings/android/`，CI 校验同步）；
 //! - 鸿蒙：NAPI .so（`aarch64-unknown-linux-ohos` cdylib，06 §4）。
 //!
-//! ID 口径（D-24）：UniFFI 侧 i64 rowid；跨端持久引用才用 ULID 字符串；list_threads 命名。
+//! ID 口径（统一标识）：UniFFI 侧 i64 rowid；跨端持久引用才用 ULID 字符串；list_threads 命名。
 
 pub mod oauth2;
 pub mod ota;
@@ -19,6 +19,12 @@ pub mod vip;
 /// 兼容别名（2026-12-13 Pro→VIP 改名）：历史路径 `jmail_api::pro::*` 继续可用。
 pub use vip as pro;
 mod zipstore;
+// 相关改进：Windows 专用传输后端（非 UniFFI 面；本地先行异步移动 + 跨账号复制）
+mod win_transfer;
+pub use win_transfer::{
+    CrossAccountCopyFailure, CrossAccountCopyResult, WinMoveAccepted, WinMoveAsyncEvent,
+    WinMoveEventCallback,
+};
 
 pub use records::{
     AccountConfig, AccountDeleteReport, AccountSummaryRecord, AttachmentRecord, AttachmentSaved,
@@ -58,18 +64,18 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::mpsc;
 
-/// 免费档账户数上限（01 §2.1「免费账户数 5」权威校验入 core，M1-W3 缺口 #10）。
+/// 免费档账户数上限（01 §2.1「免费账户数 5」权威校验入 core，开发阶段 缺口 #10）。
 pub const FREE_ACCOUNT_LIMIT: i64 = 5;
-/// Pro 设备绑定上限（R-052 P3⑨：VIP 账号 ≤5 台；超出时最旧活跃设备失效。
-/// M2 Pro 侧若分档，改由账号等级查询提供上限，常量退化为默认档）。
+/// Pro 设备绑定上限（相关改进 P3⑨：VIP 账号 ≤5 台；超出时最旧活跃设备失效。
+/// 开发阶段 Pro 侧若分档，改由账号等级查询提供上限，常量退化为默认档）。
 pub const VIP_DEVICE_LIMIT: i64 = 5;
-/// PGP 缺钥策略 meta 键（W25 v1.1：encrypt 发送遇无公钥收件人时）。
+/// PGP 缺钥策略 meta 键（开发阶段 v1.1：encrypt 发送遇无公钥收件人时）。
 /// "allow_plaintext"（默认，缺钥收件人整封明文发送）| "reject"（直接拒绝发送）。
 pub const PGP_MISSING_KEY_POLICY_META: &str = "pgp.missing_key_policy";
-/// 连接测试单协议超时（W2 壳侧口径上移：IMAP/SMTP 各 20s）。
+/// 连接测试单协议超时（开发阶段 壳侧口径上移：IMAP/SMTP 各 20s）。
 pub const CONNECTION_TEST_TIMEOUT: Duration = Duration::from_secs(20);
 
-/// R-20261204-091⑤：删除文件夹错误友好化——FK 残留兜底文案（级联修复后理论上
+/// 相关改进⑤：删除文件夹错误友好化——FK 残留兜底文案（级联修复后理论上
 /// 不再出现；保留兜底防新增引用表漂移），其余错误原样透传。
 fn friendly_delete_err(e: JmailError) -> JmailError {
     match &e {
@@ -80,7 +86,7 @@ fn friendly_delete_err(e: JmailError) -> JmailError {
     }
 }
 
-/// R-20261211-019：业务校验错误「原文上浮」——`db_call` 把 StoreError 统一折进
+/// 相关改进：业务校验错误「原文上浮」——`db_call` 把 StoreError 统一折进
 /// `JmailError::Store(StoreError::to_string())`（展示成「存储层: config: 中文原因」，
 /// 双层前缀）。归属/存在性这类用户可理解的拒绝走本函数：剥掉 StoreError 的
 /// 分类前缀，中文原文直挂到语义对应的门面变体上，前端 toast 可读。
@@ -178,7 +184,7 @@ pub fn api_version() -> String {
     )
 }
 
-/// 三端同一 schema_version（D-23；启动时与 UI 侧校验，不匹配 fail-fast）。
+/// 三端同一 schema_version（三端同库；启动时与 UI 侧校验，不匹配 fail-fast）。
 #[uniffi::export]
 pub fn schema_version() -> i64 {
     jmail_model::SCHEMA_VERSION
@@ -223,7 +229,7 @@ impl JmailCore {
         crate::ota::ota_mobile_public_key()
     }
 
-    /// ── 匿名设备统计上报原语（R-20261214-004 · stats.rs）────────────────
+    /// ── 匿名设备统计上报原语（相关改进 · stats.rs）────────────────
     /// fail-silent：以下方法绝不抛错、绝不 panic；失败静默并计入退避。
 
     /// 统计开关当前状态（默认见 `stats::STATS_DEFAULT_ENABLED`）。
@@ -271,9 +277,17 @@ impl JmailCore {
             return 0;
         }
         // envkey：GET 公开信封密钥（与官网反馈表单同源，设计上公开）
-        let text = match jmail_protocol::https_get(&rep.envkey_endpoint).await {
-            Ok(t) => t,
-            Err(_) => return 0,
+        // Android 无 Rust tokio reactor（UniFFI Kotlin dispatcher 驱动 poll）——
+        // 裸 .await 网络即 `there is no reactor running`（panic=abort 进程死）；
+        // 网络段必须包 self.rt.spawn（同 fetch_latest_update_json / Android P0 水印模式）。
+        let envkey_endpoint = rep.envkey_endpoint.clone();
+        let rt = self.rt.clone();
+        let text = match rt
+            .spawn(async move { jmail_protocol::https_get(&envkey_endpoint).await })
+            .await
+        {
+            Ok(Ok(t)) => t,
+            _ => return 0, // 网络失败 / join error：fail-silent，与既有 Err → 0 同口径
         };
         let master_b64 = match serde_json::from_str::<serde_json::Value>(&text) {
             Ok(v) => match v["master"].as_str() {
@@ -303,12 +317,19 @@ impl JmailCore {
                     break;
                 }
             };
-            match jmail_protocol::https_post_json(&rep.endpoint, &env).await {
-                Ok(_) => {
+            // 每条 POST 网络段同样包 rt.spawn（Android 无 Rust tokio reactor）。
+            let endpoint = rep.endpoint.clone();
+            let rt = self.rt.clone();
+            let post = rt
+                .spawn(async move { jmail_protocol::https_post_json(&endpoint, &env).await })
+                .await;
+            match post {
+                Ok(Ok(_)) => {
                     rep.mark_sent(now);
                     sent += 1;
                 }
-                Err(_) => {
+                _ => {
+                    // Err / join error 同口径计入退避并终止本轮（fail-silent）。
                     rep.mark_failed(now);
                     break;
                 }
@@ -341,7 +362,7 @@ fn blob_kek_from_db_key(db_key: &[u8]) -> [u8; 32] {
         .into()
 }
 
-/// M1-W34（R-20261204-102）：proxy.json 加载——无文件/损坏 JSON → 直连
+/// 开发阶段（相关改进）：proxy.json 加载——无文件/损坏 JSON → 直连
 /// （保守降级口径同壳侧 credMode；代理配置损坏不阻塞启动）。
 fn load_proxy_config(data_dir: &Path) -> ProxyConfig {
     std::fs::read_to_string(data_dir.join("proxy.json"))
@@ -350,7 +371,7 @@ fn load_proxy_config(data_dir: &Path) -> ProxyConfig {
         .unwrap_or_else(ProxyConfig::none)
 }
 
-/// M1-W34：proxy.json 原子写（tmp + rename，同 ui-config 壳侧套路）。
+/// 开发阶段：proxy.json 原子写（tmp + rename，同 ui-config 壳侧套路）。
 fn save_proxy_config(data_dir: &Path, cfg: &ProxyConfig) -> Result<(), String> {
     let dir = data_dir;
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
@@ -372,7 +393,7 @@ struct SendTask {
     mime: Vec<u8>,
     message_id: String,
     subject: Option<String>,
-    /// W25 v1.1：PGP 处理注记（加密/签名/缺钥明文），拼入发送回执 detail。
+    /// 开发阶段 v1.1：PGP 处理注记（加密/签名/缺钥明文），拼入发送回执 detail。
     pgp_note: String,
 }
 
@@ -382,22 +403,22 @@ pub struct JmailCore {
     rt: Arc<tokio::runtime::Runtime>,
     db: Arc<Mutex<Store>>,
     blob: Arc<BlobStore>,
-    /// W15 R-W4#2：凭据库可切换（主密码三选一）→ RwLock 包一层；读侧快照
+    /// 开发阶段 开发阶段#2：凭据库可切换（主密码三选一）→ RwLock 包一层；读侧快照
     /// clone Arc（持有期不阻塞模式切换写侧）。
     keystore: std::sync::RwLock<Arc<dyn CredentialStore>>,
     keystore_kind: std::sync::RwLock<String>,
-    /// W15：data 根（secrets.enc 重包装定位；主密码三选一切换用）。
+    /// 开发阶段：data 根（secrets.enc 重包装定位；主密码三选一切换用）。
     data_dir: PathBuf,
     /// core-cap：库文件绝对路径（备份/恢复的文件级快照依据；内存档 = None）。
     db_path: Option<PathBuf>,
-    /// W15：db_key 内存驻留（模式重包装复用同一密钥 → jmail.db 永不重 key）。
+    /// 开发阶段：db_key 内存驻留（模式重包装复用同一密钥 → jmail.db 永不重 key）。
     db_key: Vec<u8>,
-    /// W12 R-020：进行中同步的取消旗标（account_id → flag；sync_account 注册/
+    /// 开发阶段 相关改进：进行中同步的取消旗标（account_id → flag；sync_account 注册/
     /// 结束移除；cancel_sync 置位 → SyncEngine 安全终止并保留已拉取数据）。
     running_syncs: std::sync::Mutex<std::collections::HashMap<i64, Arc<std::sync::atomic::AtomicBool>>>,
     /// core-cap：IDLE 实时通道（account_id → 占位/运行槽；start/stop_idle）。
     idle_loops: std::sync::Mutex<std::collections::HashMap<i64, IdleSlot>>,
-    /// M1-W34（R-20261204-102）：代理配置（网络 Tab 三按钮；proxy.json 持久化，
+    /// 开发阶段（相关改进）：代理配置（网络 Tab 三按钮；proxy.json 持久化，
     /// RwLock 热更新——下次 IMAP/SMTP 连接即用新代理，无需重启）。
     proxy: std::sync::RwLock<ProxyConfig>,
 }
@@ -420,7 +441,7 @@ impl IdleSlot {
     }
 }
 
-// ── R-20261204-103⑤⑥：COPY 被拒 stale 复核决策（模块级纯函数，单测锚点）────
+// ── 相关改进⑤⑥：COPY 被拒 stale 复核决策（模块级纯函数，单测锚点）────
 // 注意：不得驻留 #[uniffi::export] 块（uniffi 导出块内方法一律进 FFI 面）。
 /// 「Mails not exist / already deleted or filtered」= QQ 反垃圾把源件服务端
 /// 清理/过滤的判定文案（验收方实测三封真实退信全中）；入参任意大小写（内部归一）。
@@ -516,10 +537,10 @@ impl JmailCore {
         Arc::clone(&self.db)
     }
 
-    // ── M1-W34（R-20261204-102）：代理内部助手（非 FFI 面；FFI 走下方扁平签名）──
+    // ── 开发阶段（相关改进）：代理内部助手（非 FFI 面；FFI 走下方扁平签名）──
 
     /// 系统代理 provider（Windows = WinINET 注册表默认实现；非 Windows = None——
-    /// D-02：各端壳实现 ProxyProvider 注入；当前三端构造入口统一在此）。
+    /// 分层架构：各端壳实现 ProxyProvider 注入；当前三端构造入口统一在此）。
     fn proxy_provider() -> Box<dyn ProxyProvider> {
         #[cfg(windows)]
         {
@@ -542,7 +563,7 @@ impl JmailCore {
     }
 }
 
-// ── Windows 0.8.21（R-20261220-006）：批量移动（非 UniFFI 导出块）──────────────
+// ── Windows 0.8.21（相关改进）：批量移动（非 UniFFI 导出块）──────────────
 // 复用单封 `move_message` 语义（lib.rs 同文件）：
 // - 目标夹未同步（本地先行）：逐封 push_sync_op(Move) + move_message_to_folder，不触网；
 // - 目标夹已同步：按 (account_id, source_remote) 分组，每组**一次** connect/login/select，
@@ -751,7 +772,7 @@ async fn batch_copy_group(
 }
 
 impl JmailCore {
-    /// Windows 0.8.21（R-20261220-006）：批量移动邮件到目标文件夹（**非 UniFFI 导出**）。
+    /// Windows 0.8.21（相关改进）：批量移动邮件到目标文件夹（**非 UniFFI 导出**）。
     ///
     /// - 空集 → 空结果（不触网）；输入先按出现顺序去重（无重复 op / 无重复本地迁移）；
     /// - 目标夹不存在 → `Err(NotFound)`（调用级参数错误，整批不执行）；
@@ -1019,7 +1040,7 @@ impl JmailCore {
 impl JmailCore {
     /// 打开（或创建）核心：data_dir 下 `secrets.enc`（凭据/db_key 包装）+ `jmail.db`（SQLCipher）。
     ///
-    /// 凭据库选择（D-15 / 04 §4.3 三选一）：
+    /// 凭据库选择（凭据保管 / 04 §4.3 三选一）：
     /// - `master_password = Some` → 便携主密码模式（Argon2id + XChaCha20，任意平台）；
     /// - `None` + Windows → DPAPI 安装模式；
     /// - `None` + 非 Windows → 内存档"不保存凭据"（库走内存，重启即弃；开发/降级口径）。
@@ -1064,7 +1085,7 @@ impl JmailCore {
             None => {
                 #[cfg(windows)]
                 {
-                    // M1-W3（D-02 修正）：DPAPI 全部经 jmail_platform 注入的 provider，
+                    // 开发阶段（分层架构 修正）：DPAPI 全部经 jmail_platform 注入的 provider，
                     // 门面内零平台 FFI；db_key 包装与凭据库共用同一 provider 实例。
                     let provider: Arc<dyn DpapiProvider> = Arc::new(WindowsDpapiProvider::new());
                     let (key, keystore) = if secrets_path.exists() {
@@ -1110,7 +1131,7 @@ impl JmailCore {
         };
 
         let blob = Arc::new(BlobStore::new(data.join("blobs"), blob_kek_from_db_key(&db_key)));
-        // R-20261203-006 ③ 存量迁移（首启一次性）：W6 前入库的 TEXT 段源文
+        // 相关改进 ③ 存量迁移（首启一次性）：开发阶段 前入库的 TEXT 段源文
         // body_text 批量二次解析 + snippet/fts 重算（meta 幂等；失败不阻塞启动，
         // 读取投影兜底仍覆盖未迁移行）。
         let migrated = {
@@ -1120,7 +1141,7 @@ impl JmailCore {
         if migrated > 0 {
             eprintln!("jmail: 存量 MIME 源文正文迁移完成 {migrated} 封");
         }
-        // W14 R-20261204-037：CSS 残留一次性清洗回写（三轮泄漏根治；meta 幂等）
+        // 开发阶段 相关改进：CSS 残留一次性清洗回写（三轮泄漏根治；meta 幂等）
         let css_cleaned = {
             let store = &store;
             store.migrate_css_residue().unwrap_or(0)
@@ -1128,7 +1149,7 @@ impl JmailCore {
         if css_cleaned > 0 {
             eprintln!("jmail: 存量 CSS 残留正文清洗完成 {css_cleaned} 封");
         }
-        // R-20261219（项目负责人 0.8.17 现场）：存量裸 base64 正文离线自愈——修复只在
+        // 相关改进（项目负责人 0.8.17 现场）：存量裸 base64 正文离线自愈——修复只在
         // full_sync 收尾触发，升级后仅打开应用阅读旧邮件永不执行；启动迁移链
         // 直接做高置信本地解码（不依赖网络/不依赖用户点「收取」）。
         let b64_healed = {
@@ -1153,7 +1174,7 @@ impl JmailCore {
         })
     }
 
-    /// W15 R-W4#2：「不保存凭据」档构造（04 §4.3 三选一，全平台可用——
+    /// 开发阶段 开发阶段#2：「不保存凭据」档构造（04 §4.3 三选一，全平台可用——
     /// Windows 亦可显式选择）。凭据内存档 + 库**内存**（重启即弃）；blob 走
     /// `blobs-ephemeral` 独立根（运行期随机 db_key 派生 KEK，旧文件不可解，
     /// 与持久模式 blobs 互不污染）。
@@ -1186,7 +1207,7 @@ impl JmailCore {
         })
     }
 
-    /// W12 R-020：请求取消进行中的同步（安全终止：已拉取数据一致落库）。
+    /// 开发阶段 相关改进：请求取消进行中的同步（安全终止：已拉取数据一致落库）。
     /// 返回是否确实有进行中的同步被置位（无则 false——未在跑/已完成）。
     pub fn cancel_sync(&self, account_id: i64) -> bool {
         let Ok(guard) = self.running_syncs.lock() else {
@@ -1198,7 +1219,7 @@ impl JmailCore {
             .is_some()
     }
 
-    /// W12 R-020：当前是否有该账号的同步在进行。
+    /// 开发阶段 相关改进：当前是否有该账号的同步在进行。
     pub fn is_syncing(&self, account_id: i64) -> bool {
         self.running_syncs
             .lock()
@@ -1206,7 +1227,7 @@ impl JmailCore {
             .unwrap_or(false)
     }
 
-    /// W12 R-20261204-025：升级清单拉取（https GET latest.json 原文；
+    /// 开发阶段 相关改进：升级清单拉取（https GET latest.json 原文；
     /// 解析与版本比较在壳侧——版本号来源 tauri package_info）。
     pub async fn fetch_latest_update_json(&self, url: &str) -> Result<String, JmailError> {
         // Android 无 Rust tokio reactor（UniFFI Kotlin dispatcher 驱动 poll）——
@@ -1223,7 +1244,7 @@ impl JmailCore {
     /// `fetch_latest_update_json` 同链路，仅多传 `allow_insecure_debug_tls`——
     /// true 且目标全部解析地址为私网/回环时跳过证书校验（jmail-protocol 内门控，
     /// 公网目标即使 true 也拒）。**release/既有调用恒传 false（或走旧方法），
-    /// 字节语义零变化**；D-16/v0.1k（rustls 锁 ring + webpki-roots only）不推翻。
+    /// 字节语义零变化**；传输安全/v0.1k（rustls 锁 ring + webpki-roots only）不推翻。
     pub async fn fetch_latest_update_json_debug_tls(
         &self,
         url: &str,
@@ -1239,14 +1260,14 @@ impl JmailCore {
             .map_err(JmailError::from)
     }
 
-    /// W14 R-048：转移邮件到目标文件夹（远端 UID COPY + 源 \Deleted 标记先行 →
+    /// 开发阶段 相关改进：转移邮件到目标文件夹（远端 UID COPY + 源 \Deleted 标记先行 →
     /// 本地 folder 迁移；目标须同账号。OAuth 账户远端操作暂未支持）。
     pub async fn move_message(
         &self,
         message_id: i64,
         target_folder_id: i64,
     ) -> Result<(), JmailError> {
-        // 本地定位（uid/源 folder remote/账号；R-103⑤⑥ 补取 Message-ID 头供
+        // 本地定位（uid/源 folder remote/账号；相关改进⑤⑥ 补取 Message-ID 头供
         // stale 复核 `UID SEARCH HEADER Message-ID` 寻真）
         let (account_id, uid, source_remote, message_id_header): (i64, i64, String, String) = {
             let s = self.db.clone();
@@ -1260,7 +1281,7 @@ impl JmailCore {
             (m.account_id, m.uid, f.remote_name, m.message_id)
         };
         // 目标文件夹校验（同账号）
-        // R-20261204-103⑪（W35 追加）：补取 is_synced——目标夹未同步（本地先行
+        // 相关改进⑪（开发阶段 追加）：补取 is_synced——目标夹未同步（本地先行
         // 新建夹，远端尚未落地/未确认）时直连远端 COPY 必撞
         // `[NONEXISTENT] Folder not exist!`（验收方副本实证）。
         let (target_remote, target_synced): (String, bool) = {
@@ -1274,9 +1295,9 @@ impl JmailCore {
             }
             (f.remote_name, f.is_synced)
         };
-        // ADR v0.2b 离线容错推广（W35 追加）：目标夹未同步 → **本地先行，不触网**
+        // ADR v0.2b 离线容错推广（开发阶段 追加）：目标夹未同步 → **本地先行，不触网**
         // ——本地立即迁移（用户可见成功）+ move 意图入 sync_op 队列（带源/目标
-        // 远端名），待收取回放完成 CREATE 后自动执行 UID COPY（沿用 W35 stale/
+        // 远端名），待收取回放完成 CREATE 后自动执行 UID COPY（沿用 开发阶段 stale/
         // COPYUID 语义；回放器按 create 深度序先建目标夹再 COPY）。目标夹已
         // 同步时走下方远端先行原语义，行为零变化。
         if !target_synced {
@@ -1305,7 +1326,7 @@ impl JmailCore {
             return Ok(());
         }
         // 远端先行（同 delete_folder 模式；失败即报错不落本地）
-        // R-20261204-100⑦：COPY = 转移的**实质完成点**——COPY 成功后邮件已在
+        // 相关改进⑦：COPY = 转移的**实质完成点**——COPY 成功后邮件已在
         // 目标夹，此后 \Deleted 标记/EXPUNGE 属清理步骤。验收方实测：MOVE 实际
         // 成功但弹报错（后续清理步骤失败被整报）→ 成功路径静默：清理步骤
         // 尽力而为（失败仅 stderr 记录，由下次同步收敛）；本地迁移同理
@@ -1313,12 +1334,12 @@ impl JmailCore {
         // ⑦追加：目标夹新 UID 回写——COPY 后邮件在目标夹获得新 UID，经
         // 目标夹 UIDNEXT-1 推定（select 目标夹即得）；不回写则后续远端操作
         // （取消垃圾等）按旧 uid 寻址 = QQ NONEXISTENT（验收方实测缺陷根因）。
-        // R-20261204-103⑤⑥（W35，验收方真实库复现）：QQ 反垃圾会把 INBOX/垃圾夹
+        // 相关改进⑤⑥（开发阶段，验收方真实库复现）：QQ 反垃圾会把 INBOX/垃圾夹
         // 原件**服务端直接清理或过滤走**，本地行 stale——COPY 被拒
         // `[NONEXISTENT] Mails not exist, maybe already deleted or filtered`
         // （验收方实测三封真实退信全中）。语义上服务端已无此件 → 本地迁移收敛
         // **不报错**（邮件视图中入目标夹，服务端一致性由同步收敛）。
-        // R-20261204-103⑪（W35，验收方副本复现 COPY 被拒 `[NONEXISTENT] Folder
+        // 相关改进⑪（开发阶段，验收方副本复现 COPY 被拒 `[NONEXISTENT] Folder
         // not exist!`）：目标夹为本地先行新建（ADR v0.2b）远端尚未落地——
         // CREATE 目标夹后重试 COPY 一次（幂等：已存在类拒绝同样重试）。
         let (stale_source, new_uid): (bool, i64) = {
@@ -1338,7 +1359,7 @@ impl JmailCore {
                 c.connect().await?;
                 c.login(&user, &secret).await?;
                 c.select(&source_remote).await?;
-                // R-103⑤⑥：COPYUID 捕获（固有方法，RFC 4315）——成功路径真实
+                // 相关改进⑤⑥：COPYUID 捕获（固有方法，RFC 4315）——成功路径真实
                 // (uidvalidity, uid)；(0,0) = 老服务器无 UIDPLUS → 回退 UIDNEXT-1 推定。
                 let mut copied: Option<(u32, u32)> = None;
                 match c
@@ -1495,10 +1516,10 @@ impl JmailCore {
         if stale_source {
             return Ok(());
         }
-        // 本地迁移 + sync_op（回放幂等；STORE 回放 W15 已上线）——
-        // R-20261204-100⑦：远端已转移成功时本地失败仅记录，不弹错
+        // 本地迁移 + sync_op（回放幂等；STORE 回放 开发阶段 已上线）——
+        // 相关改进⑦：远端已转移成功时本地失败仅记录，不弹错
         //（列表旧位残留由下次同步收敛）。
-        // R-103⑥：迁移+uid 回写走同事务（move_message_to_folder_and_uid）——
+        // 相关改进⑥：迁移+uid 回写走同事务（move_message_to_folder_and_uid）——
         // UNIQUE(folder_id,uid,uidvalidity) 撞键整体回滚并上抛明确错误（不静默）。
         let uid_write = move |s: &jmail_store::Store| -> Result<(), jmail_store::StoreError> {
             if new_uid > 0 {
@@ -1543,10 +1564,10 @@ impl JmailCore {
         Ok(())
     }
 
-    /// W14 R-081：复制邮件到目标文件夹（远端 UID COPY **不删源**——与 move 的
+    /// 开发阶段 相关改进：复制邮件到目标文件夹（远端 UID COPY **不删源**——与 move 的
     /// 唯一差别 = 无 \Deleted/CLOSE；本地插入目标夹副本行（新 uid=max+1，原
     /// flags 保持）列表立即可见，后续同步按 message_id 去重收敛。最小侵入：
-    /// protocol copy_uid 复用（R-048 已有），零 protocol 改动。
+    /// protocol copy_uid 复用（相关改进 已有），零 protocol 改动。
     pub async fn copy_message(
         &self,
         message_id: i64,
@@ -1564,7 +1585,7 @@ impl JmailCore {
                 .ok_or_else(|| JmailError::NotFound(format!("folder {}", m.folder_id)))?;
             (m.account_id, m.uid, f.remote_name, m)
         };
-        // 目标夹校验（同账号）+ R-103⑪ 追加：取 is_synced（未同步目标夹判定）
+        // 目标夹校验（同账号）+ 相关改进⑪ 追加：取 is_synced（未同步目标夹判定）
         let (target_remote, target_synced): (String, bool) = {
             let s = self.db.clone();
             let g = s.lock().map_err(|e| JmailError::Store(format!("db poisoned: {e}")))?;
@@ -1576,7 +1597,7 @@ impl JmailCore {
             }
             (f.remote_name, f.is_synced)
         };
-        // ADR v0.2b 离线容错推广（W35 追加）：目标夹未同步 → **本地先行，不触网**
+        // ADR v0.2b 离线容错推广（开发阶段 追加）：目标夹未同步 → **本地先行，不触网**
         // ——本地立即插入副本行（max+1，原 flags 保持，列表立即可见）+ copy 意图
         // 入队；收取回放 CREATE 目标夹后自动 UID COPY。已同步目标夹走远端先行
         // 原语义（下方），零回归。
@@ -1642,8 +1663,8 @@ impl JmailCore {
                 c.connect().await?;
                 c.login(&user, &secret).await?;
                 c.select(&source_remote).await?;
-                // R-103⑤⑥：固有 copy_uid_with_copyuid（解析 COPYUID；本地副本行
-                // uid 仍走 R-081 的 max+1 口径，COPYUID 不落库）
+                // 相关改进⑤⑥：固有 copy_uid_with_copyuid（解析 COPYUID；本地副本行
+                // uid 仍走 相关改进 的 max+1 口径，COPYUID 不落库）
                 if let Err(copy_err) = c
                     .copy_uid_with_copyuid(&source_remote, uid as u32, &target_remote)
                     .await
@@ -1786,12 +1807,12 @@ impl JmailCore {
             acc.imap_security.ok_or_else(|| JmailError::Config("账户缺 imap_security".into()))?;
         let is_oauth = acc.auth_type == AuthType::OAuth2;
         if !jmail_protocol::plaintext_allowed(security, is_oauth) {
-            return Err(JmailError::Config("OAuth 账户禁止明文 IMAP（D-16/07 §8.3）".into()));
+            return Err(JmailError::Config("OAuth 账户禁止明文 IMAP（安全策略 §8.3）".into()));
         }
         let secret = self.keystore().get(&acc.cred_ref).await.map_err(JmailError::from)?;
         let secret = String::from_utf8(secret.as_bytes().to_vec())
             .map_err(|_| JmailError::Crypto("凭据非 UTF-8".into()))?;
-        // R-20261211-030：OAuth2 账户的 access token 由「浏览器授权 → code 换 token」
+        // 相关改进：OAuth2 账户的 access token 由「浏览器授权 → code 换 token」
         // 流程写入 keystore；若用户只是选了 OAuth2 档却没走授权（凭据为空），必须给
         // **明确错误**，而不是把空串丢给服务器换取含糊的认证失败。
         // 这也是真机判据⑤「选 OAuth2 档应报 CLIENT_ID 类明确错误」的落点。
@@ -1801,7 +1822,7 @@ impl JmailCore {
                     .into(),
             ));
         }
-        // M1-W34：代理注入（None=直连回归；配置非法 → Err 上抛，杜绝静默直连）
+        // 开发阶段：代理注入（None=直连回归；配置非法 → Err 上抛，杜绝静默直连）
         let icfg = ImapConfig::new(host, port, security).with_proxy(self.proxy_target().map_err(JmailError::Config)?);
         Ok((icfg, acc.email.clone(), secret, is_oauth))
     }
@@ -1822,12 +1843,12 @@ impl JmailCore {
             acc.smtp_security.ok_or_else(|| JmailError::Config("账户缺 smtp_security".into()))?;
         let is_oauth = acc.auth_type == AuthType::OAuth2;
         if !jmail_protocol::plaintext_allowed(security, is_oauth) {
-            return Err(JmailError::Config("OAuth 账户禁止明文 SMTP（D-16/07 §5/§8.3）".into()));
+            return Err(JmailError::Config("OAuth 账户禁止明文 SMTP（安全策略 §5/§8.3）".into()));
         }
         let secret = self.keystore().get(&acc.cred_ref).await.map_err(JmailError::from)?;
         let secret = String::from_utf8(secret.as_bytes().to_vec())
             .map_err(|_| JmailError::Crypto("凭据非 UTF-8".into()))?;
-        // M1-W34：代理注入（同 imap_params 口径）
+        // 开发阶段：代理注入（同 imap_params 口径）
         let scfg = jmail_protocol::smtp::SmtpConfig::new(host, port, security)
             .with_proxy(self.proxy_target().map_err(JmailError::Config)?);
         Ok((scfg, acc.email, secret))
@@ -1855,7 +1876,7 @@ impl JmailCore {
             uuid: jmail_model::new_ulid(),
             account_id: task.account_id,
             folder_id,
-            // 本地副本占位 UID（APPENDUID 回填 → W2；负 uidvalidity 标记未对账）
+            // 本地副本占位 UID（APPENDUID 回填 → 开发阶段；负 uidvalidity 标记未对账）
             uid: (jmail_model::now_epoch_ms() % 1_000_000_000) as i64,
             uidvalidity: -uidvalidity.max(1),
             message_id: task.message_id.clone(),
@@ -1898,7 +1919,7 @@ impl JmailCore {
             .spawn(async move {
                 let mut c = SmtpClient::new(smtp_cfg);
                 c.connect().await?;
-                // R-20261203-005：AUTH 机制协商（LOGIN 优先于 PLAIN；QQ 仅 LOGIN 可用）
+                // 相关改进：AUTH 机制协商（LOGIN 优先于 PLAIN；QQ 仅 LOGIN 可用）
                 c.auth(&from_email, &secret).await?;
                 let reply = c.send(&from_email, &rcpts, &mime).await?;
                 c.quit().await?;
@@ -1984,11 +2005,27 @@ impl JmailCore {
     }
 }
 
+/// 投影层补填 `safe_html`（`get_message` 与 `list_thread_messages` 共用）：
+/// `body_html_ref` → blobs 读出 → ammonia 白名单净化 → 过滤存量 MIME 源文误存
+/// （开发阶段）。非 HTML 消息（ref = None）保持 `safe_html = None`。只做同步 blob 读，
+/// 不跨 await、不持 DB 锁。放 impl 外避免被 `#[uniffi::export]` 当 FFI 方法导出。
+fn fill_safe_html(blob: &BlobStore, rec: &mut MessageRecord, body_html_ref: Option<&str>) {
+    if let Some(r) = body_html_ref {
+        let sanitized = blob
+            .read(r)
+            .ok()
+            .map(|raw| jmail_mail::sanitize_html(&String::from_utf8_lossy(&raw)));
+        // 存量兜底：blobs 里的 HTML 若仍是源文形态（开发阶段 误存）→ 丢弃，
+        // 阅读窗回落 body_text（已二次解析），绝不渲染 MIME 源文。
+        rec.safe_html = sanitized.filter(|h| !jmail_mail::looks_like_mime_body(h));
+    }
+}
+
 #[uniffi::export(async_runtime = "tokio")]
 impl JmailCore {
     /// 添加账户（手动 IMAP/SMTP 配置 + 口令/授权码；凭据经 KeyStore 落盘）。返回 account_id。
-    /// 免费档上限 5 账户在 core 权威校验（01 §2.1；M1-W3 缺口 #10 从 UI 上移）。
-        /// W14 R-093①：重新授权（密码重验证）——读库配置 + 新凭据 test_connection
+    /// 免费档上限 5 账户在 core 权威校验（01 §2.1；开发阶段 缺口 #10 从 UI 上移）。
+        /// 开发阶段 相关改进①：重新授权（密码重验证）——读库配置 + 新凭据 test_connection
     /// 复用（IMAP/SMTP 分探）→ **成功才**覆盖 KeyStore（失败旧凭据保留）。
     pub async fn update_account_secret(
         &self,
@@ -2026,7 +2063,7 @@ impl JmailCore {
         Ok(())
     }
     pub async fn add_account(&self, cfg: AccountConfig, secret: String) -> Result<i64, JmailError> {
-        // R-20261211-033（真机判据④挖出）：OAuth2 凭据必须是**授权流写入的访问令牌**，
+        // 相关改进（真机判据④挖出）：OAuth2 凭据必须是**授权流写入的访问令牌**，
         // 不接受手填密码。此前只在 imap_params 里判「secret 是否为空」——填个密码即绕过
         // （真机实录 addAccount id=2 provider=IMAP authType=O_AUTH2 竟保存成功，直到同步才报 DNS 错误）。
         // 现在在 add_account 阶段即拒绝，并给明确文案。约定：授权流写 keystore 时加 oauth2: 前缀。
@@ -2170,13 +2207,13 @@ impl JmailCore {
     }
 
     /// 全量首同步（folders + 最近 N=500 封 + FTS 索引），进度经回调**实时**推送
-    /// （M1-W3 缺口 #7：W1 为完成后回放，现改 mpsc → 转发任务即时回调）。
+    /// （开发阶段 缺口 #7：开发阶段 为完成后回放，现改 mpsc → 转发任务即时回调）。
     pub async fn sync_account(
         &self,
         account_id: i64,
         cb: Box<dyn SyncProgressCallback>,
     ) -> Result<SyncReport, JmailError> {
-        // R-20261211-026（方案 §2.1「账户 IMAP/POP3/SMTP」+「首次同步/增量」）：
+        // 相关改进（方案 §2.1「账户 IMAP/POP3/SMTP」+「首次同步/增量」）：
         // 按 `sync_plan(provider)` 显式分流——POP3 的 UIDL/RETR 语义与 IMAP 的
         // UID 窗口不可互换，硬塞进 full_sync() 会算错增量。
         let provider = self
@@ -2204,7 +2241,7 @@ impl JmailCore {
             )));
         }
         let (imap_cfg, user, secret, is_oauth) = self.imap_params(account_id).await?;
-        // T2（R-20261211-007 收信窗口生效）：账户设置的天数注入引擎——引擎只在
+        // T2（相关改进 收信窗口生效）：账户设置的天数注入引擎——引擎只在
         // **首同步**把它转成 IMAP `SINCE` 裁剪（0/≥36500 = 全量；增量永不裁剪）。
         let window_days = self
             .db_call(move |s| s.get_account(account_id))
@@ -2215,7 +2252,7 @@ impl JmailCore {
         let db = self.db.clone();
         let rt = self.rt.clone();
         let blob = self.blob.clone();
-        // W12 R-020：取消旗标注册（cancel_sync 可随时置位）
+        // 开发阶段 相关改进：取消旗标注册（cancel_sync 可随时置位）
         let cancel_flag = Arc::new(std::sync::atomic::AtomicBool::new(false));
         {
             let mut guard = self
@@ -2242,8 +2279,8 @@ impl JmailCore {
             Ok::<_, JmailError>(outcome)
         });
         // 实时转发任务：事件到达即回调（tx 在同步任务结束时 drop → 本任务自然收尾）
-        // W26：逐封新邮件 rowid 同步收集（收尾统一应用 incoming 过滤规则——
-        // R-052 P1② 执行引擎挂收信链；动作全部本地先行，见 apply_rules_to_new_mail）。
+        // 开发阶段：逐封新邮件 rowid 同步收集（收尾统一应用 incoming 过滤规则——
+        // 相关改进 P1② 执行引擎挂收信链；动作全部本地先行，见 apply_rules_to_new_mail）。
         let new_mail_ids = Arc::new(Mutex::new(Vec::<i64>::new()));
         let forward = {
             let rt = self.rt.clone();
@@ -2274,10 +2311,10 @@ impl JmailCore {
         let report = result??;
         // 等转发收尾（同步任务结束后残留事件冲刷）
         let _ = forward.await;
-        // R-20261203-013 ②：同步是写密集段——收尾主动 TRUNCATE checkpoint，
+        // 相关改进 ②：同步是写密集段——收尾主动 TRUNCATE checkpoint，
         // 收编本轮 WAL（防 131MB 级积压；打开时另有 32MB 阈值兜底）。
         let _ = self.db_call(|s| Ok(s.checkpoint_wal_truncate())).await;
-        // W26：新邮件过滤规则应用（best-effort——单条动作失败不阻断同步结果；
+        // 开发阶段：新邮件过滤规则应用（best-effort——单条动作失败不阻断同步结果；
         // 引擎自身失败仅丢弃本轮规则应用，不影响 report 数据面）。
         let ids = new_mail_ids
             .lock()
@@ -2296,7 +2333,7 @@ impl JmailCore {
     }
 
     /// 会话列表（分页；置顶优先 → 最近活跃）。
-    /// W14 R-20261204-036：folder 过滤（Some = 仅含该文件夹邮件的会话；None = 账号全量）。
+    /// 开发阶段 相关改进：folder 过滤（Some = 仅含该文件夹邮件的会话；None = 账号全量）。
     pub async fn list_threads(
         &self,
         account_id: i64,
@@ -2310,11 +2347,11 @@ impl JmailCore {
         Ok(rows.into_iter().map(thread_record_from).collect())
     }
 
-    /// 文件夹列表。display_name 兜底解码 modified UTF-7（R-20261203-014 存量行；
+    /// 文件夹列表。display_name 兜底解码 modified UTF-7（相关改进 存量行；
     /// remote_name 永远保留服务器原编码，SELECT/EXAMINE 协议操作不受影响）。
     pub async fn list_folders(&self, account_id: i64) -> Result<Vec<FolderRecord>, JmailError> {
         let folders = self.db_call(move |s| s.list_folders(account_id)).await?;
-        Ok(folders
+        let mut out: Vec<FolderRecord> = folders
             .into_iter()
             .map(|f| FolderRecord {
                 id: f.id,
@@ -2331,12 +2368,16 @@ impl JmailCore {
                 is_selectable: f.is_selectable,
                 is_no_inferiors: f.is_noinferiors,
             })
-            .collect())
+            .collect();
+        // 全端统一文件夹排序（Windows/Android/Harmony 同一口径）：五标准固定前缀，
+        // 其余（自定义 + 额外 special-use）保持 store 的服务器 LIST 原序（稳定排序）。
+        records::sort_folder_records(&mut out);
+        Ok(out)
     }
 
-    /// W12 R-20261204-010/011：新建文件夹。
+    /// 开发阶段 相关改进：新建文件夹。
     /// ADR v0.1o（离线容错操作模式）：**本地先行落库 + 远端 CREATE 尽力而为**——
-    /// 远端不可达/凭据缺失/OAuth 暂不支持时**不再阻断**（D-01 本地优先：离线场景
+    /// 远端不可达/凭据缺失/OAuth 暂不支持时**不再阻断**（本地优先 本地优先：离线场景
     /// 本地操作全功能可用），改将远端 CREATE 意图入 sync_op 队列（复用 Append
     /// 类型 + `{"op":"create_folder",…}` 专用载荷；回放器对未知载荷安全跳过），
     /// 待可达波次统一回放（推广计划见 ADR 草案）。远端可达时仍先行成功（原语义
@@ -2432,7 +2473,7 @@ impl JmailCore {
         })
     }
 
-    /// W12 R-20261204-010：重命名（远端 RENAME 先行 → 本地落库；保护夹只改显示名）。
+    /// 开发阶段 相关改进：重命名（远端 RENAME 先行 → 本地落库；保护夹只改显示名）。
     pub async fn rename_folder(
         &self,
         folder_id: i64,
@@ -2483,8 +2524,8 @@ impl JmailCore {
         Ok(())
     }
 
-    /// W12 R-20261204-010：删除文件夹（远端 DELETE 先行 → 本地级联；保护夹拒绝）。
-    /// R-20261204-091 重排：①plan 只读收集子树（parent_id BFS ∪ 路径前缀补集）；
+    /// 开发阶段 相关改进：删除文件夹（远端 DELETE 先行 → 本地级联；保护夹拒绝）。
+    /// 相关改进 重排：①plan 只读收集子树（parent_id BFS ∪ 路径前缀补集）；
     /// ②远端逐夹 DELETE（父夹必须成功；子夹尽力而为——服务器常随父级联删除，
     /// 子夹已不存在时失败仅记录不阻断）；③本地事务级联（sync_op/message_label/
     /// attachment/message/孤儿 thread/folder 依赖序——FOREIGN KEY 真根因闭环）；
@@ -2557,8 +2598,8 @@ impl JmailCore {
         Ok(ids)
     }
 
-    /// W12 R-20261204-010：文件夹全部已读——本地批量 UPDATE（SEEN）+ 逐封
-    /// sync_op 入队（与单封删除同模式；远端 UID STORE 批量直发留 W4 回放
+    /// 开发阶段 相关改进：文件夹全部已读——本地批量 UPDATE（SEEN）+ 逐封
+    /// sync_op 入队（与单封删除同模式；远端 UID STORE 批量直发留 开发阶段 回放
     /// 上线后切换，避免半同步状态——报告说明）。
     /// 返回受影响行数与远端同步标记。
     pub async fn mark_folder_read(&self, folder_id: i64) -> Result<MarkFolderReadRecord, JmailError> {
@@ -2589,7 +2630,7 @@ impl JmailCore {
         Ok(MarkFolderReadRecord { affected: n, remote_synced: false })
     }
 
-    /// 文件夹全部未读（R-20261204-090⑤：下级自定义夹右键「全部未读」）。
+    /// 文件夹全部未读（相关改进⑤：下级自定义夹右键「全部未读」）。
     /// 同 mark_folder_read 模式：本地批量清 SEEN + 逐封 sync_op 入队
     /// （payload 携带完整 folder_id/uid/uidvalidity/flags 新值——回放侧
     /// set 语义可正确还原；远端 UID STORE 由回放链消费）。
@@ -2623,7 +2664,7 @@ impl JmailCore {
         Ok(MarkFolderReadRecord { affected: n, remote_synced: false })
     }
 
-    /// W12 R-20261204-010：邮件统计（账号总数/库内字节 + 各文件夹表格）。
+    /// 开发阶段 相关改进：邮件统计（账号总数/库内字节 + 各文件夹表格）。
     pub async fn folder_stats(
         &self,
         account_id: i64,
@@ -2640,7 +2681,7 @@ impl JmailCore {
         })
     }
 
-    /// W12 R-20261204-010：导入 .eml 文件（本地入库 INBOX + APPEND sync_op 入队；
+    /// 开发阶段 相关改进：导入 .eml 文件（本地入库 INBOX + APPEND sync_op 入队；
     /// 附件部件暂不导入——报告注明）。
     pub async fn import_emls(
         &self,
@@ -2675,7 +2716,7 @@ impl JmailCore {
         Ok(ImportEmlsRecord { imported: ok, failed })
     }
 
-    /// W12 R-20261204-010：special_use 映射编辑（folder.special_use 列）。
+    /// 开发阶段 相关改进：special_use 映射编辑（folder.special_use 列）。
     pub async fn set_folder_mapping(
         &self,
         folder_id: i64,
@@ -2699,7 +2740,7 @@ impl JmailCore {
     }
 
     /// 邮件详情（正文 + 附件清单 + 净化后 HTML）。原始 HTML 不出 FFI：
-    /// body_html_ref → blobs 读出 → ammonia 白名单净化 → `safe_html`（M1-W3 缺口 #8）。
+    /// body_html_ref → blobs 读出 → ammonia 白名单净化 → `safe_html`（开发阶段 缺口 #8）。
     pub async fn get_message(&self, message_id: i64) -> Result<MessageRecord, JmailError> {
         let (m, atts) = self
             .db_call(move |s| {
@@ -2711,12 +2752,12 @@ impl JmailCore {
             })
             .await?;
         let mut rec = message_record_from(m.clone());
-        // R-20261203-006 W6：body_text/snippet 兜底已收敛到 message_record_from
+        // 相关改进 开发阶段：body_text/snippet 兜底已收敛到 message_record_from
         // （覆盖 get_message/list_messages/list_thread_messages 三条投影路径）。
         rec.attachments = atts.into_iter().map(|a| attachment_record_from(a)).collect();
-        // W10 R-20261204-007（实证诊断后修复，失效层 = 存量数据）：W7 之前入库的行
+        // 开发阶段 相关改进（实证诊断后修复，失效层 = 存量数据）：开发阶段 之前入库的行
         // （如 NamePool 营销邮件）body_text 仍为含 `<style>`/`<script>` 块的旧提取值
-        // （W7 迁移 reparse 判源文 0 行重写 + 幂等锁死，修复只覆盖新提取路径），
+        // （开发阶段 迁移 reparse 判源文 0 行重写 + 幂等锁死，修复只覆盖新提取路径），
         // 壳侧 text_to_safe_html 只转义不剥离 → CSS 源码随纯文本视图泄漏（用户复测
         // 二次复现）。此处投影层**幂等自愈**：检测到块特征触发一次 html_to_text
         // （前置 strip_denied_blocks 同函数复用）；正常纯文本零开销直通；不回写库
@@ -2724,20 +2765,11 @@ impl JmailCore {
         if jmail_mail::has_denied_blocks(&rec.body_text) {
             rec.body_text = jmail_mail::project_plain_text(&rec.body_text);
         }
-        // R-20261203-026：详情级总大小 = 正文字节（投影层已给）+ 附件解码字节和
+        // 相关改进：详情级总大小 = 正文字节（投影层已给）+ 附件解码字节和
         // （与实际文件/解码体积一致性校准测试见 tests/r026w9_total_size_test.rs）。
         rec.total_size = rec.body_text.len() as i64 + rec.attachments.iter().map(|a| a.size).sum::<i64>();
-        if let Some(r) = &m.body_html_ref {
-            let sanitized = self
-                .blob
-                .read(r)
-                .ok()
-                .map(|raw| jmail_mail::sanitize_html(&String::from_utf8_lossy(&raw)));
-            // 存量兜底：blobs 里的 HTML 若仍是源文形态（W4 误存）→ 丢弃，
-            // 阅读窗回落 body_text（已二次解析），绝不渲染 MIME 源文。
-            rec.safe_html = sanitized.filter(|h| !jmail_mail::looks_like_mime_body(h));
-        }
-        // W25 v1.1：端到端加密检测 + 自动解密（RFC 3156 / inline PGP MESSAGE；
+        fill_safe_html(&self.blob, &mut rec, m.body_html_ref.as_deref());
+        // 开发阶段 v1.1：端到端加密检测 + 自动解密（RFC 3156 / inline PGP MESSAGE；
         // 私钥在钥匙环且无口令 → 打开即解密可见 + 签名徽章；口令保护 → pgp_locked=true
         // 由前端弹解锁框走 decrypt_message）。
         if let Some(raw_ref) = &m.raw_ref {
@@ -2783,7 +2815,7 @@ impl JmailCore {
         Ok(rows.into_iter().map(thread_record_from).collect())
     }
 
-    /// W11 R-20261204-013：会话总数（分页条「共 Z 条」数据面；W14 folder 过滤同步）。
+    /// 开发阶段 相关改进：会话总数（分页条「共 Z 条」数据面；开发阶段 folder 过滤同步）。
     pub async fn list_threads_count(
         &self,
         account_id: i64,
@@ -2793,7 +2825,7 @@ impl JmailCore {
             .await
     }
 
-    /// W11 R-20261204-013：搜索命中会话数（search_threads 同口径；上限 5000）。
+    /// 开发阶段 相关改进：搜索命中会话数（search_threads 同口径；上限 5000）。
     pub async fn search_threads_count(
         &self,
         query: String,
@@ -2808,7 +2840,7 @@ impl JmailCore {
             .await
     }
 
-    // ── 逐封平铺（R-20261221-003「会话聚合开关」off 态；与上方 *_threads 语义平行）──
+    // ── 逐封平铺（相关改进「会话聚合开关」off 态；与上方 *_threads 语义平行）──
     // 每封邮件独立一行：行身份 = message.id（thread_id 槽位 + last_message_id 双写），
     // 三端 UI 既有 openThread（getMessage(last_message_id)）路径零改动打开单封。
 
@@ -2870,7 +2902,7 @@ impl JmailCore {
             .await
     }
 
-    /// 保存草稿（正文 seal 进 blobs，D-04a；草稿态不入 outbox 发送路径）。
+    /// 保存草稿（正文 seal 进 blobs，分级加密；草稿态不入 outbox 发送路径）。
     ///
     /// 注意：本方法是**纯 INSERT**（每次调用新增一行）。编辑已有草稿请走
     /// [`Self::update_draft`]——双端撰写页的防抖保存必须用后者，否则发件箱里
@@ -2878,7 +2910,7 @@ impl JmailCore {
     pub async fn save_draft(&self, compose: ComposeInput) -> Result<i64, JmailError> {
         let body_ref =
             self.blob.write(compose.account_id, compose.body_text.as_bytes()).map_err(JmailError::from)?;
-        // R-034：HTML 正文独立 write 一个 blob（内容寻址共享；None/空白 = 纯文本草稿）
+        // 相关改进：HTML 正文独立 write 一个 blob（内容寻址共享；None/空白 = 纯文本草稿）
         let html_ref = write_html_blob_ref(&self.blob, compose.account_id, &compose.body_html)?;
         let recipients =
             serde_json::to_string(&compose.to).map_err(|e| JmailError::Store(e.to_string()))?;
@@ -2898,7 +2930,7 @@ impl JmailCore {
                 compose.scheduled_at,
                 compose.encrypt,
             )?;
-            // R-034：body_html_ref 是迁移 v10 追加列（不进 v1 的 Draft 模型/INSERT），
+            // 相关改进：body_html_ref 是迁移 v10 追加列（不进 v1 的 Draft 模型/INSERT），
             // 故同事务内补写一次；
             s.set_draft_body_html_ref(id, html_ref.as_deref())?;
             Ok(id)
@@ -2926,7 +2958,7 @@ impl JmailCore {
         }
         let body_ref =
             self.blob.write(compose.account_id, compose.body_text.as_bytes()).map_err(JmailError::from)?;
-        // R-034：HTML 正文（None/空白 = 本次切回纯文本 → body_html_ref 清空）
+        // 相关改进：HTML 正文（None/空白 = 本次切回纯文本 → body_html_ref 清空）
         let html_ref = write_html_blob_ref(&self.blob, compose.account_id, &compose.body_html)?;
         let recipients =
             serde_json::to_string(&compose.to).map_err(|e| JmailError::Store(e.to_string()))?;
@@ -2956,9 +2988,9 @@ impl JmailCore {
         Ok(draft_id)
     }
 
-    /// 草稿清单（R-20261211-008 core 侧；`updated_at` 倒序 = store 口径）。
+    /// 草稿清单（相关改进 core 侧；`updated_at` 倒序 = store 口径）。
     ///
-    /// 组装语义：draft 表只存 `body_ref`（正文在 blobs，D-04a）与 `recipients_json`
+    /// 组装语义：draft 表只存 `body_ref`（正文在 blobs，分级加密）与 `recipients_json`
     /// /`cc_json`/`bcc_json`，故正文在此从 blob 读回、收件人三态反序列化
     /// （`save_draft`/`update_draft` 的写入侧同源）。正文 blob 缺失/损坏 → 空串，
     /// **不因此丢整行**（列表仍需主题/收件人/时间）；cc/bcc 未写过（v8 前老草稿）
@@ -2968,7 +3000,7 @@ impl JmailCore {
             .db_call(move |s| {
                 let rows = s.list_drafts(account_id)?;
                 let extras = s.list_draft_cc_bcc(account_id)?;
-                // R-034：HTML 正文引用（迁移 v10 追加列，独立查询同 cc/bcc 口径）
+                // 相关改进：HTML 正文引用（迁移 v10 追加列，独立查询同 cc/bcc 口径）
                 let html_refs = s.list_draft_html_refs(account_id)?;
                 Ok((rows, extras, html_refs))
             })
@@ -2990,7 +3022,7 @@ impl JmailCore {
                     .and_then(|r| self.blob.read(r).ok())
                     .map(|raw| String::from_utf8_lossy(&raw).into_owned())
                     .unwrap_or_default();
-                // R-034：HTML 正文（blob 缺失/损坏 → None = 该草稿按纯文本打开）
+                // 相关改进：HTML 正文（blob 缺失/损坏 → None = 该草稿按纯文本打开）
                 let body_html = html_ref_by_id
                     .get(&d.id)
                     .and_then(|r| r.as_deref())
@@ -3017,7 +3049,7 @@ impl JmailCore {
             .collect())
     }
 
-    /// 删除草稿（R-20261211-008 core 侧）。
+    /// 删除草稿（相关改进 core 侧）。
     ///
     /// 幂等：草稿已不存在时返回 Ok（双端列表删除与同步清理存在天然竞态，重复删除
     /// 不该给用户报错）。正文 blob 按内容寻址共享（同正文可能被多份草稿/已发邮件
@@ -3029,13 +3061,13 @@ impl JmailCore {
     }
 
     /// 发送邮件（07 §5 outbox 状态机：queued → sending → sent / retrying→failed）。
-    /// R-052 P1①：`compose.scheduled_at = Some(epoch ms)` 时**只入队不投递**
+    /// 相关改进 P1①：`compose.scheduled_at = Some(epoch ms)` 时**只入队不投递**
     /// （定时发送：process_outbox 到点才发；send_receipt.state="queued"）。
     pub async fn send_mail(&self, compose: ComposeInput) -> Result<SendReceipt, JmailError> {
         self.do_send_mail(compose, Vec::new()).await
     }
 
-    /// 带附件发送（R-20261204-085）：attachments 非空 → multipart/mixed 编码
+    /// 带附件发送（相关改进）：attachments 非空 → multipart/mixed 编码
     /// （jmail_mail::build_mime_with_attachments）；定时发送同样支持
     /// （附件字节随 MIME 落 outbox.mime_ref，到点投递含附件）。
     /// FFI 面新增方法，既有 send_mail 签名零改动（绑定 checksum 不受影响）。
@@ -3047,7 +3079,7 @@ impl JmailCore {
         self.do_send_mail(compose, attachments).await
     }
 
-    /// 发送核心（R-085 拆分）：send_mail / send_mail_with_attachments 共用。
+    /// 发送核心（相关改进 拆分）：send_mail / send_mail_with_attachments 共用。
     async fn do_send_mail(
         &self,
         compose: ComposeInput,
@@ -3081,7 +3113,7 @@ impl JmailCore {
         };
         // core-cap：身份签名自动拼接正文尾部（text 优先；仅 html 则转纯文本）。
         // 分隔符按 RFC 3676 惯例 `-- `（空格结尾），保证客户端可折叠签名。
-        // R-034：HTML 正文（compose.body_html）同时拼 HTML 形态签名（有 signature_html
+        // 相关改进：HTML 正文（compose.body_html）同时拼 HTML 形态签名（有 signature_html
         // 则原样用，否则把签名文本转义 + `<br>` 换行），保证 multipart/alternative 的
         // 两个部件正文一致——否则 HTML 客户端看到的信没有签名。
         let (body_with_signature, html_with_signature) = {
@@ -3136,7 +3168,7 @@ impl JmailCore {
         let mut rcpts = compose.to.clone();
         rcpts.extend(compose.cc.clone());
         rcpts.extend(compose.bcc.clone());
-        // R-085：附件 b64 解码（解码失败 = 门面层明确报错，不静默丢附件）
+        // 相关改进：附件 b64 解码（解码失败 = 门面层明确报错，不静默丢附件）
         let mut atts: Vec<jmail_mail::OutAttachment> = Vec::new();
         for a in &attachments {
             let bytes = base64::engine::general_purpose::STANDARD
@@ -3160,7 +3192,7 @@ impl JmailCore {
             html_with_signature.as_deref(),
             &atts,
         );
-        // W25 v1.1：端到端加密分流（compose.encrypt；RFC 3156 multipart/encrypted）
+        // 开发阶段 v1.1：端到端加密分流（compose.encrypt；RFC 3156 multipart/encrypted）
         let mut send_detail = String::new();
         let final_mime: Vec<u8> = if compose.encrypt {
             let mut armors: Vec<String> = Vec::new();
@@ -3259,7 +3291,7 @@ impl JmailCore {
         self.attempt_send(task).await
     }
 
-    /// 定时发送（R-052 P1① 显式用例；语义等价 send_mail + scheduled_at）。
+    /// 定时发送（相关改进 P1① 显式用例；语义等价 send_mail + scheduled_at）。
     /// `scheduled_at` 为 UTC epoch ms；过去的时刻 = 立即排队（下轮 process_outbox 即投递）。
     pub async fn schedule_send(
         &self,
@@ -3344,20 +3376,20 @@ impl JmailCore {
         Ok(uid)
     }
 
-    /// 凭据库模式（诊断用；W15 亦为设置页「当前模式」数据面）。
+    /// 凭据库模式（诊断用；开发阶段 亦为设置页「当前模式」数据面）。
     pub async fn keystore_kind(&self) -> String {
         self.kind()
     }
 
-    /// W15 R-W4#2：当前凭据库模式（"windows-dpapi" | "portable-master-password" | "ephemeral"）。
+    /// 开发阶段 开发阶段#2：当前凭据库模式（"windows-dpapi" | "portable-master-password" | "ephemeral"）。
     pub async fn master_password_mode(&self) -> String {
         self.kind()
     }
 
-    // ── M1-W34（R-20261204-102）：代理门面（网络 Tab 三按钮数据面）──────────────
+    // ── 开发阶段（相关改进）：代理门面（网络 Tab 三按钮数据面）──────────────
     // FFI 签名全部基元类型（零 Record 结构）；**但位于 #[uniffi::export] 块内的
     // 方法一律进 FFI 面（含基元签名）——新增/改动仍需 bindings 再生成同步**
-    // （jmail_api.kt / jmail_api.swift）。R-103④ 附带勘误：原注释「不触发绑定
+    // （jmail_api.kt / jmail_api.swift）。相关改进④ 附带勘误：原注释「不触发绑定
     // 再生成」与 uniffi 属性宏事实相反（基元类型不豁免绑定同步）。JSON 串面
     // 供三端 UI 解析（07 三端同构口径）。
 
@@ -3550,7 +3582,7 @@ impl JmailCore {
         Ok(res.to_string())
     }
 
-    /// W15 R-W4#2：设置便携主密码（DPAPI 安装模式 → portable 三选一切换）。
+    /// 开发阶段 开发阶段#2：设置便携主密码（DPAPI 安装模式 → portable 三选一切换）。
     /// db_key 不变（jmail.db 永不重 key）；secrets.enc 就地重包装为 Argon2id
     /// 口令档；全部凭据（含软删账户）搬入 portable。**下次启动需输入主密码**
     /// （壳侧 credMode=portable + 解锁窗）。旧 DPAPI per-cred 文件残留磁盘
@@ -3584,7 +3616,7 @@ impl JmailCore {
         Ok(())
     }
 
-    /// W15 R-W4#2：修改便携主密码（旧密码验证 → 同 db_key 重包装）。
+    /// 开发阶段 开发阶段#2：修改便携主密码（旧密码验证 → 同 db_key 重包装）。
     /// 旧密码错误 → Crypto("主密码错误")，零写盘。
     pub async fn change_master_password(
         &self,
@@ -3617,7 +3649,7 @@ impl JmailCore {
         Ok(())
     }
 
-    /// W15 R-W4#2：切回安装模式（portable → DPAPI；仅 Windows）。旧密码验证
+    /// 开发阶段 开发阶段#2：切回安装模式（portable → DPAPI；仅 Windows）。旧密码验证
     /// 通过后 secrets.enc 重包装为 DPAPI 档，凭据全量搬回 DpapiStore。
     pub async fn remove_master_password(&self, password: String) -> Result<(), JmailError> {
         if self.kind() != "portable-master-password" {
@@ -3658,7 +3690,7 @@ impl JmailCore {
         }
     }
 
-    // ── W15 R-W4#4：jmail-img:// 图片代理（07 §13：Rust 代理拉取 → 壳侧缓存）──
+    // ── 开发阶段 开发阶段#4：jmail-img:// 图片代理（07 §13：Rust 代理拉取 → 壳侧缓存）──
 
     /// 远程图片拉取（无 cookie jar、UA `Jmail/1.0 (+https://jmail.cn)`、
     /// ≤10MB/15s、重定向 ≤3）。仅 http/https；字节直出（壳侧缓存后经
@@ -3684,7 +3716,7 @@ impl JmailCore {
             .map_err(JmailError::from)
     }
 
-    /// 文件夹同步状态 JSON（W2 UI 进度展示钩子）。
+    /// 文件夹同步状态 JSON（开发阶段 UI 进度展示钩子）。
     pub async fn folder_sync_state(&self, folder_id: i64) -> Result<String, JmailError> {
         let f = self
             .db_call(move |s| s.get_folder(folder_id))
@@ -3694,7 +3726,7 @@ impl JmailCore {
         serde_json::to_string(&st).map_err(|e| JmailError::Store(e.to_string()))
     }
 
-    // ── M1-W3 接口缺口补齐（W2 报告 §7 十项）─────────────────────────────────
+    // ── 开发阶段 接口缺口补齐（开发阶段 报告 §7 十项）─────────────────────────────────
 
     /// 账户列表（缺口 #1：活跃账户投影；软删账户 is_enabled=false 不出，壳侧
     /// accounts.json 索引文件可撤除）。
@@ -3721,7 +3753,7 @@ impl JmailCore {
 
     /// 测试连接（缺口 #2：壳侧桥接升为门面正规用例。IMAP/SMTP **分探**，各 20s 超时；
     /// 单边失败不影响另一边，结果互不掩盖——向导在账户入库前调用）。
-    /// M1-W34（R-20261204-102）：全走当前代理配置（None=直连；System=WinINET 探测；
+    /// 开发阶段（相关改进）：全走当前代理配置（None=直连；System=WinINET 探测；
     /// Custom=SOCKS5/HTTP 隧道），结果明细注明「经代理/直连」与代理错误原样上抛。
     pub async fn test_connection(
         &self,
@@ -3731,7 +3763,7 @@ impl JmailCore {
         let email = cfg.email.clone();
         let is_oauth = cfg.auth_type == AuthType::OAuth2;
         let rt = self.rt.clone();
-        // M1-W34：代理解析先行（配置非法 → 双探直接失败并回报原因）
+        // 开发阶段：代理解析先行（配置非法 → 双探直接失败并回报原因）
         let proxy_target = self.proxy_target().map_err(JmailError::Config)?;
         let proxy_note = match &proxy_target {
             Some(t) => format!("经 {}", t.display()),
@@ -3742,7 +3774,7 @@ impl JmailCore {
         let imap_res: Result<(), String> = match (cfg.imap_host, cfg.imap_port, cfg.imap_security) {
             (Some(host), Some(port), Some(sec)) => {
                 if !jmail_protocol::plaintext_allowed(sec, is_oauth) {
-                    Err("OAuth 账户禁止明文 IMAP（D-16/07 §8.3）".into())
+                    Err("OAuth 账户禁止明文 IMAP（安全策略 §8.3）".into())
                 } else {
                     let icfg = ImapConfig::new(host, port as u16, sec)
                         .with_proxy(proxy_target.clone());
@@ -3775,7 +3807,7 @@ impl JmailCore {
         let smtp_res: Result<(), String> = match (cfg.smtp_host, cfg.smtp_port, cfg.smtp_security) {
             (Some(host), Some(port), Some(sec)) => {
                 if !jmail_protocol::plaintext_allowed(sec, is_oauth) {
-                    Err("OAuth 账户禁止明文 SMTP（D-16/07 §5/§8.3）".into())
+                    Err("OAuth 账户禁止明文 SMTP（安全策略 §5/§8.3）".into())
                 } else {
                     let scfg = jmail_protocol::smtp::SmtpConfig::new(host, port as u16, sec)
                         .with_proxy(proxy_target.clone());
@@ -3784,7 +3816,7 @@ impl JmailCore {
                     let fut = rt.spawn(async move {
                         let mut c = SmtpClient::new(scfg);
                         c.connect().await?;
-                        // R-20261203-005：AUTH 机制协商（LOGIN 优先于 PLAIN）
+                        // 相关改进：AUTH 机制协商（LOGIN 优先于 PLAIN）
                         c.auth(&user, &sec2).await?;
                         c.quit().await?;
                         Ok::<(), jmail_protocol::ProtocolError>(())
@@ -3822,7 +3854,17 @@ impl JmailCore {
         let msgs = self
             .db_call(move |s| s.list_thread_messages(thread_id, offset, limit))
             .await?;
-        Ok(msgs.into_iter().map(message_record_from).collect())
+        // 会话聚合阅读（三端共用本投影）：HTML 补填与 get_message 同源（fill_safe_html），
+        // 避免聚合展开退化为纯文本。db_call 已返回、DB 锁已释放，此处只做同步 blob 读。
+        Ok(msgs
+            .into_iter()
+            .map(|m| {
+                let html_ref = m.body_html_ref.clone();
+                let mut rec = message_record_from(m);
+                fill_safe_html(&self.blob, &mut rec, html_ref.as_deref());
+                rec
+            })
+            .collect())
     }
 
     /// 邮件标志位（缺口 #4：已读/星标/删除位；本地即时生效 + thread 计数重算，
@@ -3908,12 +3950,12 @@ impl JmailCore {
         Ok(outbox_record_from(item))
     }
 
-    /// W15 R-W4#3：发件队列总数（outbox 页分页条「共 Z 条」数据面）。
+    /// 开发阶段 开发阶段#3：发件队列总数（outbox 页分页条「共 Z 条」数据面）。
     pub async fn list_outbox_count(&self, account_id: i64) -> Result<i64, JmailError> {
         self.db_call(move |s| s.count_outbox(account_id)).await
     }
 
-    /// W15 R-W4#3：单条重试（queued/retrying → 立即 attempt_send 一轮；
+    /// 开发阶段 开发阶段#3：单条重试（queued/retrying → 立即 attempt_send 一轮；
     /// attempts 语义与既有退避同源：成功 sent / 失败按退避回 retrying）。
     pub async fn retry_outbox_item(&self, outbox_id: i64) -> Result<SendReceipt, JmailError> {
         let item = self
@@ -3951,7 +3993,7 @@ impl JmailCore {
         self.attempt_send(task).await
     }
 
-    /// W15 R-W4#3：单条取消（queued/retrying → failed「用户取消」；已发送/
+    /// 开发阶段 开发阶段#3：单条取消（queued/retrying → failed「用户取消」；已发送/
     /// 发送中/终态不可取消——SMTP 已投递不可撤回）。
     pub async fn cancel_outbox_item(&self, outbox_id: i64) -> Result<(), JmailError> {
         let item = self
@@ -3978,9 +4020,9 @@ impl JmailCore {
         Ok(())
     }
 
-    // ── R-20261203-018：附件按需下载 + 存量懒式补提取 ─────────────────────────
+    // ── 相关改进：附件按需下载 + 存量懒式补提取 ─────────────────────────
 
-    /// 读原邮件附件字节（R-20261204-085③：回复/转发「带原邮件附件」）。
+    /// 读原邮件附件字节（相关改进③：回复/转发「带原邮件附件」）。
     /// blob 直读优先（已回填/已落盘）；未落盘 → 联网 FETCH BODY[part] → CTE 解码
     /// （**只读语义**：不回填 blob、不落盘，与 download_attachment 的写路径区分）。
     /// 离线时错误文案明确「需联网」。
@@ -4123,8 +4165,8 @@ impl JmailCore {
         Ok(AttachmentSaved { saved_path: save_path, size: bytes.len() as i64, sha256 })
     }
 
-    /// 存量邮件附件清单补提取（懒式）：W8 前入库邮件 body_text 已被 W7 迁移重写为
-    /// 解码文本、attachment 表无行——has_attachments=1（W7 结构检测已回填）但表空时，
+    /// 存量邮件附件清单补提取（懒式）：开发阶段 前入库邮件 body_text 已被 开发阶段 迁移重写为
+    /// 解码文本、attachment 表无行——has_attachments=1（开发阶段 结构检测已回填）但表空时，
     /// 联网重拉一次 BODY[TEXT] 全段 → 现场提取元数据入库 → 返回附件清单。
     /// 已有附件行直接返回（幂等）；离线报错明确。
     pub async fn refresh_attachments(
@@ -4190,7 +4232,7 @@ impl JmailCore {
         Ok(mid.into_iter().map(|a| attachment_record_from(a)).collect())
     }
 
-    // ── R-052 P1②（M1-W25）：过滤规则设置页 core 支撑 ─────────────────────────
+    // ── 相关改进 P1②（开发阶段）：过滤规则设置页 core 支撑 ─────────────────────────
 
     /// 规则清单（account_id=None = 全局规则 + 各账号规则；引擎按 priority 升序消费）。
     pub async fn list_rules(&self, account_id: Option<i64>) -> Result<Vec<RuleRecord>, JmailError> {
@@ -4208,7 +4250,7 @@ impl JmailCore {
         let trigger = normalize_trigger(&input.trigger)?;
         let stop = input.stop_processing;
         // 2026-12-13 §4.1 商业边界门禁：只做"上限判定"，不含任何计费/签发逻辑。
-        // 免费档 **全局 10 条**（jmail_rules::FREE_RULE_LIMIT，R-20261213-001：跨账户累计），
+        // 免费档 **全局 10 条**（jmail_rules::FREE_RULE_LIMIT，相关改进：跨账户累计），
         // VIP → -1 不限。判界必须用全库聚合计数，**不得**用 list_rules(account_id).len()
         // ——后者按账户计数，多账户可逐账户绕过上限。
         let existing_rules = self.db_call(move |s| s.count_rules_all()).await?;
@@ -4269,7 +4311,7 @@ impl JmailCore {
         Ok(())
     }
 
-    // ── R-052 P3⑦（M1-W25）：OpenPGP 端到端加密 ──────────────────────────────
+    // ── 相关改进 P3⑦（开发阶段）：OpenPGP 端到端加密 ──────────────────────────────
 
     /// 生成 PGP 密钥对（Ed25519 + X25519 加密子键；私钥仅本次返回，core 不落库）。
     #[allow(clippy::too_many_arguments)]
@@ -4391,7 +4433,7 @@ impl JmailCore {
         })
     }
 
-    // ── R-052 P3⑨（M1-W25）：Pro 设备绑定（VIP 账号 ≤5 台）───────────────────
+    // ── 相关改进 P3⑨（开发阶段）：Pro 设备绑定（VIP 账号 ≤5 台）───────────────────
 
     /// 注册/复激活设备；超出 [VIP_DEVICE_LIMIT] 时按 last_seen 最旧挤下线。
     pub async fn register_device(
@@ -4457,7 +4499,7 @@ impl JmailCore {
         Ok(())
     }
 
-    // ── R-052 P3⑦ v1.1（M1-W25 追加）：OpenPGP 完整端到端链路 ─────────────────
+    // ── 相关改进 P3⑦ v1.1（开发阶段 追加）：OpenPGP 完整端到端链路 ─────────────────
 
     /// 加密邮件解密阅读（口令解锁通道；get_message 自动解密失败/口令保护邮件用）。
     /// 签名验证：发件人地址在联系人/钥匙环有公钥时自动验（verified=✓ / invalid=⚠）。
@@ -4577,7 +4619,7 @@ impl JmailCore {
         Ok(pgp_key_record_from(key))
     }
 
-    // ── 通讯录（W25 v1.1：contact 表——前端联系人编辑/通讯录 Tab）──────────────
+    // ── 通讯录（开发阶段 v1.1：contact 表——前端联系人编辑/通讯录 Tab）──────────────
 
     /// 新建/更新联系人（email 账号内唯一；返回投影）。
     pub async fn upsert_contact(
@@ -4673,12 +4715,12 @@ impl JmailCore {
     }
 }
 
-// ── W26 接线（R-052 P1②）：规则执行引擎挂收信链 ─────────────────────────────
+// ── 开发阶段 接线（相关改进 P1②）：规则执行引擎挂收信链 ─────────────────────────────
 // ⚠ 本 impl 块**不得**并入上方 `#[uniffi::export]` 块——uniffi 属性宏导出块内
-// 全部方法（含私有），非 FFI 侧辅助必须驻留独立普通 impl（W26 编译实证）。
+// 全部方法（含私有），非 FFI 侧辅助必须驻留独立普通 impl（开发阶段 编译实证）。
 // 触发点 = sync_account 收尾（jmail-sync 逐封新邮件 rowid 上行 → 此处评估）。
-// 动作语义（D-01 本地先行；本地动作即时生效，远端一致性仅 flags 走 sync_op
-// 回放——与 W15 STORE 回放链一致；move/delete 远端镜像列后续波次）：
+// 动作语义（本地优先 本地先行；本地动作即时生效，远端一致性仅 flags 走 sync_op
+// 回放——与 开发阶段 STORE 回放链一致；move/delete 远端镜像列后续波次）：
 // - move_to_folder：本地迁移（目标夹跨账号/缺失 → 跳过该动作）；
 // - mark_read / mark_starred：本地位集 + sync_op Flags 入队（服务端 STORE 回放）；
 // - delete_local：账号 \Trash 夹存在 → 本地移入；无 \Trash → DELETED 位（软删口径，
@@ -4767,20 +4809,24 @@ impl JmailCore {
             .collect())
     }
 
-    // ── W35①（R-20261204-103）补记：本方法原驻留 #[uniffi::export] 块内——
+    // ── 开发阶段①（相关改进）补记：本方法原驻留 #[uniffi::export] 块内——
     // uniffi 属性宏导出块内全部方法（含 JSON 串面基元签名）一律进 FFI 面 →
     // kt 绑定漂移（bindings 未同步再生成）。壳侧经 rlib 直调本方法、不依赖
-    // FFI 面 → 移入本非导出 impl 块（W26 块同规：非 FFI 辅助驻留普通 impl）。
+    // FFI 面 → 移入本非导出 impl 块（开发阶段 块同规：非 FFI 辅助驻留普通 impl）。
     /// 各文件夹未读数投影（JSON 字符串返回零 DTO 管道）。
-    /// 口径 = message 直查（orphaned=0 且 SEEN 位清零，与 thread.unread_count
-    /// 投影刷新同口径）按 folder_id 聚合——账号列表文件夹红底白字徽章数据面。
-    /// 返回 `[{"folderId":2,"unread":3},…]`。
+    /// 口径 = folder LEFT JOIN message（orphaned=0 且 SEEN 位清零，与 thread.unread_count
+    /// 投影刷新同口径）按 folder 聚合——账号列表文件夹红底白字徽章数据面。
+    /// **该账号下全部文件夹都出行（未读 0 也返回 `{"folderId":..,"unread":0}`）**：
+    /// 前端按 folderId 合并投影，若 0 未读的文件夹缺行（旧 SQL 只从 message 分组），
+    /// 从 >0 变为 0 的文件夹（失败回滚/批量移出/全部标已读）旧徽章永远清不掉
+    /// （2026-12-27 未读徽章残留缺陷根因）。JSON 形状不变：`[{"folderId":2,"unread":3},…]`。
     pub async fn folder_unread_counts_json(&self, account_id: i64) -> Result<String, JmailError> {
         self.db_call(move |s| {
             let mut st = s.conn.prepare(
-                "SELECT folder_id, COUNT(*) FROM message \
-                 WHERE account_id = ?1 AND orphaned = 0 AND (flags & 1) = 0 \
-                 GROUP BY folder_id",
+                "SELECT f.id, COUNT(m.id) FROM folder f \
+                 LEFT JOIN message m ON m.folder_id = f.id AND m.orphaned = 0 AND (m.flags & 1) = 0 \
+                 WHERE f.account_id = ?1 \
+                 GROUP BY f.id ORDER BY f.id",
             )?;
             let rows = st.query_map([account_id], |r| {
                 Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?))
@@ -4809,7 +4855,7 @@ fn parse_recipients_json(raw: Option<&str>) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// R-034：`body_html` 非空白 → 写入 blobs 并返回内容寻址引用；否则 `None`。
+/// 相关改进：`body_html` 非空白 → 写入 blobs 并返回内容寻址引用；否则 `None`。
 ///
 /// 独立自由函数（**不在** `#[uniffi::export] impl JmailCore` 里）——blob 引用是
 /// 内部实现细节，按纪律不该漏进 FFI 面（导出块内的私有方法也会被 UniFFI 扫描）。
@@ -4842,7 +4888,7 @@ fn outbox_record_from(o: jmail_model::OutboxItem) -> OutboxRecord {
     }
 }
 
-// ── R-052（M1-W25）：门面辅助（规则载荷校验 + 三组 Record 投影）──────────────
+// ── 相关改进（开发阶段）：门面辅助（规则载荷校验 + 三组 Record 投影）──────────────
 
 /// 展示串 → 邮箱地址（`Name <a@b>` / `a@b`；小写规范化）。
 fn extract_email_address(display: &str) -> String {
@@ -4863,10 +4909,10 @@ fn extract_subject_from_rfc822(rfc822: &str) -> Option<String> {
         .map(|l| l["subject:".len()..].trim().to_string())
 }
 
-/// W26：收信链规则动作执行（单封；store 单次锁内顺序执行）。
+/// 开发阶段：收信链规则动作执行（单封；store 单次锁内顺序执行）。
 /// 返回是否有动作实际生效（命中但已处目标态亦计命中——语义幂等）。
 /// 动作映射：move_to_folder（本地迁移，目标夹同账号校验）/ mark_read /
-/// mark_starred（位集 + sync_op Flags 入队，W15 STORE 回放上行）/ delete_local
+/// mark_starred（位集 + sync_op Flags 入队，开发阶段 STORE 回放上行）/ delete_local
 ///（\Trash 本地移入，无 \Trash 账号回退 DELETED 软删位）/ add_label（真实写入
 /// message_label，标签须同账号）/ notify（收信链 no-op：通知由前端 sync 链/托盘
 /// 通知承担，core 不重复弹）。
@@ -5119,7 +5165,7 @@ fn contact_record_from(c: jmail_model::Contact) -> ContactRecord {
 //    稍后处理 / 冲突 / 身份 / 定时发送）──────────────────────────────────────
 // 说明：本块全部为 FFI 面方法（Kotlin 经 UniFFI、鸿蒙经 NAPI 包装）；
 // 内部辅助（zip 读写、blob 遍历）驻留 `zipstore` 模块与下方普通 impl 块，
-// 不进绑定面（W26/W35① 纪律：非 FFI 辅助不得驻留导出块）。
+// 不进绑定面（开发阶段① 纪律：非 FFI 辅助不得驻留导出块）。
 #[uniffi::export(async_runtime = "tokio")]
 impl JmailCore {
     /// 启动该账号的 IDLE 实时通道（内部 spawn：连接 → 登录 → INBOX 29 分钟预算
@@ -5364,7 +5410,7 @@ impl JmailCore {
     pub async fn backup(
         &self,
         dir: String,
-        // R-20261211-027：跨端互导（docs/01 §2.2 M3 硬指标）。给密码时把本机 db_key
+        // 相关改进：跨端互导（docs/01 §2.2 开发阶段 硬指标）。给密码时把本机 db_key
         // 用「密码 → Argon2id KEK」包裹后写入 manifest，另一台设备可用同一密码解出
         // 源端 db_key 并把备份库 rekey 到自己的 db_key；不给则维持同机恢复。
         master_password: Option<String>,
@@ -5389,9 +5435,9 @@ impl JmailCore {
                 .map(|(table, count)| BackupItemCount { table, count })
                 .collect(),
         };
-        // R-20261211-027：可选跨端封装——把本机 db_key 用密码派生的 KEK 包裹进清单。
+        // 相关改进：可选跨端封装——把本机 db_key 用密码派生的 KEK 包裹进清单。
         // 包内 `jmail.db` 仍由本机 db_key 加密；接收端解出 db_key 后对备份库执行
-        // `PRAGMA rekey` 换成自己的密钥，再替换本机库（docs/01 §2.2 M3 硬指标）。
+        // `PRAGMA rekey` 换成自己的密钥，再替换本机库（docs/01 §2.2 开发阶段 硬指标）。
         let cross_device = match master_password.as_deref() {
             Some(pw) if !pw.is_empty() => {
                 let seed = generate_db_key();
@@ -5461,7 +5507,7 @@ impl JmailCore {
     pub async fn restore(
         &self,
         zip_path: String,
-        // R-20261211-027：跨端互导——给密码且备份包内含 cross_device 段时，解出源端
+        // 相关改进：跨端互导——给密码且备份包内含 cross_device 段时，解出源端
         // db_key 并把备份库 rekey 到本机密钥；不给/密码错 → 仍返回 cross_device_unsupported。
         master_password: Option<String>,
     ) -> Result<RestoreReport, JmailError> {
@@ -5576,7 +5622,7 @@ impl JmailCore {
 
     /// 整封覆写标签集（空集 = 清空）。返回写入关联行数。
     ///
-    /// R-20261211-019：store 侧新增**账号归属校验**（标签必须与邮件同账号）。
+    /// 相关改进：store 侧新增**账号归属校验**（标签必须与邮件同账号）。
     /// 拒绝原因属用户可理解语义 → [`friendly_store_err`] 原文上浮（不套
     /// 「存储层: config:」双层前缀）；其余存储故障照旧透传。
     pub async fn set_message_labels(
@@ -5832,7 +5878,7 @@ fn restore_impl(
     data_dir: &Path,
     db: &Arc<Mutex<Store>>,
     db_key_hex: &str,
-    // R-20261211-027：跨端互导密码（None = 仅同机恢复，行为与 v0.8.0 一致）
+    // 相关改进：跨端互导密码（None = 仅同机恢复，行为与 v0.8.0 一致）
     master_password: Option<&str>,
 ) -> Result<RestoreReport, JmailError> {
     // 1. 解包
@@ -5896,7 +5942,7 @@ fn restore_impl(
     // 另一台 Windows 的库）用的是对方 db_key，这里打不开 → 明确返回
     // `cross_device_unsupported`，并且**不动任何本地文件**（旧实现要等到写库
     // 换库之后才在重开步骤炸掉，还必须回滚）。
-    // R-20261211-027：跨端互导——若本机 db_key 打不开备份库，但清单含 `cross_device`
+    // 相关改进：跨端互导——若本机 db_key 打不开备份库，但清单含 `cross_device`
     // （导出时用密码包裹了源端 db_key）且调用方给了密码，则解出源端 db_key，把备份库
     // `PRAGMA rekey` 成本机密钥后再走正常换库路径。密码错/缺段 → 仍按 v0.8.0 语义
     // 返回 cross_device_unsupported（本地零改动）。
@@ -5913,7 +5959,7 @@ fn restore_impl(
     })();
     let _ = std::fs::remove_dir_all(&probe_dir);
     if !probe_ok {
-        // R-20261211-027：跨端互导。若清单含 `cross_device`（导出时用密码包裹了源端
+        // 相关改进：跨端互导。若清单含 `cross_device`（导出时用密码包裹了源端
         // db_key）且调用方给了密码 → 解出源端 db_key，把备份库 rekey 成本机密钥，
         // 然后按正常流程换库。密码错/缺段 → 保持 v0.8.0 语义（本地零改动）。
         let recovered: Option<String> = master_password.and_then(|pw| {
@@ -6163,7 +6209,7 @@ fn restore_impl(
 
 /// P1-5：跨端备份的明确错误码（`RestoreReport.error_code`）。
 const RESTORE_ERR_CROSS_DEVICE: &str = "cross_device_unsupported";
-/// R-20261211-033：OAuth2 访问令牌的 keystore 前缀约定。
+/// 相关改进：OAuth2 访问令牌的 keystore 前缀约定。
 /// 只有带此前缀的凭据才被视为"已完成浏览器授权"，`add_account` 据此拒绝手填密码。
 const OAUTH2_TOKEN_PREFIX: &str = "oauth2:";
 
@@ -6310,7 +6356,7 @@ fn identity_record_from(i: jmail_model::Identity) -> IdentityRecord {
 
 // ── 集成测试桥（非 FFI 面：不进 UniFFI/NAPI 绑定；`#[doc(hidden)]`）──────────
 // 用途：测试需要触达内部辅助（规则动作执行、备份包读写）而不经网络/文件解析重写。
-// 纪律：本组函数**不得**加 `#[uniffi::export]`（W26/W35① 教训：导出块成员一律进绑定）。
+// 纪律：本组函数**不得**加 `#[uniffi::export]`（开发阶段① 教训：导出块成员一律进绑定）。
 
 #[doc(hidden)]
 pub fn __test_apply_rule_actions(
@@ -6352,7 +6398,58 @@ mod tests {
         assert!(v.contains("schema v1"), "实际: {v}");
     }
 
-    // ── W35 R-20261204-103⑤⑥：stale 复核决策（纯函数）────────────────────────
+    // ── stats_flush Tokio runtime 修复（Android 无 Rust reactor P0）──────────
+
+    fn stats_test_dir(tag: &str) -> String {
+        let dir = std::env::temp_dir().join(format!(
+            "jmail_stats_runtime_{}_{}",
+            tag,
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir.to_string_lossy().into_owned()
+    }
+
+    /// 开关关闭 → 直接返回 -1，不进入任何网络段（不 panic、不触网）。
+    #[tokio::test]
+    async fn stats_flush_disabled_returns_minus_one() {
+        let dir = stats_test_dir("disabled");
+        let core = JmailCore::new_ephemeral(dir.clone()).expect("core");
+        core.stats_set_enabled(false);
+        assert_eq!(core.stats_flush().await, -1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 退避窗口内（attempt_allowed=false）→ 返回 0，不进入任何网络段（不 panic、不触网）。
+    #[tokio::test]
+    async fn stats_flush_attempt_denied_returns_zero() {
+        let dir = stats_test_dir("denied");
+        let core = JmailCore::new_ephemeral(dir.clone()).expect("core");
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as i64)
+            .unwrap_or(0);
+        let state = serde_json::json!({
+            "enabled": true,
+            "anonId": "0123456789abcdef0123456789abcdef",
+            "lastReportMs": 0,
+            "backoffMs": 3600000,
+            "nextAttemptMs": now + 3600000,
+            "queue": [[now, {"客户端类型": "android"}]],
+        });
+        std::fs::write(
+            std::path::Path::new(&dir).join("stats.json"),
+            state.to_string(),
+        )
+        .expect("write stats.json");
+        assert_eq!(core.stats_flush().await, 0);
+        // 队列必须原样保留（未发出任何一条、未计失败退避）
+        let rep = crate::stats::StatsReporter::new(std::path::Path::new(&dir));
+        assert_eq!(rep.queue_len(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // ── 开发阶段 相关改进⑤⑥：stale 复核决策（纯函数）────────────────────────
 
     /// stale 判定文案变体：QQ 原文/大小写混排命中；目标夹缺失（⑪）与普通错误
     /// 不得误判（复核入口唯一性——非 stale 文案永远走原样传播）。
@@ -6393,7 +6490,7 @@ mod tests {
         assert_ne!(a, b);
     }
 
-    // ── W26 接线（R-052 P1②）：规则引擎动作执行（store 级单元）──────────────
+    // ── 开发阶段 接线（相关改进 P1②）：规则引擎动作执行（store 级单元）──────────────
 
     use jmail_store::NewAccountInput;
 
@@ -6415,13 +6512,13 @@ mod tests {
     }
 
     fn w26_msg(s: &Store, acc: i64, folder: i64, subject: &str) -> i64 {
-        static W26_UID: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(1);
+        static TEST_UID: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(1);
         match s
             .insert_message(&jmail_store::NewMessage {
                 uuid: jmail_model::new_ulid(),
                 account_id: acc,
                 folder_id: folder,
-                uid: W26_UID.fetch_add(1, std::sync::atomic::Ordering::SeqCst),
+                uid: TEST_UID.fetch_add(1, std::sync::atomic::Ordering::SeqCst),
                 uidvalidity: 1,
                 subject: Some(subject.into()),
                 from_text: "boss@corp.com".into(),
@@ -6547,7 +6644,7 @@ mod tests {
     }
 }
 
-/// R-20261211-026：POP3 接收侧参数解析。放在 impl 之外的**自由函数**，
+/// 相关改进：POP3 接收侧参数解析。放在 impl 之外的**自由函数**，
 /// 避免被 `#[uniffi::export]` 当成 FFI 方法（返回元组不可导出）。
 async fn pop3_params(this: &JmailCore, account_id: i64)
     -> Result<(jmail_protocol::pop3::Pop3Config, String, String, bool), JmailError> {
@@ -6568,13 +6665,13 @@ async fn pop3_params(this: &JmailCore, account_id: i64)
         let is_oauth = acc.auth_type == AuthType::OAuth2;
         if !jmail_protocol::plaintext_allowed(security, is_oauth) {
             return Err(JmailError::Config(
-                "OAuth 账户禁止明文 POP3（D-16/07 §8.3）".into(),
+                "OAuth 账户禁止明文 POP3（安全策略 §8.3）".into(),
             ));
         }
         let secret = this.keystore().get(&acc.cred_ref).await.map_err(JmailError::from)?;
         let secret = String::from_utf8(secret.as_bytes().to_vec())
             .map_err(|_| JmailError::Crypto("凭据非 UTF-8".into()))?;
-        // R-20261211-030：POP3 侧同语义——未完成 OAuth 授权时给明确错误。
+        // 相关改进：POP3 侧同语义——未完成 OAuth 授权时给明确错误。
         if is_oauth && secret.trim().is_empty() {
             return Err(JmailError::Config(
                 "OAuth2 账户尚未完成授权：缺少 access token（POP3 侧同样需先完成授权流程）"
@@ -6724,7 +6821,7 @@ impl JmailCore {
 
     /// 有效**规则**上限：与账户上限同源（VIP → -1 不限），否则 01 §4.1 的免费档 10 条。
     ///
-    /// 口径 = **全局（跨账户累计）**：判界用 `count_rules_all()`（R-20261213-001 已实施，
+    /// 口径 = **全局（跨账户累计）**：判界用 `count_rules_all()`（相关改进 已实施，
     /// 见 `docs/方案逐条核实-20261213.md` §4.1-规则上限）。不再使用 `list_rules(account_id)`
     /// 的按账户计数——那是设置页清单口径，不是商业边界口径。
     /// 本函数与常量只做"边界判定"，**不含任何计费/激活/签发逻辑**（项目评审结论）。
@@ -6875,7 +6972,7 @@ mod vip_keystore_tests {
         );
     }
 
-    /// R-20261214-005 到期软降级即时性：**同一张码**在到期边界两侧必须各给出正确档位。
+    /// 相关改进 到期软降级即时性：**同一张码**在到期边界两侧必须各给出正确档位。
     ///
     /// 为什么这条测试能立：`effective_account_limit` 每次查询都现读 keystore + 现验签，
     /// `is_expired` 用查询时刻的 `now_unix()` 判界（`jmail-license/src/lib.rs:166`），

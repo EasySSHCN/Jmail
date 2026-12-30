@@ -1,6 +1,6 @@
 /**
  * Jmail 核心 DTO（与 harmony/rust/jmail-core-ohos/src/dto.rs camelCase JSON 一一对应）。
- * ID 全部 number（同源 SQLite rowid，D-24）；epoch ms 时间由 UI 格式化。
+ * ID 全部 number（同源 SQLite rowid，设计决策）；epoch ms 时间由 UI 格式化。
  */
 
 export interface AccountDto {
@@ -24,6 +24,16 @@ export interface FolderDto {
   isSynced: boolean;
   parentId: number | null;
   isProtected: boolean;
+}
+
+/**
+ * 抽屉按账户分组的文件夹状态（UI 层聚合，非 core DTO）。
+ * folders 与 error 分离：某账户加载失败只影响该账户分组，不清空其他账户。
+ */
+export interface AccountFolders {
+  accountId: number;
+  folders: FolderDto[];
+  error: string;
 }
 
 export interface ThreadDto {
@@ -209,7 +219,7 @@ export interface IdentityInput {
 }
 
 /**
- * 草稿（DraftRecord；R-20261211-008）。
+ * 草稿（DraftRecord；相关改进）。
  * bodyText 已由核心自 blob 读回（草稿表只存 body_ref），to/cc/bcc 已反序列化。
  */
 export interface DraftDto {

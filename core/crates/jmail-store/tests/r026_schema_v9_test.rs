@@ -1,7 +1,7 @@
-//! R-20261211-026：schema v9 —— `account` 表新增 `pop3_host/pop3_port/pop3_security`。
+//! 相关改进：schema v9 —— `account` 表新增 `pop3_host/pop3_port/pop3_security`。
 //!
-//! 方案依据：docs/01 §2.1「账户 IMAP/POP3/SMTP 多账户」在 M2/M3 列均为 ✅；
-//! v0.8.0 因缺这三列只能把 POP3 档隐藏（R-025 收窄）。本迁移把接收侧协议配置
+//! 方案依据：docs/01 §2.1「账户 IMAP/POP3/SMTP 多账户」在 开发阶段 列均为 ✅；
+//! v0.8.0 因缺这三列只能把 POP3 档隐藏（相关改进 收窄）。本迁移把接收侧协议配置
 //! 独立成列，使 POP3 账户可真实落库并被 `Pop3SyncEngine` 使用。
 
 use jmail_model::{AuthType, Provider, Security};

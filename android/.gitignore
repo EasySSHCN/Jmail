@@ -12,7 +12,7 @@ local.properties
 # Kotlin/Compose 编译
 .kotlin/
 
-# 签名（D-20：密钥离线保管，禁入库）
+# 签名（设计决策：密钥离线保管，禁入库）
 *.jks
 *.keystore
 keystore.jmail

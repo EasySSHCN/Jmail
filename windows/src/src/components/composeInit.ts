@@ -1,6 +1,6 @@
-// 撰写预填构造（R-20261203-010 工具栏与阅读窗共用）：Re:/Fw: 主题 + 净文本引用块
+// 撰写预填构造（相关改进 工具栏与阅读窗共用）：Re:/Fw: 主题 + 净文本引用块
 // （分隔线上方引用，ReaderPane 原口径；replyAll = From + To/Cc 去重去自己）。
-// W28 R-085③：mode/sourceMessageId/sourceAttachments——回复/转发弹窗勾选
+// 开发阶段 相关改进③：mode/sourceMessageId/sourceAttachments——回复/转发弹窗勾选
 // 「带原邮件附件」（默认不带）时按元数据拉取原附件字节随发送。
 import { MsgFlags, type MessageDto } from "../api/types";
 import type { ComposeInit } from "../store";

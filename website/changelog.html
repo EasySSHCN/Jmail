@@ -3,24 +3,24 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title data-i18n-doc="cl.title">版本更新记录 · Jmail（v0.1.1 → v0.8.23 全量日志）</title>
+<title data-i18n-doc="cl.title">版本更新记录 · Jmail（v0.1.1 → v0.8.25 全量日志）</title>
 <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<meta name="description" content="Jmail 版本更新记录：v0.1.1 → v0.8.23 全部已发布版本的完整日志，新增 / 修复 / 工程三类逐条陈列，每版公示 SHA-256（取自 releases/ 归档实发值）。当前版本：Windows / Android / 鸿蒙 v0.8.23 正式版（Stable，定向修复批，2026-12-23 发布）。">
+<meta name="description" content="Jmail 版本更新记录：v0.1.1 → v0.8.25 全部已发布版本的完整日志，新增 / 修复 / 工程三类逐条陈列，每版公示 SHA-256（取自 releases/ 归档实发值）。当前版本：Windows / Android / 鸿蒙 v0.8.23 正式版（Stable，定向修复批，2026-12-23 发布）。">
 <meta name="keywords" content="Jmail版本更新记录,Jmail changelog,版本历史,SHA256公示,正式版更新">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Jmail">
 <meta property="og:title" content="Jmail 版本更新记录">
-<meta property="og:description" content="v0.1.1 → v0.8.23 全量日志：新增 / 修复 / 工程逐条陈列，SHA-256 逐版公示。">
+<meta property="og:description" content="v0.1.1 → v0.8.25 全量日志：新增 / 修复 / 工程逐条陈列，SHA-256 逐版公示。">
 <meta property="og:url" content="https://www.jmail.cn/changelog.html">
 <meta property="og:image" content="https://jmail.cn/assets/og-brand.png">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Jmail 版本更新记录">
-<meta name="twitter:description" content="v0.1.1 → v0.8.23 全量日志：新增 / 修复 / 工程逐条陈列，SHA-256 逐版公示。">
+<meta name="twitter:description" content="v0.1.1 → v0.8.25 全量日志：新增 / 修复 / 工程逐条陈列，SHA-256 逐版公示。">
 <meta name="twitter:image" content="https://jmail.cn/assets/og-brand.png">
 <link rel="canonical" href="https://www.jmail.cn/changelog.html">
 <script type="application/ld+json">
@@ -35,9 +35,9 @@
       "isPartOf": { "@type": "WebSite", "name": "Jmail", "url": "https://www.jmail.cn/" }
     },    {
       "@type": "SoftwareRelease",
-      "name": "Jmail v0.8.23（Stable，定向修复批）",
-      "softwareVersion": "0.8.23",
-      "datePublished": "2026-12-23",
+      "name": "Jmail v0.8.25（Stable，Windows 功能修复批）",
+      "softwareVersion": "0.8.25",
+      "datePublished": "2026-12-30",
       "operatingSystem": "Windows 10/11 (x64); Android 10+ / HarmonyOS 4.2+",
       "releaseNotes": "Jmail 0.8.23（定向修复批）：Windows——清理 0.8.22 v5 诊断埋点（移除 [diag] toast、debug-move.log 文件日志及 diag_move_log 命令/IPC），继承 0.8.22 v4-r2/v5 移动三路径修复（多选右键转移优先级、拖拽 disable_drag_drop_handler、吞错点显式错误 toast、无 COPYUID 服务器 SEARCH 定位与撞键降级）；Harmony——其他 IMAP/SMTP 新增加密选择器（SSL/TLS 默认 / 无加密明文，R-20261223-004），SMTP 端口随加密档 hint 化（993/143、465/25）；Android——随版本重建（versionCode 80203），无独立功能变更。升级须知：Windows 0.8.17–0.8.22 用户可应用内升级到 0.8.23；0.8.15/0.8.16 仍需救生包或手动覆盖；Android 0.8.20 起可应用内升级（本版 versionCode 80203）；Harmony 0.8.20 起支持应用内检查/验签/下载及保存引导（本版 versionCode 36，仍为调试签名 profile，仅登记 UDID 可安装，AppGallery 延后）。已知问题/未验项：C3 复验 PASS（鸿蒙真机 C3-W6，12 行正文判据：逐行分离/1.6× 行距/无叠字乱码；证据 evidence/ch-b-smoke-0822/c3-w6/RESULT.txt）；聚合展开/HTML/暗色同窗 NOT_RUN；加密选择器底色 UNVERIFIED；签名收口待证书（R-20261218-008 待开发）；360 拦截提示保留。三端同版本 0.8.23（Android versionCode 80203，鸿蒙 versionCode 36）。",
       "softwareRequirements": "Windows 10/11（WebView2 运行时）；Android 10+ / 鸿蒙 4.2+"
@@ -88,18 +88,56 @@
 <main>
   <section class="hero container" style="padding-bottom:36px;">
     <h1 data-i18n="cl.h1">版本更新记录</h1>
-<p class="sub" data-i18n="cl.sub">v0.1.1 → v0.8.23 全量日志 · 新增 / 修复 / 工程逐条陈列</p>
-    <p><span class="status-badge ok" data-i18n="cl.badge">📌 当前版本：v0.8.23 正式版（Stable，定向修复批）· 2026-12-23 发布 · Windows / Android / 鸿蒙 同版本</span></p>
+<p class="sub" data-i18n="cl.sub">v0.1.1 → v0.8.25 全量日志 · 新增 / 修复 / 工程逐条陈列</p>
+    <p><span class="status-badge ok" data-i18n="cl.badge">📌 当前版本：Windows v0.8.25 正式版（Stable，功能修复批）· 2026-12-30 发布 · Android / 鸿蒙保持 v0.8.23</span></p>
     <p class="muted" style="max-width:820px;margin:0 auto;" data-i18n-html="cl.note.html">本页为完整更新记录；Windows 已安装用户由客户端自动升级（见<a href="download.html">自动更新说明</a>），Android / Harmony 请按下方 0.8.20 升级须知（按平台）操作。所有 SHA-256 一律取自 <code class="inline">releases/</code> 归档实发值（SHA256SUMS）；与波次报告口径不一致时以归档为准。</p>
   </section>
 
   <section class="section container" style="padding-top:0;max-width:880px;">
+    <!-- ============ v0.8.25 ============ -->
+    <div class="cl-entry">
+      <div class="cl-head">
+        <span class="cl-ver">v0.8.25</span>
+        <span class="cl-tag stable">正式版</span>
+        <span class="cl-tag latest">最新</span>
+        <span class="cl-meta">2026-12-30 · Windows 功能修复批（Android / 鸿蒙 产物未变更，保持 v0.8.23）</span>
+      </div>
+      <h4>🖥 桌面端（Windows）</h4>
+      <ul>
+        <li><strong>托盘双态</strong>：普通 / 未读双态图标 600ms 闪烁（去除角标 / 红点 / 数字叠加）。</li>
+        <li><strong>新邮件浮动提醒</strong>：右下角浮起、约 6 秒自动消失、合并去重（最多 3 批）、点击定位到对应邮件。</li>
+        <li><strong>显示名统一为 Jmail</strong>；关于卡显示 Jmail v（当前版本）与更新通道。</li>
+        <li><strong>多选体验</strong>：锚点选择 / Shift 范围选择、多选时阅读区内容保留。</li>
+        <li><strong>账户手风琴</strong>：支持多账户同时展开。</li>
+        <li><strong>跨账户拖拽 / 复制确认</strong>：复制到目标账户、源邮件保留；POP 目标不受支持并给出提示。</li>
+        <li><strong>同账户移动本地先行</strong>：异步移动 + 失败自动回滚提示。</li>
+        <li><strong>未读徽章修复</strong>：清空 / 移动失败回滚后徽章即时归零。</li>
+        <li><strong>邮件时间显示修复</strong>：按邮件 Date 头为准，不再错乱。</li>
+        <li><strong>侧栏分组未读计数修复</strong>：与列表口径同源。</li>
+        <li><strong>收取进度显示</strong>：按文件夹展示扫描 / 收取进度。</li>
+        <li><strong>列表刷新修复</strong>：列表在多选 / 同步完成后的刷新修正。</li>
+      </ul>
+      <h4>🤖 Android / 🌊 鸿蒙</h4>
+      <ul>
+        <li>本版产物未变更（保持 v0.8.23；Android versionCode 80203，鸿蒙 versionCode 36）；鸿蒙 AppGallery 上架延后（正式签名流程前置）。</li>
+      </ul>
+      <h4>⚠ 升级须知 / 已知问题（如实披露）</h4>
+      <ul>
+        <li>Windows 0.8.17–0.8.24 用户可应用内升级到 0.8.25；0.8.15 / 0.8.16 仍需救生包（Jmail-Upgrade-Fix.cmd 保持）或手动覆盖。</li>
+        <li>已知限制：进程崩溃 / 退出后，后台批量移动暂无启动恢复。</li>
+        <li>发布物暂未代码签名（证书在途）；360 等安全软件可能拦截（HEUR / QVM 误报），选「仍要运行」或加入信任区。</li>
+      </ul>
+      <h4># SHA-256</h4>
+      <ul>
+        <li><code class="inline">Windows exe: 63cd8482c8b81d73fcfc6845101ed486f83fb9a169170ef6d7ede7892b9dfffa</code>（21,822,976 B）</li>
+      </ul>
+    </div>
+
     <!-- ============ v0.8.23 ============ -->
     <div class="cl-entry">
       <div class="cl-head">
         <span class="cl-ver">v0.8.23</span>
         <span class="cl-tag stable">正式版</span>
-        <span class="cl-tag latest">最新</span>
         <span class="cl-meta">2026-12-23 · Windows / Android / 鸿蒙 定向修复批</span>
       </div>
       <h4>🖥 桌面端（清理诊断埋点 + 继承 v5 移动修复）</h4>
@@ -155,7 +193,7 @@
         <li><strong>同步体验缺口修复（R-20261217-001）</strong>：状态栏夹名滞后/FolderStarted 事件、进度子窗丢 running 事件永久「准备中」、整夹 FETCH 无总超时——补齐事件与总超时/分块进度。</li>
         <li><strong>启动核心初始化失败提示（R-20261217-004）</strong>：DPAPI 不解/库损坏/占用不再静默闪退，给出用户侧提示与恢复入口。</li>
         <li><strong>存量应修复批量取优化（R-20261217-013）</strong>：select_failed 逐候选 SELECT 致服务端断连改为逐夹批量取。</li>
-        <li><strong>update/revoke.json 强制降级机制（R-20261215-002）</strong>：随版启用（0.8.10 存量客户端评审结论不强制降级，由新版本自然覆盖）。</li>
+        <li><strong>update/revoke.json 强制降级机制（R-20261215-002）</strong>：随版启用（0.8.10 存量客户端裁定不强制降级，由新版本自然覆盖）。</li>
       </ul>
       <h4>🌊 鸿蒙端（池 R-20261221-001~007）</h4>
       <ul>
@@ -932,7 +970,7 @@
   <div class="footer-grid">
     <div>
       <h4><span class="bw-j" style="color:var(--brand-red);">J</span><span class="bw-mail">mail</span> · <span data-i18n="idx.sub" style="font-weight:400;">多账户聚合 · 本地优先 · 绿色免安装</span></h4>
-      <p data-i18n="footer.brand.desc">Jmail（捷妹儿）——多账户聚合、本地优先的邮件客户端。单文件绿色免安装，邮件只存在你自己的设备里。</p>
+      <p data-i18n="footer.brand.desc">Jmail——多账户聚合、本地优先的邮件客户端。单文件绿色免安装，邮件只存在你自己的设备里。</p>
     </div>
     <div>
       <h4 data-i18n="footer.col.product">产品</h4>

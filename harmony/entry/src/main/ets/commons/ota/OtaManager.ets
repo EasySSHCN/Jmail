@@ -1,7 +1,7 @@
 /**
- * Jmail Harmony 移动端 OTA 管理器（0.8.20 M3 阶段 A 检查 + M3b 应用内下载/校验/交付）。
+ * Jmail Harmony 移动端 OTA 管理器（0.8.20 开发阶段 阶段 A 检查 + 开发阶段 应用内下载/校验/交付）。
  *
- * M3b 链路（docs/0.8.20-harmony-ota-download-plan.md）：
+ * 开发阶段 链路（docs/0.8.20-harmony-ota-download-plan.md）：
  *   Available/ManualRequired → 用户点「立即更新」→ OtaManager.startDownload(context)
  *   → OtaDownloader（request.agent · 进度/暂停/恢复/取消/重试/Range 续传）→ verifying
  *   → ready（size/sha256/HAP module.json 断言通过，停住等用户）→ 用户点「保存安装包」
@@ -10,7 +10,7 @@
  *   → 失败则 error + errorCode（save 失败重试保存，其余重试下载）。
  *   普通应用无法代码安装：最终安装由系统文件管理/安装确认完成，openHap 仅 best-effort。
  *
- * 检查链路（docs/ota-mobile-manifest.md §4，项目协调 2026-12-19 21:27 评审结论②）：
+ * 检查链路（docs/ota-mobile-manifest.md §4，协调方 2026-12-19 21:27 裁定②）：
  *   1. 拉 `https://jmail.cn/ota/mobile/manifest.json` + `.sig`
  *      （beta 开关 → `/ota/mobile/beta/manifest.json`；请求头 Cache-Control/Pragma: no-cache）。
  *   2. **先验签后解析**：manifest 精确响应字节 + 64B raw Ed25519 签名 → core NAPI
@@ -47,7 +47,7 @@ import {
 import { OtaPrefs, OtaSettings } from './OtaPrefs';
 import { failBackoffMs, OTA_HARMONY_APP_ID, parseManifest, selectionOf } from './OtaLogic';
 import { OtaDownloader } from './OtaDownload';
-// M3b 交付：保存到用户目录 / best-effort 打开（OtaDelivery.ets 由 m3b-delivery 提供，签名见实现约定）。
+// 开发阶段 交付：保存到用户目录 / best-effort 打开（OtaDelivery.ets 由 m3b-delivery 提供，签名见实现约定）。
 import { OtaDelivery } from './OtaDelivery';
 
 const HILOG_DOMAIN: number = 0x0000;
@@ -56,7 +56,7 @@ const HILOG_TAG: string = 'OtaManager';
 export class OtaManager {
   /** 状态变更事件（emitter；监听方收到后调 OtaManager.currentState() 读取快照，含 .download）。 */
   static readonly EVENT_CHANGED: string = 'jmail.ota.changed';
-  /** M3b：下载/校验/交付状态变化专用事件（内容与 EVENT_CHANGED 中的 download 同步）。 */
+  /** 开发阶段：下载/校验/交付状态变化专用事件（内容与 EVENT_CHANGED 中的 download 同步）。 */
   static readonly EVENT_DOWNLOAD: string = 'jmail.ota.download';
   /** 阶段 A 官网下载页（系统浏览器打开）。 */
   static readonly OFFICIAL_DOWNLOAD_URL: string = 'https://jmail.cn/download.html';
@@ -72,7 +72,7 @@ export class OtaManager {
   private static launchTimer: number = -1;
   private static installedName: string = '';
   private static installedCode: number = 0;
-  // M3b：下载/校验/交付状态（UI 唯一读取来源；下载器只通过 listener 上报 transport 状态）。
+  // 开发阶段：下载/校验/交付状态（UI 唯一读取来源；下载器只通过 listener 上报 transport 状态）。
   private static dlState: OtaDownloadState = new OtaDownloadState();
   private static deliveryContext: common.UIAbilityContext | null = null;
   private static delivering: boolean = false;
@@ -97,7 +97,7 @@ export class OtaManager {
     return s;
   }
 
-  /** M3b：当前下载/校验/交付状态快照（拷贝；UI 只读）。 */
+  /** 开发阶段：当前下载/校验/交付状态快照（拷贝；UI 只读）。 */
   static currentDownloadState(): OtaDownloadState {
     return OtaManager.copyDownload(OtaManager.dlState);
   }
@@ -334,7 +334,7 @@ export class OtaManager {
     await context.startAbility(want);
   }
 
-  // ── M3b：应用内下载 / 校验 / 交付 ────────────────────────────────────
+  // ── 开发阶段：应用内下载 / 校验 / 交付 ────────────────────────────────────
 
   /**
    * 开始应用内下载（用户点「立即更新」/ 强制提示里的应用内下载）。
@@ -519,7 +519,7 @@ export class OtaManager {
     }
   }
 
-  // ── M3b 内部：下载状态镜像 / 交付 ────────────────────────────────────
+  // ── 开发阶段 内部：下载状态镜像 / 交付 ────────────────────────────────────
 
   private static copyDownload(src: OtaDownloadState): OtaDownloadState {
     const d = new OtaDownloadState();
@@ -721,7 +721,7 @@ export class OtaManager {
     }
   }
 
-  /** 安装 ID 哈希取桶：SHA-256(installId) 前 4 字节大端 mod 100 → [0,99]（与 Android M2 同口径）。 */
+  /** 安装 ID 哈希取桶：SHA-256(installId) 前 4 字节大端 mod 100 → [0,99]（与 Android 开发阶段 同口径）。 */
   private static async rolloutBucket(installId: string): Promise<number> {
     const md = cryptoFramework.createMd('SHA256');
     const input: cryptoFramework.DataBlob = { data: new util.TextEncoder().encodeInto(installId) };

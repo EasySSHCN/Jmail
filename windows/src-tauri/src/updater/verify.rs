@@ -1,5 +1,5 @@
-// W42 D-08 updater · verify.rs —— 清单签名校验 + 文件完整性三重校验之①②③。
-// 契约权威：docs/02 §2.5（D-08）/docs/04 §6.1-6.2/website/DEPLOY-UPDATE.md §3.3/§6。
+// 开发阶段 设计决策 updater · verify.rs —— 清单签名校验 + 文件完整性三重校验之①②③。
+// 契约权威：docs/02 §2.5（设计决策）/docs/04 §6.1-6.2/website/DEPLOY-UPDATE.md §3.3/§6。
 //
 // canonical 串：与 scripts/push-release.ps1 L88 **逐字节一致**（对齐基准，禁单边改动）：
 //   $canonical = ("{0}`n{1}`n{2}`n{3}" -f $url, $sha256, $version, $pubDate)
@@ -16,12 +16,12 @@ use sha2::{Digest, Sha256};
 use std::io::Read;
 use std::path::Path;
 
-/// 生产签名公钥（2026-12-09 密钥自举，secrets-vault/jmail/minisign/minisign.pub
-/// base64 行原值；私钥+口令离线保管永不入仓——红线 6 占位符纪律）。
+/// 生产签名公钥（2026-12-09 密钥自举，离线密钥目录
+/// base64 行原值；私钥+口令离线保管永不入仓——规范 6 占位符纪律）。
 pub const PRIMARY_PUB_B64: &str = "RWTCTlXOlD7J1t/zJLuDPvBPLQFbyb3yYx093q7zsDjKU34nzwi/xIqH";
 /// 轮换预留槽：旧钥公钥（当前首版为空 = 无效槽；轮换流程：新钥入 PRIMARY → 本槽填旧钥）。
 pub const PREV_PUB_B64: &str = "";
-/// 公钥文件 SHA-256 指纹（secrets-vault/jmail/minisign/minisign.pub 全文件摘要，
+/// 公钥文件 SHA-256 指纹（离线密钥目录 全文件摘要，
 /// 设置页/日志展示与防替换核对用）。
 pub const PRIMARY_PUB_SHA256: &str = "8c088f776a804fb4f09ae0b32bc0c705c1040f8565c44c811b5564993353bac6";
 
@@ -269,7 +269,7 @@ mod tests {
     }
 
     // ── canonical 串形状锁定（push-release.ps1 L88 镜像；防「字段顺序错乱验签必败」
-    // ——EasyRDP R-20261117-008 教训，updater-research.md §2.2）──
+    // ——EasyRDP 相关改进 教训，updater-research.md §2.2）──
     #[test]
     fn w42_canonical_shape_locked() {
         let c = canonical_string(

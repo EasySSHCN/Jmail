@@ -10,11 +10,11 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Android Keystore 桥（D-15 / 05 §3.2 `AndroidKeyStoreBridge` 的 Android 侧落地）。
+ * Android Keystore 桥（设计决策 / 05 §3.2 `AndroidKeyStoreBridge` 的 Android 侧落地）。
  *
  * 职责：把「主密码」这类小体积高价值明文用 **不可导出** 的 AES-256-GCM 密钥（KEK）封装后落盘，
  * 落盘格式 = `IV(12B) || ciphertext||tag`。KEK 只存在于 AndroidKeyStore（硬件后备时不可离线提取），
- * 应用私有目录被盗（root/备份/取证镜像）也拿不到明文——修掉 W3-W4 遗留的 `master.pass` 明文缺陷。
+ * 应用私有目录被盗（root/备份/取证镜像）也拿不到明文——修掉 开发阶段 遗留的 `master.pass` 明文缺陷。
  *
  * 约束（05 §6 明示 + 本波指令）：
  * - `setUserAuthenticationRequired(false)`：主密码解密不能绑生物识别，否则后台收信（WorkManager/

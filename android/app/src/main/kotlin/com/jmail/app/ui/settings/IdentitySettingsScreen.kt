@@ -49,7 +49,7 @@ import uniffi.jmail_api.IdentityInput
 import uniffi.jmail_api.IdentityRecord
 
 /**
- * 发件身份管理（R-20261211-021 ①：core 已导出 list/upsert/delete identity，Android 无 CRUD）。
+ * 发件身份管理（相关改进 ①：core 已导出 list/upsert/delete identity，Android 无 CRUD）。
  *
  * 为什么需要：身份 = 「这个账户用哪个显示名/邮箱/签名发信」。撰写页早就能切换身份，
  * 但用户无法新建第二个身份、改不了签名、也删不掉错建的身份 —— 只能永久用 core 的默认身份。
@@ -62,7 +62,7 @@ import uniffi.jmail_api.IdentityRecord
  *   仅 html 时转纯文本，见 `do_send_mail`；Android 撰写页只展示 text 提示）；
  * - `isDefault`：设为该账户默认身份（core 会把同账户其它身份自动降级）。
  *
- * 数据面全部走 core 门面（红线 2）：`listIdentities` / `upsertIdentity` / `deleteIdentity`。
+ * 数据面全部走 core 门面（规范 2）：`listIdentities` / `upsertIdentity` / `deleteIdentity`。
  */
 @Composable
 fun IdentitySettingsScreen(repo: MailRepository, onBack: () -> Unit) {

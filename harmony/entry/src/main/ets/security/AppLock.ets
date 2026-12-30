@@ -1,7 +1,7 @@
 /**
  * 应用锁（鸿蒙侧）—— 2026-12-12
  *
- * 在此之前本能力在 TabPanes.ets 里是「本期显式挂起」的说明弹窗（H7 / R-20261211-022）。
+ * 在此之前本能力在 TabPanes.ets 里是「本期显式挂起」的说明弹窗（H7 / 相关改进）。
  * 本文件把它做成真能力，口径与 Android 侧 `AppLock.kt` 对齐：
  *
  *   - 闸门时机：冷启动 + 回前台（后台停留超过 GRACE_MS 才重新上锁，
@@ -68,7 +68,7 @@ const AUTH_START_DELAY_MS: number = 300;
 export const USER_AUTH_SUCCESS: number = 12500000;
 
 /**
- * probeEnrolled 错误码分级（R-20261216-002 hotfix；纯函数，单测可直接覆盖）：
+ * probeEnrolled 错误码分级（相关改进 hotfix；纯函数，单测可直接覆盖）：
  *   - 201（权限拒绝，缺 ohos.permission.ACCESS_BIOMETRIC）→ 'denied'：error 级，
  *     明示缺权限并提示升级/重装（release 也必须落日志，不再静默吞掉）；
  *   - 12500010（无已录入凭据 / 探测目标未录入）→ 'notEnrolled'：正常业务结果，静默返回 false；
@@ -166,7 +166,7 @@ export interface AuthCapability {
 
 export class AppLock {
   /**
-   * AppStorage 键名（二次修复 R-20261216-002）：
+   * AppStorage 键名（二次修复 相关改进）：
    * 存**原始 boolean**。旧实现存 @Observed 对象、setLocked 改内层属性
    * （st.locked），依赖 @StorageLink 对"存入 AppStorage 的同一对象第一层属性"
    * 的观测——属实现细节级脆弱点（系统人脸已过但 gate 不刷新的候选断点②）。
@@ -253,7 +253,7 @@ export class AppLock {
       const state: userAuth.EnrolledState = userAuth.getEnrolledState(type);
       return state.credentialCount > 0;
     } catch (e) {
-      // R-20261216-002：错误分级（旧实现一律 hilog.debug → release 静默吞掉 201，
+      // 相关改进：错误分级（旧实现一律 hilog.debug → release 静默吞掉 201，
       // 三类全 false → 已录人脸/指纹仍误报"未录入"）。201=缺 ACCESS_BIOMETRIC 权限，
       // error 级明示；12500010=本类型未录入，正常 false；其余 warn。
       const err = e as BusinessError;
@@ -261,7 +261,7 @@ export class AppLock {
       if (level === 'denied') {
         hilog.error(HILOG_DOMAIN, HILOG_TAG,
           'probe %{public}d failed: code=%{public}d ACCESS_BIOMETRIC denied — ' +
-          '请升级/重装含权限声明的版本（R-20261216-002）', type as number, err.code);
+          '请升级/重装含权限声明的版本（相关改进）', type as number, err.code);
       } else if (level === 'notEnrolled') {
         // 正常业务结果：本类型未录入凭证，静默返回 false
       } else {
@@ -483,7 +483,7 @@ export class AppLock {
 }
 
 /**
- * 应用锁屏 gate（R-20261216-002）：全屏覆盖层，锁定态拦截主界面。
+ * 应用锁屏 gate（相关改进）：全屏覆盖层，锁定态拦截主界面。
  * 订阅机制（二次修复）：@StorageLink(AppLock.STATE_KEY) 绑**原始 boolean**——
  * AppStorage.setOrCreate 赋值必然触发本层刷新（旧实现绑 @Observed 对象内层属性，
  * 观测依赖实现细节，属"系统人脸过但 gate 不刷新"的候选断点②，已消除）。

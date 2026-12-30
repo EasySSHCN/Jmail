@@ -13,9 +13,9 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * 匿名设备统计上报接线（R-20261214-004 · 0.8.22 批次）。
+ * 匿名设备统计上报接线（相关改进 · 0.8.22 批次）。
  *
- * 红线（Jmail/AGENTS.md §3.2）：UI/平台层零协议、零 SQL——本对象只调 core/bindings
+ * 规范（Jmail/项目工程规范 §3.2）：UI/平台层零协议、零 SQL——本对象只调 core/bindings
  * （UniFFI）的 stats 原语（statsReportEvent / statsFlush / statsSetEnabled），全部网络、
  * 加密、退避、离线排队都在 core stats.rs 内实现；fail-silent：任何异常吞掉只留日志。
  *

@@ -1,4 +1,4 @@
-//! 同步引擎（07 §3 / D-13 / D-14）：全量首同步（folders + 最近 N=500 封 + FTS 索引）、
+﻿//! 同步引擎（07 §3 / 增量同步 / 冲突回放）：全量首同步（folders + 最近 N=500 封 + FTS 索引）、
 //! UIDVALIDITY generation 处理（旧代置 orphaned → 全量重拉）、IDLE 事件 → 增量拉取、
 //! 29 分钟重连预算 + 退避阶梯（1s/5s/15s/1m 封顶 5 分钟）。
 //! 每账户单飞行互斥由门面层保证（02 §5.2）；批次 500（`BATCH_SIZE`）。
@@ -26,7 +26,7 @@ pub enum SyncError {
 }
 
 /// 同步进度事件（tokio mpsc → 门面 UniFFI 回调）。
-/// W26 接线（R-052 规则执行链）：`message_id` = 新邮件落库 rowid（仅
+/// 开发阶段 接线（相关改进 规则执行链）：`message_id` = 新邮件落库 rowid（仅
 /// `MessageFetched` 逐封事件携带；门面据此在新邮件上应用过滤规则，
 /// 汇总型 MessageFetched（IDLE 批量口径）恒 None）。内部类型，非 FFI 面。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -35,14 +35,14 @@ pub struct SyncEvent {
     pub kind: SyncEventKind,
     pub folder: Option<String>,
     pub detail: String,
-    /// 新邮件落库 rowid（W26；非逐封事件 = None）。
+    /// 新邮件落库 rowid（开发阶段；非逐封事件 = None）。
     pub message_id: Option<i64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SyncEventKind {
     Started,
-    /// R-20261217-001：单夹开始同步（SELECT 之前 emit）——状态栏/进度子窗
+    /// 相关改进：单夹开始同步（SELECT 之前 emit）——状态栏/进度子窗
     /// 「正在收取 <夹>」的及时性事件源（旧实现夹开始无事件，显示上一夹）。
     /// FFI 面经 `SyncEventRecord.kind`（String，`format!("{:?}")`）透传为
     /// `"FolderStarted"`，字符串字段无需重生成 UniFFI。
@@ -51,26 +51,26 @@ pub enum SyncEventKind {
     MessageFetched,
     Completed,
     Failed,
-    /// W12 R-020：用户取消（已拉取数据一致落库；编排据此推进下一账号）。
+    /// 开发阶段 相关改进：用户取消（已拉取数据一致落库；编排据此推进下一账号）。
     Cancelled,
-    /// W15 R-W4#1：pending sync_op 回放执行完成（detail 含 done/failed/retried 统计）。
+    /// 开发阶段 开发阶段#1：pending sync_op 回放执行完成（detail 含 done/failed/retried 统计）。
     OpsReplayed,
 }
 
-/// R-20261216-004：单夹同步阶段结果（供 full_sync 分派事件）。
+/// 相关改进：单夹同步阶段结果（供 full_sync 分派事件）。
 enum FolderSyncResult {
     Synced { pulled: u64 },
     Empty,
     Cancelled,
 }
 
-/// R-20261217-001：整夹 FETCH 分块大小——大夹一次性 `FETCH 1:*` 可被慢滴流
+/// 相关改进：整夹 FETCH 分块大小——大夹一次性 `FETCH 1:*` 可被慢滴流
 /// 拖任意久且无进度；按块拉取，每块 emit 一次 `MessageFetched` 汇总进度
 /// （message_id=None，与 IDLE 批量口径同形），行为兼容（单块失败即当轮
 /// 夹失败，已拉块逐条落库、重试幂等）。
 const FETCH_CHUNK_SIZE: usize = 50;
 
-/// R-20261216：按 LIST delimiter 取 wire 名末段（NIL/空分隔符 = 整名为叶）。
+/// 相关改进：按 LIST delimiter 取 wire 名末段（NIL/空分隔符 = 整名为叶）。
 fn wire_leaf<'a>(name: &'a str, delimiter: Option<&str>) -> &'a str {
     match delimiter.filter(|d| !d.is_empty()) {
         Some(d) => name.rsplit_once(d).map(|(_, leaf)| leaf).unwrap_or(name),
@@ -163,24 +163,24 @@ pub struct SyncEngine<'a, P: MailProvider> {
     pub provider: &'a mut P,
     pub db: Db,
     pub account_id: i64,
-    /// 首同步窗口（02 §5.2：默认近 90 天 / 批次 500 封口径，W1 以封数截断）。
+    /// 首同步窗口（02 §5.2：默认近 90 天 / 批次 500 封口径，开发阶段 以封数截断）。
     pub first_sync_limit: u32,
     pub events: mpsc::UnboundedSender<SyncEvent>,
     pub creds: Option<LoginCreds>,
-    /// blob 存储句柄（M1-W3 HTML part 落 blobs；None = 测试态不存 HTML）。
+    /// blob 存储句柄（开发阶段 HTML part 落 blobs；None = 测试态不存 HTML）。
     pub blob: Option<std::sync::Arc<jmail_store::BlobStore>>,
-    /// W12 R-020：取消旗标（门面注册；Some = 支持取消。AtomicBool 置位后
+    /// 开发阶段 相关改进：取消旗标（门面注册；Some = 支持取消。AtomicBool 置位后
     /// full_sync 在文件夹/消息边界安全终止——已拉取数据逐条落库，无半写）。
     pub cancel: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     /// P1-8：本机接收域（账号地址域名；`Authentication-Results` 的 authserv-id
     /// 校验基准）。空 = 不施加域名约束（测试态）。
     pub receiver_domains: Vec<String>,
-    /// T2（R-20261211-007 收信窗口生效）：账户设置的收信窗口天数。
+    /// T2（相关改进 收信窗口生效）：账户设置的收信窗口天数。
     /// `0` 或 `>=36500` = 全量；`30`/`90` = 近 N 天。**只**在首同步（新文件夹/
     /// 新 generation）转成 IMAP `SINCE` 裁剪；增量（last_uid 之后）永不裁剪。
     /// 默认 0 = 不裁剪（未注入账户窗口 → 保持既有「最近 N 封」行为）。
     pub sync_window_days: i64,
-    /// P5（R-20261211-021）：OAuth2 内存会话（access token + 过期时刻）。
+    /// P5（相关改进）：OAuth2 内存会话（access token + 过期时刻）。
     /// `auth_type=oauth2` 账户由 [`SyncEngine::login_with_oauth`] 填充；
     /// 密码/授权码账户恒为空（access token 不落 DB、不落日志，07 §6）。
     pub oauth: OAuthSession,
@@ -208,7 +208,7 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
         }
     }
 
-    /// W12 R-020：取消是否已请求（每次检查 = 一次原子 load，开销可忽略）。
+    /// 开发阶段 相关改进：取消是否已请求（每次检查 = 一次原子 load，开销可忽略）。
     pub fn cancelled(&self) -> bool {
         self.cancel
             .as_ref()
@@ -226,7 +226,7 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
         });
     }
 
-    /// W26：逐封新邮件事件（携带落库 rowid——门面规则引擎消费点）。
+    /// 开发阶段：逐封新邮件事件（携带落库 rowid——门面规则引擎消费点）。
     fn emit_new_message(&self, folder: Option<String>, message_id: i64) {
         let _ = self.events.send(SyncEvent {
             account_id: self.account_id,
@@ -241,7 +241,7 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
         self.db.lock().map_err(|e| SyncError::DbPoison(e.to_string()))
     }
 
-    /// T2（R-20261211-007）：首同步的**时间窗口**裁剪——把 `sync_window_days`
+    /// T2（相关改进）：首同步的**时间窗口**裁剪——把 `sync_window_days`
     /// 转成 IMAP `SINCE` 求窗口内最小 uid，与封数窗口取「更严者」。
     ///
     /// 契约：
@@ -303,7 +303,7 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
     }
 
     /// 全量首同步 + 增量（UIDVALIDITY 相等时按 last_uid+1 续拉，07 §3.2）。
-    /// W12 R-020：每个文件夹边界与消息批次检查取消旗标——取消时已拉取数据
+    /// 开发阶段 相关改进：每个文件夹边界与消息批次检查取消旗标——取消时已拉取数据
     /// 已逐条一致落库（单条 insert 原子），返回已完成 Outcome（pulledNew 等）。
     pub async fn full_sync(&mut self) -> Result<outcome::Outcome, SyncError> {
         self.emit(SyncEventKind::Started, None, "full_sync 开始");
@@ -313,7 +313,7 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
         if let Some(c) = self.cancel.clone() {
             self.provider.set_cancel_flag(Some(c));
         }
-        // W21 R-20261204-061：同步开头清一次同 special_use 存量重复行
+        // 开发阶段 相关改进：同步开头清一次同 special_use 存量重复行
         //（历史双「归档」形态；幂等，无重复时零开销）。
         {
             let db = self.lock_db()?;
@@ -324,13 +324,13 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
         }
         let folders = self.provider.list_folders().await?;
         let folder_count = folders.len();
-        // R-20261216-004 阶段一：LIST 后先全量落库所有文件夹（含 special_use），
+        // 相关改进 阶段一：LIST 后先全量落库所有文件夹（含 special_use），
         // 再做抓取——单夹 SELECT/FETCH 失败不会导致后续标准夹/自定义夹缺行。
         let mut folder_ids: Vec<i64> = Vec::with_capacity(folder_count);
         for (i, f) in folders.iter().enumerate() {
-            // R-20261203-014：LIST 返回的 mailbox 名是 RFC 3501 modified UTF-7
+            // 相关改进：LIST 返回的 mailbox 名是 RFC 3501 modified UTF-7
             // 原编码（remote_name 原样入库，SELECT/EXAMINE 协议操作仍用它）；
-            // R-20261216：普通夹 display_name = 解码后的末段叶名（层次子夹只显
+            // 相关改进：普通夹 display_name = 解码后的末段叶名（层次子夹只显
             // 叶名，不显示全路径）；特殊夹用本地化固定名；delimiter 与
             // Noselect/Noinferiors 标志一并落库。
             let display = folder_display_name(f);
@@ -348,7 +348,7 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                     f.is_noinferiors(),
                 )?
             };
-            // W21 R-20261204-061 → R-069 白名单收窄：仅归档夹参与合并去重
+            // 开发阶段 相关改进 → 相关改进 白名单收窄：仅归档夹参与合并去重
             //（五默认夹 \Inbox/\Drafts/\Sent/\Trash/\Junk 永不合并——P0 回归
             // 教训；且 merge_folders 内置 is_protected 保险丝双保险）。
             if f.special_use == Some(jmail_model::SpecialUse::Archive) {
@@ -367,7 +367,7 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
             }
             folder_ids.push(folder_id);
         }
-        // R-20261216 阶段一·建树：全部 LIST 行先落库（父可能后到），再按各夹
+        // 相关改进 阶段一·建树：全部 LIST 行先落库（父可能后到），再按各夹
         // LIST delimiter 拆 wire 全名计算 parent_id；父缺失补建 Noselect 虚拟容器。
         {
             let db = self.lock_db()?;
@@ -416,7 +416,7 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                 return Ok(outcome);
             }
             let folder_id = folder_ids[i];
-            // R-20261216：\Noselect 节点仅作容器——不 SELECT、不抓取。
+            // 相关改进：\Noselect 节点仅作容器——不 SELECT、不抓取。
             if !f.is_selectable() {
                 self.emit(
                     SyncEventKind::FolderSynced,
@@ -427,7 +427,7 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                 continue;
             }
             let name = jmail_mail::decode_modified_utf7(&f.name);
-            // R-20261217-001：夹开始事件（Noselect 判断之后、SELECT 之前 emit）——
+            // 相关改进：夹开始事件（Noselect 判断之后、SELECT 之前 emit）——
             // 状态栏/进度窗「正在收取 X」按真实夹名推进的事件源。
             self.emit(
                 SyncEventKind::FolderStarted,
@@ -554,11 +554,11 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                 return Ok(outcome);
             }
         }
-        // 探针 P-01（R-008 排查，2026-12-12）：replay 开始
+        // 探针 P-01（相关改进 排查，2026-12-12）：replay 开始
         if cfg!(debug_assertions) {
             eprintln!("[JMAIL-PROBE] replay-start account={} folder_count={}", self.account_id, folder_count);
         }
-        // W15 R-W4#1：同步收尾回放 pending sync_op（UID STORE FLAGS 上行；
+        // 开发阶段 开发阶段#1：同步收尾回放 pending sync_op（UID STORE FLAGS 上行；
         // 在 Completed 事件前执行——本轮网络会话即回放，无需等待下一轮）。
         let ops = self.replay_pending_ops().await?;
         outcome.ops_done = ops.done;
@@ -639,8 +639,8 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
         let mut unresolved = 0usize;
         let mut reasons: std::collections::BTreeMap<&'static str, usize> =
             std::collections::BTreeMap::new();
-        // R-20261217-013：按文件夹分组批量取——旧实现逐候选 `SELECT`，同一夹
-        // 多个候选会连续 SELECT，0.8.15 Windows 测试机 实测触发服务端断连（select_failed
+        // 相关改进：按文件夹分组批量取——旧实现逐候选 `SELECT`，同一夹
+        // 多个候选会连续 SELECT，0.8.15 测试通道 实测触发服务端断连（select_failed
         // 208/245）。逐夹策略：每个夹只 SELECT 一次（uidvalidity 夹级校验一次），
         // 夹内候选逐封取 header/body 重解；SELECT 失败计到该夹全部候选
         // （诊断口径不变），未决候选保留 pending 下轮重试（令牌语义不变）。
@@ -758,7 +758,7 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
         Ok(fixed)
     }
 
-    /// R-20261216-004：阶段二单夹同步（SELECT → 增量/首同步抓取 → 进度落库）。
+    /// 相关改进：阶段二单夹同步（SELECT → 增量/首同步抓取 → 进度落库）。
     /// 任何错误向上返回，由 `full_sync` 隔离、重连并继续其余夹。
     async fn sync_one_folder(
         &mut self,
@@ -778,7 +778,7 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
         let local_uv = local.as_ref().map(|x| x.uidvalidity).unwrap_or(0);
         let local_last_uid = local.as_ref().map(|x| x.last_uid).unwrap_or(0);
 
-        // generation：UIDVALIDITY 不等且本地已有该代邮件 → 旧代置 orphaned + 全量重拉（D-13）
+        // generation：UIDVALIDITY 不等且本地已有该代邮件 → 旧代置 orphaned + 全量重拉（增量同步）
         if local_uv != 0 && local_uv != remote_uv {
             let db = self.lock_db()?;
             let (n, _) = db.mark_orphaned_generation(folder_id, local_uv)?;
@@ -856,7 +856,7 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
         Ok(FolderSyncResult::Synced { pulled })
     }
 
-    /// R-20261217-001：整夹 UID 分块抓取 + 逐块落库（分块进度事件源）。
+    /// 相关改进：整夹 UID 分块抓取 + 逐块落库（分块进度事件源）。
     /// `use_range_fetch=true` 走 `fetch_uid_range`/`fetch_body_range`（增量与
     /// 回退路径的连续区间，与旧口径逐 UID 一致）；false 走 `fetch_uid_set`/
     /// `fetch_body_set`（首同步 UID 集合路径，不引入集合外 UID）。
@@ -1009,7 +1009,7 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
     ) -> Result<FolderSyncResult, SyncError> {
         let mut pulled = 0u64;
         for fm in msgs {
-            // W12 R-020：消息边界取消点（已插入条目完整、未处理条目留待
+            // 开发阶段 相关改进：消息边界取消点（已插入条目完整、未处理条目留待
             // 下次增量续拉——uid 窗口语义天然续传）
             if self.cancelled() {
                 let fname = f.name.clone();
@@ -1039,7 +1039,7 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                     Err(e) => return Err(e.into()),
                 },
             };
-            // M1-W3 缺口 #8：HTML part → zstd+AEAD blobs → body_html_ref
+            // 开发阶段 缺口 #8：HTML part → zstd+AEAD blobs → body_html_ref
             let html_ref = body
                 .as_deref()
                 .and_then(|b| {
@@ -1081,11 +1081,11 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                         let atts = jmail_mail::extract_attachments(b);
                         let db = self.lock_db()?;
                         db.update_message_body(id, &text, "", FetchState::Full)?;
-                        // R-20261203-018：附件元数据入库（attachment 表，
+                        // 相关改进：附件元数据入库（attachment 表，
                         // part_path = IMAP BODY[part] 路径；正文不落 blob）
                         db.replace_attachments(id, &atts)?;
                     }
-                    // W26：逐封新邮件事件（正文/附件就绪后发出；门面规则引擎
+                    // 开发阶段：逐封新邮件事件（正文/附件就绪后发出；门面规则引擎
                     // 在 sync 收尾按这些 rowid 应用 incoming 过滤规则）。
                     self.emit_new_message(Some(f.name.clone()), id);
                 }
@@ -1100,7 +1100,7 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
         Ok(FolderSyncResult::Synced { pulled })
     }
 
-    /// R-20261216-004：单夹失败后的重连 + 重认证（creds 不落日志）。
+    /// 相关改进：单夹失败后的重连 + 重认证（creds 不落日志）。
     async fn reconnect_provider(&mut self) -> Result<(), SyncError> {
         self.provider.connect().await?;
         if let Some(creds) = &self.creds {
@@ -1112,11 +1112,11 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
         }
         Ok(())
     }
-    /// W15 R-W4#1：pending sync_op 回放执行器（D-14 冲突表落地；W1~W13 仅决策
+    /// 开发阶段 开发阶段#1：pending sync_op 回放执行器（冲突回放 冲突表落地；开发阶段 仅决策
     /// 函数 + 入队，本轮补齐真实上推）。每个同步回合收尾调用一次（IDLE 增量
     /// 轮不回放——全量回合天然按账户节奏退避）。
     ///
-    /// 语义（07 §3.4 / D-14）：
+    /// 语义（07 §3.4 / 冲突回放）：
     /// - `SyncOpType::Flags`：payload `{folder_id, uid, uidvalidity, flags}` →
     ///   `UID STORE <uid> (FLAGS.SILENT (<imap flags>))` **绝对替换**（payload 为
     ///   客户端权威全量位集；与 set_message_flags 本地先行语义对齐）。
@@ -1130,15 +1130,15 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
         use jmail_model::{OpState, SyncOpType};
         let mut stats = outcome::OpStats::default();
         let mut selected: Option<String> = None;
-        // W35-F9（R-103⑬ 卡点 B 真凶行）：同轮「已尝试」集合——退避 op 留 pending
+        // 开发阶段-F9（相关改进⑬ 卡点 B 真凶行）：同轮「已尝试」集合——退避 op 留 pending
         // 会被下一轮取数重新捞出，不剔除则同一 op 一轮内连环重试直至烧穿
         // MAX_ATTEMPTS（原「失败即 return 整轮」恰好掩盖了该路径）。凡被下方
         // for 消费过的 op（done/failed/退避/死信/等待）一律登记，取数后剔除。
         let mut tried: std::collections::HashSet<i64> = std::collections::HashSet::new();
-        // W35-F9：本轮 create 失败的远端名前缀——后代 create/move 依赖未收敛，
+        // 开发阶段-F9：本轮 create 失败的远端名前缀——后代 create/move 依赖未收敛，
         // 本轮跳过等待（attempts 不涨，原注释「父夹失败子夹天然等待」的本意）；
         // **非后代**兄弟 op 照常上推——深度序只保证处理顺序、不表达依赖，原
-        // 「首个传输错误 return 整轮」把同批兄弟（R1-R2 / R1-R2-R3，data-copy 实证
+        // 「首个传输错误 return 整轮」把同批兄弟（R1-R2 / R1-R2-R3，data-lb 实证
         // attempts=0 恒饿死）一并拖死，即「子夹永不收敛」卡点的真凶。
         let mut blocked_prefixes: Vec<String> = Vec::new();
         fn blocked_by_prefix(prefixes: &[String], name: &str) -> bool {
@@ -1155,7 +1155,7 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
             if ops.is_empty() {
                 break;
             }
-            // R-20261204-103⑪（W35 追加修复）：回放按依赖序排——
+            // 相关改进⑪（开发阶段 追加修复）：回放按依赖序排——
             // ① create_folder 按远端名深度升序（父先子后：L1 → L1/L2 → L1/L2/L3；
             //    同深度按 id 稳定序），父夹失败即终止本轮 → 子夹天然「等待」
             //    （attempts 不涨、不丢），下轮父 Done 后子才上推；
@@ -1188,11 +1188,11 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                 if self.cancelled() {
                     return Ok(stats);
                 }
-                // W35-F9：登记「本轮已尝试」——失败退避的 op 留 pending，若无此登记
+                // 开发阶段-F9：登记「本轮已尝试」——失败退避的 op 留 pending，若无此登记
                 // 会在下一轮取数被重新捞出、同一轮内连环重试直至烧穿 MAX_ATTEMPTS。
                 tried.insert(op.id);
                 if op.op_type != SyncOpType::Flags {
-                    // R-20261204-103⑪（W35）：create_folder 意图回放（ADR v0.2b
+                    // 相关改进⑪（开发阶段）：create_folder 意图回放（ADR v0.2b
                     // 离线容错闭环）——原回放器对非 Flags 一律 `continue`（死信），
                     // 本地先行新建的夹**永不上行** → 转移/复制到该夹远端 COPY
                     // 必被拒 `[NONEXISTENT] Folder not exist!`（项目负责人 副本实测：
@@ -1203,7 +1203,7 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                         serde_json::from_str(&op.payload_json).unwrap_or(serde_json::Value::Null);
                     let kind = payload.get("op").and_then(|v| v.as_str());
                     let is_create = kind == Some("create_folder");
-                    // W35 追加：move/copy_message 意图同样不再死信——落下方公共段
+                    // 开发阶段 追加：move/copy_message 意图同样不再死信——落下方公共段
                     // 回放（依赖 create 先收敛，排序已保证）；其余 Append（邮件
                     // 上行，附件管道后续波）维持跳过。
                     if !is_create && kind != Some("move_message") && kind != Some("copy_message") {
@@ -1239,7 +1239,7 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                             progressed = true;
                             continue;
                         }
-                        // W35-F9：祖先链已在本轮退避 → 本 op 等待下一轮（attempts 不涨）
+                        // 开发阶段-F9：祖先链已在本轮退避 → 本 op 等待下一轮（attempts 不涨）
                         if blocked_by_prefix(&blocked_prefixes, &rn) {
                             continue;
                         }
@@ -1252,11 +1252,11 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                                 op.attempts,
                                 Some(jmail_model::now_epoch_ms()),
                             )?;
-                            // R-103⑪ 追加：远端已确认落地 → 置 is_synced（单列，
+                            // 相关改进⑪ 追加：远端已确认落地 → 置 is_synced（单列，
                             // 不覆盖收取权威字段）。此前回放成功不动标志，本地先行
-                            // 夹在收取轮 LIST 未刷出的窗口里恒 false（W35 实证）。
-                            // W35-F9：陈旧载荷防御——夹删除后 rowid 复用会让 payload
-                            // folder_id 指向别夹（data-copy 实证 op106 folder_id=21 实为
+                            // 夹在收取轮 LIST 未刷出的窗口里恒 false（开发阶段 实证）。
+                            // 开发阶段-F9：陈旧载荷防御——夹删除后 rowid 复用会让 payload
+                            // folder_id 指向别夹（data-lb 实证 op106 folder_id=21 实为
                             // R1-R2-R3），远端名一致才置位，防误绿。
                             if let Some(fid) = payload.get("folder_id").and_then(|v| v.as_i64()) {
                                 if db.get_folder(fid)?.map(|f| f.remote_name == rn).unwrap_or(false) {
@@ -1268,10 +1268,10 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                         }
                         Err(e) => {
                             // 远端已存在（此前建过/人工建过）= 目标态已达成 → 幂等成功。
-                            // R-103⑪ 追加修复（真凶行）：原 `contains("exist")` 裸匹配
+                            // 相关改进⑪ 追加修复（真凶行）：原 `contains("exist")` 裸匹配
                             // 把**失败**文案 "[NONEXISTENT] Folder not exist!" /
                             // "NONEXISTENT…" 一并误判为幂等成功 → op 假标 Done 永不
-                            // 重试 → 项目负责人 双副本传播窗口内子夹建夹永久停滞（W35 实测
+                            // 重试 → 项目负责人 双副本传播窗口内子夹建夹永久停滞（开发阶段 实测
                             // L2/L3 两轮收取后仍缺）。收窄：先排除「不存在」类文案，
                             // 才接受「已存在」类。
                             let low = e.to_string().to_ascii_lowercase();
@@ -1302,10 +1302,10 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                             } else {
                                 // 传输/服务端失败 → attempts+1；达上限转 failed，
                                 // 否则留 pending 下轮退避重试。
-                                // W35-F9（卡点 B 真凶行）：不再 `return` 终止整轮——
+                                // 开发阶段-F9（卡点 B 真凶行）：不再 `return` 终止整轮——
                                 // 原口径让单个拒绝/超时的 create 把同轮后续 create、
                                 // move/copy 与全部 Flags op 一并饿死（R1/T1 毒 op 三连
-                                // 退避期间 R1-R2/R1-R2-R3 恒 attempts=0，data-copy 实证）。
+                                // 退避期间 R1-R2/R1-R2-R3 恒 attempts=0，data-lb 实证）。
                                 // 改为：本 op 退避 + 后代链本轮前缀冻结，兄弟照常上推。
                                 let attempts = op.attempts + 1;
                                 let next_state = if attempts >= crate::MAX_ATTEMPTS {
@@ -1329,7 +1329,7 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                                 } else {
                                     stats.retried += 1;
                                 }
-                                // W35-F9：登记失败前缀（后代本轮等待）+ 阻塞原文上浮
+                                // 开发阶段-F9：登记失败前缀（后代本轮等待）+ 阻塞原文上浮
                                 //（QQ 配额/策略类拒绝原文此前完全不可见——自测诊断依赖
                                 // 它；持续拒绝者按既有 MAX_ATTEMPTS 预算自然转 failed）。
                                 blocked_prefixes.push(rn.clone());
@@ -1347,7 +1347,7 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                     }
                     // 非 create（move/copy_message）落下方公共段
                 }
-                // ── R-20261204-103⑪（W35 追加）：move/copy_message 意图回放 ──
+                // ── 相关改进⑪（开发阶段 追加）：move/copy_message 意图回放 ──
                 // 门面在目标夹未同步（本地先行夹，远端尚未落地）时不触网，本地
                 // 立即落位 + 本类 op 入队（ADR v0.2b 推广）；此处在其依赖的
                 // create_folder 全部收敛后执行：SELECT 源夹 → UID COPY 目标夹
@@ -1399,7 +1399,7 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                             continue;
                         }
                     };
-                    // W35-F9：目标夹祖先链已在本轮退避 → 本 op 等待下一轮
+                    // 开发阶段-F9：目标夹祖先链已在本轮退避 → 本 op 等待下一轮
                     if blocked_by_prefix(&blocked_prefixes, &dst) {
                         continue;
                     }
@@ -1450,7 +1450,7 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                                 } else {
                                     stats.retried += 1;
                                 }
-                                // W35-F9：不再 return 整轮终止——登记目标前缀（同目标
+                                // 开发阶段-F9：不再 return 整轮终止——登记目标前缀（同目标
                                 // 后续 move 本轮等待，attempts 不涨），兄弟 op 照常上推；
                                 // 失败原文上浮供诊断（此前 COPY 被拒原因不可见）。
                                 blocked_prefixes.push(dst.clone());
@@ -1470,7 +1470,7 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                                         payload_mc.get("target_folder_id").and_then(|v| v.as_i64())
                                     {
                                         let db = self.lock_db()?;
-                                        // W35-F9：远端名一致守卫（陈旧 rowid 载荷防御，
+                                        // 开发阶段-F9：远端名一致守卫（陈旧 rowid 载荷防御，
                                         // 同 create 回放口径）
                                         if db
                                             .get_folder(fid)?
@@ -1514,7 +1514,7 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                                         } else {
                                             stats.retried += 1;
                                         }
-                                        // W35-F9：不 return 整轮终止；登记目标前缀 + 上浮原文
+                                        // 开发阶段-F9：不 return 整轮终止；登记目标前缀 + 上浮原文
                                         blocked_prefixes.push(dst.clone());
                                         self.emit(
                                             SyncEventKind::OpsReplayed,
@@ -1553,7 +1553,7 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                                     } else {
                                         stats.retried += 1;
                                     }
-                                    // W35-F9：不 return 整轮终止；登记目标前缀 + 上浮原文
+                                    // 开发阶段-F9：不 return 整轮终止；登记目标前缀 + 上浮原文
                                     blocked_prefixes.push(dst.clone());
                                     self.emit(
                                         SyncEventKind::OpsReplayed,
@@ -1642,7 +1642,7 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                         continue;
                     }
                 };
-                // D-14 目标存在性校验：(folder, uidvalidity) 仍匹配
+                // 冲突回放 目标存在性校验：(folder, uidvalidity) 仍匹配
                 let folder = {
                     let db = self.lock_db()?;
                     db.get_folder(folder_id)?
@@ -1734,7 +1734,7 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
         Ok(stats)
     }
 
-    /// R-20261204-103⑪（W35 追加）：move/copy 意图回放的单次 COPY 尝试——
+    /// 相关改进⑪（开发阶段 追加）：move/copy 意图回放的单次 COPY 尝试——
     /// 同夹只 SELECT 一次（selected 复用与 Flags 回放同口径）；经 trait 面
     /// `copy_uid_with_copyuid`（ImapClient 委托固有方法供真实 COPYUID）。
     async fn replay_copy_once(
@@ -1817,10 +1817,10 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
                                 );
                                 let atts = jmail_mail::extract_attachments(b);
                                 db.update_message_body(id, &text, "", FetchState::Full)?;
-                                // R-20261203-018：IDLE 增量邮件附件元数据同步入库
+                                // 相关改进：IDLE 增量邮件附件元数据同步入库
                                 db.replace_attachments(id, &atts)?;
                             }
-                            // W26：IDLE 逐封新邮件事件（同 full_sync 口径）。
+                            // 开发阶段：IDLE 逐封新邮件事件（同 full_sync 口径）。
                             self.emit_new_message(Some(folder_name.to_string()), id);
                         }
                     }
@@ -1896,8 +1896,9 @@ impl<'a, P: MailProvider> SyncEngine<'a, P> {
     }
 }
 
-/// FetchedMessage → store 载荷（W1：received_at 用本机时钟；INTERNALDATE 解析 → W2）。
-/// R-20261203-006：ENVELOPE/BODY[TEXT] 均为未解码原文 → subject/地址显示名经
+/// FetchedMessage → store 载荷（开发阶段；Bug① 修复后：received_at/sent_at 用服务器时间，
+/// 优先级 Date 头 > INTERNALDATE > 本机时钟兜底；老邮件不回填）。
+/// 相关改进：ENVELOPE/BODY[TEXT] 均为未解码原文 → subject/地址显示名经
 /// RFC 2047 解码；正文段经 multipart 展平 + 传输解码 + charset 转换（jmail-mail）。
 pub fn to_new_message(
     account_id: i64,
@@ -1923,7 +1924,7 @@ pub fn to_new_message(
         .map(|a| a.to_display())
         .collect::<Vec<_>>();
     recipients.extend(env.cc.iter().map(|a| a.to_display()));
-    // BODY[TEXT] 段 → 纯文本（R-006：multipart 展平 + base64/QP + gb18030 等 charset）。
+    // BODY[TEXT] 段 → 纯文本（相关改进：multipart 展平 + base64/QP + gb18030 等 charset）。
     // base64-body-rc：单部件裸正文需外层头上下文（IMAP BODY[TEXT] 不含顶层 MIME 头）。
     let outer_headers = fm.header.as_deref().unwrap_or(&[]);
     let body_text = body_text_section
@@ -1958,6 +1959,21 @@ pub fn to_new_message(
         html: html_v.as_deref(),
         attachment_names: &attachment_names,
     });
+    // Bug①（邮件时间显示修复，2026-12-28）：时间口径 = 服务器真实时间优先。
+    // received_at 优先级：RFC5322 Date 头解析值 > INTERNALDATE（FetchedMessage
+    // .internal_date，此前取回但 0 消费）> now_epoch_ms() 本机时钟兜底。
+    // sent_at = Date 头解析值（与 EML 导入路径 parse_eml 同口径，mail-parser）。
+    // 口径说明：仅修增量——**既有已入库邮件不做 received_at 回填迁移**（该
+    // 决策已上呈，见 相关验证记录 §3.2）。
+    let date_header_ms = fm
+        .header
+        .as_deref()
+        .and_then(jmail_mail::date_from_header);
+    let internal_ms = fm
+        .internal_date
+        .as_deref()
+        .and_then(imap_internal_date_to_epoch_ms);
+    let server_ms = date_header_ms.or(internal_ms);
     NewMessage {
         uuid: jmail_model::new_ulid(),
         account_id,
@@ -1978,11 +1994,11 @@ pub fn to_new_message(
         cc_json: addr_json(&env.cc),
         bcc_json: addr_json(&env.bcc),
         reply_to_json: reply_to_json_v,
-        sent_at: None,
-        received_at: jmail_model::now_epoch_ms(),
+        sent_at: date_header_ms,
+        received_at: server_ms.unwrap_or_else(jmail_model::now_epoch_ms),
         size: fm.size.unwrap_or(0) as i64,
         flags: msg_flags::from_imap(&fm.flags),
-        // R-20261203-016/018：has_attachments 与 attachment 表数据同源校准——
+        // 相关改进：has_attachments 与 attachment 表数据同源校准——
         // 直接以 extract_attachments 非空为真值（结构检测同判定，入库即有附件行）。
         has_attachments: body_text_section
             .map(|sec| !jmail_mail::extract_attachments(sec).is_empty())
@@ -1993,6 +2009,59 @@ pub fn to_new_message(
         risk_flags,
         auth_results,
     }
+}
+
+/// Bug①：IMAP INTERNALDATE（RFC 3501 date-time，如 `" 9-Dec-2026 09:00:00 +0800"`）
+/// → epoch 毫秒（UTC）。解析失败/格式不符 → None。最小实现含时区偏移。
+fn imap_internal_date_to_epoch_ms(s: &str) -> Option<i64> {
+    let s = s.trim().trim_matches('"').trim();
+    let parts: Vec<&str> = s.split_whitespace().collect();
+    if parts.len() != 3 {
+        return None;
+    }
+    let mut dmy = parts[0].splitn(3, '-');
+    let day: i64 = dmy.next()?.trim_start_matches('0').parse().ok()?;
+    let mon = dmy.next()?;
+    let year: i64 = dmy.next()?.parse().ok()?;
+    const MONTHS: [&str; 12] = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
+    let month = MONTHS
+        .iter()
+        .position(|m| m.eq_ignore_ascii_case(mon))? as i64
+        + 1;
+    let mut t = parts[1].split(':');
+    let hh: i64 = t.next()?.parse().ok()?;
+    let mm: i64 = t.next()?.parse().ok()?;
+    let ss: i64 = t.next()?.parse().ok()?;
+    // zone: ("+"|"-")HHMM
+    let zone = parts[2];
+    let (sign, digits) = zone.split_at(1);
+    let sign_mult: i64 = match sign {
+        "+" => 1,
+        "-" => -1,
+        _ => return None,
+    };
+    if digits.len() != 4 {
+        return None;
+    }
+    let zh: i64 = digits[..2].parse().ok()?;
+    let zm: i64 = digits[2..].parse().ok()?;
+    let offset_min = sign_mult * (zh * 60 + zm);
+    let days = days_from_civil(year, month, day);
+    let secs = days * 86_400 + hh * 3_600 + mm * 60 + ss - offset_min * 60;
+    Some(secs * 1000)
+}
+
+/// 公历 y/m/d → 自 1970-01-01 起的天数（Howard Hinnant days_from_civil 算法）。
+fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let mp = (m + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
 }
 
 /// 收信窗口天数 + 当前时间 → 窗口下界（UTC 日数，`None` = 全量不裁剪）。
@@ -2008,14 +2077,14 @@ pub fn window_cutoff_days(window_days: i64, now_ms: i64) -> Option<i64> {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// P2（R-20261211-021）：POP3 同步接线（`jmail_model::Provider::Pop3`，07 §4）
+// P2（相关改进）：POP3 同步接线（`jmail_model::Provider::Pop3`，07 §4）
 //
 // 与 IMAP 路径的**关系**（硬要求：入库管线共用，不另起一套）：
 // - `to_new_message()`（本文件）→ 主题/地址 RFC2047 解码、正文展平、risk_flags
 //   五信号计算、fetch_state 推导，逐字复用；
 // - `Store::insert_message` → 预分词 FTS、会话归并、thread 计数、去重，逐字复用；
 // - `Store::update_message_body` + `replace_attachments` → 正文/附件元数据，复用；
-// - `SyncEvent::MessageFetched{message_id}` 逐封事件 → 门面规则引擎（W26）消费点，
+// - `SyncEvent::MessageFetched{message_id}` 逐封事件 → 门面规则引擎（开发阶段）消费点，
 //   与 IMAP 完全同形（规则/通知/计数无需区分提供方）。
 //
 // 与 IMAP 路径的**差异**（07 §4，代码内显式注明，禁止静默偏离）：
@@ -2035,15 +2104,15 @@ pub fn window_cutoff_days(window_days: i64, now_ms: i64) -> Option<i64> {
 
 /// 提供方 → 同步分支（`jmail_model::Provider` 的引擎侧路由表）。
 ///
-/// R-20261211-021：POP3 与 IMAP 的拉取流程**语义不可互换**（UIDL vs UID 窗口），
+/// 相关改进：POP3 与 IMAP 的拉取流程**语义不可互换**（UIDL vs UID 窗口），
 /// 因此由这张表显式分流，而不是把 POP3 硬塞进 `full_sync()` 的 UID 游标逻辑。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SyncBranch {
-    /// `full_sync()`：LIST/SELECT/UID 窗口/IDLE/sync_op 回放（D-13）。
+    /// `full_sync()`：LIST/SELECT/UID 窗口/IDLE/sync_op 回放（增量同步）。
     ImapLike,
     /// [`Pop3SyncEngine::full_sync()`]：UIDL → TOP 0 → RETR（07 §4）。
     Pop3,
-    /// 尚未落地的提供方（Gmail API / JMAP，D-03 后续里程碑）。
+    /// 尚未落地的提供方（Gmail API / JMAP，协议栈 后续里程碑）。
     NotImplemented(&'static str),
 }
 
@@ -2052,7 +2121,7 @@ pub fn sync_plan(provider: jmail_model::Provider) -> SyncBranch {
     match provider {
         jmail_model::Provider::Imap => SyncBranch::ImapLike,
         jmail_model::Provider::Pop3 => SyncBranch::Pop3,
-        jmail_model::Provider::Gmail => SyncBranch::NotImplemented("Gmail API（D-03 公测主通道）"),
+        jmail_model::Provider::Gmail => SyncBranch::NotImplemented("Gmail API（协议栈 公测主通道）"),
         jmail_model::Provider::Jmap => SyncBranch::NotImplemented("JMAP（RFC 8620/8621 预留）"),
     }
 }
@@ -2355,7 +2424,7 @@ pub fn pop3_to_new_message(
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// P5（R-20261211-021）：OAuth2 刷新接线（07 §6「token 生命周期统一规则」）
+// P5（相关改进）：OAuth2 刷新接线（07 §6「token 生命周期统一规则」）
 //
 // 契约：
 // - 过期前 **5 分钟**主动刷新（`oauth2::OAUTH_REFRESH_MARGIN_MS`）；
@@ -2401,7 +2470,7 @@ pub trait TokenRefresher: Send + Sync {
 /// 生产实现：真实 HTTPS 打到 Gmail/Entra token 端点（`jmail_protocol::oauth2`）。
 pub struct OAuth2Refresher {
     pub provider: jmail_protocol::oauth2::OAuthProvider,
-    /// 占位符参数（AGENTS 红线 6：真实值由门面从配置/凭据注入，不进代码）。
+    /// 占位符参数（AGENTS 规范 6：真实值由门面从配置/凭据注入，不进代码）。
     pub client_id: String,
     pub client_secret: Option<String>,
 }
@@ -2794,6 +2863,81 @@ mod pop3_oauth_tests {
         ));
     }
 
+    // ── Bug①：时间口径（Date 头 > INTERNALDATE > now 兜底；老邮件不回填）────
+
+    fn fm_fixture(header: Option<&[u8]>, internal_date: Option<&str>) -> jmail_protocol::FetchedMessage {
+        jmail_protocol::FetchedMessage {
+            uid: 1,
+            seq: 1,
+            flags: vec![],
+            internal_date: internal_date.map(str::to_owned),
+            envelope: None,
+            header: header.map(<[u8]>::to_vec),
+            body: None,
+            size: None,
+        }
+    }
+
+    /// 分支 1：Date 头存在 → received_at = Date 解析值（非本机时钟），sent_at 同值。
+    #[test]
+    fn to_new_message_prefers_date_header() {
+        let header = b"Date: Thu, 10 Dec 2026 09:00:00 +0800\r\nSubject: x\r\n\r\n";
+        let now = jmail_model::now_epoch_ms();
+        let msg = to_new_message(1, 1, 1, &fm_fixture(Some(header), Some("10-Dec-2026 08:00:00 +0000")), None, &[]);
+        assert_eq!(msg.received_at, 1_796_864_400_000, "Date 头优先（10 Dec 2026 01:00 UTC）");
+        assert_eq!(msg.sent_at, Some(1_796_864_400_000), "sent_at = Date 头值");
+        assert!(msg.received_at < now, "不取本机时钟");
+    }
+
+    /// 分支 2：无 Date 头 → 用 INTERNALDATE（此前 0 消费的服务器侧时间）。
+    #[test]
+    fn to_new_message_falls_back_to_internaldate() {
+        let header = b"Subject: no-date\r\n\r\n";
+        let msg = to_new_message(1, 1, 1, &fm_fixture(Some(header), Some(" 9-Dec-2026 23:30:00 -0500")), None, &[]);
+        assert_eq!(msg.received_at, 1_796_877_000_000, "INTERNALDATE 解析（10 Dec 2026 04:30 UTC）");
+        assert_eq!(msg.sent_at, None, "无 Date 头 → sent_at 仍 None");
+    }
+
+    /// 分支 3：都无 → now_epoch_ms() 本机时钟兜底（原 开发阶段 行为保留为兜底）。
+    #[test]
+    fn to_new_message_falls_back_to_now() {
+        let now = jmail_model::now_epoch_ms();
+        let msg = to_new_message(1, 1, 1, &fm_fixture(None, None), None, &[]);
+        assert_eq!(msg.sent_at, None);
+        assert!(msg.received_at >= now && msg.received_at < now + 10_000, "兜底 now");
+    }
+
+    /// INTERNALDATE 解析器：含时区正/负偏移、非法输入 None。
+    #[test]
+    fn imap_internal_date_parser() {
+        assert_eq!(
+            imap_internal_date_to_epoch_ms("10-Dec-2026 09:00:00 +0800"),
+            Some(1_796_864_400_000)
+        );
+        assert_eq!(
+            imap_internal_date_to_epoch_ms("\" 9-Dec-2026 23:30:00 -0500\""),
+            Some(1_796_877_000_000)
+        );
+        assert_eq!(imap_internal_date_to_epoch_ms("not a date"), None);
+        assert_eq!(imap_internal_date_to_epoch_ms(""), None);
+    }
+
+    /// jmail_mail::date_from_header：RFC5322 Date（含时区）+ 大小写/折行。
+    #[test]
+    fn date_from_header_parses_rfc5322() {
+        assert_eq!(
+            jmail_mail::date_from_header(b"DATE: Thu, 10 Dec 2026 09:00:00 +0800\r\n\r\n"),
+            Some(1_796_864_400_000)
+        );
+        assert_eq!(
+            jmail_mail::date_from_header(b"Subject: x\r\ndate: Thu,\r\n 10 Dec 2026 09:00:00 +0800\r\nX: y\r\n"),
+            Some(1_796_864_400_000),
+            "小写头名 + 折行续接"
+        );
+        assert_eq!(jmail_mail::date_from_header(b"Subject: x\r\n\r\n"), None);
+        assert_eq!(jmail_mail::date_from_header(b"date: not a date\r\n\r\n"), None);
+    }
+
     // ── P5：OAuth 刷新接线 ────────────────────────────────────────────────
 
     /// 假刷新器：记录调用次数与收到的 refresh token，按脚本返回/失败。
@@ -3034,11 +3178,11 @@ pub fn assert_transport_allowed(security: Security, is_oauth: bool) -> Result<()
     if jmail_protocol::plaintext_allowed(security, is_oauth) {
         Ok(())
     } else {
-        Err(SyncError::Config("OAuth 账户禁止明文 IMAP/SMTP（D-16）".into()))
+        Err(SyncError::Config("OAuth 账户禁止明文 IMAP/SMTP（传输安全）".into()))
     }
 }
 
-// ── T2（R-20261211-007）：收信窗口 → IMAP SINCE ─────────────────────────────
+// ── T2（相关改进）：收信窗口 → IMAP SINCE ─────────────────────────────
 
 /// 全量口径阈值：`sync_window_days >= 36500`（100 年）视为「全量」——UI 的
 /// 「不限/全部」档位落库值；`0` 同义（未配置）。
@@ -3061,7 +3205,7 @@ pub fn apply_since_uid(count_from: u32, max_uid: u32, since_min_uid: Option<u32>
 
 /// 收信窗口天数 + 当前时间 → RFC 3501 `SINCE` 日期串；`None` = 不裁剪（全量）。
 ///
-/// 契约（R-20261211-007）：`<=0` 或 `>=36500` = 全量；其余按「近 N 天」算到
+/// 契约（相关改进）：`<=0` 或 `>=36500` = 全量；其余按「近 N 天」算到
 /// UTC 日（IMAP SINCE 为日粒度，天然按日对齐）。
 pub fn imap_since_date(window_days: i64, now_ms: i64) -> Option<String> {
     if window_days <= 0 || window_days >= SYNC_WINDOW_FULL_DAYS {
@@ -3073,8 +3217,8 @@ pub fn imap_since_date(window_days: i64, now_ms: i64) -> Option<String> {
 
 
 /// ENVELOPE 原文 → RFC 2047 解码副本（subject + 各地址显示名；email 地址域保持原样）。
-/// R-20261203-006：IMAP 服务器在 ENVELOPE 里回传的是未解码 encoded-word 原文，
-/// 不解码则列表/阅读页显示 `=?utf-8?B?…?= <info8@qq.com>` 源码。
+/// 相关改进：IMAP 服务器在 ENVELOPE 里回传的是未解码 encoded-word 原文，
+/// 不解码则列表/阅读页显示 `=?utf-8?B?…?= <info8@example.test>` 源码。
 fn decode_envelope_rfc2047(mut e: jmail_protocol::Envelope) -> jmail_protocol::Envelope {
     use jmail_mail::decode_rfc2047;
     if let Some(s) = &mut e.subject {
@@ -3106,7 +3250,7 @@ pub mod outcome {
         pub pulled_new: u64,
         pub flags_updated: u64,
         pub orphaned: u64,
-        /// W15 R-W4#1：本轮 sync_op 回放统计。
+        /// 开发阶段 开发阶段#1：本轮 sync_op 回放统计。
         pub ops_done: u64,
         pub ops_failed: u64,
         pub ops_retried: u64,
@@ -3115,7 +3259,7 @@ pub mod outcome {
         pub folders_failed: u32,
     }
 
-    /// W15：单次回放扫描的统计（replay_pending_ops 返回值）。
+    /// 开发阶段：单次回放扫描的统计（replay_pending_ops 返回值）。
     #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
     pub struct OpStats {
         pub done: u64,
@@ -3124,7 +3268,7 @@ pub mod outcome {
     }
 }
 
-// ── T2（R-20261211-007）：收信窗口纯函数单测（不触网）──────────────────────
+// ── T2（相关改进）：收信窗口纯函数单测（不触网）──────────────────────
 
 #[cfg(test)]
 mod window_tests {

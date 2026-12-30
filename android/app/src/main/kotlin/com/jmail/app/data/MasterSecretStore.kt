@@ -13,7 +13,7 @@ import java.util.Locale
 import java.util.UUID
 
 /**
- * 主密码保管（D-15 / D-04a）。**安全契约（P0 修复后）**：
+ * 主密码保管（设计决策 / 设计决策）。**安全契约（P0 修复后）**：
  *
  * 1. **绝不用新密码覆盖已存在的 `master.enc`**：`master.enc` 存在但 `KeystoreBridge.open()` 失败
  *    （TEE 瞬时故障 / 系统升级 / ROM 异常 / 换机恢复）时——若库里已有数据 → 直接
